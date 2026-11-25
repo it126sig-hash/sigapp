@@ -6,6 +6,7 @@ use App\Services\Copilot\Tools\BookingPerBulanTool;
 use App\Services\Copilot\Tools\CopilotToolInterface;
 use App\Services\Copilot\Tools\JatuhTempoCicilanTool;
 use App\Services\Copilot\Tools\KonversiBookingAkadTool;
+use App\Services\Copilot\Tools\SaveUserMemoryTool;
 
 class ToolRegistry
 {
@@ -24,15 +25,25 @@ class ToolRegistry
         ?CopilotAuthorizer $authorizer = null,
         ?PiiGuard $piiGuard = null,
         ?array $tools = null,
+        ?MemoryService $memoryService = null,
     ) {
         $this->authorizer = $authorizer ?? new CopilotAuthorizer();
         $this->piiGuard = $piiGuard ?? new PiiGuard();
 
-        $toolList = $tools ?? [
-            new JatuhTempoCicilanTool($this->authorizer, null, $this->piiGuard),
-            new BookingPerBulanTool($this->authorizer, null, $this->piiGuard),
-            new KonversiBookingAkadTool($this->authorizer, null, $this->piiGuard),
-        ];
+        if ($tools === null) {
+            $resolvedMemoryService = $memoryService ?? new MemoryService(
+                authorizer: $this->authorizer,
+                piiGuard: $this->piiGuard,
+            );
+            $toolList = [
+                new JatuhTempoCicilanTool($this->authorizer, null, $this->piiGuard),
+                new BookingPerBulanTool($this->authorizer, null, $this->piiGuard),
+                new KonversiBookingAkadTool($this->authorizer, null, $this->piiGuard),
+                new SaveUserMemoryTool($resolvedMemoryService, $this->piiGuard),
+            ];
+        } else {
+            $toolList = $tools;
+        }
 
         foreach ($toolList as $tool) {
             $this->register($tool);

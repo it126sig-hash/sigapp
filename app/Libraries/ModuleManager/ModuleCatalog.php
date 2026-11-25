@@ -946,6 +946,7 @@ class ModuleCatalog
                 'controllers' => [
                     'Web/Copilot/CopilotController.php',
                     'Api/Copilot/ChatController.php',
+                    'Api/Copilot/MemoryController.php',
                     'Api/Copilot/SettingController.php',
                     'Api/Copilot/TelegramLinkController.php',
                     'Api/Public/CopilotTelegramController.php',
@@ -953,6 +954,7 @@ class ModuleCatalog
                 'services' => [
                     'Copilot/CopilotOrchestrator.php',
                     'Copilot/CopilotAuthorizer.php',
+                    'Copilot/MemoryService.php',
                     'Copilot/TelegramService.php',
                     'Copilot/TelegramMarkdownFormatter.php',
                     'Copilot/ToolRegistry.php',
@@ -967,11 +969,13 @@ class ModuleCatalog
                     'Copilot/Tools/JatuhTempoCicilanTool.php',
                     'Copilot/Tools/BookingPerBulanTool.php',
                     'Copilot/Tools/KonversiBookingAkadTool.php',
+                    'Copilot/Tools/SaveUserMemoryTool.php',
                 ],
                 'repositories' => [
                     'Copilot/SettingRepository.php',
                     'Copilot/JatuhTempoRepository.php',
                     'Copilot/MessageRepository.php',
+                    'Copilot/MemoryRepository.php',
                     'Copilot/TelegramLinkRepository.php',
                 ],
                 'models' => [],
@@ -983,6 +987,7 @@ class ModuleCatalog
                     'copilot_settings',
                     'copilot_telegram_links',
                     'copilot_messages',
+                    'copilot_memories',
                 ],
                 'shared_tables' => [
                     'keuangan',
@@ -993,6 +998,7 @@ class ModuleCatalog
                     'proyek',
                     'konsumen',
                     'users',
+                    'auth_groups',
                     'auth_groups_users',
                     'menus',
                     'menu_roles',

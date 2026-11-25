@@ -77,6 +77,11 @@
                             <i class="fas fa-paper-plane mr-25" aria-hidden="true"></i>Telegram
                         </button>
                     </li>
+                    <li class="nav-item">
+                        <button type="button" id="copilot-tab-memory" class="nav-link" data-copilot-tab="memory" role="tab" aria-selected="false">
+                            <i class="fas fa-brain mr-25" aria-hidden="true"></i>Memori
+                        </button>
+                    </li>
                     <li class="nav-item" id="copilot-tab-settings-item" hidden>
                         <button type="button" id="copilot-tab-settings" class="nav-link" data-copilot-tab="settings" role="tab" aria-selected="false">
                             <i class="fas fa-sliders-h mr-25" aria-hidden="true"></i>Provider AI
@@ -225,6 +230,145 @@
                                     <button type="button" id="copilot-telegram-unlink-btn" class="btn btn-outline-danger btn-sm btn-block">
                                         <i class="fas fa-unlink mr-25" aria-hidden="true"></i>Putuskan Tautan
                                     </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Kartu Memori Agent -->
+                    <div id="copilot-memory-panel" class="copilot-panel" data-copilot-panel="memory">
+                        <div id="copilot-memory-card" class="card copilot-side-card">
+                            <div class="card-header d-flex align-items-center justify-content-between">
+                                <h4 class="card-title">
+                                    <i class="fas fa-brain text-primary mr-50" aria-hidden="true"></i>Memori Agent
+                                </h4>
+                                <div class="d-flex align-items-center copilot-memory-header-actions">
+                                    <span id="copilot-memory-count-badge" class="copilot-pill copilot-pill--neutral">0 Item</span>
+                                    <button type="button" id="copilot-memory-refresh-btn" class="btn btn-sm btn-outline-secondary" title="Muat ulang daftar memori" aria-label="Muat ulang daftar memori">
+                                        <i class="fas fa-sync-alt" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <div class="divider divider-left mt-0">
+                                    <div class="divider-text">Konteks &amp; Preferensi</div>
+                                </div>
+
+                                <div class="copilot-memory-filter-bar mb-1">
+                                    <label for="copilot-memory-filter" class="copilot-form-label mb-0">Filter Scope</label>
+                                    <select id="copilot-memory-filter" class="form-control form-control-sm copilot-memory-filter-select">
+                                        <option value="">Semua</option>
+                                        <option value="user">Pribadi</option>
+                                    </select>
+                                </div>
+
+                                <form id="copilot-memory-form" class="copilot-memory-form" novalidate>
+                                    <input type="hidden" id="copilot-memory-id" value="">
+
+                                    <div class="form-group mb-75">
+                                        <label for="copilot-memory-scope" class="copilot-form-label">Scope Memori</label>
+                                        <select id="copilot-memory-scope" class="form-control form-control-sm" disabled>
+                                            <option value="user">Pribadi (User)</option>
+                                        </select>
+                                    </div>
+
+                                    <div id="copilot-memory-group-wrap" class="form-group mb-75" hidden>
+                                        <label for="copilot-memory-group" class="copilot-form-label">Grup / Role Target</label>
+                                        <select id="copilot-memory-group" class="form-control form-control-sm">
+                                            <option value="">-- Pilih Grup / Role --</option>
+                                        </select>
+                                    </div>
+
+                                    <div id="copilot-memory-project-wrap" class="form-group mb-75" hidden>
+                                        <label for="copilot-memory-project" class="copilot-form-label">Proyek Target</label>
+                                        <select id="copilot-memory-project" class="form-control form-control-sm">
+                                            <option value="">-- Pilih Proyek --</option>
+                                        </select>
+                                    </div>
+
+                                    <div id="copilot-memory-tool-wrap" class="form-group mb-75" hidden>
+                                        <label for="copilot-memory-required-tool" class="copilot-form-label">Prasyarat Tool (Opsional)</label>
+                                        <select id="copilot-memory-required-tool" class="form-control form-control-sm">
+                                            <option value="">Tanpa Prasyarat Tool (Semua)</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="copilot-memory-form-row mb-75">
+                                        <div class="form-group mb-0">
+                                            <label for="copilot-memory-category" class="copilot-form-label">Kategori</label>
+                                            <select id="copilot-memory-category" class="form-control form-control-sm">
+                                                <option value="preference">Preferensi</option>
+                                                <option value="business_rule">Aturan Bisnis</option>
+                                                <option value="project_context">Konteks Proyek</option>
+                                                <option value="summary">Ringkasan</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group mb-0">
+                                            <label for="copilot-memory-importance" class="copilot-form-label">Prioritas</label>
+                                            <select id="copilot-memory-importance" class="form-control form-control-sm">
+                                                <option value="1">1 - Rendah</option>
+                                                <option value="2">2 - Normal</option>
+                                                <option value="3" selected>3 - Standar</option>
+                                                <option value="4">4 - Penting</option>
+                                                <option value="5">5 - Kritis</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="form-group mb-75">
+                                        <label for="copilot-memory-title" class="copilot-form-label">Judul Ringkas</label>
+                                        <input
+                                            type="text"
+                                            id="copilot-memory-title"
+                                            class="form-control form-control-sm"
+                                            maxlength="100"
+                                            placeholder="Contoh: Format laporan ringkas"
+                                            required
+                                        >
+                                    </div>
+
+                                    <div class="form-group mb-75">
+                                        <div class="d-flex align-items-center justify-content-between">
+                                            <label for="copilot-memory-content" class="copilot-form-label mb-0">Isi Memori / Instruksi</label>
+                                            <small id="copilot-memory-char-count" class="copilot-char-count">0 / 500</small>
+                                        </div>
+                                        <textarea
+                                            id="copilot-memory-content"
+                                            class="form-control form-control-sm copilot-memory-textarea mt-25"
+                                            rows="3"
+                                            maxlength="500"
+                                            placeholder="Contoh: Selalu tampilkan ringkasan dalam poin singkat dan angka Rupiah."
+                                            required
+                                        ></textarea>
+                                    </div>
+
+                                    <div class="copilot-memory-privacy-note">
+                                        <i class="fas fa-shield-alt mr-25" aria-hidden="true"></i>
+                                        Jangan simpan data pribadi (NIK/KK/NPWP/HP/alamat) atau angka real-time di dalam memori.
+                                    </div>
+
+                                    <div id="copilot-memory-feedback" class="copilot-inline-feedback" hidden role="status"></div>
+
+                                    <div class="copilot-memory-form-actions">
+                                        <button type="submit" id="copilot-memory-save-btn" class="btn btn-primary btn-sm flex-fill">
+                                            <i class="fas fa-save mr-25" aria-hidden="true"></i><span id="copilot-memory-save-label">Simpan Memori</span>
+                                        </button>
+                                        <button type="button" id="copilot-memory-cancel-btn" class="btn btn-outline-secondary btn-sm" hidden>
+                                            Batal
+                                        </button>
+                                    </div>
+                                </form>
+
+                                <div class="divider divider-left mt-1 mb-75">
+                                    <div class="divider-text">Daftar Memori</div>
+                                </div>
+
+                                <div id="copilot-memory-list-wrap" class="copilot-memory-list-wrap">
+                                    <div id="copilot-memory-empty" class="copilot-memory-empty">
+                                        <i class="fas fa-brain" aria-hidden="true"></i>
+                                        <span>Belum ada memori tersimpan untuk filter ini.</span>
+                                    </div>
+                                    <div id="copilot-memory-list" class="copilot-memory-list" aria-live="polite"></div>
                                 </div>
                             </div>
                         </div>

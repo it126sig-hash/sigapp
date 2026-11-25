@@ -8,7 +8,29 @@
     var TOOL_LABELS = {
         get_jatuh_tempo_cicilan: 'Jatuh Tempo Cicilan',
         get_booking_per_bulan: 'Booking per Bulan',
-        get_konversi_booking_akad: 'Konversi Booking-Akad'
+        get_konversi_booking_akad: 'Konversi Booking-Akad',
+        save_user_memory: 'Simpan Preferensi'
+    };
+
+    var MEMORY_SCOPE_LABELS = {
+        global: 'Global',
+        group: 'Grup',
+        project: 'Proyek',
+        user: 'Pribadi'
+    };
+
+    var MEMORY_SCOPE_OPTION_LABELS = {
+        user: 'Pribadi (User)',
+        global: 'Global (Semua User)',
+        group: 'Grup / Role',
+        project: 'Proyek'
+    };
+
+    var MEMORY_CATEGORY_LABELS = {
+        preference: 'Preferensi',
+        business_rule: 'Aturan Bisnis',
+        project_context: 'Konteks Proyek',
+        summary: 'Ringkasan'
     };
 
     var QUICK_PROMPTS = [
@@ -37,10 +59,22 @@
         meta: null,
         agentName: 'NARA',
         messages: [],
+        memories: [],
+        memoryFilter: '',
+        memoryRefOptions: null,
+        memoryLimits: {
+            max_per_user: 25,
+            max_content_length: 500,
+            max_title_length: 100
+        },
         isSending: false,
         isLinkingTelegram: false,
         isUnlinkingTelegram: false,
         isSavingSettings: false,
+        isLoadingMemories: false,
+        isSavingMemory: false,
+        deletingMemoryId: null,
+        editingMemoryId: null,
         activeTab: 'chat',
         selectedProviderId: '',
         pairingCode: ''
@@ -1045,6 +1079,7 @@
         renderProjectsAndTools(meta);
         renderTelegramStatus(meta ? meta.telegram : null);
         renderAdminSettings(meta);
+        renderMemoryReferenceOptions(meta ? meta.memory : null);
         renderPolicy(meta ? meta.policy : null);
     }
 
@@ -1107,17 +1142,23 @@
                 jsonBody: { message: text }
             });
 
+            var toolsUsed = (result && Array.isArray(result.tools_used)) ? result.tools_used : [];
+
             state.messages.push({
                 role: 'assistant',
                 content: result && result.reply ? result.reply : '',
                 metadata: {
                     provider: result ? result.provider : '',
                     model: result ? result.model : '',
-                    tools_used: (result && Array.isArray(result.tools_used)) ? result.tools_used : []
+                    tools_used: toolsUsed
                 },
                 created_at: new Date().toISOString()
             });
             renderMessages();
+
+            if (toolsUsed.indexOf('save_user_memory') !== -1) {
+                loadMemories();
+            }
         } catch (err) {
             if (!err.status || err.status === 422 || err.status === 429 || err.status === 401 || err.status === 403) {
                 state.messages = state.messages.filter(function (m) {
@@ -1242,14 +1283,14 @@
         }
     }
 
-    async function confirmAction(title, text) {
+    async function confirmAction(title, text, confirmText) {
         if (typeof Swal !== 'undefined') {
             var result = await Swal.fire({
                 icon: 'warning',
                 title: title,
                 text: text,
                 showCancelButton: true,
-                confirmButtonText: 'Ya, Putuskan',
+                confirmButtonText: confirmText || 'Ya, Putuskan',
                 cancelButtonText: 'Batal',
                 confirmButtonColor: '#dc2626'
             });
@@ -1396,6 +1437,679 @@
         }
     }
 
+    function isMemoryAdmin() {
+        if (state.memoryRefOptions && typeof state.memoryRefOptions.is_admin === 'boolean') {
+            return state.memoryRefOptions.is_admin;
+        }
+        return Boolean(state.meta && state.meta.is_admin === true);
+    }
+
+    function showMemoryFeedback(message, isSuccess) {
+        if (!dom.memoryFeedback) {
+            return;
+        }
+        dom.memoryFeedback.className = 'copilot-inline-feedback ' +
+            (isSuccess ? 'copilot-inline-feedback--success' : 'copilot-inline-feedback--error');
+        dom.memoryFeedback.textContent = message;
+        dom.memoryFeedback.hidden = false;
+    }
+
+    function hideMemoryFeedback() {
+        if (dom.memoryFeedback) {
+            dom.memoryFeedback.hidden = true;
+        }
+    }
+
+    function updateMemoryCharCounter() {
+        if (!dom.memoryContent || !dom.memoryCharCount) {
+            return;
+        }
+        var maxLen = Number(state.memoryLimits && state.memoryLimits.max_content_length) > 0
+            ? Number(state.memoryLimits.max_content_length)
+            : 500;
+        var length = dom.memoryContent.value.length;
+        dom.memoryCharCount.textContent = length + ' / ' + maxLen;
+        if (length >= Math.floor(maxLen * 0.9)) {
+            dom.memoryCharCount.classList.add('is-near-limit');
+        } else {
+            dom.memoryCharCount.classList.remove('is-near-limit');
+        }
+    }
+
+    function populateSelectOptions(selectEl, items, placeholderText, mapItem) {
+        if (!selectEl) {
+            return;
+        }
+        var currentVal = selectEl.value;
+        while (selectEl.firstChild) {
+            selectEl.removeChild(selectEl.firstChild);
+        }
+        if (placeholderText !== null && placeholderText !== undefined) {
+            var placeholderOpt = document.createElement('option');
+            placeholderOpt.value = '';
+            placeholderOpt.textContent = placeholderText;
+            selectEl.appendChild(placeholderOpt);
+        }
+
+        var validValues = {};
+        (Array.isArray(items) ? items : []).forEach(function (item) {
+            var mapped = mapItem(item);
+            if (!mapped) {
+                return;
+            }
+            var opt = document.createElement('option');
+            opt.value = String(mapped.value);
+            opt.textContent = String(mapped.label);
+            selectEl.appendChild(opt);
+            validValues[opt.value] = true;
+        });
+
+        if (currentVal && validValues[currentVal]) {
+            selectEl.value = currentVal;
+        } else if (selectEl.options.length > 0 && (placeholderText === null || placeholderText === undefined)) {
+            selectEl.selectedIndex = 0;
+        } else {
+            selectEl.value = '';
+        }
+    }
+
+    function renderMemoryReferenceOptions(refOptions) {
+        var opts = refOptions || (state.meta && state.meta.memory) || {};
+        state.memoryRefOptions = opts;
+
+        if (opts.limits && typeof opts.limits === 'object') {
+            state.memoryLimits = Object.assign({}, state.memoryLimits, opts.limits);
+            if (dom.memoryTitle && Number(state.memoryLimits.max_title_length) > 0) {
+                dom.memoryTitle.maxLength = Number(state.memoryLimits.max_title_length);
+            }
+            if (dom.memoryContent && Number(state.memoryLimits.max_content_length) > 0) {
+                dom.memoryContent.maxLength = Number(state.memoryLimits.max_content_length);
+            }
+            updateMemoryCharCounter();
+        }
+
+        var isAdmin = Boolean(opts.is_admin === true || (state.meta && state.meta.is_admin === true));
+        var allowedScopes = Array.isArray(opts.scopes) && opts.scopes.length > 0
+            ? opts.scopes
+            : (isAdmin ? ['global', 'group', 'project', 'user'] : ['user']);
+        var allowedCategories = Array.isArray(opts.categories) && opts.categories.length > 0
+            ? opts.categories
+            : ['preference', 'business_rule', 'project_context', 'summary'];
+
+        if (dom.memoryFilter) {
+            var prevFilter = state.memoryFilter || dom.memoryFilter.value || '';
+            var filterOptions = [{ value: '', label: 'Semua' }];
+            if (isAdmin) {
+                ['user', 'global', 'group', 'project'].forEach(function (scopeKey) {
+                    if (allowedScopes.indexOf(scopeKey) !== -1) {
+                        filterOptions.push({
+                            value: scopeKey,
+                            label: MEMORY_SCOPE_LABELS[scopeKey] || scopeKey
+                        });
+                    }
+                });
+            } else {
+                filterOptions.push({ value: 'user', label: MEMORY_SCOPE_LABELS.user });
+            }
+
+            populateSelectOptions(dom.memoryFilter, filterOptions, null, function (entry) {
+                return entry;
+            });
+            var hasPrevFilter = filterOptions.some(function (entry) {
+                return entry.value === prevFilter;
+            });
+            dom.memoryFilter.value = hasPrevFilter ? prevFilter : '';
+            state.memoryFilter = dom.memoryFilter.value;
+        }
+
+        if (dom.memoryScope) {
+            var scopeOrder = isAdmin ? ['user', 'global', 'group', 'project'] : ['user'];
+            var scopeChoices = scopeOrder.filter(function (s) {
+                return allowedScopes.indexOf(s) !== -1;
+            });
+            if (scopeChoices.length === 0) {
+                scopeChoices = ['user'];
+            }
+            var prevScope = dom.memoryScope.value || 'user';
+            populateSelectOptions(dom.memoryScope, scopeChoices, null, function (scopeKey) {
+                return {
+                    value: scopeKey,
+                    label: MEMORY_SCOPE_OPTION_LABELS[scopeKey] || scopeKey
+                };
+            });
+            dom.memoryScope.value = scopeChoices.indexOf(prevScope) !== -1 ? prevScope : scopeChoices[0];
+            dom.memoryScope.disabled = !isAdmin;
+        }
+
+        if (dom.memoryCategory) {
+            var prevCat = dom.memoryCategory.value || 'preference';
+            populateSelectOptions(dom.memoryCategory, allowedCategories, null, function (catKey) {
+                return {
+                    value: catKey,
+                    label: MEMORY_CATEGORY_LABELS[catKey] || catKey
+                };
+            });
+            if (allowedCategories.indexOf(prevCat) !== -1) {
+                dom.memoryCategory.value = prevCat;
+            }
+        }
+
+        if (dom.memoryGroup) {
+            populateSelectOptions(dom.memoryGroup, opts.groups, '-- Pilih Grup / Role --', function (grp) {
+                if (!grp || !grp.id) {
+                    return null;
+                }
+                var label = grp.name ? String(grp.name) : ('Grup #' + grp.id);
+                if (grp.description) {
+                    label += ' — ' + String(grp.description);
+                }
+                return { value: grp.id, label: label };
+            });
+        }
+
+        if (dom.memoryProject) {
+            populateSelectOptions(dom.memoryProject, opts.projects, '-- Pilih Proyek --', function (proj) {
+                if (!proj || !proj.id_proyek) {
+                    return null;
+                }
+                return {
+                    value: proj.id_proyek,
+                    label: proj.nama_proyek ? String(proj.nama_proyek) : ('Proyek #' + proj.id_proyek)
+                };
+            });
+        }
+
+        if (dom.memoryRequiredTool) {
+            populateSelectOptions(dom.memoryRequiredTool, opts.tools, 'Tanpa Prasyarat Tool (Semua)', function (toolName) {
+                if (!toolName) {
+                    return null;
+                }
+                var t = String(toolName);
+                return {
+                    value: t,
+                    label: TOOL_LABELS[t] ? (TOOL_LABELS[t] + ' (' + t + ')') : t
+                };
+            });
+        }
+
+        handleMemoryScopeChange();
+    }
+
+    function handleMemoryScopeChange() {
+        var scope = dom.memoryScope ? dom.memoryScope.value : 'user';
+        var isAdmin = isMemoryAdmin();
+
+        if (dom.memoryGroupWrap) {
+            dom.memoryGroupWrap.hidden = !(isAdmin && scope === 'group');
+        }
+        if (dom.memoryProjectWrap) {
+            dom.memoryProjectWrap.hidden = !(isAdmin && scope === 'project');
+        }
+        if (dom.memoryToolWrap) {
+            dom.memoryToolWrap.hidden = !(isAdmin && (scope === 'global' || scope === 'group' || scope === 'project'));
+        }
+    }
+
+    function resolveMemoryGroupName(groupId) {
+        var idNum = Number(groupId || 0);
+        if (idNum <= 0) {
+            return '';
+        }
+        var groups = (state.memoryRefOptions && Array.isArray(state.memoryRefOptions.groups))
+            ? state.memoryRefOptions.groups
+            : [];
+        var found = groups.find(function (g) {
+            return g && Number(g.id) === idNum;
+        });
+        return (found && found.name) ? String(found.name) : ('Grup #' + idNum);
+    }
+
+    function resolveMemoryProjectName(projectId) {
+        var idNum = Number(projectId || 0);
+        if (idNum <= 0) {
+            return '';
+        }
+        var projects = (state.memoryRefOptions && Array.isArray(state.memoryRefOptions.projects))
+            ? state.memoryRefOptions.projects
+            : [];
+        var found = projects.find(function (p) {
+            return p && Number(p.id_proyek) === idNum;
+        });
+        return (found && found.nama_proyek) ? String(found.nama_proyek) : ('Proyek #' + idNum);
+    }
+
+    function createMemoryItemNode(item) {
+        var card = document.createElement('div');
+        card.className = 'copilot-memory-item';
+        card.setAttribute('data-memory-id', String(item.id || ''));
+        if (Number(state.editingMemoryId) > 0 && Number(state.editingMemoryId) === Number(item.id)) {
+            card.classList.add('is-editing');
+        }
+
+        var header = document.createElement('div');
+        header.className = 'copilot-memory-item-header';
+
+        var badges = document.createElement('div');
+        badges.className = 'copilot-memory-item-badges';
+
+        var scopeKey = String(item.scope || 'user');
+        var scopeBadge = document.createElement('span');
+        scopeBadge.className = 'copilot-memory-badge copilot-memory-badge--scope-' + scopeKey;
+        scopeBadge.textContent = MEMORY_SCOPE_LABELS[scopeKey] || scopeKey;
+        badges.appendChild(scopeBadge);
+
+        var catKey = String(item.category || 'preference');
+        var catBadge = document.createElement('span');
+        catBadge.className = 'copilot-memory-badge copilot-memory-badge--category';
+        catBadge.textContent = MEMORY_CATEGORY_LABELS[catKey] || catKey;
+        badges.appendChild(catBadge);
+
+        var importanceVal = Number(item.importance || 3);
+        var prioBadge = document.createElement('span');
+        prioBadge.className = 'copilot-memory-badge copilot-memory-badge--priority';
+        prioBadge.textContent = 'P' + importanceVal;
+        prioBadge.title = 'Prioritas ' + importanceVal + ' dari 5';
+        badges.appendChild(prioBadge);
+
+        if (item.source === 'ai_tool') {
+            var sourceBadge = document.createElement('span');
+            sourceBadge.className = 'copilot-memory-badge copilot-memory-badge--source';
+            sourceBadge.textContent = 'Dari Chat';
+            badges.appendChild(sourceBadge);
+        }
+
+        header.appendChild(badges);
+
+        var actions = document.createElement('div');
+        actions.className = 'copilot-memory-item-actions';
+
+        var editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn btn-sm btn-outline-primary copilot-memory-action-btn';
+        editBtn.setAttribute('data-memory-action', 'edit');
+        editBtn.title = 'Edit memori';
+        editBtn.setAttribute('aria-label', 'Edit memori ' + String(item.title || ''));
+        var editIcon = document.createElement('i');
+        editIcon.className = 'fas fa-pen';
+        editIcon.setAttribute('aria-hidden', 'true');
+        editBtn.appendChild(editIcon);
+        editBtn.addEventListener('click', function () {
+            startEditMemory(item);
+        });
+        actions.appendChild(editBtn);
+
+        var deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.className = 'btn btn-sm btn-outline-danger copilot-memory-action-btn';
+        deleteBtn.setAttribute('data-memory-action', 'delete');
+        deleteBtn.title = 'Hapus memori';
+        deleteBtn.setAttribute('aria-label', 'Hapus memori ' + String(item.title || ''));
+        deleteBtn.disabled = Number(state.deletingMemoryId) === Number(item.id);
+        var deleteIcon = document.createElement('i');
+        deleteIcon.className = 'fas fa-trash-alt';
+        deleteIcon.setAttribute('aria-hidden', 'true');
+        deleteBtn.appendChild(deleteIcon);
+        deleteBtn.addEventListener('click', function () {
+            handleDeleteMemory(item);
+        });
+        actions.appendChild(deleteBtn);
+
+        header.appendChild(actions);
+        card.appendChild(header);
+
+        var titleEl = document.createElement('div');
+        titleEl.className = 'copilot-memory-item-title';
+        titleEl.textContent = String(item.title || '-');
+        card.appendChild(titleEl);
+
+        var contentEl = document.createElement('div');
+        contentEl.className = 'copilot-memory-item-content';
+        contentEl.textContent = String(item.content || '');
+        card.appendChild(contentEl);
+
+        var meta = document.createElement('div');
+        meta.className = 'copilot-memory-item-meta';
+
+        if (scopeKey === 'group' && item.target_group_id) {
+            var grpTag = document.createElement('span');
+            grpTag.className = 'copilot-memory-meta-tag';
+            grpTag.textContent = 'Grup: ' + resolveMemoryGroupName(item.target_group_id);
+            meta.appendChild(grpTag);
+        }
+
+        if (scopeKey === 'project' && item.id_proyek) {
+            var projTag = document.createElement('span');
+            projTag.className = 'copilot-memory-meta-tag';
+            projTag.textContent = 'Proyek: ' + resolveMemoryProjectName(item.id_proyek);
+            meta.appendChild(projTag);
+        }
+
+        if (item.required_tool) {
+            var toolTag = document.createElement('span');
+            toolTag.className = 'copilot-memory-meta-tag';
+            toolTag.textContent = 'Tool: ' + (TOOL_LABELS[item.required_tool] || item.required_tool);
+            meta.appendChild(toolTag);
+        }
+
+        var timeSpan = document.createElement('span');
+        timeSpan.textContent = formatDateTime(item.updated_at || item.created_at);
+        meta.appendChild(timeSpan);
+
+        card.appendChild(meta);
+        return card;
+    }
+
+    function renderMemories() {
+        var items = Array.isArray(state.memories) ? state.memories : [];
+
+        if (dom.memoryCountBadge) {
+            dom.memoryCountBadge.textContent = items.length + ' Item';
+            dom.memoryCountBadge.className = 'copilot-pill ' +
+                (items.length > 0 ? 'copilot-pill--primary' : 'copilot-pill--neutral');
+        }
+
+        if (!dom.memoryList) {
+            return;
+        }
+
+        while (dom.memoryList.firstChild) {
+            dom.memoryList.removeChild(dom.memoryList.firstChild);
+        }
+
+        if (items.length === 0) {
+            if (dom.memoryEmpty) {
+                dom.memoryEmpty.hidden = false;
+            }
+            dom.memoryList.hidden = true;
+            return;
+        }
+
+        if (dom.memoryEmpty) {
+            dom.memoryEmpty.hidden = true;
+        }
+        dom.memoryList.hidden = false;
+
+        items.forEach(function (item) {
+            dom.memoryList.appendChild(createMemoryItemNode(item));
+        });
+    }
+
+    async function loadMemories(scopeFilter) {
+        if (scopeFilter !== undefined) {
+            state.memoryFilter = String(scopeFilter || '');
+            if (dom.memoryFilter && dom.memoryFilter.value !== state.memoryFilter) {
+                dom.memoryFilter.value = state.memoryFilter;
+            }
+        } else if (dom.memoryFilter) {
+            state.memoryFilter = String(dom.memoryFilter.value || '');
+        }
+
+        state.isLoadingMemories = true;
+        if (dom.memoryRefreshBtn) {
+            dom.memoryRefreshBtn.disabled = true;
+        }
+
+        try {
+            var path = '/api/copilot/memories';
+            if (state.memoryFilter !== '') {
+                path += '?scope=' + encodeURIComponent(state.memoryFilter);
+            }
+            var data = await apiRequest(path);
+            if (data && data.reference_options) {
+                renderMemoryReferenceOptions(data.reference_options);
+            }
+            state.memories = Array.isArray(data && data.items) ? data.items : [];
+            renderMemories();
+        } catch (err) {
+            showMemoryFeedback(err.message || 'Gagal memuat daftar memori agent.', false);
+        } finally {
+            state.isLoadingMemories = false;
+            if (dom.memoryRefreshBtn) {
+                dom.memoryRefreshBtn.disabled = false;
+            }
+        }
+    }
+
+    function startEditMemory(item) {
+        if (!item || !dom.memoryForm) {
+            return;
+        }
+        hideMemoryFeedback();
+        state.editingMemoryId = Number(item.id || 0);
+
+        if (dom.memoryId) {
+            dom.memoryId.value = String(item.id || '');
+        }
+        if (dom.memoryScope) {
+            dom.memoryScope.value = String(item.scope || 'user');
+        }
+        handleMemoryScopeChange();
+
+        if (dom.memoryGroup) {
+            dom.memoryGroup.value = item.target_group_id ? String(item.target_group_id) : '';
+        }
+        if (dom.memoryProject) {
+            dom.memoryProject.value = item.id_proyek ? String(item.id_proyek) : '';
+        }
+        if (dom.memoryRequiredTool) {
+            dom.memoryRequiredTool.value = item.required_tool ? String(item.required_tool) : '';
+        }
+        if (dom.memoryCategory) {
+            dom.memoryCategory.value = String(item.category || 'preference');
+        }
+        if (dom.memoryImportance) {
+            dom.memoryImportance.value = String(item.importance || 3);
+        }
+        if (dom.memoryTitle) {
+            dom.memoryTitle.value = String(item.title || '');
+        }
+        if (dom.memoryContent) {
+            dom.memoryContent.value = String(item.content || '');
+            updateMemoryCharCounter();
+        }
+        if (dom.memoryCancelBtn) {
+            dom.memoryCancelBtn.hidden = false;
+        }
+        if (dom.memorySaveLabel) {
+            dom.memorySaveLabel.textContent = 'Perbarui Memori';
+        }
+
+        renderMemories();
+        if (dom.memoryTitle) {
+            dom.memoryTitle.focus();
+        }
+    }
+
+    function cancelEditMemory() {
+        state.editingMemoryId = null;
+
+        if (dom.memoryId) {
+            dom.memoryId.value = '';
+        }
+        if (dom.memoryScope) {
+            dom.memoryScope.value = 'user';
+        }
+        handleMemoryScopeChange();
+
+        if (dom.memoryGroup) {
+            dom.memoryGroup.value = '';
+        }
+        if (dom.memoryProject) {
+            dom.memoryProject.value = '';
+        }
+        if (dom.memoryRequiredTool) {
+            dom.memoryRequiredTool.value = '';
+        }
+        if (dom.memoryCategory) {
+            dom.memoryCategory.value = 'preference';
+        }
+        if (dom.memoryImportance) {
+            dom.memoryImportance.value = '3';
+        }
+        if (dom.memoryTitle) {
+            dom.memoryTitle.value = '';
+        }
+        if (dom.memoryContent) {
+            dom.memoryContent.value = '';
+            updateMemoryCharCounter();
+        }
+        if (dom.memoryCancelBtn) {
+            dom.memoryCancelBtn.hidden = true;
+        }
+        if (dom.memorySaveLabel) {
+            dom.memorySaveLabel.textContent = 'Simpan Memori';
+        }
+
+        renderMemories();
+    }
+
+    async function handleSaveMemory(event) {
+        event.preventDefault();
+        if (state.isSavingMemory || !dom.memoryTitle || !dom.memoryContent) {
+            return;
+        }
+
+        hideMemoryFeedback();
+
+        var editingId = dom.memoryId ? Number(dom.memoryId.value || 0) : 0;
+        var scope = dom.memoryScope ? String(dom.memoryScope.value || 'user').trim() : 'user';
+        var category = dom.memoryCategory ? String(dom.memoryCategory.value || 'preference').trim() : 'preference';
+        var importance = dom.memoryImportance ? Number(dom.memoryImportance.value || 3) : 3;
+        var title = dom.memoryTitle.value.trim();
+        var content = dom.memoryContent.value.trim();
+        var groupId = dom.memoryGroup ? dom.memoryGroup.value.trim() : '';
+        var projectId = dom.memoryProject ? dom.memoryProject.value.trim() : '';
+        var requiredTool = dom.memoryRequiredTool ? dom.memoryRequiredTool.value.trim() : '';
+
+        var maxTitleLen = Number(state.memoryLimits && state.memoryLimits.max_title_length) > 0
+            ? Number(state.memoryLimits.max_title_length)
+            : 100;
+        var maxContentLen = Number(state.memoryLimits && state.memoryLimits.max_content_length) > 0
+            ? Number(state.memoryLimits.max_content_length)
+            : 500;
+
+        if (!title) {
+            showMemoryFeedback('Judul memori wajib diisi.', false);
+            dom.memoryTitle.focus();
+            return;
+        }
+        if (title.length > maxTitleLen) {
+            showMemoryFeedback('Judul memori maksimal ' + maxTitleLen + ' karakter.', false);
+            dom.memoryTitle.focus();
+            return;
+        }
+        if (!content) {
+            showMemoryFeedback('Konten memori wajib diisi.', false);
+            dom.memoryContent.focus();
+            return;
+        }
+        if (content.length > maxContentLen) {
+            showMemoryFeedback('Konten memori maksimal ' + maxContentLen + ' karakter.', false);
+            dom.memoryContent.focus();
+            return;
+        }
+        if (scope === 'group' && !groupId) {
+            showMemoryFeedback('Pilih grup/role target untuk memori scope Grup.', false);
+            if (dom.memoryGroup) {
+                dom.memoryGroup.focus();
+            }
+            return;
+        }
+        if (scope === 'project' && !projectId) {
+            showMemoryFeedback('Pilih proyek target untuk memori scope Proyek.', false);
+            if (dom.memoryProject) {
+                dom.memoryProject.focus();
+            }
+            return;
+        }
+
+        var payload = {
+            scope: scope,
+            category: category,
+            title: title,
+            content: content,
+            importance: importance
+        };
+
+        if (scope === 'group') {
+            payload.target_group_id = Number(groupId);
+        }
+        if (scope === 'project') {
+            payload.id_proyek = Number(projectId);
+        }
+        if (scope === 'global' || scope === 'group' || scope === 'project') {
+            payload.required_tool = requiredTool !== '' ? requiredTool : null;
+        }
+
+        state.isSavingMemory = true;
+        if (dom.memorySaveBtn) {
+            dom.memorySaveBtn.disabled = true;
+        }
+
+        try {
+            if (editingId > 0) {
+                await apiRequest('/api/copilot/memories/' + editingId, {
+                    method: 'PUT',
+                    jsonBody: payload
+                });
+            } else {
+                await apiRequest('/api/copilot/memories', {
+                    method: 'POST',
+                    jsonBody: payload
+                });
+            }
+
+            cancelEditMemory();
+            showMemoryFeedback(
+                editingId > 0 ? 'Memori berhasil diperbarui.' : 'Memori berhasil disimpan.',
+                true
+            );
+            await loadMemories();
+        } catch (err) {
+            showMemoryFeedback(err.message || 'Gagal menyimpan memori.', false);
+        } finally {
+            state.isSavingMemory = false;
+            if (dom.memorySaveBtn) {
+                dom.memorySaveBtn.disabled = false;
+            }
+        }
+    }
+
+    async function handleDeleteMemory(item) {
+        if (!item || !item.id || Number(state.deletingMemoryId) === Number(item.id)) {
+            return;
+        }
+
+        var confirmed = await confirmAction(
+            'Hapus Memori Agent?',
+            'Memori "' + String(item.title || '') + '" akan dihapus permanen dan tidak lagi digunakan Copilot.',
+            'Ya, Hapus'
+        );
+        if (!confirmed) {
+            return;
+        }
+
+        hideMemoryFeedback();
+        state.deletingMemoryId = Number(item.id);
+        renderMemories();
+
+        try {
+            await apiRequest('/api/copilot/memories/' + item.id, {
+                method: 'DELETE'
+            });
+            if (Number(state.editingMemoryId) === Number(item.id)) {
+                cancelEditMemory();
+            }
+            showMemoryFeedback('Memori berhasil dihapus.', true);
+            await loadMemories();
+        } catch (err) {
+            showMemoryFeedback(err.message || 'Gagal menghapus memori.', false);
+        } finally {
+            state.deletingMemoryId = null;
+            renderMemories();
+        }
+    }
+
     function switchMobileTab(tabName) {
         state.activeTab = tabName;
 
@@ -1463,6 +2177,37 @@
             dom.telegramUnlinkBtn.addEventListener('click', handleUnlinkTelegram);
         }
 
+        if (dom.memoryFilter) {
+            dom.memoryFilter.addEventListener('change', function () {
+                loadMemories(dom.memoryFilter.value);
+            });
+        }
+
+        if (dom.memoryRefreshBtn) {
+            dom.memoryRefreshBtn.addEventListener('click', function () {
+                loadMemories();
+            });
+        }
+
+        if (dom.memoryScope) {
+            dom.memoryScope.addEventListener('change', handleMemoryScopeChange);
+        }
+
+        if (dom.memoryContent) {
+            dom.memoryContent.addEventListener('input', updateMemoryCharCounter);
+        }
+
+        if (dom.memoryForm) {
+            dom.memoryForm.addEventListener('submit', handleSaveMemory);
+        }
+
+        if (dom.memoryCancelBtn) {
+            dom.memoryCancelBtn.addEventListener('click', function () {
+                hideMemoryFeedback();
+                cancelEditMemory();
+            });
+        }
+
         if (dom.settingProvider) {
             dom.settingProvider.addEventListener('change', handleProviderChange);
         }
@@ -1521,6 +2266,31 @@
         dom.telegramVerifiedAt = byId('copilot-telegram-verified-at');
         dom.telegramUnlinkBtn = byId('copilot-telegram-unlink-btn');
 
+        dom.memoryPanel = byId('copilot-memory-panel');
+        dom.memoryCountBadge = byId('copilot-memory-count-badge');
+        dom.memoryRefreshBtn = byId('copilot-memory-refresh-btn');
+        dom.memoryFilter = byId('copilot-memory-filter');
+        dom.memoryForm = byId('copilot-memory-form');
+        dom.memoryId = byId('copilot-memory-id');
+        dom.memoryScope = byId('copilot-memory-scope');
+        dom.memoryGroupWrap = byId('copilot-memory-group-wrap');
+        dom.memoryGroup = byId('copilot-memory-group');
+        dom.memoryProjectWrap = byId('copilot-memory-project-wrap');
+        dom.memoryProject = byId('copilot-memory-project');
+        dom.memoryToolWrap = byId('copilot-memory-tool-wrap');
+        dom.memoryRequiredTool = byId('copilot-memory-required-tool');
+        dom.memoryCategory = byId('copilot-memory-category');
+        dom.memoryImportance = byId('copilot-memory-importance');
+        dom.memoryTitle = byId('copilot-memory-title');
+        dom.memoryContent = byId('copilot-memory-content');
+        dom.memoryCharCount = byId('copilot-memory-char-count');
+        dom.memoryFeedback = byId('copilot-memory-feedback');
+        dom.memorySaveBtn = byId('copilot-memory-save-btn');
+        dom.memorySaveLabel = byId('copilot-memory-save-label');
+        dom.memoryCancelBtn = byId('copilot-memory-cancel-btn');
+        dom.memoryEmpty = byId('copilot-memory-empty');
+        dom.memoryList = byId('copilot-memory-list');
+
         dom.settingsPanel = byId('copilot-settings-panel');
         dom.tabSettingsItem = byId('copilot-tab-settings-item');
         dom.settingsForm = byId('copilot-settings-form');
@@ -1544,9 +2314,11 @@
             return;
         }
         updateCharCounter();
+        updateMemoryCharCounter();
         bindEvents();
         loadMeta();
         loadHistory();
+        loadMemories();
     }
 
     if (document.readyState === 'loading') {

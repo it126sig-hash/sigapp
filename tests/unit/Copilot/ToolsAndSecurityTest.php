@@ -144,22 +144,22 @@ final class ToolsAndSecurityTest extends CIUnitTestCase
         foreach ([101, 103, 104, 108, 109] as $allowedUid) {
             $names = $registry->getAllowedToolNamesForUser($allowedUid);
             $this->assertSame(
-                ['get_jatuh_tempo_cicilan', 'get_booking_per_bulan', 'get_konversi_booking_akad'],
+                ['get_jatuh_tempo_cicilan', 'get_booking_per_bulan', 'get_konversi_booking_akad', 'save_user_memory'],
                 $names,
-                "User {$allowedUid} should have access to all 3 tools."
+                "User {$allowedUid} should have access to all 4 tools."
             );
-            $this->assertCount(3, $registry->getDeclarationsForUser($allowedUid));
+            $this->assertCount(4, $registry->getDeclarationsForUser($allowedUid));
         }
 
         // Denied groups for get_jatuh_tempo_cicilan: 5 (Legal), 6 (Planning), 7 (Produksi), 10 (Pajak)
         foreach ([105, 106, 107, 110] as $restrictedUid) {
             $names = $registry->getAllowedToolNamesForUser($restrictedUid);
             $this->assertSame(
-                ['get_booking_per_bulan', 'get_konversi_booking_akad'],
+                ['get_booking_per_bulan', 'get_konversi_booking_akad', 'save_user_memory'],
                 $names,
                 "User {$restrictedUid} must NOT have get_jatuh_tempo_cicilan."
             );
-            $this->assertCount(2, $registry->getDeclarationsForUser($restrictedUid));
+            $this->assertCount(3, $registry->getDeclarationsForUser($restrictedUid));
 
             $execResult = $registry->execute($restrictedUid, 'get_jatuh_tempo_cicilan', []);
             $this->assertSame('forbidden', $execResult['status']);

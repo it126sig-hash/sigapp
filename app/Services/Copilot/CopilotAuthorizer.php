@@ -34,6 +34,15 @@ class CopilotAuthorizer
         return $this->menuAccessService->getUserGroupIds($userId);
     }
 
+    public function isAdmin(int $userId): bool
+    {
+        if ($userId <= 0) {
+            return false;
+        }
+
+        return in_array(1, $this->getUserGroupIds($userId), true);
+    }
+
     public function canAccessCopilot(int $userId): bool
     {
         if ($userId <= 0) {
@@ -61,6 +70,59 @@ class CopilotAuthorizer
         $userGroups = $this->getUserGroupIds($userId);
 
         return array_intersect($userGroups, $allowedGroups) !== [];
+    }
+
+    /**
+     * Memeriksa apakah memori tertentu boleh direcall ke dalam prompt untuk user ini.
+     *
+     * @param array<string, mixed> $memory
+     */
+    public function canRecallMemory(int $userId, array $memory): bool
+    {
+        if ($userId <= 0 || ! $this->canAccessCopilot($userId)) {
+            return false;
+        }
+
+        if ((int) ($memory['is_active'] ?? 0) !== 1) {
+            return false;
+        }
+
+        $requiredTool = trim((string) ($memory['required_tool'] ?? ''));
+        if ($requiredTool !== '' && ! $this->canUseTool($userId, $requiredTool)) {
+            return false;
+        }
+
+        $scope = strtolower(trim((string) ($memory['scope'] ?? '')));
+
+        return match ($scope) {
+            'global'  => true,
+            'group'   => $this->canRecallGroupMemory($userId, (int) ($memory['target_group_id'] ?? 0)),
+            'project' => $this->canRecallProjectMemory($userId, (int) ($memory['id_proyek'] ?? 0)),
+            'user'    => (int) ($memory['owner_user_id'] ?? 0) === $userId,
+            default   => false,
+        };
+    }
+
+    /**
+     * Memeriksa apakah user berhak membuat/mengubah/menghapus memori pada scope dan pemilik tertentu.
+     */
+    public function canManageMemory(int $userId, string $scope, ?int $ownerUserId = null): bool
+    {
+        if ($userId <= 0 || ! $this->canAccessCopilot($userId)) {
+            return false;
+        }
+
+        $normalizedScope = strtolower(trim($scope));
+
+        if (in_array($normalizedScope, ['global', 'group', 'project'], true)) {
+            return $this->isAdmin($userId);
+        }
+
+        if ($normalizedScope === 'user') {
+            return $ownerUserId === null || $ownerUserId === $userId;
+        }
+
+        return false;
     }
 
     /**
@@ -240,5 +302,29 @@ class CopilotAuthorizer
             'selected_project'   => $project,
             'available_projects' => $accessible,
         ];
+    }
+
+    private function canRecallGroupMemory(int $userId, int $targetGroupId): bool
+    {
+        if ($targetGroupId <= 0) {
+            return false;
+        }
+
+        if ($this->isAdmin($userId)) {
+            return true;
+        }
+
+        return in_array($targetGroupId, $this->getUserGroupIds($userId), true);
+    }
+
+    private function canRecallProjectMemory(int $userId, int $idProyek): bool
+    {
+        if ($idProyek <= 0) {
+            return false;
+        }
+
+        $accessibleIds = array_column($this->getAccessibleProjects($userId), 'id_proyek');
+
+        return in_array($idProyek, $accessibleIds, true);
     }
 }

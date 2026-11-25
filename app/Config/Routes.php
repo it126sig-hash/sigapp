@@ -1132,6 +1132,11 @@ $routes->group('api/copilot', ['namespace' => 'App\Controllers\Api\Copilot', 'fi
     $routes->post('chat', 'ChatController::chat');
     $routes->get('settings', 'SettingController::index');
     $routes->post('settings', 'SettingController::update');
+    $routes->get('memories', 'MemoryController::index');
+    $routes->post('memories', 'MemoryController::create');
+    $routes->put('memories/(:num)', 'MemoryController::update/$1');
+    $routes->post('memories/(:num)', 'MemoryController::update/$1');
+    $routes->delete('memories/(:num)', 'MemoryController::delete/$1');
     $routes->post('telegram/link', 'TelegramLinkController::create');
     $routes->delete('telegram/link', 'TelegramLinkController::delete');
 });
