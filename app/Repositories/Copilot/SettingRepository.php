@@ -6,7 +6,7 @@ use CodeIgniter\Database\BaseConnection;
 
 class SettingRepository
 {
-    public const ALLOWED_KEYS = ['provider', 'model', 'base_url'];
+    public const ALLOWED_KEYS = ['provider', 'model', 'base_url', 'agent_name', 'agent_soul'];
 
     private BaseConnection $db;
 

@@ -96,8 +96,11 @@
                     <div id="copilot-chat-card" class="card copilot-chat-card mb-1">
                         <div class="card-header d-flex align-items-center justify-content-between">
                             <div>
-                                <h4 class="card-title">Asisten Data Operasional SIGAPP</h4>
-                                <div class="copilot-chat-subtitle">Tanyakan ringkasan booking, konversi akad, atau cicilan jatuh tempo sesuai hak akses Anda.</div>
+                                <h4 class="card-title copilot-chat-title">
+                                    <span id="copilot-agent-name-badge" class="copilot-pill copilot-pill--primary">NARA</span>
+                                    <span>Asisten Data Operasional SIGAPP</span>
+                                </h4>
+                                <div id="copilot-chat-subtitle" class="copilot-chat-subtitle">Tanyakan ringkasan booking, konversi akad, atau cicilan jatuh tempo dengan NARA sesuai hak akses Anda.</div>
                             </div>
                             <button type="button" id="copilot-history-refresh-btn" class="btn btn-sm btn-outline-primary" title="Muat ulang riwayat chat">
                                 <i class="fas fa-history mr-25" aria-hidden="true"></i>
@@ -111,7 +114,7 @@
                                     <div class="copilot-empty-icon">
                                         <i class="fas fa-robot" aria-hidden="true"></i>
                                     </div>
-                                    <h5 class="copilot-empty-title">Selamat datang di AI Copilot</h5>
+                                    <h5 id="copilot-empty-title" class="copilot-empty-title">Halo, saya NARA — AI Copilot SIGAPP</h5>
                                     <p class="copilot-empty-desc">
                                         Pilih salah satu contoh pertanyaan di bawah atau ketik pertanyaan Anda terkait data proyek yang dapat Anda akses.
                                     </p>
@@ -122,7 +125,7 @@
                                 <div class="copilot-typing-dots" aria-hidden="true">
                                     <span></span><span></span><span></span>
                                 </div>
-                                <span>AI Copilot sedang memproses jawaban...</span>
+                                <span id="copilot-typing-text">NARA sedang memproses jawaban...</span>
                             </div>
 
                             <div id="copilot-chat-error" class="copilot-chat-error" hidden role="alert">
@@ -270,6 +273,36 @@
                                             class="form-control form-control-sm"
                                             placeholder="Kosongkan untuk default provider"
                                         >
+                                    </div>
+
+                                    <div class="divider divider-left mt-1">
+                                        <div class="divider-text">Soul &amp; Behaviour Agent</div>
+                                    </div>
+
+                                    <div class="form-group mb-1">
+                                        <label for="copilot-setting-agent-name" class="copilot-form-label">Nama Agent</label>
+                                        <input
+                                            type="text"
+                                            id="copilot-setting-agent-name"
+                                            class="form-control form-control-sm"
+                                            maxlength="50"
+                                            placeholder="NARA"
+                                        >
+                                    </div>
+
+                                    <div class="form-group mb-1">
+                                        <label for="copilot-setting-agent-soul" class="copilot-form-label">Soul &amp; Gaya Bahasa (Behaviour)</label>
+                                        <textarea
+                                            id="copilot-setting-agent-soul"
+                                            class="form-control form-control-sm copilot-soul-textarea"
+                                            rows="4"
+                                            maxlength="1500"
+                                            placeholder="Contoh: Santai, ramah, to-the-point..."
+                                        ></textarea>
+                                        <small class="form-text copilot-soul-note">
+                                            <i class="fas fa-shield-alt mr-25" aria-hidden="true"></i>
+                                            Aturan keamanan inti (anti-PII, fakta berbasis tool, &amp; pembatasan proyek RBAC) tetap dikunci otomatis oleh sistem.
+                                        </small>
                                     </div>
 
                                     <div class="copilot-env-note">

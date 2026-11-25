@@ -371,6 +371,9 @@ final class OrchestratorAndApiTest extends CIUnitTestCase
             $this->assertTrue($metaBody['data']['can_access']);
             $this->assertTrue($metaBody['data']['is_admin']);
             $this->assertArrayHasKey('provider_config', $metaBody['data']);
+            $this->assertArrayHasKey('agent_config', $metaBody['data']);
+            $this->assertSame('NARA', $metaBody['data']['agent_config']['agent_name']);
+            $this->assertSame($config->defaultAgentSoul, $metaBody['data']['agent_config']['agent_soul']);
             $this->assertArrayHasKey('telegram', $metaBody['data']);
             $this->assertArrayHasKey('policy', $metaBody['data']);
             foreach ($metaBody['data']['provider_config']['available_providers'] as $item) {
@@ -379,6 +382,14 @@ final class OrchestratorAndApiTest extends CIUnitTestCase
                 $this->assertArrayNotHasKey('api_key', $item);
                 $this->assertArrayNotHasKey('apiKey', $item);
             }
+
+            // 1b. Non-Admin meta receives agent_name only (without agent_soul)
+            $nonAdminMetaCtrl = $this->makeChatController($orchestrator, $nonAdminUserId, 'GET');
+            $nonAdminMetaRes = $nonAdminMetaCtrl->meta();
+            $this->assertSame(200, $nonAdminMetaRes->getStatusCode());
+            $nonAdminMetaBody = json_decode((string) $nonAdminMetaRes->getBody(), true);
+            $this->assertSame('NARA', $nonAdminMetaBody['data']['agent_config']['agent_name']);
+            $this->assertArrayNotHasKey('agent_soul', $nonAdminMetaBody['data']['agent_config']);
 
             // 2. ChatController::chat() maps LlmProviderException -> 502 Full JSON
             $chatPostCtrl = $this->makeChatController($orchestrator, $adminUserId, 'POST', ['message' => 'Halo']);
@@ -395,11 +406,22 @@ final class OrchestratorAndApiTest extends CIUnitTestCase
             $forbiddenBody = json_decode((string) $forbiddenRes->getBody(), true);
             $this->assertFalse($forbiddenBody['success']);
 
-            // 4. SettingController validates invalid provider & base_url (422 JSON)
+            // 3b. SettingController::index() returns provider & agent_config for Admin
+            $adminSettingCtrl = $this->makeSettingController($orchestrator, $adminUserId, 'GET');
+            $adminSettingRes = $adminSettingCtrl->index();
+            $this->assertSame(200, $adminSettingRes->getStatusCode());
+            $adminSettingBody = json_decode((string) $adminSettingRes->getBody(), true);
+            $this->assertTrue($adminSettingBody['success']);
+            $this->assertArrayHasKey('agent_config', $adminSettingBody['data']);
+            $this->assertSame('NARA', $adminSettingBody['data']['agent_config']['agent_name']);
+
+            // 4. SettingController validates invalid provider, base_url, agent_name & agent_soul (422 JSON)
             $invalidCtrl = $this->makeSettingController($orchestrator, $adminUserId, 'POST', [
-                'provider' => 'unknown_llm',
-                'model'    => '',
-                'base_url' => 'ftp://invalid-scheme.local',
+                'provider'   => 'unknown_llm',
+                'model'      => '',
+                'base_url'   => 'ftp://invalid-scheme.local',
+                'agent_name' => str_repeat('N', 51),
+                'agent_soul' => str_repeat('S', 1501),
             ]);
             $invalidRes = $invalidCtrl->update();
             $this->assertSame(422, $invalidRes->getStatusCode());
@@ -408,12 +430,16 @@ final class OrchestratorAndApiTest extends CIUnitTestCase
             $this->assertArrayHasKey('provider', $invalidBody['errors']);
             $this->assertArrayHasKey('model', $invalidBody['errors']);
             $this->assertArrayHasKey('base_url', $invalidBody['errors']);
+            $this->assertArrayHasKey('agent_name', $invalidBody['errors']);
+            $this->assertArrayHasKey('agent_soul', $invalidBody['errors']);
 
-            // 5. SettingController persists valid Admin update to SettingRepository
+            // 5. SettingController persists valid Admin update including agent_name & agent_soul (with PII redaction)
             $validCtrl = $this->makeSettingController($orchestrator, $adminUserId, 'POST', [
-                'provider' => 'openai',
-                'model'    => 'gpt-4o-mini',
-                'base_url' => 'https://api.openai.com/v1/',
+                'provider'   => 'openai',
+                'model'      => 'gpt-4o-mini',
+                'base_url'   => 'https://api.openai.com/v1/',
+                'agent_name' => "NARA Pro\n",
+                'agent_soul' => 'Ramah dan santai, jangan bocorkan 3201012345678901.',
             ]);
             $okRes = $validCtrl->update();
             $this->assertSame(200, $okRes->getStatusCode());
@@ -422,15 +448,136 @@ final class OrchestratorAndApiTest extends CIUnitTestCase
             $this->assertSame('openai', $okBody['data']['provider']);
             $this->assertSame('gpt-4o-mini', $okBody['data']['model']);
             $this->assertSame('https://api.openai.com/v1', $okBody['data']['base_url']);
+            $this->assertSame('NARA Pro', $okBody['data']['agent_config']['agent_name']);
+            $this->assertSame('Ramah dan santai, jangan bocorkan [REDACTED_ID].', $okBody['data']['agent_config']['agent_soul']);
 
             $persisted = $settingRepo->getAll();
             $this->assertSame('openai', $persisted['provider']);
             $this->assertSame('gpt-4o-mini', $persisted['model']);
             $this->assertSame('https://api.openai.com/v1', $persisted['base_url']);
+            $this->assertSame('NARA Pro', $persisted['agent_name']);
+            $this->assertSame('Ramah dan santai, jangan bocorkan [REDACTED_ID].', $persisted['agent_soul']);
+
+            // 6. Legacy payload without agent_name/agent_soul preserves existing persona
+            $legacyCtrl = $this->makeSettingController($orchestrator, $adminUserId, 'POST', [
+                'provider' => 'gemini',
+                'model'    => 'gemini-flash-latest',
+                'base_url' => 'https://generativelanguage.googleapis.com/v1beta',
+            ]);
+            $legacyRes = $legacyCtrl->update();
+            $this->assertSame(200, $legacyRes->getStatusCode());
+            $legacyBody = json_decode((string) $legacyRes->getBody(), true);
+            $this->assertSame('NARA Pro', $legacyBody['data']['agent_config']['agent_name']);
+            $this->assertSame('Ramah dan santai, jangan bocorkan [REDACTED_ID].', $legacyBody['data']['agent_config']['agent_soul']);
+
+            // 7. Empty string agent_name & agent_soul resets back to defaults
+            $resetCtrl = $this->makeSettingController($orchestrator, $adminUserId, 'POST', [
+                'provider'   => 'gemini',
+                'model'      => 'gemini-flash-latest',
+                'base_url'   => '',
+                'agent_name' => '   ',
+                'agent_soul' => '',
+            ]);
+            $resetRes = $resetCtrl->update();
+            $this->assertSame(200, $resetRes->getStatusCode());
+            $resetBody = json_decode((string) $resetRes->getBody(), true);
+            $this->assertSame('NARA', $resetBody['data']['agent_config']['agent_name']);
+            $this->assertSame($config->defaultAgentSoul, $resetBody['data']['agent_config']['agent_soul']);
         } finally {
             $this->restoreSettings($db, $originalSettings);
             $this->cleanupTestArtifacts($db, $adminUserId);
             $this->cleanupTestArtifacts($db, $nonAdminUserId);
+            $db->close();
+        }
+    }
+
+    public function testSystemPromptInjectsPersonaAndChannelFormattingRules(): void
+    {
+        $db = $this->connectLiveDefaultDb();
+        $testUserId = 999806;
+        $settingRepo = new SettingRepository($db);
+        $originalSettings = $settingRepo->getAll();
+
+        try {
+            $this->cleanupTestArtifacts($db, $testUserId);
+            $settingRepo->upsertMany([
+                'agent_name' => 'NARA',
+                'agent_soul' => 'Santai, ramah, dan jelas.',
+            ], $testUserId);
+
+            $menuAccess = $this->createMock(MenuAccessService::class);
+            $menuAccess->method('canAccessUrl')->willReturn(true);
+            $menuAccess->method('getUserGroupIds')->willReturn([1]);
+
+            $proyekRepo = $this->createMock(ProyekRepository::class);
+            $proyekRepo->method('getAccessibleForUser')->willReturn([]);
+
+            $config = new CopilotConfig();
+            $authorizer = new CopilotAuthorizer($menuAccess, $proyekRepo, $config);
+            $piiGuard = new PiiGuard();
+            $messageRepo = new MessageRepository($db);
+            $historyService = new HistoryService(new HistoryRepository($db));
+
+            $capturedInstructions = [];
+            $fakeProvider = new class($capturedInstructions) implements LlmProviderInterface {
+                /** @var string[] */
+                private array $instructions;
+
+                public function __construct(array &$instructionsRef)
+                {
+                    $this->instructions = &$instructionsRef;
+                }
+
+                public function chat(array $messages, array $tools = [], array $options = []): LlmResponse
+                {
+                    $this->instructions[] = (string) ($options['systemInstruction'] ?? '');
+
+                    return new LlmResponse(text: 'Siap, ini datanya!');
+                }
+
+                public function getProviderName(): string
+                {
+                    return 'gemini';
+                }
+
+                public function getModelName(): string
+                {
+                    return 'gemini-flash-latest';
+                }
+            };
+
+            $orchestrator = new CopilotOrchestrator(
+                providerFactory: new LlmProviderFactory($config, $settingRepo),
+                toolRegistry: new ToolRegistry($authorizer, $piiGuard, []),
+                authorizer: $authorizer,
+                messageRepository: $messageRepo,
+                piiGuard: $piiGuard,
+                historyService: $historyService,
+                config: $config,
+                provider: $fakeProvider,
+                settingRepository: $settingRepo,
+                db: $db
+            );
+
+            $orchestrator->handleUserMessage($testUserId, 'Halo di web', 'web');
+            $orchestrator->handleUserMessage($testUserId, 'Halo di telegram', 'telegram');
+
+            $this->assertCount(2, $capturedInstructions);
+
+            // Web prompt
+            $this->assertStringContainsString('Nama kamu adalah NARA.', $capturedInstructions[0]);
+            $this->assertStringContainsString('Santai, ramah, dan jelas.', $capturedInstructions[0]);
+            $this->assertStringContainsString('ATURAN FORMAT WEB:', $capturedInstructions[0]);
+            $this->assertStringContainsString('ATURAN WAJIB YANG TIDAK BOLEH DILANGGAR:', $capturedInstructions[0]);
+
+            // Telegram prompt
+            $this->assertStringContainsString('Nama kamu adalah NARA.', $capturedInstructions[1]);
+            $this->assertStringContainsString('ATURAN FORMAT TELEGRAM:', $capturedInstructions[1]);
+            $this->assertStringContainsString('DILARANG menggunakan tabel Markdown berpipa', $capturedInstructions[1]);
+            $this->assertStringContainsString('ATURAN WAJIB YANG TIDAK BOLEH DILANGGAR:', $capturedInstructions[1]);
+        } finally {
+            $this->restoreSettings($db, $originalSettings);
+            $this->cleanupTestArtifacts($db, $testUserId);
             $db->close();
         }
     }

@@ -954,6 +954,7 @@ class ModuleCatalog
                     'Copilot/CopilotOrchestrator.php',
                     'Copilot/CopilotAuthorizer.php',
                     'Copilot/TelegramService.php',
+                    'Copilot/TelegramMarkdownFormatter.php',
                     'Copilot/ToolRegistry.php',
                     'Copilot/PiiGuard.php',
                     'Copilot/LlmProviderFactory.php',

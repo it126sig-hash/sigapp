@@ -175,15 +175,9 @@ function open_legal() {
             return;
         }
 
-        let role,
+        const role = 5,
             sh = editdtt[0],
             id_kavling = sh.id.substr(3);
-
-        //jika admin login
-        if (roleid == 1)
-            role = $('#pilih-divisi option:selected').val()
-        else
-            role = roleid
 
     if (sh.data.tipe == "kavling") {
         return open_flegal(sh, role, id_kavling);
@@ -374,9 +368,6 @@ function save_legal() {
                     swal('success', r.messages);
                 } else {
                     Swal.fire({ icon: 'success', title: r.messages, timer: 1500, showConfirmButton: false });
-                }
-                if (typeof isi_data === 'function') {
-                    isi_data();
                 }
                 if (typeof simpanBtn === 'function') {
                     simpanBtn('#add-form-btn-legal', false);

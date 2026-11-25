@@ -50,10 +50,27 @@ function pajakFileTile(v, titlePrefix, withPreview = true) {
 }
 
 function open_pajak(sh, role, id_kavling) {
+    if (!sh) {
+        if (!Array.isArray(editdtt) || editdtt.length === 0) {
+            return swal('error', 'Terjad Kesalahan', 'Tidak ada kavling yang dipilih');
+        }
+        if (editdtt.length > 1) {
+            swal('error', 'Terjad Kesalahan', 'Tidak bisa merubah data lebih dari 1 kavling');
+            hapus_seleksi();
+            return;
+        }
+        sh = editdtt[0];
+    }
+
+    role = role || 10;
+    id_kavling = (id_kavling !== undefined && id_kavling !== null && id_kavling !== '')
+        ? id_kavling
+        : ((sh.data && sh.data.id_kavling) || (sh.id ? String(sh.id).substr(3) : ''));
+
     sv_fm = $('#fm-pajak')
     sv_fm[0].reset();
 
-    if (sh.data.tipe != "kavling")
+    if (!sh.data || sh.data.tipe != "kavling")
         return swal('error', 'Tidak ada kavling terpilih')
     if (!sh.data.id_mkdt)
         return swal('error', "Belum ada data konsumen di kavling" + sh.data.nama_jalan + ", No." + sh.data.no_kavling)
@@ -157,7 +174,7 @@ function open_pajak(sh, role, id_kavling) {
             $("#modal_divisi10 .label_alamat").html(dt_proyek.nama_proyek + "<br/>" + sh.data.nama_jalan + ", No." + sh.data.no_kavling + "<br/>" + sh.data2.no_tipe_rumah + " (" + sh.data2.tipe_rumah + ")<br/>");
             updatePajakLedgerBadges()
 
-            initModalListener("#modal_divisi10")
+            initModalListener("#modal_divisi" + role)
             $('#modal_divisi' + role).modal({
                 backdrop: 'static',
                 keyboard: false
@@ -211,7 +228,7 @@ function save_pajak() {
                     csrfHash = r.token;
                     if (r.success === true) {
                         swal('success', r.messages)
-                        isi_data()
+                        open_pajak()
                     } else {
                         swal('error', r.messages)
                     }

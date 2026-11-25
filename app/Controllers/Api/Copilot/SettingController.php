@@ -57,9 +57,11 @@ class SettingController extends BaseApiController
         $provider = is_string($input['provider'] ?? null) ? $input['provider'] : '';
         $model = is_string($input['model'] ?? null) ? $input['model'] : '';
         $baseUrl = isset($input['base_url']) && is_string($input['base_url']) ? $input['base_url'] : null;
+        $agentName = array_key_exists('agent_name', $input) && is_string($input['agent_name']) ? $input['agent_name'] : null;
+        $agentSoul = array_key_exists('agent_soul', $input) && is_string($input['agent_soul']) ? $input['agent_soul'] : null;
 
         try {
-            $data = $this->orchestrator->updateProviderSettings($userId, $provider, $model, $baseUrl);
+            $data = $this->orchestrator->updateProviderSettings($userId, $provider, $model, $baseUrl, $agentName, $agentSoul);
 
             return $this->success($data, 'Pengaturan AI Copilot berhasil disimpan.');
         } catch (ServiceException $e) {

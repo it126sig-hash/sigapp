@@ -12,6 +12,7 @@ class TelegramService
 {
     public const PAIRING_TTL_MINUTES = 10;
     public const TELEGRAM_MAX_MESSAGE_LENGTH = 4000;
+    public const TELEGRAM_HTML_CHUNK_LENGTH = 3800;
     private const TELEGRAM_API_BASE = 'https://api.telegram.org';
 
     private TelegramLinkRepository $linkRepository;
@@ -20,6 +21,7 @@ class TelegramService
     private CopilotAuthorizer $authorizer;
     private ToolRegistry $toolRegistry;
     private CopilotConfig $config;
+    private TelegramMarkdownFormatter $markdownFormatter;
 
     /**
      * @var callable(string, string, array, array, int): array{status: int, body: string|array}
@@ -44,6 +46,7 @@ class TelegramService
         ?string $botToken = null,
         ?string $webhookSecret = null,
         ?string $hashSecret = null,
+        ?TelegramMarkdownFormatter $markdownFormatter = null,
     ) {
         $this->config = $config ?? config('Copilot');
         $this->linkRepository = $linkRepository ?? new TelegramLinkRepository();
@@ -57,6 +60,7 @@ class TelegramService
             config: $this->config
         );
         $this->httpTransport = $httpTransport ?? [$this, 'defaultTransport'];
+        $this->markdownFormatter = $markdownFormatter ?? new TelegramMarkdownFormatter();
 
         $this->botToken = trim((string) ($botToken ?? env($this->config->telegramBotTokenEnv, '')));
         $this->webhookSecret = trim((string) ($webhookSecret ?? env($this->config->telegramWebhookSecretEnv, '')));
@@ -205,9 +209,12 @@ class TelegramService
             return ['status' => 'error_internal'];
         }
 
-        $chunks = $this->splitMessageChunks((string) ($result['reply'] ?? ''), self::TELEGRAM_MAX_MESSAGE_LENGTH);
+        $chunks = $this->markdownFormatter->formatToHtmlChunks(
+            (string) ($result['reply'] ?? ''),
+            self::TELEGRAM_HTML_CHUNK_LENGTH
+        );
         foreach ($chunks as $chunk) {
-            $this->safeSendMessage($chatId, $chunk);
+            $this->safeSendFormattedChunk($chatId, $chunk['html'], $chunk['plain']);
         }
 
         return [
@@ -271,16 +278,27 @@ class TelegramService
     }
 
     /**
-     * Kirim pesan teks biasa ke `chat_id` Telegram.
+     * Kirim pesan teks / Markdown ke `chat_id` Telegram dengan `parse_mode: HTML`
+     * serta fallback otomatis ke plain text bila Telegram menolak parse HTML.
      *
      * @return array<string, mixed>
      */
     public function sendMessage(int $chatId, string $text): array
     {
-        return $this->callTelegramApi('sendMessage', [
-            'chat_id' => $chatId,
-            'text'    => $text,
-        ]);
+        $chunks = $this->markdownFormatter->formatToHtmlChunks($text, self::TELEGRAM_HTML_CHUNK_LENGTH);
+        if ($chunks === []) {
+            return $this->callTelegramApi('sendMessage', [
+                'chat_id' => $chatId,
+                'text'    => $text,
+            ]);
+        }
+
+        $lastResponse = [];
+        foreach ($chunks as $chunk) {
+            $lastResponse = $this->sendHtmlOrFallback($chatId, $chunk['html'], $chunk['plain']);
+        }
+
+        return $lastResponse;
     }
 
     /**
@@ -508,6 +526,61 @@ class TelegramService
         }
     }
 
+    private function safeSendFormattedChunk(int $chatId, string $html, string $plainFallback): void
+    {
+        if ($this->botToken === '' || (trim($html) === '' && trim($plainFallback) === '')) {
+            return;
+        }
+
+        try {
+            $this->sendHtmlOrFallback($chatId, $html, $plainFallback);
+        } catch (\Throwable $e) {
+            log_message('warning', '[Copilot\TelegramService::safeSendFormattedChunk] {message}', ['message' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function sendHtmlOrFallback(int $chatId, string $html, string $plainFallback): array
+    {
+        try {
+            return $this->callTelegramApi('sendMessage', [
+                'chat_id'    => $chatId,
+                'text'       => $html,
+                'parse_mode' => 'HTML',
+            ]);
+        } catch (RuntimeException $e) {
+            if (! $this->isTelegramHtmlParseError($e)) {
+                throw $e;
+            }
+
+            log_message('warning', '[Copilot\TelegramService] HTML parse gagal, fallback plain text: {message}', [
+                'message' => $e->getMessage(),
+            ]);
+
+            $plain = trim($plainFallback) !== '' ? $plainFallback : strip_tags($html);
+
+            return $this->callTelegramApi('sendMessage', [
+                'chat_id' => $chatId,
+                'text'    => $plain,
+            ]);
+        }
+    }
+
+    private function isTelegramHtmlParseError(RuntimeException $e): bool
+    {
+        if ($e->getCode() === 400) {
+            return true;
+        }
+
+        $msg = strtolower($e->getMessage());
+
+        return str_contains($msg, 'parse entities')
+            || str_contains($msg, "can't parse")
+            || str_contains($msg, 'find end of the entity');
+    }
+
     /**
      * @param array<string, mixed> $payload
      * @return array<string, mixed>
@@ -535,8 +608,11 @@ class TelegramService
             $desc = is_array($decoded)
                 ? (string) ($decoded['description'] ?? "HTTP {$status}")
                 : "HTTP {$status} dengan respons tidak valid";
+            $errorCode = $status >= 400
+                ? $status
+                : (is_array($decoded) ? (int) ($decoded['error_code'] ?? 0) : 0);
 
-            throw new RuntimeException("Telegram API {$method} gagal: {$desc}");
+            throw new RuntimeException("Telegram API {$method} gagal: {$desc}", $errorCode);
         }
 
         return $decoded;

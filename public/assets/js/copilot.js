@@ -35,6 +35,7 @@
     var state = {
         csrfHash: String(config.csrfHash || ''),
         meta: null,
+        agentName: 'NARA',
         messages: [],
         isSending: false,
         isLinkingTelegram: false,
@@ -147,34 +148,217 @@
         return (json && json.data !== undefined) ? json.data : json;
     }
 
+    function isWordChar(ch) {
+        return ch !== '' && /[A-Za-z0-9_]/.test(ch);
+    }
+
+    function findClosingMarker(text, fromIndex, marker) {
+        var len = marker.length;
+        for (var j = fromIndex; j <= text.length - len; j++) {
+            if (text.charAt(j) === '`') {
+                var codeEnd = text.indexOf('`', j + 1);
+                if (codeEnd !== -1) {
+                    j = codeEnd;
+                    continue;
+                }
+            }
+            if (text.slice(j, j + len) === marker) {
+                if (j > fromIndex && text.slice(fromIndex, j).trim() !== '') {
+                    return j;
+                }
+            }
+        }
+        return -1;
+    }
+
+    function findClosingSingleAsterisk(text, fromIndex) {
+        for (var j = fromIndex; j < text.length; j++) {
+            if (text.charAt(j) === '`') {
+                var codeEnd = text.indexOf('`', j + 1);
+                if (codeEnd !== -1) {
+                    j = codeEnd;
+                    continue;
+                }
+            }
+            if (text.charAt(j) === '*') {
+                if (text.charAt(j + 1) === '*') {
+                    while (j + 1 < text.length && text.charAt(j + 1) === '*') {
+                        j++;
+                    }
+                    continue;
+                }
+                if (j > fromIndex && !/\s/.test(text.charAt(j - 1))) {
+                    return j;
+                }
+            }
+        }
+        return -1;
+    }
+
+    function findClosingUnderscore(text, fromIndex) {
+        for (var j = fromIndex; j < text.length; j++) {
+            if (text.charAt(j) === '`') {
+                var codeEnd = text.indexOf('`', j + 1);
+                if (codeEnd !== -1) {
+                    j = codeEnd;
+                    continue;
+                }
+            }
+            if (text.charAt(j) === '_') {
+                var prevCh = text.charAt(j - 1);
+                var nextCh = text.charAt(j + 1);
+                if (prevCh !== '_' && nextCh !== '_' && !/\s/.test(prevCh) && !isWordChar(nextCh)) {
+                    return j;
+                }
+            }
+        }
+        return -1;
+    }
+
     function appendInlineFormattedText(parent, line) {
-        var pattern = /(\*\*[^*]+\*\*|`[^`]+`)/g;
-        var lastIndex = 0;
-        var match;
+        var text = String(line == null ? '' : line);
+        var buffer = '';
+        var i = 0;
 
-        while ((match = pattern.exec(line)) !== null) {
-            if (match.index > lastIndex) {
-                parent.appendChild(document.createTextNode(line.slice(lastIndex, match.index)));
+        function flushBuffer() {
+            if (buffer !== '') {
+                parent.appendChild(document.createTextNode(buffer));
+                buffer = '';
             }
-            var token = match[0];
-            if (token.indexOf('**') === 0 && token.lastIndexOf('**') === token.length - 2 && token.length > 4) {
-                var strong = document.createElement('strong');
-                strong.textContent = token.slice(2, -2);
-                parent.appendChild(strong);
-            } else if (token.indexOf('`') === 0 && token.lastIndexOf('`') === token.length - 1 && token.length > 2) {
-                var code = document.createElement('code');
-                code.className = 'copilot-msg-inline-code';
-                code.textContent = token.slice(1, -1);
-                parent.appendChild(code);
+        }
+
+        while (i < text.length) {
+            var ch = text.charAt(i);
+
+            if (ch === '`') {
+                var codeEnd = text.indexOf('`', i + 1);
+                if (codeEnd > i + 1) {
+                    flushBuffer();
+                    var codeEl = document.createElement('code');
+                    codeEl.className = 'copilot-msg-inline-code';
+                    codeEl.textContent = text.slice(i + 1, codeEnd);
+                    parent.appendChild(codeEl);
+                    i = codeEnd + 1;
+                    continue;
+                }
+            }
+
+            if (text.slice(i, i + 3) === '***') {
+                var tripleEnd = findClosingMarker(text, i + 3, '***');
+                if (tripleEnd !== -1) {
+                    flushBuffer();
+                    var strongEm = document.createElement('strong');
+                    var innerEm = document.createElement('em');
+                    appendInlineFormattedText(innerEm, text.slice(i + 3, tripleEnd));
+                    strongEm.appendChild(innerEm);
+                    parent.appendChild(strongEm);
+                    i = tripleEnd + 3;
+                    continue;
+                }
+            }
+
+            if (text.slice(i, i + 2) === '**') {
+                var boldEnd = findClosingMarker(text, i + 2, '**');
+                if (boldEnd !== -1) {
+                    flushBuffer();
+                    var strongEl = document.createElement('strong');
+                    appendInlineFormattedText(strongEl, text.slice(i + 2, boldEnd));
+                    parent.appendChild(strongEl);
+                    i = boldEnd + 2;
+                    continue;
+                }
+            }
+
+            if (ch === '*' && text.charAt(i + 1) !== '*' && i + 1 < text.length && !/\s/.test(text.charAt(i + 1))) {
+                var italicStarEnd = findClosingSingleAsterisk(text, i + 1);
+                if (italicStarEnd !== -1) {
+                    flushBuffer();
+                    var emStar = document.createElement('em');
+                    appendInlineFormattedText(emStar, text.slice(i + 1, italicStarEnd));
+                    parent.appendChild(emStar);
+                    i = italicStarEnd + 1;
+                    continue;
+                }
+            }
+
+            if (
+                ch === '_' &&
+                text.charAt(i + 1) !== '_' &&
+                !isWordChar(text.charAt(i - 1)) &&
+                i + 1 < text.length &&
+                !/\s/.test(text.charAt(i + 1))
+            ) {
+                var italicUnderEnd = findClosingUnderscore(text, i + 1);
+                if (italicUnderEnd !== -1) {
+                    flushBuffer();
+                    var emUnder = document.createElement('em');
+                    appendInlineFormattedText(emUnder, text.slice(i + 1, italicUnderEnd));
+                    parent.appendChild(emUnder);
+                    i = italicUnderEnd + 1;
+                    continue;
+                }
+            }
+
+            buffer += ch;
+            i++;
+        }
+
+        flushBuffer();
+    }
+
+    function parsePipeRow(line) {
+        var trimmed = String(line == null ? '' : line).trim();
+        if (trimmed === '' || trimmed.indexOf('|') === -1) {
+            return null;
+        }
+        if (trimmed.charAt(0) === '|') {
+            trimmed = trimmed.slice(1);
+        }
+        if (trimmed.length > 0 && trimmed.charAt(trimmed.length - 1) === '|') {
+            trimmed = trimmed.slice(0, -1);
+        }
+        return trimmed.split('|').map(function (cell) {
+            return cell.trim();
+        });
+    }
+
+    function parseTableSeparator(line) {
+        var cells = parsePipeRow(line);
+        if (!cells || cells.length === 0) {
+            return null;
+        }
+        var alignments = [];
+        for (var c = 0; c < cells.length; c++) {
+            var cell = cells[c];
+            if (!/^:?-{1,}:?$/.test(cell)) {
+                return null;
+            }
+            var hasLeft = cell.charAt(0) === ':';
+            var hasRight = cell.charAt(cell.length - 1) === ':';
+            if (hasLeft && hasRight) {
+                alignments.push('center');
+            } else if (hasRight) {
+                alignments.push('right');
             } else {
-                parent.appendChild(document.createTextNode(token));
+                alignments.push('left');
             }
-            lastIndex = pattern.lastIndex;
         }
+        return alignments;
+    }
 
-        if (lastIndex < line.length) {
-            parent.appendChild(document.createTextNode(line.slice(lastIndex)));
+    function isTableAt(lines, idx) {
+        if (idx + 1 >= lines.length) {
+            return null;
         }
+        var headerCells = parsePipeRow(lines[idx]);
+        var alignments = parseTableSeparator(lines[idx + 1]);
+        if (!headerCells || !alignments || headerCells.length === 0 || headerCells.length !== alignments.length) {
+            return null;
+        }
+        return {
+            headerCells: headerCells,
+            alignments: alignments
+        };
     }
 
     function renderSafeFormattedText(container, rawText, isAssistant) {
@@ -195,76 +379,201 @@
         }
 
         var lines = text.split('\n');
-        var listEl = null;
-        var listTag = '';
-        var paragraphEl = null;
+        var i = 0;
 
-        function flushParagraph() {
-            if (paragraphEl) {
-                container.appendChild(paragraphEl);
-                paragraphEl = null;
-            }
-        }
-
-        function flushList() {
-            if (listEl) {
-                container.appendChild(listEl);
-                listEl = null;
-                listTag = '';
-            }
-        }
-
-        lines.forEach(function (line) {
+        while (i < lines.length) {
+            var line = lines[i];
             var trimmed = line.trim();
-            var ulMatch = /^\s*[-*•]\s+(.+)$/.exec(line);
-            var olMatch = /^\s*\d+[.)]\s+(.+)$/.exec(line);
 
             if (trimmed === '') {
-                flushParagraph();
-                flushList();
-                return;
+                i++;
+                continue;
             }
 
-            if (ulMatch) {
-                flushParagraph();
-                if (!listEl || listTag !== 'ul') {
-                    flushList();
-                    listEl = document.createElement('ul');
-                    listEl.className = 'copilot-msg-list';
-                    listTag = 'ul';
+            if (/^\s*```/.test(line)) {
+                var codeLines = [];
+                i++;
+                while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) {
+                    codeLines.push(lines[i]);
+                    i++;
                 }
-                var ulItem = document.createElement('li');
-                appendInlineFormattedText(ulItem, ulMatch[1]);
-                listEl.appendChild(ulItem);
-                return;
-            }
-
-            if (olMatch) {
-                flushParagraph();
-                if (!listEl || listTag !== 'ol') {
-                    flushList();
-                    listEl = document.createElement('ol');
-                    listEl.className = 'copilot-msg-list';
-                    listTag = 'ol';
+                if (i < lines.length && /^\s*```\s*$/.test(lines[i])) {
+                    i++;
                 }
-                var olItem = document.createElement('li');
-                appendInlineFormattedText(olItem, olMatch[1]);
-                listEl.appendChild(olItem);
-                return;
+                var preEl = document.createElement('pre');
+                preEl.className = 'copilot-msg-pre';
+                var codeBlockEl = document.createElement('code');
+                codeBlockEl.textContent = codeLines.join('\n');
+                preEl.appendChild(codeBlockEl);
+                container.appendChild(preEl);
+                continue;
             }
 
-            flushList();
-            if (!paragraphEl) {
-                paragraphEl = document.createElement('p');
-                paragraphEl.className = 'copilot-msg-p';
+            var tableSpec = isTableAt(lines, i);
+            if (tableSpec) {
+                var tableWrap = document.createElement('div');
+                tableWrap.className = 'table-responsive copilot-msg-table-wrap';
+
+                var tableEl = document.createElement('table');
+                tableEl.className = 'table table-sm table-bordered copilot-msg-table';
+
+                var thead = document.createElement('thead');
+                var headRow = document.createElement('tr');
+                tableSpec.headerCells.forEach(function (cellText, colIdx) {
+                    var th = document.createElement('th');
+                    th.scope = 'col';
+                    th.className = 'text-' + tableSpec.alignments[colIdx];
+                    appendInlineFormattedText(th, cellText);
+                    headRow.appendChild(th);
+                });
+                thead.appendChild(headRow);
+                tableEl.appendChild(thead);
+
+                var tbody = document.createElement('tbody');
+                var rowIdx = i + 2;
+                var colCount = tableSpec.headerCells.length;
+                while (rowIdx < lines.length) {
+                    var rowLine = lines[rowIdx];
+                    if (rowLine.trim() === '' || /^\s*```/.test(rowLine)) {
+                        break;
+                    }
+                    var rowCells = parsePipeRow(rowLine);
+                    if (!rowCells) {
+                        break;
+                    }
+                    var bodyRow = document.createElement('tr');
+                    for (var c = 0; c < colCount; c++) {
+                        var td = document.createElement('td');
+                        td.className = 'text-' + tableSpec.alignments[c];
+                        appendInlineFormattedText(td, rowCells[c] !== undefined ? rowCells[c] : '');
+                        bodyRow.appendChild(td);
+                    }
+                    tbody.appendChild(bodyRow);
+                    rowIdx++;
+                }
+
+                tableEl.appendChild(tbody);
+                tableWrap.appendChild(tableEl);
+                container.appendChild(tableWrap);
+                i = rowIdx;
+                continue;
+            }
+
+            if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+                var hrEl = document.createElement('hr');
+                hrEl.className = 'copilot-msg-hr';
+                container.appendChild(hrEl);
+                i++;
+                continue;
+            }
+
+            var headingMatch = /^\s*(#{1,6})\s+(.+?)\s*$/.exec(line);
+            if (headingMatch) {
+                var level = headingMatch[1].length;
+                var headingText = headingMatch[2].replace(/\s+#+\s*$/, '').trim();
+                var hEl = document.createElement('h' + level);
+                hEl.className = 'copilot-msg-h copilot-msg-h--' + level;
+                appendInlineFormattedText(hEl, headingText);
+                container.appendChild(hEl);
+                i++;
+                continue;
+            }
+
+            if (/^\s*>/.test(line)) {
+                var quoteEl = document.createElement('blockquote');
+                quoteEl.className = 'copilot-msg-quote';
+                var quoteP = null;
+                while (i < lines.length && /^\s*>/.test(lines[i])) {
+                    var qLine = lines[i].replace(/^\s*>\s?/, '');
+                    if (qLine.trim() === '') {
+                        if (quoteP) {
+                            quoteEl.appendChild(quoteP);
+                            quoteP = null;
+                        }
+                    } else {
+                        if (!quoteP) {
+                            quoteP = document.createElement('p');
+                            quoteP.className = 'copilot-msg-p';
+                        } else {
+                            quoteP.appendChild(document.createElement('br'));
+                        }
+                        appendInlineFormattedText(quoteP, qLine);
+                    }
+                    i++;
+                }
+                if (quoteP) {
+                    quoteEl.appendChild(quoteP);
+                }
+                if (quoteEl.hasChildNodes()) {
+                    container.appendChild(quoteEl);
+                }
+                continue;
+            }
+
+            if (/^\s*[-*•]\s+/.test(line)) {
+                var ulEl = document.createElement('ul');
+                ulEl.className = 'copilot-msg-list';
+                while (i < lines.length) {
+                    var ulMatch = /^\s*[-*•]\s+(.+)$/.exec(lines[i]);
+                    if (!ulMatch || /^\s*(?:-{3,}|\*{3,})\s*$/.test(lines[i])) {
+                        break;
+                    }
+                    var ulItem = document.createElement('li');
+                    appendInlineFormattedText(ulItem, ulMatch[1]);
+                    ulEl.appendChild(ulItem);
+                    i++;
+                }
+                container.appendChild(ulEl);
+                continue;
+            }
+
+            if (/^\s*\d+[.)]\s+/.test(line)) {
+                var olEl = document.createElement('ol');
+                olEl.className = 'copilot-msg-list';
+                while (i < lines.length) {
+                    var olMatch = /^\s*\d+[.)]\s+(.+)$/.exec(lines[i]);
+                    if (!olMatch) {
+                        break;
+                    }
+                    var olItem = document.createElement('li');
+                    appendInlineFormattedText(olItem, olMatch[1]);
+                    olEl.appendChild(olItem);
+                    i++;
+                }
+                container.appendChild(olEl);
+                continue;
+            }
+
+            var pEl = document.createElement('p');
+            pEl.className = 'copilot-msg-p';
+            var isFirstLine = true;
+            while (i < lines.length) {
+                var pLine = lines[i];
+                if (
+                    pLine.trim() === '' ||
+                    /^\s*```/.test(pLine) ||
+                    /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(pLine) ||
+                    /^\s*(#{1,6})\s+/.test(pLine) ||
+                    /^\s*>/.test(pLine) ||
+                    /^\s*[-*•]\s+/.test(pLine) ||
+                    /^\s*\d+[.)]\s+/.test(pLine) ||
+                    isTableAt(lines, i) !== null
+                ) {
+                    break;
+                }
+                if (!isFirstLine) {
+                    pEl.appendChild(document.createElement('br'));
+                }
+                appendInlineFormattedText(pEl, pLine);
+                isFirstLine = false;
+                i++;
+            }
+            if (!isFirstLine) {
+                container.appendChild(pEl);
             } else {
-                paragraphEl.appendChild(document.createElement('br'));
+                i++;
             }
-            appendInlineFormattedText(paragraphEl, line);
-        });
-
-        flushParagraph();
-        flushList();
+        }
 
         if (!container.hasChildNodes()) {
             var emptyP = document.createElement('p');
@@ -291,7 +600,8 @@
         meta.className = 'copilot-msg-meta';
 
         var who = document.createElement('span');
-        who.textContent = role === 'user' ? 'Anda' : 'AI Copilot';
+        who.className = 'copilot-msg-who';
+        who.textContent = role === 'user' ? 'Anda' : (state.agentName || 'NARA');
         meta.appendChild(who);
 
         if (msg.created_at) {
@@ -672,7 +982,45 @@
                 : 'Kosongkan untuk default provider';
         }
 
+        var agentConfig = (meta && meta.agent_config) ? meta.agent_config : {};
+        if (dom.settingAgentName) {
+            dom.settingAgentName.value = agentConfig.agent_name || 'NARA';
+        }
+        if (dom.settingAgentSoul) {
+            dom.settingAgentSoul.value = agentConfig.agent_soul || '';
+        }
+
         renderSelectedProviderKeyStatus();
+    }
+
+    function resolveAgentName(meta) {
+        var raw = (meta && meta.agent_config && typeof meta.agent_config.agent_name === 'string')
+            ? meta.agent_config.agent_name.trim()
+            : '';
+        return raw !== '' ? raw : 'NARA';
+    }
+
+    function renderAgentIdentity(agentName) {
+        var name = agentName || 'NARA';
+
+        if (dom.agentNameBadge) {
+            dom.agentNameBadge.textContent = name;
+        }
+        if (dom.chatSubtitle) {
+            dom.chatSubtitle.textContent = 'Tanyakan ringkasan booking, konversi akad, atau cicilan jatuh tempo dengan ' + name + ' sesuai hak akses Anda.';
+        }
+        if (dom.emptyTitle) {
+            dom.emptyTitle.textContent = 'Halo, saya ' + name + ' — AI Copilot SIGAPP';
+        }
+        if (dom.typingText) {
+            dom.typingText.textContent = name + ' sedang memproses jawaban...';
+        }
+        if (dom.messages) {
+            var assistantLabels = dom.messages.querySelectorAll('.copilot-msg--assistant .copilot-msg-who');
+            Array.prototype.forEach.call(assistantLabels, function (el) {
+                el.textContent = name;
+            });
+        }
     }
 
     function renderPolicy(policy) {
@@ -691,6 +1039,8 @@
 
     function renderMeta(meta) {
         state.meta = meta;
+        state.agentName = resolveAgentName(meta);
+        renderAgentIdentity(state.agentName);
         renderProviderBadges(meta);
         renderProjectsAndTools(meta);
         renderTelegramStatus(meta ? meta.telegram : null);
@@ -1006,6 +1356,8 @@
         var provider = dom.settingProvider.value.trim();
         var model = dom.settingModel.value.trim();
         var baseUrl = dom.settingBaseUrl ? dom.settingBaseUrl.value.trim() : '';
+        var agentName = dom.settingAgentName ? dom.settingAgentName.value.trim() : '';
+        var agentSoul = dom.settingAgentSoul ? dom.settingAgentSoul.value.trim() : '';
 
         if (!provider || !model) {
             showSettingsFeedback('Provider dan nama model wajib diisi.', false);
@@ -1026,12 +1378,14 @@
                 jsonBody: {
                     provider: provider,
                     model: model,
-                    base_url: baseUrl !== '' ? baseUrl : null
+                    base_url: baseUrl !== '' ? baseUrl : null,
+                    agent_name: agentName,
+                    agent_soul: agentSoul
                 }
             });
 
             await loadMeta();
-            showSettingsFeedback('Pengaturan provider AI berhasil disimpan.', true);
+            showSettingsFeedback('Pengaturan AI Copilot berhasil disimpan.', true);
         } catch (err) {
             showSettingsFeedback(err.message || 'Gagal menyimpan pengaturan AI.', false);
         } finally {
@@ -1134,8 +1488,12 @@
         dom.toolsList = byId('copilot-tools-list');
 
         dom.messages = byId('copilot-messages');
+        dom.agentNameBadge = byId('copilot-agent-name-badge');
+        dom.chatSubtitle = byId('copilot-chat-subtitle');
         dom.emptyState = byId('copilot-empty-state');
+        dom.emptyTitle = byId('copilot-empty-title');
         dom.typingIndicator = byId('copilot-typing-indicator');
+        dom.typingText = byId('copilot-typing-text');
         dom.chatError = byId('copilot-chat-error');
         dom.chatErrorText = byId('copilot-chat-error-text');
         dom.chatErrorClose = byId('copilot-chat-error-close');
@@ -1171,6 +1529,8 @@
         dom.settingModel = byId('copilot-setting-model');
         dom.modelSuggestions = byId('copilot-model-suggestions');
         dom.settingBaseUrl = byId('copilot-setting-base-url');
+        dom.settingAgentName = byId('copilot-setting-agent-name');
+        dom.settingAgentSoul = byId('copilot-setting-agent-soul');
         dom.settingsFeedback = byId('copilot-settings-feedback');
         dom.settingsSaveBtn = byId('copilot-settings-save-btn');
 

@@ -1,0 +1,7 @@
+[
+    {
+        "layer": "Service",
+        "file": "ToolRegistry.php",
+        "name": "register"
+    }
+]

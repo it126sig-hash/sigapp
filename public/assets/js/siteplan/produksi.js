@@ -1018,13 +1018,10 @@ function open_produksi() {
       return;
   }
 
-  let role,
+  const role = 7,
       sh = editdtt[0],
       id_kavling = sh.id.substr(3);
 
-  if (editdtt.length > 1) {
-    swal("error", "Tidak bisa mengisi data lebih dari 1 secara bersamaan");
-  }
   if (sh.data.tipe == "kavling") {
     return open_fproduksi(sh, role, id_kavling);
   } else {
@@ -1443,7 +1440,8 @@ function open_fproduksi(sh, role, id_kavling) {
       sh.data2.tipe_rumah +
       ")<br/>",
   );
-  $("#modal_divisi" + role).modal({
+  const modalRole = role || 7;
+  $("#modal_divisi" + modalRole).modal({
     backdrop: "static",
     keyboard: false,
   });

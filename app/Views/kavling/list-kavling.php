@@ -777,6 +777,7 @@ if (!empty($roles)) {
   }
 
   function buildKavlingShape(row) {
+    row = row || {};
     const idKavling = row.id_kavling || row.id || '';
 
     return {
@@ -785,9 +786,12 @@ if (!empty($roles)) {
         tipe: "kavling",
         id_kavling: idKavling,
         id_mkdt: row.id_mkdt || null,
+        status_mkdt: row.status_mkdt || '',
         id_keuangan: row.id_keuangan || null,
         id_legal: row.id_legal || null,
         id_produksi: row.id_produksi || null,
+        id_sales: row.id_sales || null,
+        nama_proyek: row.nama_proyek || (dt_proyek && dt_proyek.nama_proyek) || '',
         nama_jalan: row.nama_jalan || '',
         no_kavling: row.no_kavling || ''
       },
@@ -795,6 +799,9 @@ if (!empty($roles)) {
         harga_akhir: row.harga_akhir || row.id_hargajual || "-",
         id_hargajual: row.id_hargajual || row.harga_akhir || "-",
         id_komplain: row.id_komplain || null,
+        id_serah_terima: row.id_serah_terima || null,
+        is_serah_terima: row.is_serah_terima || null,
+        id_gambar_kerja: row.id_gambar_kerja || null,
         no_tipe_rumah: row.no_tipe_rumah || '',
         tipe_rumah: row.tipe_rumah || '',
         harga_akhir_tgl: row.harga_akhir_tgl || '',
@@ -812,6 +819,7 @@ if (!empty($roles)) {
     if (row && row.nama_proyek) {
       dt_proyek.nama_proyek = row.nama_proyek;
     }
+    window.dt_proyek = dt_proyek;
     return dt_proyek;
   }
 
@@ -901,13 +909,7 @@ if (!empty($roles)) {
     syncProjectContextFromRow(row);
     const sh = buildKavlingShape(row);
     window.editdtt = [sh];
-    $('.id_kavling').val(row.id_kavling || '');
-
-    if (String(onclick).trim() === 'isi_data()') {
-      const itemGroup = menuItem && menuItem.id_group ? parseInt(menuItem.id_group, 10) : 0;
-      const targetRole = itemGroup > 0 ? itemGroup : parseInt(roleid, 10);
-      return openDepartmentModal(targetRole, sh, 'edit');
-    }
+    $('.id_kavling').val(sh.data.id_kavling || '');
 
     try {
       const fn = new Function(onclick);
@@ -948,6 +950,7 @@ if (!empty($roles)) {
     const idKavling = getKavlingIdFromShape(sh);
 
     window.editdtt = [sh];
+    $('.id_kavling').val(idKavling || '');
 
     if ([3, 9, 10].includes(targetRole) && !sh.data.id_mkdt) {
       return Swal.fire({
@@ -1016,6 +1019,7 @@ if (!empty($roles)) {
     let row = JSON.parse(rowData);
     console.log("Extracted row data:", row);
 
+    syncProjectContextFromRow(row);
     let sh = buildKavlingShape(row);
 
     // Debug:

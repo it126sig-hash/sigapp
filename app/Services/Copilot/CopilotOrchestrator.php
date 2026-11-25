@@ -13,6 +13,8 @@ class CopilotOrchestrator
 {
     public const MAX_MESSAGE_LENGTH = 2000;
     public const DEFAULT_HISTORY_LIMIT = 10;
+    public const MAX_AGENT_NAME_LENGTH = 50;
+    public const MAX_AGENT_SOUL_LENGTH = 1500;
 
     private LlmProviderFactory $providerFactory;
     private ToolRegistry $toolRegistry;
@@ -119,7 +121,7 @@ class CopilotOrchestrator
         $allowedToolNames = $this->toolRegistry->getAllowedToolNamesForUser($userId);
         $declarations = $this->toolRegistry->getDeclarationsForUser($userId);
         $accessibleProjects = $this->authorizer->getAccessibleProjects($userId);
-        $systemPrompt = $this->buildSystemPrompt($allowedToolNames, $accessibleProjects);
+        $systemPrompt = $this->buildSystemPrompt($allowedToolNames, $accessibleProjects, $channel);
 
         $messages = [
             ['role' => 'system', 'content' => $systemPrompt],
@@ -217,6 +219,7 @@ class CopilotOrchestrator
         $canAccess = $this->authorizer->canAccessCopilot($userId);
         $groupIds = $this->authorizer->getUserGroupIds($userId);
         $isAdmin = in_array(1, $groupIds, true);
+        $agentConfig = $this->getAgentConfigSummary();
 
         return [
             'can_access'          => $canAccess,
@@ -224,6 +227,9 @@ class CopilotOrchestrator
             'allowed_tools'       => $canAccess ? $this->toolRegistry->getAllowedToolNamesForUser($userId) : [],
             'accessible_projects' => $canAccess ? $this->authorizer->getAccessibleProjects($userId) : [],
             'provider_config'     => $this->getProviderConfigSummary(),
+            'agent_config'        => $isAdmin
+                ? $agentConfig
+                : ['agent_name' => $agentConfig['agent_name']],
             'telegram'            => $this->getTelegramStatusForUser($userId),
             'policy'              => [
                 'rate_limit_max'            => $this->config->rateLimitMaxMessages,
@@ -261,7 +267,29 @@ class CopilotOrchestrator
             throw new ServiceException('Akses ditolak. Khusus Admin.', 403);
         }
 
-        return $this->getProviderConfigSummary();
+        return array_merge($this->getProviderConfigSummary(), [
+            'agent_config' => $this->getAgentConfigSummary(),
+        ]);
+    }
+
+    /**
+     * Ringkasan identitas & kepribadian (Soul) agent AI Copilot aktif.
+     *
+     * @return array{agent_name: string, agent_soul: string}
+     */
+    public function getAgentConfigSummary(): array
+    {
+        $dbSettings = $this->settingRepository->getAll();
+        $dbName = trim((string) ($dbSettings['agent_name'] ?? ''));
+        $dbSoul = trim((string) ($dbSettings['agent_soul'] ?? ''));
+
+        $defaultName = trim($this->config->defaultAgentName);
+        $defaultSoul = trim($this->config->defaultAgentSoul);
+
+        return [
+            'agent_name' => $dbName !== '' ? $dbName : ($defaultName !== '' ? $defaultName : 'NARA'),
+            'agent_soul' => $dbSoul !== '' ? $dbSoul : $defaultSoul,
+        ];
     }
 
     /**
@@ -310,12 +338,18 @@ class CopilotOrchestrator
     }
 
     /**
-     * Memperbarui pengaturan provider LLM aktif oleh Admin.
+     * Memperbarui pengaturan provider LLM & persona agent aktif oleh Admin.
      *
      * @return array<string, mixed>
      */
-    public function updateProviderSettings(int $userId, string $provider, string $model, ?string $baseUrl = null): array
-    {
+    public function updateProviderSettings(
+        int $userId,
+        string $provider,
+        string $model,
+        ?string $baseUrl = null,
+        ?string $agentName = null,
+        ?string $agentSoul = null
+    ): array {
         $groupIds = $this->authorizer->getUserGroupIds($userId);
         if (! in_array(1, $groupIds, true)) {
             throw new ServiceException('Akses ditolak. Khusus Admin.', 403);
@@ -340,30 +374,75 @@ class CopilotOrchestrator
             }
         }
 
+        $cleanAgentName = null;
+        if ($agentName !== null) {
+            $strippedName = preg_replace('/[\x00-\x1F\x7F]/u', '', trim($agentName));
+            $normalizedName = trim($strippedName ?? '');
+            if ($normalizedName !== '') {
+                if (mb_strlen($normalizedName, 'UTF-8') > self::MAX_AGENT_NAME_LENGTH) {
+                    $errors['agent_name'] = 'Nama agent maksimal ' . self::MAX_AGENT_NAME_LENGTH . ' karakter.';
+                } else {
+                    $cleanAgentName = $normalizedName;
+                }
+            }
+        }
+
+        $cleanAgentSoul = null;
+        if ($agentSoul !== null) {
+            $strippedSoul = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', trim($agentSoul));
+            $normalizedSoul = trim($strippedSoul ?? '');
+            if ($normalizedSoul !== '') {
+                $normalizedSoul = trim($this->piiGuard->redactText($normalizedSoul)['text']);
+                if (mb_strlen($normalizedSoul, 'UTF-8') > self::MAX_AGENT_SOUL_LENGTH) {
+                    $errors['agent_soul'] = 'Soul/kepribadian agent maksimal ' . self::MAX_AGENT_SOUL_LENGTH . ' karakter.';
+                } else {
+                    $cleanAgentSoul = $normalizedSoul;
+                }
+            }
+        }
+
         if ($errors !== []) {
             throw new ServiceException('Validasi pengaturan AI Copilot gagal.', 422, $errors);
         }
 
         $cleanBaseUrl = $normalizedBaseUrl !== '' ? rtrim($normalizedBaseUrl, '/') : null;
 
-        $this->settingRepository->upsertMany([
+        $settingsPayload = [
             'provider' => $normalizedProvider,
             'model'    => $normalizedModel,
             'base_url' => $cleanBaseUrl,
-        ], $userId);
+        ];
+        if ($agentName !== null) {
+            $settingsPayload['agent_name'] = $cleanAgentName;
+        }
+        if ($agentSoul !== null) {
+            $settingsPayload['agent_soul'] = $cleanAgentSoul;
+        }
+
+        $this->settingRepository->upsertMany($settingsPayload, $userId);
+
+        $auditMeta = [
+            'provider' => $normalizedProvider,
+            'model'    => $normalizedModel,
+            'base_url' => $cleanBaseUrl,
+        ];
+        if ($agentName !== null) {
+            $auditMeta['agent_name'] = $cleanAgentName;
+        }
+        if ($agentSoul !== null) {
+            $auditMeta['agent_soul_updated'] = true;
+        }
 
         $this->historyService->log('copilot', [
             'action'   => 'update_settings',
             'summary'  => sprintf('Admin memperbarui pengaturan LLM Copilot (%s / %s)', $normalizedProvider, $normalizedModel),
-            'metadata' => [
-                'provider' => $normalizedProvider,
-                'model'    => $normalizedModel,
-                'base_url' => $cleanBaseUrl,
-            ],
+            'metadata' => $auditMeta,
             'add_by'   => $userId,
         ]);
 
-        return $this->getProviderConfigSummary();
+        return array_merge($this->getProviderConfigSummary(), [
+            'agent_config' => $this->getAgentConfigSummary(),
+        ]);
     }
 
     /**
@@ -422,9 +501,18 @@ class CopilotOrchestrator
      * @param string[] $allowedToolNames
      * @param array<int, array{id_proyek: int, nama_proyek: string}> $accessibleProjects
      */
-    private function buildSystemPrompt(array $allowedToolNames, array $accessibleProjects): string
+    private function buildSystemPrompt(array $allowedToolNames, array $accessibleProjects, string $channel = 'web'): string
     {
         $today = date('Y-m-d');
+        $agentConfig = $this->getAgentConfigSummary();
+        $agentName = $agentConfig['agent_name'];
+        $agentSoul = $agentConfig['agent_soul'];
+
+        $normalizedChannel = strtolower(trim($channel));
+        $formatRule = $normalizedChannel === 'telegram'
+            ? 'ATURAN FORMAT TELEGRAM: Kamu membalas di Telegram (layar HP). DILARANG menggunakan tabel Markdown berpipa (| ... |). Sajikan daftar data dalam format poin/kartu ringkas yang mudah dibaca, gunakan **tebal** secukupnya untuk judul, nama, atau nominal penting.'
+            : 'ATURAN FORMAT WEB: Untuk daftar terstruktur atau perbandingan banyak baris, kamu boleh menggunakan tabel Markdown standar (| kolom | ... |), **tebal**, dan daftar bernomor.';
+
         $hasJatuhTempo = in_array('get_jatuh_tempo_cicilan', $allowedToolNames, true);
         $projectNames = array_map(
             static fn (array $p): string => $p['nama_proyek'] . ' (ID ' . $p['id_proyek'] . ')',
@@ -442,7 +530,10 @@ class CopilotOrchestrator
             : '- Tool `get_jatuh_tempo_cicilan` TIDAK TERSEDIA untuk peran user ini. Jika user menanyakan jatuh tempo cicilan, tagihan konsumen, atau tunggakan cicilan, sampaikan dengan sopan bahwa akunnya tidak memiliki hak akses data jatuh tempo cicilan.';
 
         return implode("\n", [
-            'Anda adalah AI Copilot internal untuk sistem properti SIGAPP. Jawab selalu dalam Bahasa Indonesia yang ringkas, jelas, dan akurat.',
+            "Nama kamu adalah {$agentName}.",
+            "Gaya bicara & kepribadian (Soul): {$agentSoul}",
+            'Kamu adalah AI Copilot internal untuk sistem properti SIGAPP. Jawab selalu dalam Bahasa Indonesia yang ringkas, jelas, dan akurat.',
+            $formatRule,
             "Tanggal hari ini: {$today}.",
             "Tool yang tersedia untuk user ini: {$toolSummary}.",
             "Daftar proyek yang dapat diakses user: {$projectSummary}.",

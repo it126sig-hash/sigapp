@@ -710,6 +710,38 @@ function loadKeuanganRiwayatLazy(done) {
 }
 
 function open_keuangan(sh, role, id_kavling) {
+  if (!sh) {
+    if (!Array.isArray(editdtt) || editdtt.length === 0) {
+      return swal("error", "Terjad Kesalahan", "Tidak ada kavling yang dipilih");
+    }
+    if (editdtt.length > 1) {
+      swal("error", "Terjad Kesalahan", "Tidak bisa merubah data lebih dari 1 kavling");
+      hapus_seleksi();
+      return;
+    }
+    sh = editdtt[0];
+  }
+
+  if (sh.data && sh.data.tipe && sh.data.tipe !== "kavling") {
+    return swal("error", "Tidak ada kavling terpilih", null, true);
+  }
+
+  if (!sh.data || !sh.data.id_mkdt) {
+    const namaJalan = sh.data && sh.data.nama_jalan ? sh.data.nama_jalan : "-";
+    const noKavling = sh.data && sh.data.no_kavling ? sh.data.no_kavling : "-";
+    return swal(
+      "error",
+      "Terjad Kesalahan",
+      `Belum ada data konsumen di kavling ${namaJalan}, No. ${noKavling}`,
+    );
+  }
+
+  role = role || 3;
+  id_kavling =
+    id_kavling !== undefined && id_kavling !== null && id_kavling !== ""
+      ? id_kavling
+      : (sh.data && sh.data.id_kavling) || (sh.id ? String(sh.id).substr(3) : "");
+
   loading(true);
   $("#tb-alokasi-dana").html("");
   alokasi_items = [];

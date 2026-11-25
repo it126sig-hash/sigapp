@@ -360,6 +360,7 @@ final class TelegramIntegrationTest extends CIUnitTestCase
             $this->assertGreaterThanOrEqual(2, count($sendMessageCalls));
             foreach ($sendMessageCalls as $msgCall) {
                 $this->assertSame($chatId, $msgCall['body']['chat_id']);
+                $this->assertSame('HTML', $msgCall['body']['parse_mode'] ?? null);
                 $this->assertLessThanOrEqual(TelegramService::TELEGRAM_MAX_MESSAGE_LENGTH, mb_strlen($msgCall['body']['text'], 'UTF-8'));
             }
 
@@ -384,6 +385,88 @@ final class TelegramIntegrationTest extends CIUnitTestCase
             $this->assertSame('duplicate_ignored', $dupBody['data']['status']);
             $this->assertSame(1, $llmCallCount);
             $this->assertCount(0, $sentTelegramCalls);
+        } finally {
+            $this->cleanupTestArtifacts($db, [$userId]);
+            $db->close();
+        }
+    }
+
+    public function testSendMessageUsesHtmlAndFallsBackToPlainTextOnParseError(): void
+    {
+        $db = $this->connectLiveDefaultDb();
+        $userId = 999815;
+        $chatId = 771000333;
+
+        try {
+            $this->cleanupTestArtifacts($db, [$userId]);
+
+            $linkRepo = new TelegramLinkRepository($db);
+            $messageRepo = new MessageRepository($db);
+            $config = new CopilotConfig();
+
+            $menuAccess = $this->createMock(MenuAccessService::class);
+            $menuAccess->method('canAccessUrl')->willReturn(true);
+            $menuAccess->method('getUserGroupIds')->willReturn([4]);
+
+            $proyekRepo = $this->createMock(ProyekRepository::class);
+            $proyekRepo->method('getAccessibleForUser')->willReturn([]);
+
+            $authorizer = new CopilotAuthorizer($menuAccess, $proyekRepo, $config);
+            $toolRegistry = new ToolRegistry($authorizer, new PiiGuard(), []);
+            $orchestrator = $this->buildOrchestrator($db, $authorizer, $toolRegistry, $messageRepo, $config);
+
+            $recordedCalls = [];
+            $transport = static function (string $method, string $url, array $headers, array $body, int $timeout) use (&$recordedCalls): array {
+                $recordedCalls[] = compact('method', 'url', 'headers', 'body', 'timeout');
+
+                if (($body['parse_mode'] ?? null) === 'HTML') {
+                    return [
+                        'status' => 400,
+                        'body'   => json_encode([
+                            'ok'          => false,
+                            'error_code'  => 400,
+                            'description' => "Bad Request: can't parse entities: Unsupported start tag",
+                        ]),
+                    ];
+                }
+
+                return [
+                    'status' => 200,
+                    'body'   => json_encode(['ok' => true, 'result' => ['message_id' => 99]]),
+                ];
+            };
+
+            $telegramService = new TelegramService(
+                linkRepository: $linkRepo,
+                messageRepository: $messageRepo,
+                orchestrator: $orchestrator,
+                authorizer: $authorizer,
+                toolRegistry: $toolRegistry,
+                config: $config,
+                httpTransport: $transport,
+                botToken: 'test-bot-token',
+                webhookSecret: 'secret-123',
+                hashSecret: 'unit-test-hmac-secret'
+            );
+
+            $response = $telegramService->sendMessage(
+                $chatId,
+                "### **Laporan**\n* **Andi** via `get_booking_per_bulan`\n\n| Nama | Unit |\n| --- | --- |\n| Budi | A1 |"
+            );
+
+            $this->assertTrue($response['ok']);
+            $this->assertCount(2, $recordedCalls);
+
+            // Attempt 1: HTML mode with converted table
+            $this->assertSame('HTML', $recordedCalls[0]['body']['parse_mode']);
+            $this->assertStringContainsString('<b>Laporan</b>', $recordedCalls[0]['body']['text']);
+            $this->assertStringContainsString('• <b>Budi</b> — Unit: A1', $recordedCalls[0]['body']['text']);
+
+            // Attempt 2: Plain text fallback without parse_mode
+            $this->assertArrayNotHasKey('parse_mode', $recordedCalls[1]['body']);
+            $this->assertStringContainsString('Laporan', $recordedCalls[1]['body']['text']);
+            $this->assertStringContainsString('• Budi — Unit: A1', $recordedCalls[1]['body']['text']);
+            $this->assertStringNotContainsString('<b>', $recordedCalls[1]['body']['text']);
         } finally {
             $this->cleanupTestArtifacts($db, [$userId]);
             $db->close();

@@ -13,6 +13,7 @@ class SiteplanMenuService
         7  => 'Produksi',
         8  => 'Sales',
         9  => 'Direksi',
+        10 => 'Pajak',
         11 => 'Target',
     ];
 
@@ -25,6 +26,7 @@ class SiteplanMenuService
         7  => 'produksi_menu',
         8  => 'sales_menu',
         9  => 'direksi_menu',
+        10 => 'pajak_menu',
         11 => 'target_menu',
     ];
 

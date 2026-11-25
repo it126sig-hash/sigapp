@@ -2793,56 +2793,6 @@ Date.prototype.toDateInputValue = (function() {
         }
     });
 
-    function isi_data() {
-        if (editdtt.length == 0)
-            return swal('error', 'Terjad Kesalahan', 'Tidak ada kavling yang dipilih')
-
-        //bug isi data with addmode
-        if (editdtt.length > 1) {
-            swal('error', 'Terjad Kesalahan', 'Tidak bisa merubah data lebih dari 1 kavling')
-            hapus_seleksi();
-            return;
-        }
-
-        let role,
-            sh = editdtt[0],
-            id_kavling = sh.id.substr(3);
-
-        //jika admin login
-        if (roleid == 1)
-            role = $('#pilih-divisi option:selected').val()
-        else
-            role = roleid
-
-      if (role == 3) { //keunagan
-            if (!sh.data.id_mkdt) {
-                return swal('error', 'Terjad Kesalahan', `Belum ada data konsumen di kavling ${sh.data.nama_jalan}, No. ${sh.data.no_kavling}`)
-            }
-            open_keuangan(sh, role, id_kavling)
-        } else if (role == 6) { //planning
-            if (!addMode) {
-                hapus_seleksi();
-                open_planning(sh, role, id_kavling)
-            } else {
-                editdtt.push(sh)
-                drawBorderEdit(sh)
-            }
-            $(".label_alamat").html(dt_proyek.nama_proyek + "<br/>" + sh.data.nama_jalan + ", No." + sh.data.no_kavling + "<br/>" + sh.data2.no_tipe_rumah + " (" + sh.data2.tipe_rumah + ")<br/>");
-            $('#modal_divisi' + role).modal({
-                backdrop: 'static',
-                keyboard: false
-            });
-        } else if (role == 8) { //sales promotion
-            $(".label_alamat").html(dt_proyek.nama_proyek + "<br/>" + sh.data.nama_jalan + ", No." + sh.data.no_kavling + "<br/>" + sh.data2.no_tipe_rumah + " (" + sh.data2.tipe_rumah + ")<br/>");
-            $('#modal_divisi' + role).modal({
-                backdrop: 'static',
-                keyboard: false
-            });
-        } else if (role == 10) { //pajak
-            open_pajak(sh, role, id_kavling);
-        }
-    }
-
     $("#fm-mkdt .num").change(function() {
         // total()
     })
@@ -4030,24 +3980,10 @@ Date.prototype.toDateInputValue = (function() {
     function runSiteplanMenuActionFromCanvas(onclick, sh, menuItem) {
         if (!onclick || !sh) return;
 
-        // Set editdtt agar isi_data() dan open_* functions tahu kavling mana yang dipilih
+        // Set editdtt agar seluruh fungsi open_* tahu kavling mana yang dipilih sebelum eksekusi langsung via new Function
         editdtt = [sh];
 
         const targetOnclick = String(onclick).trim();
-
-        if (targetOnclick === 'isi_data()') {
-            // Jika admin, paksa role sesuai id_group dari menu item
-            const originalPilihDivisi = $('#pilih-divisi').val();
-            if (parseInt(roleid, 10) === 1 && menuItem && menuItem.id_group) {
-                $('#pilih-divisi').val(String(menuItem.id_group));
-            }
-            isi_data();
-            // Kembalikan filter setelah dipanggil (jika perlu)
-            if (parseInt(roleid, 10) === 1 && menuItem && menuItem.id_group) {
-                $('#pilih-divisi').val(originalPilihDivisi);
-            }
-            return;
-        }
 
         try {
             const fn = new Function(targetOnclick);

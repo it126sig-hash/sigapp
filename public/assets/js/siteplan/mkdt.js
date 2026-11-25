@@ -2206,15 +2206,9 @@ function open_mkdt() {
         hapus_seleksi();
         return;
    }
-  let role,
+  const role = 4,
       sh = editdtt[0],
       id_kavling = sh.id.substr(3);
-
-  //jika admin login
-  if (roleid == 1)
-      role = $('#pilih-divisi option:selected').val()
-  else
-      role = roleid
     
   if (sh.data.tipe != "kavling")
     return swal("error", "Tidak ada kavling terpilih", null, true);
