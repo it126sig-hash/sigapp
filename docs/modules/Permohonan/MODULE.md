@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-24 20:25:29` @ `e156bb6`  
+**Last Synced:** `2026-11-25 10:44:49` @ `daa88f2`  
 
 ## Purpose
 Pusat Permohonan & Approval terpadu lintas 7 modul (BPB, Fee Sales, Request Kavling, Tagihan Direksi, Cashout Subkon, MGM, dan Tiket Masalah) beserta 7 modal respon langsung.
@@ -66,7 +66,7 @@ Pusat Permohonan & Approval terpadu lintas 7 modul (BPB, Fee Sales, Request Kavl
 - `app/Views/permohonan` (1 file: `index.php`)
 
 ### JavaScript (1 file)
-- `public/assets/js/permohonan.js` (2234 baris)
+- `public/assets/js/permohonan.js` (2231 baris)
 
 ## Key Functions
 - **Web Controller (`App\Controllers\Web\Permohonan\PermohonanController`):**
@@ -84,6 +84,8 @@ Pusat Permohonan & Approval terpadu lintas 7 modul (BPB, Fee Sales, Request Kavl
   - `hydrateRows(array $indexRows, int $userId)`: Batch hydration terpisah per modul untuk mengambil detail relasi tanpa masalah collation lintas tabel.
 - **Frontend (`app/Views/permohonan/index.php`, `public/assets/css/permohonan.css`, `public/assets/js/permohonan.js`):**
   - Halaman Pola A `.permohonan-page` (3 KPI scope cards, 8 module filter pills, filter proyek/status/search, tabel desktop + `#permohonan-mobile-list`, pagination).
+  - `#permohonan-results-wrap` (`index.php` & `permohonan.css`): Wrapper tunggal (`d-none` secara default) yang membungkus `#permohonan-table-wrap` (`d-none d-md-block`) dan `#permohonan-mobile-list` (`d-md-none`), diperkuat aturan media query eksplisit (`@media (max-width: 767.98px)` menyembunyikan `#permohonan-table-wrap` dan `@media (min-width: 768px)` menyembunyikan `#permohonan-mobile-list`) agar tidak terjadi double list.
+  - `renderListItems(items)` & `loadList(page)` (`permohonan.js`): Mengelola state loading, error, kosong, dan hasil dengan hanya men-toggle class `d-none` pada `#permohonan-results-wrap` tanpa memanipulasi class responsif anak.
   - `sanitizeUrl()` (`permohonan.js`): Normalisasi URL subpath aplikasi (termasuk `spa_route` relatif `/...` via `apiUrl()`) dan pencegahan scheme berbahaya.
   - 7 Modal Respon Langsung yang memanggil endpoint API modul terkait serta menyinkronkan ulang badge notifikasi (`window.loadNotificationBadge()`): `#permohonan-bpb-modal`, `#permohonan-fee-sales-modal`, `#permohonan-kavling-modal`, `#permohonan-tagihan-direksi-modal`, `#modal-cashout-subkon`, `#permohonan-mgm-modal`, dan `#modal_tiket_masalah`.
 
@@ -102,7 +104,7 @@ Pusat Permohonan & Approval terpadu lintas 7 modul (BPB, Fee Sales, Request Kavl
 _Jalankan `php spark module:deadcode Permohonan` untuk mengaudit dead code kandidat._
 
 ## Notes
-- **Asset CSS Modul:** `public/assets/css/permohonan.css` (1038 baris, dimuat dengan cache-busting `filemtime()`, seluruh rule di-scope di bawah `.permohonan-page` dengan dukungan `.dark-layout` dan responsif mobile).
+- **Asset CSS Modul:** `public/assets/css/permohonan.css` (1048 baris, dimuat dengan cache-busting `filemtime()`, seluruh rule di-scope di bawah `.permohonan-page` dengan dukungan `.dark-layout` dan responsif mobile).
 - **Integrasi Menu & Notifikasi:**
   - Menu sidebar `Permohonan & Approval` (`url: 'permohonan'`, `slug: 'permohonan'`, `icon: 'check-square'`, `id=52`) didaftarkan melalui migration `2026-11-25-000001_UpgradePushSubscriptionsAndNotificationTaxonomy.php` untuk role `1..10`.
   - Notification Center `#list-notif` menyediakan tombol pintasan `#notif-permohonan-link` menuju `/permohonan`, dan `NotificationTaxonomy::resolve()` mengarahkan `spa_route` untuk notifikasi ber-intent `action_required` pada 7 modul ke `/permohonan?module=<modul>&id=<ref_id>`.
@@ -116,6 +118,11 @@ _Jalankan `php spark module:deadcode Permohonan` untuk mengaudit dead code kandi
   - `TiketMasalah`: `app/Views/tiket_masalah/modal_form.php` & `/api/tiket-masalah/*` (`window.tm_open_detail()` / `window.openTiketMasalah()`).
 
 ## Change Log
+- `2026-11-25` [`BUGFIX`] — **Perbaikan Tampilan Ganda Tabel Desktop & Kartu Mobile pada List Permohonan (PASS QA)**:
+  - **Routes & Public Contracts:** Tidak ada perubahan.
+  - **Controller / Service / Repo / Model:** Tidak ada perubahan.
+  - **View / CSS / JS:** Memperbarui `app/Views/permohonan/index.php` (membungkus `#permohonan-table-wrap` dan `#permohonan-mobile-list` dalam `#permohonan-results-wrap`), `public/assets/css/permohonan.css` (menambahkan media query eksplisit `< 768px` dan `>= 768px` untuk visibilitas desktop vs mobile), serta `public/assets/js/permohonan.js` (`renderListItems(items)` dan `loadList(page)` hanya men-toggle `d-none` pada `#permohonan-results-wrap`).
+  - **Deprecations:** Tidak ada.
 - `2026-11-24` [`FEATURE`] — **Inisiasi Modul Pusat Permohonan & Approval (`/permohonan` & `/api/permohonan/*`) (Score 100/100, PASS QA)**:
   - **Routes & Public Contracts:** Menambahkan `GET /permohonan` (`Web\Permohonan\PermohonanController::index`) serta `GET /api/permohonan/meta`, `GET /api/permohonan/summary`, dan `GET /api/permohonan/list` (`Api\Permohonan\PermohonanController`, `RAW_JSON_READY`, filter `login`).
   - **Controller / Service / Repo / Model:** Menambahkan `Web\Permohonan\PermohonanController`, `Api\Permohonan\PermohonanController`, `PermohonanService` (`resolveUserContext`, `getMeta`, `getSummary`, `getList`), dan `PermohonanRepository` (agregasi `UNION ALL` + batch hydration aman collation lintas 7 modul).

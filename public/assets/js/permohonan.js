@@ -428,15 +428,13 @@
         if (!items || !items.length) {
             $tbody.empty();
             $mobile.empty();
-            $('#permohonan-table-wrap').addClass('d-none').removeClass('d-md-block');
-            $('#permohonan-mobile-list').addClass('d-none');
+            $('#permohonan-results-wrap').addClass('d-none');
             $('#permohonan-empty').removeClass('d-none');
             return;
         }
 
         $('#permohonan-empty').addClass('d-none');
-        $('#permohonan-table-wrap').removeClass('d-none').addClass('d-md-block');
-        $('#permohonan-mobile-list').removeClass('d-none');
+        $('#permohonan-results-wrap').removeClass('d-none');
 
         const rowsHtml = items.map((item, idx) => {
             const icon = moduleIconMap[item.module] || 'fa-file-alt';
@@ -554,7 +552,7 @@
         setActiveTabAndPillUI();
         renderActiveFilterChips();
 
-        $('#permohonan-error, #permohonan-empty').addClass('d-none');
+        $('#permohonan-error, #permohonan-empty, #permohonan-results-wrap').addClass('d-none');
         $('#permohonan-loading').removeClass('d-none');
 
         try {
@@ -582,8 +580,7 @@
             }
         } catch (err) {
             $('#permohonan-loading').addClass('d-none');
-            $('#permohonan-table-wrap').addClass('d-none').removeClass('d-md-block');
-            $('#permohonan-mobile-list').addClass('d-none');
+            $('#permohonan-results-wrap').addClass('d-none');
             $('#permohonan-pagination-bar').addClass('d-none');
             $('#permohonan-error-message').text(err.message);
             $('#permohonan-error').removeClass('d-none');

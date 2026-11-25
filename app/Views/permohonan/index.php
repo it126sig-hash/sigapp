@@ -182,28 +182,30 @@ $moduleList = [
                         <p class="mb-0">Belum ada permohonan yang cocok dengan filter atau cakupan aktif saat ini.</p>
                     </div>
 
-                    <!-- Desktop Table -->
-                    <div id="permohonan-table-wrap" class="table-responsive d-none d-md-block">
-                        <table id="permohonan-table" class="table table-hover mb-0 permohonan-table w-100">
-                            <thead>
-                                <tr>
-                                    <th>No. Dokumen</th>
-                                    <th>Modul</th>
-                                    <th>Judul / Keterangan</th>
-                                    <th>Proyek &amp; Kavling</th>
-                                    <th>Pemohon</th>
-                                    <th class="text-right">Nominal</th>
-                                    <th>Status</th>
-                                    <th>Tanggal</th>
-                                    <th class="text-center">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody id="permohonan-table-body"></tbody>
-                        </table>
-                    </div>
+                    <div id="permohonan-results-wrap" class="d-none">
+                        <!-- Desktop Table -->
+                        <div id="permohonan-table-wrap" class="table-responsive d-none d-md-block">
+                            <table id="permohonan-table" class="table table-hover mb-0 permohonan-table w-100">
+                                <thead>
+                                    <tr>
+                                        <th>No. Dokumen</th>
+                                        <th>Modul</th>
+                                        <th>Judul / Keterangan</th>
+                                        <th>Proyek &amp; Kavling</th>
+                                        <th>Pemohon</th>
+                                        <th class="text-right">Nominal</th>
+                                        <th>Status</th>
+                                        <th>Tanggal</th>
+                                        <th class="text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="permohonan-table-body"></tbody>
+                            </table>
+                        </div>
 
-                    <!-- Mobile Cards -->
-                    <div id="permohonan-mobile-list" class="permohonan-mobile-list d-md-none" aria-live="polite"></div>
+                        <!-- Mobile Cards -->
+                        <div id="permohonan-mobile-list" class="permohonan-mobile-list d-md-none" aria-live="polite"></div>
+                    </div>
 
                     <!-- Pagination Bar -->
                     <div id="permohonan-pagination-bar" class="permohonan-pagination-bar d-none">

@@ -959,7 +959,17 @@
     }
 }
 
+@media (min-width: 768px) {
+    .permohonan-page #permohonan-mobile-list {
+        display: none !important;
+    }
+}
+
 @media (max-width: 767.98px) {
+    .permohonan-page #permohonan-table-wrap {
+        display: none !important;
+    }
+
     .permohonan-page {
         padding-bottom: 4.5rem;
     }
