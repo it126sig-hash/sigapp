@@ -129,6 +129,7 @@ class ModuleCatalog
                     'siteplan-target.css',
                     'siteplan-planning.css',
                     'siteplan-request-kavling.css',
+                    'siteplan-cashout-modal.css',
                 ],
                 'owner_tables' => [
                     'others',
