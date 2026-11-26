@@ -1477,6 +1477,68 @@ function lihat_detail() {
         return $('<div>').text(value === null || value === undefined || value === '' ? '-' : value).html();
     }
 
+    function detailEscapeAttr(value) {
+        return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function(char) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char];
+        });
+    }
+
+    function detailSafeUrl(url) {
+        const raw = String(url || '').trim();
+        if (!raw) return '';
+        return /^(https?:\/\/|\/)/i.test(raw) ? raw : '';
+    }
+
+    function detailHasValue(value) {
+        return value !== null && value !== undefined && String(value).trim() !== '';
+    }
+
+    function buildDetailCashoutMeta(row) {
+        const safeRow = row || {};
+        const badges = [];
+        if (detailHasValue(safeRow.no_voucher)) {
+            badges.push(`<span class="badge badge-light-secondary mr-25 mb-25 detail-cashout-voucher-badge" style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">${detailEscapeHtml(safeRow.no_voucher)}</span>`);
+        }
+        if (detailHasValue(safeRow.departemen)) {
+            badges.push(`<span class="badge badge-light-primary mr-25 mb-25 detail-cashout-dept-badge">${detailEscapeHtml(safeRow.departemen)}</span>`);
+        }
+        const kavlingCount = Number(safeRow.kavling_count || 0);
+        if (kavlingCount > 1) {
+            badges.push(`<span class="badge badge-light-warning mr-25 mb-25 detail-cashout-multi-badge">Multi-Kavling (${kavlingCount} kav)</span>`);
+        }
+
+        const coaBiaya = [safeRow.coa_no_akun, safeRow.coa_nama_akun].filter(detailHasValue).join(' - ');
+        const coaKas = [safeRow.coa_kas_no_akun, safeRow.coa_kas_nama_akun].filter(detailHasValue).join(' - ');
+        const accessUrl = detailSafeUrl(safeRow.lampiran_access_url);
+        const downloadUrl = detailSafeUrl(safeRow.lampiran_download_url);
+
+        const lampiranHtml = accessUrl
+            ? `
+                <div class="detail-finance-breakdown-item mt-25 detail-cashout-lampiran-actions">
+                    <a href="${detailEscapeAttr(accessUrl)}" target="_blank" rel="noopener noreferrer"
+                        class="btn btn-outline-primary btn-sm py-0 px-50 detail-cashout-lampiran-preview"
+                        title="${detailEscapeAttr(safeRow.lampiran_name || 'Lihat Lampiran')}">
+                        <i class="fas fa-eye mr-25" aria-hidden="true"></i>Preview
+                    </a>
+                    ${downloadUrl ? `
+                    <a href="${detailEscapeAttr(downloadUrl)}" target="_blank" rel="noopener noreferrer"
+                        class="btn btn-outline-secondary btn-sm py-0 px-50 detail-cashout-lampiran-download"
+                        title="${detailEscapeAttr(safeRow.lampiran_name || 'Unduh Lampiran')}">
+                        <i class="fas fa-download mr-25" aria-hidden="true"></i>Unduh
+                    </a>` : ''}
+                </div>
+            `
+            : '';
+
+        return {
+            badgesHtml: badges.length ? `<div class="mt-25">${badges.join('')}</div>` : '',
+            coaBiaya,
+            coaKas,
+            kavlingCount,
+            lampiranHtml
+        };
+    }
+
     function detailTextValue(value) {
         return value === null || value === undefined || value === '' ? '-' : value;
     }
@@ -1837,6 +1899,16 @@ function lihat_detail() {
                     $("#dt-air_komunal-input_form").addClass("hidden");
                     $("#dt-air_pdam-input_form").removeClass("hidden");
                 }
+            });
+
+        $(document)
+            .off('click.detailFinanceToggle', '.detail-finance-toggle-btn')
+            .on('click.detailFinanceToggle', '.detail-finance-toggle-btn', function() {
+                const $tbody = $(this).closest('tbody');
+                const rows = $tbody.data('finance-rows') || [];
+                const type = $tbody.data('finance-type') || 'expense';
+                const expanded = !!$tbody.data('finance-expanded');
+                renderFinanceFlowTable($tbody, rows, type, !expanded);
             });
     }
 
@@ -2329,22 +2401,49 @@ function lihat_detail() {
     function loadCashOut(d) {
         let total = 0;
         const rows = Array.isArray(d) ? d : [];
-        $("#dt-cashout-table tbody").html("");
+        const $tbody = $("#dt-cashout-table tbody");
+        $tbody.empty();
 
-        if (rows.length == 0) {
-            $("#dt-cashout-table tbody").html(`<tr><td colspan='4' class='text-center'>Data tidak ditemukan</td></tr>`)
+        if (rows.length === 0) {
+            $tbody.html(`<tr><td colspan='4' class='text-center'>Data tidak ditemukan</td></tr>`);
         }
 
         $.each(rows, function(i, val) {
-            total += detailMoneyValue(val.nominal);
-            let row = `
+            const safeVal = val || {};
+            total += detailMoneyValue(safeVal.nominal);
+            const meta = buildDetailCashoutMeta(safeVal);
+            const itemSublines = [];
+            if (meta.coaBiaya) {
+                itemSublines.push(`<div class="detail-finance-breakdown-item"><strong>COA Biaya:</strong> <span>${detailEscapeHtml(meta.coaBiaya)}</span></div>`);
+            }
+            if (meta.coaKas) {
+                itemSublines.push(`<div class="detail-finance-breakdown-item"><strong>Kas/Bank:</strong> <span>${detailEscapeHtml(meta.coaKas)}</span></div>`);
+            }
+
+            const ketLines = [];
+            if (detailHasValue(safeVal.penerima)) {
+                ketLines.push(`<div class="detail-finance-breakdown-item"><strong>Penerima:</strong> <span>${detailEscapeHtml(safeVal.penerima)}</span></div>`);
+            }
+            ketLines.push(`<div>${detailEscapeHtml(safeVal.keterangan)}</div>`);
+            if (meta.lampiranHtml) {
+                ketLines.push(meta.lampiranHtml);
+            }
+
+            const nominalHtml = meta.kavlingCount > 1 && detailHasValue(safeVal.total_header)
+                ? `<div>${detailRupiah(safeVal.nominal)}</div><div class="detail-finance-breakdown-amount small">Total Voucher: ${detailRupiah(safeVal.total_header)}</div>`
+                : detailRupiah(safeVal.nominal);
+
+            $tbody.append(`
         <tr>
-            <td>${val.item}</td>
-            <td>${format_date(val.tanggal_bayar) ?? "-"}</td>
-            <td>${num_format(val.nominal) ?? "0"}</td>
-            <td>${val.keterangan ?? "-"}</td>
-        </tr>`;
-            $("#dt-cashout-table tbody").append(row);
+            <td>
+                <div class="detail-finance-label-main">${detailEscapeHtml(safeVal.item)}</div>
+                ${meta.badgesHtml}
+                ${itemSublines.length ? `<div class="detail-finance-breakdown">${itemSublines.join('')}</div>` : ''}
+            </td>
+            <td>${safeVal.tanggal_bayar ? detailEscapeHtml(format_date(safeVal.tanggal_bayar)) : '-'}</td>
+            <td class="text-right">${nominalHtml}</td>
+            <td>${ketLines.join('')}</td>
+        </tr>`);
         });
 
         $("#dt-cashout-summary-total").text(detailRupiah(total));
@@ -2363,50 +2462,107 @@ function lihat_detail() {
         $("#dt-finance-income-count").text(`${incomeRows.length} transaksi`);
         $("#dt-finance-expense-count").text(`${expenseRows.length} transaksi`);
 
-        renderFinanceFlowTable("#dt-finance-income-table tbody", incomeRows, 'income');
-        renderFinanceFlowTable("#dt-finance-expense-table tbody", expenseRows, 'expense');
+        renderFinanceFlowTable("#dt-finance-income-table tbody", incomeRows, 'income', false);
+        renderFinanceFlowTable("#dt-finance-expense-table tbody", expenseRows, 'expense', false);
     }
 
-    function renderFinanceFlowTable(target, rows, type) {
-        const $tbody = $(target);
-        $tbody.empty();
+    const FINANCE_FLOW_PREVIEW_LIMIT = 10;
 
-        if (!rows.length) {
+    function renderFinanceFlowTable(target, rows, type, isExpanded = false) {
+        const $tbody = $(target);
+        const list = Array.isArray(rows) ? rows : [];
+        $tbody
+            .data('finance-rows', list)
+            .data('finance-type', type)
+            .data('finance-expanded', !!isExpanded)
+            .empty();
+
+        if (!list.length) {
             $tbody.html(`<tr><td colspan="3" class="text-center">Data tidak ditemukan</td></tr>`);
             return;
         }
 
-        rows.slice(0, 10).forEach(function(row) {
-            const date = row.tanggal_transaksi || row.tanggal_bayar;
-            const label = row.label || row.item;
-            const breakdown = type === 'income' && Array.isArray(row.breakdown)
-                ? row.breakdown
-                : [];
-            const breakdownHtml = breakdown.map(function(item) {
-                return `
-                    <div class="detail-finance-breakdown-item">
-                        <span class="detail-finance-breakdown-amount">${detailRupiah(item.nominal)}</span>
-                        <span aria-hidden="true">&middot;</span>
-                        <span>${detailEscapeHtml(item.label)}</span>
-                    </div>
-                `;
-            }).join('');
-            const labelHtml = type === 'income'
-                ? `
+        const hasMoreThanLimit = list.length > FINANCE_FLOW_PREVIEW_LIMIT;
+        const visibleRows = (hasMoreThanLimit && !isExpanded)
+            ? list.slice(0, FINANCE_FLOW_PREVIEW_LIMIT)
+            : list;
+
+        visibleRows.forEach(function(row) {
+            const safeRow = row || {};
+            const date = safeRow.tanggal_transaksi || safeRow.tanggal_bayar || safeRow.tanggal;
+            const label = safeRow.label || safeRow.item;
+            let labelHtml = '';
+
+            if (type === 'income') {
+                const breakdown = Array.isArray(safeRow.breakdown) ? safeRow.breakdown : [];
+                const breakdownHtml = breakdown.map(function(item) {
+                    return `
+                        <div class="detail-finance-breakdown-item">
+                            <span class="detail-finance-breakdown-amount">${detailRupiah(item.nominal)}</span>
+                            <span aria-hidden="true">&middot;</span>
+                            <span>${detailEscapeHtml(item.label)}</span>
+                        </div>
+                    `;
+                }).join('');
+                labelHtml = `
                     <div class="detail-finance-label">
                         <div class="detail-finance-label-main">${detailEscapeHtml(label)}</div>
                         ${breakdownHtml ? `<div class="detail-finance-breakdown">${breakdownHtml}</div>` : ''}
                     </div>
-                `
-                : detailEscapeHtml(label);
+                `;
+            } else {
+                const meta = buildDetailCashoutMeta(safeRow);
+                const detailLines = [];
+                if (meta.coaBiaya) {
+                    detailLines.push(`<div class="detail-finance-breakdown-item"><strong>COA Biaya:</strong> <span>${detailEscapeHtml(meta.coaBiaya)}</span></div>`);
+                }
+                if (meta.coaKas) {
+                    detailLines.push(`<div class="detail-finance-breakdown-item"><strong>Kas/Bank:</strong> <span>${detailEscapeHtml(meta.coaKas)}</span></div>`);
+                }
+                if (detailHasValue(safeRow.penerima)) {
+                    detailLines.push(`<div class="detail-finance-breakdown-item"><strong>Penerima:</strong> <span>${detailEscapeHtml(safeRow.penerima)}</span></div>`);
+                }
+                if (detailHasValue(safeRow.keterangan)) {
+                    detailLines.push(`<div class="detail-finance-breakdown-item"><strong>Ket:</strong> <span>${detailEscapeHtml(safeRow.keterangan)}</span></div>`);
+                }
+                if (meta.kavlingCount > 1 && detailHasValue(safeRow.total_header)) {
+                    detailLines.push(`<div class="detail-finance-breakdown-item"><span class="detail-finance-breakdown-amount">Total Voucher: ${detailRupiah(safeRow.total_header)}</span></div>`);
+                }
+                if (meta.lampiranHtml) {
+                    detailLines.push(meta.lampiranHtml);
+                }
+                labelHtml = `
+                    <div class="detail-finance-label">
+                        <div class="detail-finance-label-main">${detailEscapeHtml(label)}</div>
+                        ${meta.badgesHtml}
+                        ${detailLines.length ? `<div class="detail-finance-breakdown">${detailLines.join('')}</div>` : ''}
+                    </div>
+                `;
+            }
+
             $tbody.append(`
                 <tr>
-                    <td>${date ? format_date(date) : '-'}</td>
+                    <td>${date ? detailEscapeHtml(format_date(date)) : '-'}</td>
                     <td>${labelHtml}</td>
-                    <td class="text-right">${detailRupiah(row.nominal)}</td>
+                    <td class="text-right">${detailRupiah(safeRow.nominal)}</td>
                 </tr>
             `);
         });
+
+        if (hasMoreThanLimit) {
+            const toggleLabel = isExpanded
+                ? `Tampilkan Ringkas (${FINANCE_FLOW_PREVIEW_LIMIT})`
+                : `Tampilkan Semua (${list.length})`;
+            $tbody.append(`
+                <tr class="detail-finance-toggle-row">
+                    <td colspan="3" class="text-center">
+                        <button type="button" class="btn btn-outline-primary btn-sm detail-finance-toggle-btn" data-finance-type="${detailEscapeAttr(type)}">
+                            ${toggleLabel}
+                        </button>
+                    </td>
+                </tr>
+            `);
+        }
     }
 
     function loadBayarProduksi(bprod) {

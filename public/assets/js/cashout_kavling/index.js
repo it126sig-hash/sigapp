@@ -32,7 +32,118 @@ function escapeCkHtml(value) {
   });
 }
 
+function hasCkValue(value) {
+  return value !== null && value !== undefined && String(value).trim() !== "";
+}
+
+function safeCkUrl(url) {
+  const raw = String(url || "").trim();
+  if (!raw) return "";
+  return /^(https?:\/\/|\/)/i.test(raw) ? raw : "";
+}
+
+function formatCkRupiah(value) {
+  return "Rp " + Number(value || 0).toLocaleString("id-ID");
+}
+
+function renderCkDetailTable(items) {
+  if (!Array.isArray(items) || items.length === 0) {
+    return '<div class="ck-detail-wrap"><div class="ck-detail-empty">Belum ada transaksi cashout untuk kavling ini</div></div>';
+  }
+
+  let html =
+    '<div class="ck-detail-wrap"><div class="table-responsive"><table class="table table-sm ck-detail-table">' +
+    "<thead><tr>" +
+    "<th>Tanggal</th>" +
+    "<th>Departemen</th>" +
+    "<th>Item</th>" +
+    '<th class="text-right">Nominal</th>' +
+    "<th>Penerima &amp; Keterangan</th>" +
+    '<th class="text-center">Lampiran</th>' +
+    "</tr></thead><tbody>";
+
+  items.forEach(function (item) {
+    const safeItem = item || {};
+    const voucherHtml = hasCkValue(safeItem.no_voucher)
+      ? '<div class="mt-25"><span class="badge badge-light-secondary ck-voucher-badge" style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">' +
+        escapeCkHtml(safeItem.no_voucher) +
+        "</span></div>"
+      : "";
+
+    const coaBiaya = [safeItem.coa_no_akun, safeItem.coa_nama_akun].filter(hasCkValue).join(" - ");
+    const coaKas = [safeItem.coa_kas_no_akun, safeItem.coa_kas_nama_akun].filter(hasCkValue).join(" - ");
+    const itemHtml =
+      '<div class="font-weight-bold text-dark">' +
+      escapeCkHtml(hasCkValue(safeItem.item) ? safeItem.item : "-") +
+      "</div>" +
+      (coaBiaya
+        ? '<div class="mt-25"><span class="badge badge-light-info ck-coa-badge">' +
+          escapeCkHtml(coaBiaya) +
+          "</span></div>"
+        : "") +
+      (coaKas
+        ? '<div class="small text-muted mt-25">Kas/Bank: ' + escapeCkHtml(coaKas) + "</div>"
+        : "");
+
+    const kavlingCount = Number(safeItem.kavling_count || 0);
+    const multiHtml =
+      kavlingCount > 1
+        ? '<div class="mt-25"><span class="badge badge-light-warning ck-multi-badge">Multi-Kavling (' +
+          kavlingCount +
+          " kav)</span></div>" +
+          (hasCkValue(safeItem.total_header)
+            ? '<div class="small text-muted mt-25">Total Voucher: ' + escapeCkHtml(formatCkRupiah(safeItem.total_header)) + "</div>"
+            : "")
+        : "";
+    const nominalHtml = "<div>" + escapeCkHtml(formatCkRupiah(safeItem.nominal)) + "</div>" + multiHtml;
+
+    const ketHtml =
+      (hasCkValue(safeItem.penerima)
+        ? '<div class="font-weight-bold text-dark">' + escapeCkHtml(safeItem.penerima) + "</div>"
+        : "") +
+      '<div class="small text-muted">' +
+      escapeCkHtml(hasCkValue(safeItem.keterangan) ? safeItem.keterangan : "-") +
+      "</div>";
+
+    const accessUrl = safeCkUrl(safeItem.lampiran_access_url);
+    const downloadUrl = safeCkUrl(safeItem.lampiran_download_url);
+    let lampiranHtml = '<span class="text-muted">-</span>';
+    if (accessUrl) {
+      lampiranHtml =
+        '<div class="btn-group btn-group-sm ck-lampiran-actions" role="group" aria-label="Lampiran">' +
+        '<a href="' +
+        escapeCkHtml(accessUrl) +
+        '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm ck-lampiran-preview" title="' +
+        escapeCkHtml(safeItem.lampiran_name || "Lihat Lampiran") +
+        '"><i class="fas fa-eye" aria-hidden="true"></i></a>' +
+        (downloadUrl
+          ? '<a href="' +
+            escapeCkHtml(downloadUrl) +
+            '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm ck-lampiran-download" title="' +
+            escapeCkHtml(safeItem.lampiran_name || "Unduh Lampiran") +
+            '"><i class="fas fa-download" aria-hidden="true"></i></a>'
+          : "") +
+        "</div>";
+    }
+
+    html +=
+      "<tr>" +
+      "<td>" + escapeCkHtml(hasCkValue(safeItem.tanggal) ? safeItem.tanggal : "-") + voucherHtml + "</td>" +
+      '<td><span class="badge badge-light-primary">' + escapeCkHtml(hasCkValue(safeItem.departemen) ? safeItem.departemen : "-") + "</span></td>" +
+      "<td>" + itemHtml + "</td>" +
+      '<td class="text-right">' + nominalHtml + "</td>" +
+      "<td>" + ketHtml + "</td>" +
+      '<td class="text-center">' + lampiranHtml + "</td>" +
+      "</tr>";
+  });
+
+  html += "</tbody></table></div></div>";
+  return html;
+}
+
 $(document).ready(function () {
+  const openDetailKavlingIds = new Set();
+
   const table = $("#cashout-kavling-table").DataTable({
     processing: true,
     serverSide: true,
@@ -63,19 +174,9 @@ $(document).ready(function () {
     ],
   });
 
-  $("#cashout-kavling-table tbody").on("click", ".btn-ck-detail", function () {
-    const tr = $(this).closest("tr");
-    const row = table.row(tr);
-    const idKavling = $(this).data("id-kavling");
-
-    if (row.child.isShown()) {
-      row.child.hide();
-      $(this).find("i").removeClass("fa-chevron-up").addClass("fa-chevron-down");
-      return;
-    }
-
+  function fetchCkDetailRow($btn, row, idKavling) {
     row.child('<div class="ck-detail-wrap"><div class="text-center text-muted py-2"><i class="fa fa-spinner fa-spin mr-1"></i> Memuat riwayat...</div></div>').show();
-    $(this).find("i").removeClass("fa-chevron-down").addClass("fa-chevron-up");
+    $btn.find("i").removeClass("fa-chevron-down").addClass("fa-chevron-up");
 
     $.ajax({
       url: base_url + "cashout/kavling/detail-list",
@@ -86,22 +187,66 @@ $(document).ready(function () {
       },
       dataType: "json",
       success: function (r) {
-        csrfHash = r.token;
-        const items = (r.data || []);
-        if (items.length === 0) {
-          row.child('<div class="ck-detail-wrap"><div class="ck-detail-empty">Belum ada transaksi cashout untuk kavling ini</div></div>').show();
-          return;
+        if (r && r.token) {
+          csrfHash = r.token;
         }
-
-        let html = '<div class="ck-detail-wrap"><table class="table table-sm ck-detail-table"><thead><tr><th>Tanggal</th><th>Departemen</th><th>Item</th><th class="text-right">Nominal</th><th>Keterangan</th></tr></thead><tbody>';
-        items.forEach(function (item) {
-          html += "<tr><td>" + escapeCkHtml(item.tanggal || "-") + "</td><td><span class='badge badge-light-primary'>" + escapeCkHtml(item.departemen) + "</span></td><td>" + escapeCkHtml(item.item || "-") + "</td><td class='text-right'>" + Number(item.nominal || 0).toLocaleString("id-ID") + "</td><td>" + escapeCkHtml(item.keterangan || "-") + "</td></tr>";
-        });
-        html += "</tbody></table></div>";
-        row.child(html).show();
+        if (openDetailKavlingIds.has(Number(idKavling))) {
+          row.child(renderCkDetailTable(r && r.data ? r.data : [])).show();
+        }
+      },
+      error: function () {
+        if (openDetailKavlingIds.has(Number(idKavling))) {
+          row.child('<div class="ck-detail-wrap"><div class="ck-detail-empty text-danger">Gagal memuat detail cashout kavling.</div></div>').show();
+        }
       },
     });
+  }
+
+  $("#cashout-kavling-table tbody").on("click", ".btn-ck-detail", function () {
+    const $btn = $(this);
+    const tr = $btn.closest("tr");
+    const row = table.row(tr);
+    const idKavling = Number($btn.data("id-kavling") || 0);
+
+    if (row.child.isShown()) {
+      row.child.hide();
+      $btn.find("i").removeClass("fa-chevron-up").addClass("fa-chevron-down");
+      openDetailKavlingIds.delete(idKavling);
+      return;
+    }
+
+    openDetailKavlingIds.add(idKavling);
+    fetchCkDetailRow($btn, row, idKavling);
   });
+
+  table.on("draw.ckDetail", function () {
+    if (openDetailKavlingIds.size === 0) return;
+    $("#cashout-kavling-table tbody .btn-ck-detail").each(function () {
+      const $btn = $(this);
+      const idKavling = Number($btn.data("id-kavling") || 0);
+      if (!openDetailKavlingIds.has(idKavling)) return;
+      const row = table.row($btn.closest("tr"));
+      if (row && row.length) {
+        fetchCkDetailRow($btn, row, idKavling);
+      }
+    });
+  });
+
+  $(document)
+    .off("sigapp:cashout-updated.ckDetail")
+    .on("sigapp:cashout-updated.ckDetail", function (_e, payload) {
+      const targetKavling = payload && payload.id_kavling ? Number(payload.id_kavling) : 0;
+      $("#cashout-kavling-table tbody .btn-ck-detail").each(function () {
+        const $btn = $(this);
+        const idKavling = Number($btn.data("id-kavling") || 0);
+        if (targetKavling && idKavling !== targetKavling) return;
+        const row = table.row($btn.closest("tr"));
+        if (row && row.child.isShown()) {
+          openDetailKavlingIds.add(idKavling);
+          fetchCkDetailRow($btn, row, idKavling);
+        }
+      });
+    });
 
   $("#cashout-kavling-table tbody").on("click", ".ck-open-cashout", function () {
     const payload = decodeCkPayload(this);
