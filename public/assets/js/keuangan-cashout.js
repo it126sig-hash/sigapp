@@ -1286,8 +1286,7 @@
                     : (baseLabel + ' (Belum ada konsumen)');
 
                 html += '<option value="' + kid + '"' +
-                    (isSelected ? ' selected' : '') +
-                    (!hasKonsumen && !isSelected ? ' disabled' : '') + '>' +
+                    (isSelected ? ' selected' : '') + '>' +
                     escapeHtml(label) +
                     '</option>';
             });
@@ -1543,7 +1542,7 @@
         var html = ids.map(function (kid, idx) {
             var k = formState.kavlingMap[kid] || {};
             var kavLabel = k.kavling_label || ('Kavling #' + kid);
-            var subMeta = (k.nama_cluster || '-') + (k.nama_konsumen ? ' · ' + k.nama_konsumen : '');
+            var subMeta = (k.nama_cluster || '-') + ' · ' + (k.nama_konsumen || 'Belum ada konsumen');
             var nominalCell = '';
 
             if (isManual) {
@@ -2253,8 +2252,7 @@
 
                     var kid = Number(src.id_kavling || 0);
                     if (kid > 0) {
-                        var kObj = formState.kavlingMap[kid];
-                        if (kObj && kObj.has_konsumen) {
+                        if (formState.kavlingMap[kid]) {
                             if (!kavlingTotals[kid]) {
                                 kavlingTotals[kid] = 0;
                                 preselectKids.push(kid);
@@ -2262,10 +2260,6 @@
                             kavlingTotals[kid] = round2(kavlingTotals[kid] + sisa);
                         } else {
                             hasSourceWithoutKavling = true;
-                            infoMessages.push(
-                                'Kavling ' + (src.kavling_label || ('#' + kid)) +
-                                ' belum memiliki data konsumen sehingga tidak dipilih otomatis; silakan pilih kavling berkonsumen atau catat sebagai Biaya Umum.'
-                            );
                         }
                     } else {
                         hasSourceWithoutKavling = true;

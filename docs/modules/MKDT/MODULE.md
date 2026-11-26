@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-24 14:11:01` @ `b0c70af`  
+**Last Synced:** `2026-11-26 18:23:46` @ `448ed7d`  
 
 ## Purpose
 Manajemen Konsumen dan Transaksi (MKDT): tata kelola siklus transaksi konsumen mulai dari NUP, booking unit, verifikasi data konsumen, posisi kavling, wawancara perbankan, persetujuan SP3K, akad indent (PPJB), akad AJB, mutasi/pergantian konsumen, hingga pembatalan unit (`mkdt`, `konsumen`, `mkdt_kavling_history`).
@@ -193,7 +193,7 @@ Termasuk di dalamnya subfitur pelaporan performa penjualan dan konversi transaks
 - `app/Services/Mkdt/MkdtFinancialBreakdownService.php` (254 baris, 6 public methods)
 - `app/Services/Mkdt/MkdtFinancialReconciliationService.php` (275 baris, 2 public methods)
 - `app/Services/Mkdt/PosisiKonsumenService.php` (991 baris, 14 public methods)
-- `app/Services/Mkdt/KonsumenService.php` (49 baris, 3 public methods)
+- `app/Services/Mkdt/KonsumenService.php` (62 baris, 3 public methods)
 - `app/Services/Mkdt/NupService.php` (536 baris, 6 public methods)
 - `app/Services/Mkdt/PromoService.php` (492 baris, 10 public methods)
 - `app/Services/Mkdt/BookingAkadReportService.php` (755 baris, 9 public methods)
@@ -223,7 +223,7 @@ Termasuk di dalamnya subfitur pelaporan performa penjualan dan konversi transaks
 - `app/Views/laporan` (3 file: `booking-akad.php`, `cash-in.php`, `hasil-akad.php`)
 
 ### JavaScript (2 file)
-- `public/assets/js/siteplan/mkdt.js` (3414 baris)
+- `public/assets/js/siteplan/mkdt.js` (3408 baris)
 - `public/assets/js/laporan-booking-akad.js` (691 baris)
 
 ### Zero-Downtime Shims (19 file)
@@ -315,7 +315,7 @@ Termasuk di dalamnya subfitur pelaporan performa penjualan dan konversi transaks
     - `sanitizeExportToken(string $token)`, `getExportProgress(string $token)`, & `writeExportProgress(?string $token, int $percent, string $stage, string $message, bool $done = false)`: Pengelolaan progress export real-time secara atomik di `WRITEPATH . 'cache/export_progress_<token>.json'` (tanpa PHP Session lock agar polling tidak terblokir).
     - `getDataTable($request, $status = null)`, `getDataTablesBatal($request)`, `getRiwayatExport($id_proyek, $status)`, `insertRiwayatExport($data)`, `format_tgl($tgl)`, `is_active($id, $texts, $textf)`: Business logic DataTables legacy posisi konsumen (Booking, Akad, Batal). `getDataTable()` mengevaluasi `status_kavling` (`semua` | `aktif` | `indent` | `akad` | `ajb_indent`, plus alias `'booking'` -> `'aktif'`) via `normalizeStatusKavling()` + `applyStatusKavlingFilter()` (mengabaikan `akad`/`akad_indent` legacy saat `status_kavling` valid diberikan, atau mempertahankan alur legacy bila tidak dikirim), dukungan filter acuan waktu `bulan_field == 'indent'` (terhadap `mkdt.akad_indent_tgl`), rendering kolom `TGL AKAD` eksklusif (`AJB: <tgl>` / `Indent: <tgl>` / `-`), dan riwayat ekspor.
     - `renderPoskonActionHtml(object $row, string $rowEncoded)` (`private`, L227–266): Merender cell tombol aksi DataTables legacy (`getDataTable()` untuk `/list-kavling` & `/list-kavling/akad`, serta `getDataTablesBatal()`); trigger dropdown `"Aksi"` diperbarui menjadi tombol ikon titik 3 vertikal `.poskon-action-menu-btn` (`<i class="fa fa-ellipsis-v"></i>`) tanpa mengubah kontrak raw JSON `getRawDataTables()`.
-  - `App\Services\Mkdt\KonsumenService`: Upsert master data konsumen dan query relasi konsumen transaksi.
+  - `App\Services\Mkdt\KonsumenService`: Upsert master data konsumen dan query relasi konsumen transaksi (`__construct` mendukung DI opsional; `getKonsumenTransaksi()` dan `getByIDKavling()` dilengkapi null/non-positive guard & `! empty($kaVling->id_mkdt)` agar aman saat kavling belum memiliki konsumen / `id_mkdt = null`).
   - `App\Services\Mkdt\NupService`: Manajemen siklus NUP, transfer kavling, validasi nomor NUP unik per proyek, dan lampiran berkas.
   - `App\Services\Mkdt\PromoService`:
     - `getIndexData()`: Menyediakan daftar proyek, `active_proyek_id`, dan opsi status (`Aktif`/`Tidak Aktif`) untuk halaman web Promo maupun endpoint `/api/mkdt/promo/meta`.
@@ -578,6 +578,12 @@ _Jalankan `php spark module:deadcode MKDT` untuk mengaudit dead code kandidat._
   - Catatan bersih: `MkdtPricingService` (mendelegasikan ke `PosisiKonsumenRepository`), `StandingInstructionService` (L32, L129, L160) dan `BatalBookingService` (L37, L218, L220) hanya memakai `Database::connect()` untuk manajemen transaksi (`transStart`/`transComplete`), dan `MkdtSettlementService` (L14–15) hanya meneruskan koneksi ke `BookingPaymentRepository`.
 
 ## Change Log
+- **`2026-11-26` [`BUGFIX`] — Null Guard `KonsumenService::getKonsumenTransaksi` & `getByIDKavling` untuk Kavling Tanpa Konsumen:**
+  - **Routes & Public Contracts:** Tidak ada perubahan rute HTTP; signature publik `KonsumenService` tetap backward-compatible dengan constructor DI opsional.
+  - **Controller / Service / Repo / Model:**
+    - `app/Services/Mkdt/KonsumenService.php`: Menambahkan null/non-positive guard pada `getKonsumenTransaksi()` dan pengecekan `! empty($kaVling->id_mkdt)` pada `getByIDKavling()` agar tidak melempar HTTP 500 `TypeError` ketika dipanggil dari modul Keuangan (`CashOutService::getByIDKavling()` / modal `#modal-cashout-keu`) pada kavling tanpa konsumen (`id_mkdt = null`).
+  - **View / CSS / JS:** Tidak ada perubahan di modul MKDT.
+  - **Deprecations:** Tidak ada.
 - **`2026-11-24` [`UI_REPORT`] — Penyempurnaan Border Header 1px, Rata Kiri, Kolom Tanggal Seragam 130px, Tombol Titik 3, & Global Header `.sigapp-table-compact`:**
   - **Routes & Public Contracts:** Tidak ada perubahan rute HTTP maupun kontrak raw JSON (`getRawDataTables()` tetap utuh).
   - **Controller / Service / Repo / Model:**

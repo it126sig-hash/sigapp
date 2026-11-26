@@ -678,10 +678,10 @@ class CashOutService
         $idKavlingInt     = (int) $idKavling;
         $idItemCashoutInt = (int) $idItemCashout;
 
-        if (! $this->konsumenExistsForKavling($idKavlingInt)) {
+        if (! $this->repo->getKavlingDetail($idKavlingInt)) {
             return [
                 'success'     => false,
-                'messages'    => 'Kavling belum memiliki data konsumen',
+                'messages'    => 'Kavling tidak ditemukan',
                 'status_code' => 422,
             ];
         }
@@ -1021,9 +1021,6 @@ class CashOutService
             }
             if ((int) $projectMap[$kid] !== $idProyek) {
                 return $this->failResult("Kavling ID {$kid} bukan milik proyek yang dipilih.");
-            }
-            if (! $this->konsumenExistsForKavling($kid)) {
-                return $this->failResult("Kavling ID {$kid} belum memiliki data konsumen.");
             }
         }
 

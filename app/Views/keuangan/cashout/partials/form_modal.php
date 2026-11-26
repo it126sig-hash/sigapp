@@ -138,7 +138,7 @@ $todayDate   = (string) ($todayDate ?? date('Y-m-d'));
                                 </div>
                                 <select id="kco-form-kavling" class="form-control" multiple="multiple"></select>
                                 <small class="form-text text-muted">
-                                    Hanya kavling yang sudah memiliki konsumen yang dapat dipilih. Kavling bertanda <em>(Belum ada konsumen)</em> dinonaktifkan.
+                                    Seluruh kavling pada proyek terpilih (baik yang sudah ada konsumen maupun yang belum memiliki konsumen) dapat dipilih.
                                 </small>
                             </div>
 

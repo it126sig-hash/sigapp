@@ -5,6 +5,7 @@ namespace App\Services\Mkdt;
 use App\Models\KonsumenModel;
 use App\Repositories\Mkdt\KonsumenRepository;
 use App\Repositories\KavlingRepository;
+use App\Repositories\Transaksi\KavlingRepository as CanonicalKavlingRepository;
 
 class KonsumenService
 {
@@ -12,11 +13,14 @@ class KonsumenService
     protected $konsRepo;
     protected $kavlingRepo;
 
-    public function __construct()
-    {
-        $this->model = model(KonsumenModel::class);
-        $this->konsRepo = new KonsumenRepository();
-        $this->kavlingRepo = new KavlingRepository();
+    public function __construct(
+        ?KonsumenModel $model = null,
+        ?KonsumenRepository $konsRepo = null,
+        ?CanonicalKavlingRepository $kavlingRepo = null
+    ) {
+        $this->model       = $model ?? model(KonsumenModel::class);
+        $this->konsRepo    = $konsRepo ?? new KonsumenRepository();
+        $this->kavlingRepo = $kavlingRepo ?? new KavlingRepository();
     }
 
     /**
@@ -34,13 +38,22 @@ class KonsumenService
 
     public function getKonsumenTransaksi($id_mkdt, $select = [])
     {
-        return $this->konsRepo->getKonsumenTransaksi($id_mkdt, $select);
+        if (empty($id_mkdt) || (int) $id_mkdt <= 0) {
+            return null;
+        }
+
+        return $this->konsRepo->getKonsumenTransaksi((int) $id_mkdt, $select);
     }
+
     public function getByIDKavling($id_kavling)
     {
-        $kaVling = $this->kavlingRepo->getKavlingById($id_kavling);
-        if ($kaVling) {
-            $konsumen = $this->getKonsumenTransaksi($kaVling->id_mkdt, ['konsumen.nama_konsumen', 'mkdt.booking_tgl', 'harga_jual']);
+        if (empty($id_kavling) || (int) $id_kavling <= 0) {
+            return null;
+        }
+
+        $kaVling = $this->kavlingRepo->getKavlingById((int) $id_kavling);
+        if ($kaVling && ! empty($kaVling->id_mkdt)) {
+            $konsumen = $this->getKonsumenTransaksi((int) $kaVling->id_mkdt, ['konsumen.nama_konsumen', 'mkdt.booking_tgl', 'harga_jual']);
             return $konsumen;
         }
         return null;

@@ -2068,12 +2068,11 @@ function isi_cashout(id_kav = null) {
       csrfHash = r.token;
       let d = Array.isArray(r.riwayat_bayar) ? r.riwayat_bayar : [];
       let konsumen = r.konsumen || {};
-      let hasKonsumen = Object.keys(konsumen).length > 0;
       renderCashoutBiayaMkdt(r.biaya_mkdt || {});
 
       $("#co-untuk_pembayaran, #co-tanggal_bayar, #co-nominal, #co-keterangan, #add-form-btn-cashout").prop(
         "disabled",
-        !hasKonsumen,
+        false,
       );
 
       if (d.length == 0) {

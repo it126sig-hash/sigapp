@@ -1,17 +1,21 @@
 <?php
 
+use App\Models\KonsumenModel;
 use App\Repositories\Keuangan\CashoutAlokasiRepository;
 use App\Repositories\Keuangan\CashOutRepository;
 use App\Repositories\Keuangan\CashoutSourceRepository;
 use App\Repositories\Keuangan\CoaRepository;
 use App\Repositories\Keuangan\FinanceLedgerRepository;
+use App\Repositories\Mkdt\KonsumenRepository;
 use App\Repositories\Produksi\ProduksiRepository;
+use App\Repositories\Transaksi\KavlingRepository;
 use App\Services\FileAccessService;
 use App\Services\FinanceLedgerService as LegacyFinanceLedgerServiceShim;
 use App\Services\Keuangan\CashOutService;
 use App\Services\Keuangan\FinanceLedgerService;
 use App\Services\Keuangan\SumberPembayaran\ProduksiSourceAdapter;
 use App\Services\Keuangan\SumberPembayaran\SumberPembayaranService;
+use App\Services\Mkdt\KonsumenService as MkdtKonsumenService;
 use App\Services\NotifikasiService;
 use App\Services\Produksi\ProduksiFileService;
 use App\Services\Produksi\ProduksiService;
@@ -280,7 +284,7 @@ final class CashoutMultiKavlingAndUmumTest extends CIUnitTestCase
         $this->assertSame(250000.0, $this->ledgerService->getTotalExpense(['id_proyek' => 10]));
     }
 
-    public function testValidationRejectsMixedTargetsCrossProjectInvalidCoaAndMissingKonsumen(): void
+    public function testValidationRejectsMixedTargetsCrossProjectInvalidCoaAndNonExistentKavling(): void
     {
         // 1. Campuran umum + kavling
         $mixed1 = $this->cashoutService->saveCashOutV2([
@@ -361,18 +365,18 @@ final class CashoutMultiKavlingAndUmumTest extends CIUnitTestCase
         $this->assertFalse($otherProjectCoa['success']);
         $this->assertSame(422, $otherProjectCoa['status_code']);
 
-        // 7. Kavling tanpa konsumen ditolak (104 belum punya mkdt/konsumen)
-        $noKonsumen = $this->cashoutService->saveCashOutV2([
+        // 7. Kavling tidak ditemukan ditolak (9999 tidak eksis)
+        $missingKavling = $this->cashoutService->saveCashOutV2([
             'id_proyek'       => 10,
             'id_item_cashout' => 1,
             'id_coa'          => 101,
             'tanggal_bayar'   => '2026-11-26',
             'total'           => 100000,
             'target_type'     => 'kavling',
-            'kavling_ids'     => [104],
+            'kavling_ids'     => [9999],
         ]);
-        $this->assertFalse($noKonsumen['success']);
-        $this->assertSame(422, $noKonsumen['status_code']);
+        $this->assertFalse($missingKavling['success']);
+        $this->assertSame(422, $missingKavling['status_code']);
 
         // 8. Duplikat kavling_ids ditolak
         $dupKavling = $this->cashoutService->saveCashOutV2([
@@ -404,6 +408,123 @@ final class CashoutMultiKavlingAndUmumTest extends CIUnitTestCase
         $this->assertSame(0, $this->testDb->table('cashout')->countAllResults());
         $this->assertSame(0, $this->testDb->table('cashout_alokasi')->countAllResults());
         $this->assertSame(0, $this->testDb->table('finance_ledger')->countAllResults());
+    }
+
+    public function testKavlingWithoutKonsumenAllowedInV2DirectMultiAndLegacySaveCashOut(): void
+    {
+        // 1. saveCashOutV2 direct: 1 kavling tanpa konsumen (kavling 104)
+        $direct = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 300000,
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [104],
+            'keterangan'      => 'Biaya bangun kavling stok belum terjual',
+        ], null, 9);
+
+        $this->assertTrue($direct['success']);
+        $this->assertSame(201, $direct['status_code']);
+        $directData = $direct['data'];
+        $this->assertSame(104, $directData['id_kavling']);
+        $this->assertSame('kavling', $directData['target_type']);
+        $this->assertSame('direct', $directData['allocation_type']);
+        $this->assertCount(1, $directData['allocations']);
+        $this->assertSame(104, $directData['allocations'][0]['id_kavling']);
+        $this->assertSame(300000.0, $directData['allocations'][0]['nominal']);
+
+        $directAllocId = (int) $directData['allocations'][0]['id'];
+        $directLedger  = $this->testDb->table('finance_ledger')
+            ->where('source_type', FinanceLedgerService::SOURCE_CASHOUT_ALOKASI)
+            ->where('source_id', $directAllocId)
+            ->get()
+            ->getRowArray();
+        $this->assertNotNull($directLedger);
+        $this->assertSame(10, (int) $directLedger['id_proyek']);
+        $this->assertSame(104, (int) $directLedger['id_kavling']);
+        $this->assertNull($directLedger['id_mkdt']);
+        $this->assertSame(300000.0, (float) $directLedger['nominal']);
+        $this->assertSame('active', $directLedger['status']);
+
+        // 2. saveCashOutV2 auto_equal multi-kavling: campuran kavling berkonsumen (101) + tanpa konsumen (104)
+        $multi = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 2,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 300000,
+            'target_type'     => 'kavling',
+            'allocation_mode' => 'auto_equal',
+            'kavling_ids'     => [101, 104],
+            'keterangan'      => 'Bagi rata kavling berkonsumen dan tanpa konsumen',
+        ], null, 9);
+
+        $this->assertTrue($multi['success']);
+        $this->assertSame(201, $multi['status_code']);
+        $multiData = $multi['data'];
+        $this->assertNull($multiData['id_kavling']);
+        $this->assertSame('auto_equal', $multiData['allocation_type']);
+        $this->assertSame(2, $multiData['kavling_count']);
+        $this->assertCount(2, $multiData['allocations']);
+        $this->assertSame(101, $multiData['allocations'][0]['id_kavling']);
+        $this->assertSame(150000.0, $multiData['allocations'][0]['nominal']);
+        $this->assertSame(104, $multiData['allocations'][1]['id_kavling']);
+        $this->assertSame(150000.0, $multiData['allocations'][1]['nominal']);
+
+        $multiAllocIds = array_map(static fn (array $row): int => (int) $row['id'], $multiData['allocations']);
+        $multiLedgers  = $this->testDb->table('finance_ledger')
+            ->where('source_type', FinanceLedgerService::SOURCE_CASHOUT_ALOKASI)
+            ->whereIn('source_id', $multiAllocIds)
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResultArray();
+        $this->assertCount(2, $multiLedgers);
+        $this->assertSame(101, (int) $multiLedgers[0]['id_kavling']);
+        $this->assertSame(150000.0, (float) $multiLedgers[0]['nominal']);
+        $this->assertSame(104, (int) $multiLedgers[1]['id_kavling']);
+        $this->assertSame(150000.0, (float) $multiLedgers[1]['nominal']);
+
+        // 3. Legacy saveCashOut() dengan kavling tanpa konsumen (104) berhasil
+        $legacyNoKonsumen = $this->cashoutService->saveCashOut([
+            'id_kavling'          => 104,
+            'co-untuk_pembayaran' => 1,
+            'co-tanggal_bayar'    => '2026-11-26',
+            'co-nominal'          => '125,000',
+            'co-keterangan'       => 'Legacy modal kavling tanpa konsumen',
+        ], 9);
+
+        $this->assertTrue($legacyNoKonsumen['success']);
+        $legacyId = (int) $legacyNoKonsumen['id_cashout'];
+        $this->assertGreaterThan(0, $legacyId);
+
+        $legacyAllocs = $this->alokasiRepo->getByCashoutId($legacyId);
+        $this->assertCount(1, $legacyAllocs);
+        $this->assertSame(104, (int) $legacyAllocs[0]['id_kavling']);
+        $this->assertSame(125000.0, (float) $legacyAllocs[0]['nominal']);
+
+        $legacyLedger = $this->testDb->table('finance_ledger')
+            ->where('source_type', FinanceLedgerService::SOURCE_CASHOUT_ALOKASI)
+            ->where('source_id', (int) $legacyAllocs[0]['id'])
+            ->get()
+            ->getRowArray();
+        $this->assertNotNull($legacyLedger);
+        $this->assertSame(10, (int) $legacyLedger['id_proyek']);
+        $this->assertSame(104, (int) $legacyLedger['id_kavling']);
+        $this->assertSame(125000.0, (float) $legacyLedger['nominal']);
+
+        // 4. Legacy saveCashOut() dengan kavling ID tidak eksis (9999) tetap ditolak 422
+        $legacyMissing = $this->cashoutService->saveCashOut([
+            'id_kavling'          => 9999,
+            'co-untuk_pembayaran' => 1,
+            'co-tanggal_bayar'    => '2026-11-26',
+            'co-nominal'          => '125,000',
+            'co-keterangan'       => 'Kavling tidak ada',
+        ], 9);
+
+        $this->assertFalse($legacyMissing['success']);
+        $this->assertSame(422, $legacyMissing['status_code']);
+        $this->assertSame('Kavling tidak ditemukan', $legacyMissing['messages']);
     }
 
     public function testProduksiStopAutoLedgerSourceLinkingOverCoverProtectionAndVoidRevertsCoverage(): void
@@ -710,6 +831,82 @@ final class CashoutMultiKavlingAndUmumTest extends CIUnitTestCase
             'id_cluster'  => 1,
         ], 9);
         $this->assertSame(0, $umumWithCluster['summary']['total_count']);
+    }
+
+    public function testGetByIDKavlingWithoutKonsumenAndKonsumenServiceNullGuard(): void
+    {
+        $testKavlingRepo = new class($this->testDb) extends KavlingRepository {
+            public function __construct(BaseConnection $db)
+            {
+                $this->db = $db;
+            }
+
+            public function getKavlingById(int $idKavling): ?object
+            {
+                $row = $this->db->table('kavling')
+                    ->select('kavling.id_kavling, kavling.id_mkdt, kavling.no_kavling, jalan.nama_jalan')
+                    ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
+                    ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
+                    ->join('proyek', 'proyek.id_proyek = cluster.id_proyek')
+                    ->where('kavling.id_kavling', $idKavling)
+                    ->get()
+                    ->getRow();
+
+                return $row ?: null;
+            }
+        };
+
+        $konsumenService = new MkdtKonsumenService(
+            new KonsumenModel($this->testDb),
+            new KonsumenRepository($this->testDb),
+            $testKavlingRepo
+        );
+
+        // 1. Pengujian langsung guard KonsumenService::getKonsumenTransaksi() dan getByIDKavling() tanpa TypeError
+        $this->assertNull($konsumenService->getKonsumenTransaksi(null));
+        $this->assertNull($konsumenService->getKonsumenTransaksi(0));
+        $this->assertNull($konsumenService->getKonsumenTransaksi(''));
+        $this->assertNull($konsumenService->getByIDKavling(null));
+        $this->assertNull($konsumenService->getByIDKavling(104));
+
+        // 2. Pengujian CashOutService::getByIDKavling(104) untuk kavling tanpa konsumen (id_mkdt = null)
+        $cashoutService = new CashOutService(
+            $this->cashoutRepo,
+            $konsumenService,
+            $this->testDb,
+            null,
+            $this->alokasiRepo,
+            $this->sourceRepo,
+            $this->coaRepo,
+            $this->ledgerService,
+            $this->sumberService
+        );
+
+        $beforeSave = $cashoutService->getByIDKavling(104);
+        $this->assertTrue($beforeSave['success']);
+        $this->assertNull($beforeSave['konsumen']);
+        $this->assertSame([], $beforeSave['biaya_mkdt']);
+        $this->assertSame([], $beforeSave['riwayat_bayar']);
+
+        // 3. Simpan cashout di kavling tanpa konsumen -> getByIDKavling(104) tetap mengembalikan riwayat tanpa TypeError
+        $saved = $cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 225000,
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [104],
+            'keterangan'      => 'Cashout kavling tanpa konsumen',
+        ], null, 9);
+        $this->assertTrue($saved['success']);
+
+        $afterSave = $cashoutService->getByIDKavling(104);
+        $this->assertTrue($afterSave['success']);
+        $this->assertNull($afterSave['konsumen']);
+        $this->assertSame([], $afterSave['biaya_mkdt']);
+        $this->assertCount(1, $afterSave['riwayat_bayar']);
+        $this->assertSame(225000.0, (float) $afterSave['riwayat_bayar'][0]->nominal);
     }
 
     private function createSchema(): void

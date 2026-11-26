@@ -1,9 +1,9 @@
 # 2026-11-26 — Log Progres & Debugging: Menu Cashout Multi-Kavling/Umum, Sumber Departemen, & COA per Proyek
 
 - **Tanggal Mulai:** 2026-11-26
-- **Modul Terkait:** `Keuangan` *(sentuhan minimal di `Produksi`, `Siteplan`)*
-- **Mode Tugas:** `FEATURE` *(Lanjutan Fase F1–F4: `FEATURE + BUGFIX`)*
-- **Status Keseluruhan:** `COMPLETED` (`DONE — Seluruh Fase A1–E2 & F1–F4 Lulus QA Independen & Sinkronisasi Docs`)
+- **Modul Terkait:** `Keuangan` *(sentuhan minimal di `Produksi`, `Siteplan`, `MKDT`)*
+- **Mode Tugas:** `FEATURE` *(Lanjutan Fase F1–F4 & G1–G3: `FEATURE + BUGFIX`)*
+- **Status Keseluruhan:** `COMPLETED` *(DONE — Seluruh Fase A1–E2, F1–F4, & G1–G3 Lulus QA Independen & Sinkronisasi Docs)*
 
 ---
 
@@ -13,7 +13,7 @@
 3. **Kunci COA:** `id_proyek`. Tabel `spp` tidak disentuh sekarang. Format Excel COA mendukung export Accurate (`B..F: No. Akun`, `G: Nama Akun`, `H: Tipe Akun`, `I: Tingkat Indentasi`) dan template 4 kolom bersih.
 4. **Sumber Departemen & Pajak:** Tahap ini fokus sumber **Produksi (`bayar_produksi`)** dengan pola `SourceAdapterInterface`. Perbaikan workflow **Pajak** dipisah ke plan sendiri; `PajakService::syncExpensesFromPajak()` belum diubah sampai plan Pajak selesai.
 5. **Data Historis Ledger (Cut-off Opsi A):** Baris `bayar_produksi` lama di `finance_ledger` dibiarkan utuh; baris `cashout` lama dibackfill ke `cashout_alokasi` (`direct`) dan `finance_ledger`.
-6. **Aturan Konsumen:** Validasi "kavling harus punya konsumen" hanya berlaku untuk target `kavling`, tidak untuk `umum`.
+6. **Aturan Konsumen:** Validasi "kavling harus punya konsumen" awalnya hanya berlaku untuk target `kavling`, tidak untuk `umum`. *(Pembaruan Fase G1–G3 yang disetujui user: restriksi wajib konsumen pada kavling dicabut sehingga kavling tanpa konsumen kini diizinkan pada Cashout V2 & `#modal-cashout-keu` legacy, cukup memvalidasi keberadaan kavling & kepemilikan proyek).*
 7. **Routing Model:** `pro` selektif pada 3 sub-fase kompleks (`Fase C1`, `Fase C2`, `Fase D3`), `flash` pada 8 sub-fase terstruktur (`A1`, `A2`, `B1`, `B2`, `D1`, `D2`, `D4`, `E1`), dan `flash_lite` pada dokumentasi (`Fase E2`).
 
 ---
@@ -38,6 +38,9 @@
 | **Fase F2** | Frontend fix footer `#modal-cashout-form` + `initModalListener`, default tgl 1–akhir bulan + pintasan + filter Cluster/Jalan di Cashout & Pembayaran Departemen | `sigapp-frontend` (`inherit`) | `DONE` | 7 file; flex modal footer sticky, `initModalListener`, preset `7d`/`1m`/`ytd`, cascading Cluster/Jalan bersih |
 | **Fase F3** | Frontend Laporan Cashout: default tgl + pintasan + filter Cluster/Jalan global + modal drill-down daftar cashout berpaginasi | `sigapp-frontend` (`inherit`) | `DONE` | 4 file (`laporan_cashout/index.php`, `partials/transaksi_modal.php`, CSS, JS); `php -l`, `node --check`, `git diff --check` bersih |
 | **Fase F4** | QA Independen E2E (`sigapp-qa`) & Sinkronisasi `MODULE.md` + Finalisasi Work Doc (`sigapp-docs`) | `sigapp-qa` + `sigapp-docs` | `DONE` | F4A QA `PASS` (29/29 PHPUnit 452 assertions, 0 broken callers, Playwright E2E 0 error); F4B `module:sync Keuangan`, `MODULE.md`, & Work Doc final 100% sinkron `git status --short` |
+| **Fase G1** | Backend: hapus validasi wajib konsumen di `CashOutService::saveCashOutV2()` & `saveCashOut()` + perbarui DB test | `sigapp-engineer` (`inherit`) | `DONE` | `CashOutService.php` + `CashoutMultiKavlingAndUmumTest.php`; 30 tests (493 assertions) PASS |
+| **Fase G2** | Frontend: aktifkan pemilihan kavling tanpa konsumen di `#modal-cashout-form` (termasuk prefill) & `#modal-cashout-keu` legacy | `sigapp-frontend` (`inherit`) | `DONE` | `form_modal.php`, `keuangan-cashout.js`, `siteplan/keuangan.js`; `php -l`, `node --check`, `git diff --check` bersih |
+| **Fase G3** | QA Independen Playwright E2E (`nisalis`) & Sinkronisasi `MODULE.md` + Finalisasi Work Doc | `sigapp-qa` + `sigapp-engineer` + `sigapp-docs` (`inherit`) | `DONE` | G3A menemukan HTTP 500 `KonsumenService` di modal legacy -> Fase 3B null guard -> Re-QA `PASS` (31/31 PHPUnit 508 assertions, Playwright 0 error); G3B `module:sync Keuangan` & `MKDT`, `MODULE.md`, & Work Doc final 100% sinkron `git status --short` |
 
 ---
 
@@ -153,6 +156,36 @@
   - Memfinalisasi `docs/2026-11-26-cashout-coa-sumber-departemen.md`: mengubah `Status Keseluruhan` menjadi `COMPLETED`, baris `Fase F4` menjadi `DONE`, menambahkan log Fase F4A & F4B, serta menyelaraskan `## 4. Ringkasan File Final` 100% dengan `git status --short`.
   - Mode tugas adalah `FEATURE + BUGFIX` (bukan `REFACTOR` modul penuh) dan tidak menambah/mengubah notifikasi, sehingga `docs/MIGRATION_PROGRESS.md` dan `docs/modul-notifikasi.md` tidak diubah.
 
+### [2026-11-26 18:05] Fase G1 — Backend Hapus Restriksi Wajib Konsumen pada Cashout (`sigapp-engineer`, `inherit`) — DONE
+- **Perubahan:**
+  - `app/Services/Keuangan/CashOutService.php`: Menghapus guard wajib konsumen (`konsumenExistsForKavling`) pada `saveCashOutV2()` / `prepareTargetAllocations()` dan `saveCashOut()`, menggantinya dengan validasi keberadaan kavling via `CashOutRepository::getKavlingDetail()` serta kesesuaian kepemilikan proyek. Method publik `konsumenExistsForKavling()` tetap dipertahankan demi backward-compatibility.
+  - `tests/database/CashoutMultiKavlingAndUmumTest.php`: Memperbarui & menambah skenario DB test untuk cashout kavling tanpa konsumen (`direct`, `auto_equal`, `manual`, legacy `saveCashOut`).
+- **Verifikasi:** `php -l` bersih; PHPUnit 30 tests (493 assertions) PASS.
+
+### [2026-11-26 18:10] Fase G2 — Frontend Aktifkan Kavling Tanpa Konsumen di Cashout V2 & Modal Legacy (`sigapp-frontend`, `inherit`) — DONE
+- **Perubahan:**
+  - `app/Views/keuangan/cashout/partials/form_modal.php` & `public/assets/js/keuangan-cashout.js`: Menghapus atribut `disabled` pada opsi kavling tanpa konsumen, memperbarui teks bantuan form, menambahkan fallback `'Belum ada konsumen'` pada tabel alokasi, serta mengizinkan auto-preselect kavling tanpa konsumen saat handoff prefill sumber departemen.
+  - `public/assets/js/siteplan/keuangan.js`: Membuka kunci form modal legacy `#modal-cashout-keu` (`disabled = false`) untuk kavling tanpa konsumen.
+- **Verifikasi:** `php -l`, `node --check`, dan `git diff --check` lulus 0 error.
+
+### [2026-11-26 18:18] Fase G3A / Fase 3B / Re-Verifikasi QA — Inspeksi QA, Bugfix Null Guard `KonsumenService`, & Re-Verifikasi (`sigapp-qa` + `sigapp-engineer`) — DONE
+- **Temuan Debugging (Fase G3A):** Saat Playwright E2E membuka modal cashout legacy `#modal-cashout-keu` di `/cashout/kavling` pada kavling tanpa konsumen (`id_kavling = 796`, `id_mkdt = null`), endpoint `POST /keuangan/cashout/ambil` melempar HTTP 500 `TypeError` karena `KonsumenService::getKonsumenTransaksi()` / `getByIDKavling()` meneruskan `null` ke `KonsumenRepository::getKonsumenTransaksi(int $idMkdt)`.
+- **Perbaikan Surgical (Fase 3B):**
+  - `app/Services/Mkdt/KonsumenService.php`: Menambahkan null/non-positive guard pada `getKonsumenTransaksi()` dan pengecekan `! empty($kaVling->id_mkdt)` pada `getByIDKavling()` (serta constructor DI opsional untuk testability).
+  - `tests/database/CashoutMultiKavlingAndUmumTest.php`: Menambahkan regression test untuk `KonsumenService` & `CashOutService::getByIDKavling()` pada kavling tanpa konsumen.
+- **Hasil Re-Verifikasi QA:** Sertifikat QA **`PASS`**:
+  - PHPUnit: 31/31 tests (508 assertions) PASS.
+  - `codegraph` & grep: 0 broken callers.
+  - Playwright E2E (`nisalis`): `/cashout/kavling` `#modal-cashout-keu` & `/keuangan/cashout` `#modal-cashout-form` pada kavling tanpa konsumen (`id_kavling = 796`) lulus penuh dengan 0 console error & 0 HTTP 4xx/5xx.
+
+### [2026-11-26 18:24] Fase G3B — Sinkronisasi Dokumentasi Modul & Finalisasi Work Doc (`sigapp-docs`) — DONE
+- **Perubahan:**
+  - Menjalankan `php spark module:sync Keuangan` dan `php spark module:sync MKDT` (seluruh file telah terdaftar di `ModuleCatalog.php`; tidak ada file baru).
+  - Memperbarui `docs/modules/Keuangan/MODULE.md`: memulihkan baris route `GET|POST /api/keuangan/laporan-cashout/transaksi` pada tabel Contracts A, memperbarui catatan `CashOutService` & `Views & Assets` di `## Key Functions`, serta menambahkan entri teratas `2026-11-26 [FEATURE + BUGFIX] — Penghapusan Restriksi Cashout Kavling Tanpa Konsumen & Fix Null Guard KonsumenService` di `## Change Log`.
+  - Memperbarui `docs/modules/MKDT/MODULE.md`: memperbarui ringkasan `KonsumenService` di `## Key Functions` dan menambahkan entri teratas `2026-11-26 [BUGFIX]` di `## Change Log`.
+  - Memfinalisasi `docs/2026-11-26-cashout-coa-sumber-departemen.md`: `Status Keseluruhan` menjadi `COMPLETED`, `Fase G3` menjadi `DONE`, menambahkan entri log G1–G3B, dan menyelaraskan `## 4. Ringkasan File Final` 100% dengan `git status --short`.
+  - Mode tugas adalah `FEATURE + BUGFIX` (bukan `REFACTOR` modul penuh) dan tidak menambah/mengubah notifikasi, sehingga `docs/MIGRATION_PROGRESS.md` dan `docs/modul-notifikasi.md` tidak diubah.
+
 ---
 
 ## 4. Ringkasan File Final
@@ -165,9 +198,11 @@ Berikut adalah daftar file final yang termodifikasi dan baru (sinkron 100% denga
 4. `app/Models/CashoutModel.php` & `app/Models/FinanceLedgerModel.php` (Penambahan field alokasi & `id_proyek`)
 5. `app/Repositories/Keuangan/CashOutRepository.php`, `app/Repositories/Keuangan/Cashout/CashoutKavlingRepo.php`, & `app/Repositories/Keuangan/FinanceLedgerRepository.php` (Query alokasi cashout V2 & ledger)
 6. `app/Services/FileAccessService.php` (Registrasi secure attachment `cashout_lampiran`)
-7. `app/Services/Keuangan/CashOutService.php` & `app/Services/Keuangan/FinanceLedgerService.php` (Core engine cashout multi-kavling/umum & ledger expense)
-8. `app/Services/Produksi/ProduksiService.php` (Stop auto-ledger pembayaran produksi & proteksi hapus sumber tertaut)
-9. `docs/modules/Keuangan/MODULE.md` (Sinkronisasi dokumentasi modul Keuangan via `module:sync Keuangan` + kurasi `Key Functions` & `Change Log`)
+7. `app/Services/Keuangan/CashOutService.php` & `app/Services/Keuangan/FinanceLedgerService.php` (Core engine cashout multi-kavling/umum, dukungan kavling tanpa konsumen, & ledger expense)
+8. `app/Services/Mkdt/KonsumenService.php` (Null/non-positive guard pada `getKonsumenTransaksi()` & `getByIDKavling()` untuk kavling tanpa konsumen + constructor DI opsional)
+9. `app/Services/Produksi/ProduksiService.php` (Stop auto-ledger pembayaran produksi & proteksi hapus sumber tertaut)
+10. `public/assets/js/siteplan/keuangan.js` (Membuka kunci form `#modal-cashout-keu` untuk kavling tanpa konsumen)
+11. `docs/modules/Keuangan/MODULE.md` & `docs/modules/MKDT/MODULE.md` (Sinkronisasi dokumentasi modul via `module:sync Keuangan` & `module:sync MKDT` + kurasi `Key Functions` & `Change Log`)
 
 ### New Files:
 1. **Commands & Migrations:**
@@ -226,3 +261,15 @@ Berikut adalah daftar file final yang termodifikasi dan baru (sinkron 100% denga
 
 **Untracked / New (`??` — 1 file):**
 1. `app/Views/keuangan/laporan_cashout/partials/transaksi_modal.php`
+
+### Delta Working Tree Fase G1–G3 (Sinkron 100% dengan `git status --short`):
+**Modified (`M` — 9 file):**
+1. `app/Services/Keuangan/CashOutService.php`
+2. `app/Services/Mkdt/KonsumenService.php`
+3. `app/Views/keuangan/cashout/partials/form_modal.php`
+4. `docs/2026-11-26-cashout-coa-sumber-departemen.md`
+5. `docs/modules/Keuangan/MODULE.md`
+6. `docs/modules/MKDT/MODULE.md`
+7. `public/assets/js/keuangan-cashout.js`
+8. `public/assets/js/siteplan/keuangan.js`
+9. `tests/database/CashoutMultiKavlingAndUmumTest.php`
