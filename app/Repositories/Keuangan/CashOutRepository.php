@@ -156,13 +156,6 @@ class CashOutRepository extends Model
             ->getResult();
     }
 
-    public function softDelete($id)
-    {
-        return $this->db->table('cashout')
-            ->where('id', $id)
-            ->update(['is_deleted' => 1, 'deleted_at' => date('Y-m-d H:i:s')]);
-    }
-
     public function insertHeader(array $payload): int
     {
         if (! $this->db->table('cashout')->insert($payload)) {

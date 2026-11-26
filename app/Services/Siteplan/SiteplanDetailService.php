@@ -2,7 +2,7 @@
 
 namespace App\Services\Siteplan;
 
-use App\Repositories\CashOutRepository;
+use App\Repositories\Keuangan\CashOutRepository;
 use App\Repositories\Keuangan\Cashout\CashoutKavlingRepo;
 use App\Repositories\Siteplan\SiteplanRepository;
 use App\Services\FileAccessService;

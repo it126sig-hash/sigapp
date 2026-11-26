@@ -63,16 +63,25 @@ class CashOutService
         $this->activeProyekService      = $activeProyekService;
     }
 
+    /**
+     * @deprecated Shim V1 — dipertahankan untuk Zero-Downtime backward-compatibility menuju API V2 (getMetaV2()).
+     */
     public function getListItem(string $search = ''): array
     {
         return $this->repo->getListItem($search);
     }
 
+    /**
+     * @deprecated Shim V1 — dipertahankan untuk Zero-Downtime backward-compatibility menuju API V2 (getMetaV2()).
+     */
     public function getListItemSelect2(string $search = ''): array
     {
         return $this->repo->getListItemSelect2($search);
     }
 
+    /**
+     * @deprecated Shim V1 — dipertahankan untuk Zero-Downtime backward-compatibility menuju API V2 (getMetaV2()).
+     */
     public function getMetaPayload(): array
     {
         $items = $this->repo->getListItemSelect2('');
@@ -393,6 +402,9 @@ class CashOutService
         ];
     }
 
+    /**
+     * @deprecated Shim V1 — dipertahankan untuk Zero-Downtime backward-compatibility menuju API V2 (getListV2() / getDetailV2()).
+     */
     public function getByIDKavling(int $idKavling): array
     {
         if ($idKavling <= 0) {
@@ -415,6 +427,9 @@ class CashOutService
         ];
     }
 
+    /**
+     * @deprecated Shim V1 — dipertahankan untuk Zero-Downtime backward-compatibility menuju API V2.
+     */
     public function konsumenExistsForKavling(int|string $idKavling): bool
     {
         $idKavlingInt = (int) $idKavling;
@@ -658,6 +673,9 @@ class CashOutService
         ];
     }
 
+    /**
+     * @deprecated Shim V1 — dipertahankan untuk Zero-Downtime backward-compatibility menuju API V2 (saveCashOutV2()).
+     */
     public function saveCashOut(array $input, ?int $userId = null): array
     {
         $idKavling     = trim((string) ($input['id_kavling'] ?? ''));
@@ -846,6 +864,9 @@ class CashOutService
         ];
     }
 
+    /**
+     * @deprecated Shim V1 — dipertahankan untuk Zero-Downtime backward-compatibility menuju API V2 (voidCashOut()).
+     */
     public function deleteCashOut(int $id, ?int $userId = null, string $reason = 'Dihapus melalui modal Cashout'): array
     {
         if ($id <= 0) {
@@ -872,33 +893,6 @@ class CashOutService
             'id_kavling' => $result['id_kavling'] ?? null,
             'messages'   => 'data berhasil dihapus',
         ];
-    }
-
-    function insert($data)
-    {
-        $this->db->transStart();
-        $this->repo->insert($data);
-        $this->db->transComplete();
-
-        if ($this->db->transStatus() === false) {
-            return false;
-        }
-        return true;
-    }
-
-    function delete($id)
-    {
-        $existing = $this->repo->findRawById((int) $id);
-        if (! $existing) {
-            return null;
-        }
-
-        $result = $this->voidCashOut((int) $id, 'Dihapus melalui modal Cashout');
-        if (! ($result['success'] ?? false)) {
-            return false;
-        }
-
-        return $existing->id_kavling;
     }
 
     private function prepareTargetAllocations(array $input, int $idProyek, float $total): array
@@ -1406,28 +1400,5 @@ class CashOutService
         }
 
         return $this->menuAccessService;
-    }
-
-    private function num($v)
-    {
-        $v = str_replace(',', '', (string) $v);
-        return $v;
-    }
-
-    function format_tgl($tgl)
-    {
-        if ($tgl == '' || $tgl == '0000-00-00' || $tgl == null) {
-            return '-';
-        }
-        return date_format(date_create($tgl), 'd-M-Y');
-    }
-
-    function is_active($id, $texts, $textf)
-    {
-        $r = '<span class="btn btn-primary btn-sm" text-capitalized="">' . $textf . '</span>';
-        if ($id == '1') {
-            $r = '<span class="btn btn-success btn-sm" text-capitalized="">' . $texts . '</span>';
-        }
-        return $r;
     }
 }

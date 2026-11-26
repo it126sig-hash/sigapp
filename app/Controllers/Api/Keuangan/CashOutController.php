@@ -9,6 +9,10 @@ use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 use Psr\Log\LoggerInterface;
 
+/**
+ * @deprecated Gunakan \App\Controllers\Api\Keuangan\Cashout\CashoutV2Controller (/api/keuangan/cashout-v2/*).
+ *             Dipertahankan sementara untuk Zero-Downtime backward-compatibility modal legacy Cashout.
+ */
 class CashOutController extends BaseApiController
 {
     protected CashOutService $cashoutService;
@@ -34,6 +38,9 @@ class CashOutController extends BaseApiController
         $this->activeProyekService ??= new ActiveProyekService();
     }
 
+    /**
+     * @deprecated Gunakan \App\Controllers\Api\Keuangan\Cashout\CashoutV2Controller::meta() (/api/keuangan/cashout-v2/meta).
+     */
     public function meta(): ResponseInterface
     {
         $canManage = function_exists('in_groups') && in_groups(['1', '3']);
@@ -56,8 +63,15 @@ class CashOutController extends BaseApiController
         ], 'Metadata cashout berhasil dimuat.');
     }
 
+    /**
+     * @deprecated Gunakan \App\Controllers\Api\Keuangan\Cashout\CashoutV2Controller::meta() (/api/keuangan/cashout-v2/meta).
+     */
     public function getListItem(): ResponseInterface
     {
+        if ($denied = $this->checkCashoutAccess()) {
+            return $denied;
+        }
+
         $input = $this->readRequestData();
         $search = trim((string) ($input['search'] ?? ''));
 
@@ -76,8 +90,15 @@ class CashOutController extends BaseApiController
         ]);
     }
 
+    /**
+     * @deprecated Gunakan \App\Controllers\Api\Keuangan\Cashout\CashoutV2Controller::list() (/api/keuangan/cashout-v2/list).
+     */
     public function getByIDKavling(): ResponseInterface
     {
+        if ($denied = $this->checkCashoutAccess()) {
+            return $denied;
+        }
+
         $input = $this->readRequestData();
         $idKavling = (int) ($input['id_kavling'] ?? 0);
         $result = $this->cashoutService->getByIDKavling($idKavling);
@@ -110,8 +131,15 @@ class CashOutController extends BaseApiController
         ]);
     }
 
+    /**
+     * @deprecated Gunakan \App\Controllers\Api\Keuangan\Cashout\CashoutV2Controller::save() (/api/keuangan/cashout-v2/save).
+     */
     public function insert(): ResponseInterface
     {
+        if ($denied = $this->checkCashoutAccess()) {
+            return $denied;
+        }
+
         $input = $this->readRequestData();
         $userId = function_exists('user_id') ? (int) (user_id() ?? 0) : 0;
         $result = $this->cashoutService->saveCashOut($input, $userId > 0 ? $userId : null);
@@ -133,8 +161,15 @@ class CashOutController extends BaseApiController
         ], $result));
     }
 
+    /**
+     * @deprecated Gunakan \App\Controllers\Api\Keuangan\Cashout\CashoutV2Controller::void() (/api/keuangan/cashout-v2/void/{id}).
+     */
     public function delete($id = null): ResponseInterface
     {
+        if ($denied = $this->checkCashoutAccess()) {
+            return $denied;
+        }
+
         $input = $this->readRequestData();
         $id = (int) ($id ?? $input['id'] ?? 0);
         $userId = function_exists('user_id') ? (int) (user_id() ?? 0) : 0;
@@ -160,5 +195,26 @@ class CashOutController extends BaseApiController
         return $this->respond(array_merge([
             'token' => csrf_hash(),
         ], $result));
+    }
+
+    private function checkCashoutAccess(): ?ResponseInterface
+    {
+        $isUnauthenticated = function_exists('logged_in') && ! logged_in();
+        $isUnauthorized    = function_exists('in_groups') && ! in_groups(['1', '3']);
+
+        if ($isUnauthenticated || $isUnauthorized) {
+            $message = 'Akses ditolak. Hanya Keuangan/Admin yang dapat mengelola Cashout.';
+            if ($this->isRawFormat()) {
+                return $this->error($message, 403);
+            }
+
+            return $this->response->setStatusCode(403)->setJSON([
+                'success'  => false,
+                'messages' => $message,
+                'token'    => csrf_hash(),
+            ]);
+        }
+
+        return null;
     }
 }
