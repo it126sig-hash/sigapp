@@ -52,6 +52,11 @@ class ProduksiSourceAdapter implements SourceAdapterInterface
             $builder->where('j.id_jalan', $idJalan);
         }
 
+        $idKavling = isset($filters['id_kavling']) && $filters['id_kavling'] !== '' ? (int) $filters['id_kavling'] : 0;
+        if ($idKavling > 0) {
+            $builder->where('bp.id_kavling', $idKavling);
+        }
+
         $dateFrom = trim((string) ($filters['date_from'] ?? ''));
         if ($dateFrom !== '') {
             $builder->where('bp.tanggal_bayar >=', $dateFrom);

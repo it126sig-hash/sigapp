@@ -5,6 +5,7 @@ namespace App\Services\Keuangan\Cashout;
 use App\Models\ChecklistSubItemModel;
 use App\Models\ProyekModel;
 use App\Repositories\Keuangan\Cashout\CashoutKavlingRepo;
+use App\Services\FileAccessService;
 use CodeIgniter\Database\BaseConnection;
 
 class CashoutKavlingService
@@ -13,17 +14,20 @@ class CashoutKavlingService
     protected ?BaseConnection $db = null;
     protected ?ProyekModel $proyekModel = null;
     protected ?ChecklistSubItemModel $siModel = null;
+    protected ?FileAccessService $fileAccessService = null;
 
     public function __construct(
         ?CashoutKavlingRepo $repo = null,
         ?BaseConnection $db = null,
         ?ProyekModel $proyekModel = null,
-        ?ChecklistSubItemModel $siModel = null
+        ?ChecklistSubItemModel $siModel = null,
+        ?FileAccessService $fileAccessService = null
     ) {
         $this->repo = $repo ?? new CashoutKavlingRepo();
         $this->db = $db;
         $this->proyekModel = $proyekModel;
         $this->siModel = $siModel;
+        $this->fileAccessService = $fileAccessService;
     }
 
     public function getIndexData(?int $idProyek): array
@@ -182,7 +186,7 @@ class CashoutKavlingService
         ];
     }
 
-    public function getDetailList(int $idKavling): array
+    public function getDetailList(int $idKavling, ?int $actorId = null, ?bool $canAccessLampiran = null): array
     {
         if ($idKavling <= 0) {
             return [
@@ -191,20 +195,83 @@ class CashoutKavlingService
             ];
         }
 
+        if (! function_exists('site_url')) {
+            helper('url');
+        }
+
+        $allowLampiran = $canAccessLampiran ?? $this->canCurrentUserAccessLampiran($actorId);
         $rows = $this->repo->getDetailList($idKavling);
 
         return [
             'status' => 'success',
-            'data' => array_map(function ($row) {
+            'data' => array_map(function ($row) use ($allowLampiran, $actorId) {
+                $idCashout    = isset($row->id_cashout) && (int) $row->id_cashout > 0 ? (int) $row->id_cashout : null;
+                $lampiranPath = trim((string) ($row->lampiran_path ?? ''));
+                $hasLampiran  = ($row->source_type ?? null) === 'cashout_keuangan'
+                    && $lampiranPath !== ''
+                    && $idCashout !== null;
+
                 return [
-                    'tanggal' => $row->tanggal,
-                    'nominal' => (float) $row->nominal,
-                    'keterangan' => (string) ($row->keterangan ?? ''),
-                    'departemen' => $row->departemen,
-                    'item' => (string) ($row->item ?? ''),
+                    'tanggal'               => $row->tanggal,
+                    'nominal'               => (float) $row->nominal,
+                    'keterangan'            => (string) ($row->keterangan ?? ''),
+                    'departemen'            => $row->departemen,
+                    'item'                  => (string) ($row->item ?? ''),
+                    'source_type'           => $row->source_type ?? null,
+                    'id_cashout'            => $idCashout,
+                    'no_voucher'            => $row->no_voucher ?? null,
+                    'coa_no_akun'           => $row->coa_no_akun ?? null,
+                    'coa_nama_akun'         => $row->coa_nama_akun ?? null,
+                    'coa_kas_no_akun'       => $row->coa_kas_no_akun ?? null,
+                    'coa_kas_nama_akun'     => $row->coa_kas_nama_akun ?? null,
+                    'penerima'              => $row->penerima ?? null,
+                    'allocation_type'       => $row->allocation_type ?? null,
+                    'total_header'          => isset($row->total_header) ? (float) $row->total_header : null,
+                    'kavling_count'         => isset($row->kavling_count) ? (int) $row->kavling_count : null,
+                    'has_lampiran'          => $hasLampiran,
+                    'lampiran_path'         => $hasLampiran ? $lampiranPath : null,
+                    'lampiran_name'         => $hasLampiran ? ($row->lampiran_name ?? null) : null,
+                    'lampiran_access_url'   => ($allowLampiran && $hasLampiran)
+                        ? $this->getFileAccessService()->signedUrl('cashout_lampiran', $idCashout, 3600, null, false, $actorId)
+                        : null,
+                    'lampiran_download_url' => ($allowLampiran && $hasLampiran)
+                        ? $this->getFileAccessService()->signedUrl('cashout_lampiran', $idCashout, 3600, null, true, $actorId)
+                        : null,
                 ];
             }, $rows),
         ];
+    }
+
+    private function canCurrentUserAccessLampiran(?int $actorId = null): bool
+    {
+        if (! function_exists('in_groups')) {
+            helper('auth');
+        }
+
+        if (function_exists('logged_in') && logged_in()) {
+            return function_exists('in_groups') && in_groups(['1', '2', '3', '9']);
+        }
+
+        if (function_exists('in_groups') && in_groups(['1', '2', '3', '9'])) {
+            return true;
+        }
+
+        if ($actorId !== null && $actorId > 0) {
+            try {
+                if ($this->getDb()->tableExists('auth_groups_users')) {
+                    return $this->getFileAccessService()->canAccessForUser($actorId, [1, 2, 3, 9]);
+                }
+            } catch (\Throwable) {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    private function getFileAccessService(): FileAccessService
+    {
+        return $this->fileAccessService ??= new FileAccessService($this->db);
     }
 
     private function normalizeDataTablesParams(array $var): array

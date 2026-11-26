@@ -269,4 +269,33 @@ class CashoutV2Controller extends BaseApiController
             return $this->error('Gagal memuat daftar opsi kavling.', 500);
         }
     }
+
+    public function kavlingContext($idKavling = null): ResponseInterface
+    {
+        if ($denied = $this->ensureMenuAccess(self::MANAGE_MENU_URLS)) {
+            return $denied;
+        }
+
+        $resolvedId = (int) ($idKavling ?? $this->request->getGet('id_kavling') ?? 0);
+        if ($resolvedId <= 0) {
+            return $this->error('ID kavling tidak valid.', 422);
+        }
+
+        $actorId = function_exists('user_id') ? (int) (user_id() ?? 0) : 0;
+
+        try {
+            $data = $this->cashoutService->getKavlingContext($resolvedId, $actorId > 0 ? $actorId : null);
+            if ($data === null) {
+                return $this->error('Kavling tidak ditemukan.', 404);
+            }
+
+            return $this->success($data, 'OK');
+        } catch (ServiceException $e) {
+            return $this->error($e->getMessage(), $e->getStatusCode(), $e->getErrors() ?: null);
+        } catch (Throwable $e) {
+            log_message('error', 'CashoutV2Controller::kavlingContext error: ' . $e->getMessage());
+
+            return $this->error('Gagal memuat konteks cashout kavling.', 500);
+        }
+    }
 }

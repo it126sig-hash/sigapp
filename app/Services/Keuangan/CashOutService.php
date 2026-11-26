@@ -402,6 +402,85 @@ class CashOutService
         ];
     }
 
+    public function getKavlingContext(int $idKavling, ?int $actorId = null, ?bool $canAccessLampiran = null): ?array
+    {
+        if ($idKavling <= 0) {
+            return null;
+        }
+
+        $kavling = $this->repo->getKavlingDetail($idKavling);
+        if (! $kavling) {
+            return null;
+        }
+
+        $mkdt = ! empty($kavling->id_mkdt)
+            ? $this->getKonsumenService()->getKonsumenTransaksi((int) $kavling->id_mkdt)
+            : null;
+        $konsumen  = $mkdt ?: ($this->hasCustomKonsumenService ? $this->getKonsumenService()->getByIDKavling($idKavling) : null);
+        $biayaMkdt = $this->formatBiayaMkdt($mkdt);
+
+        $allowLampiran = $canAccessLampiran ?? $this->canCurrentUserAccessLampiran($actorId);
+        $riwayatBayar  = $this->repo->getRiwayatBayarCashOutByIDKavling($idKavling);
+
+        foreach ($riwayatBayar as $row) {
+            $idCashout    = (int) ($row->id ?? 0);
+            $lampiranPath = trim((string) ($row->lampiran_path ?? ''));
+            $hasLampiran  = $lampiranPath !== '' && $idCashout > 0;
+
+            $row->has_lampiran          = $hasLampiran;
+            $row->lampiran_access_url   = ($allowLampiran && $hasLampiran)
+                ? $this->buildSignedLampiranUrl($idCashout, false, $actorId)
+                : null;
+            $row->lampiran_download_url = ($allowLampiran && $hasLampiran)
+                ? $this->buildSignedLampiranUrl($idCashout, true, $actorId)
+                : null;
+        }
+
+        $sumberTersedia = [];
+        if (! empty($kavling->id_proyek)) {
+            try {
+                $sumberResult = $this->sumberService->listSources([
+                    'id_proyek'  => (int) $kavling->id_proyek,
+                    'id_kavling' => $idKavling,
+                ]);
+
+                $sumberRows     = is_array($sumberResult['rows'] ?? null) ? $sumberResult['rows'] : [];
+                $sumberTersedia = array_values(array_filter(
+                    $sumberRows,
+                    static fn (array $src): bool => round((float) ($src['nominal_sisa'] ?? 0), 2) > 0
+                        && ($src['status_cashout'] ?? '') !== 'sudah_dicashout'
+                ));
+            } catch (Throwable $e) {
+                log_message('warning', 'CashOutService::getKavlingContext sumberService error: ' . $e->getMessage());
+                $sumberTersedia = [];
+            }
+        }
+
+        $canManage = false;
+        if (function_exists('logged_in') && logged_in()) {
+            $canManage = function_exists('in_groups') && in_groups(['1', '3']);
+        } elseif (function_exists('in_groups') && in_groups(['1', '3'])) {
+            $canManage = true;
+        } elseif ($actorId !== null && $actorId > 0) {
+            try {
+                if ($this->db->tableExists('auth_groups_users')) {
+                    $canManage = $this->getFileAccessService()->canAccessForUser($actorId, [1, 3]);
+                }
+            } catch (Throwable) {
+                $canManage = false;
+            }
+        }
+
+        return [
+            'kavling'         => $kavling,
+            'konsumen'        => $konsumen,
+            'biaya_mkdt'      => $biayaMkdt,
+            'riwayat_bayar'   => $riwayatBayar,
+            'sumber_tersedia' => $sumberTersedia,
+            'can_manage'      => $canManage,
+        ];
+    }
+
     /**
      * @deprecated Shim V1 — dipertahankan untuk Zero-Downtime backward-compatibility menuju API V2 (getListV2() / getDetailV2()).
      */
@@ -1289,6 +1368,29 @@ class CashOutService
         ];
     }
 
+    private function canCurrentUserAccessLampiran(?int $actorId = null): bool
+    {
+        if (function_exists('logged_in') && logged_in()) {
+            return function_exists('in_groups') && in_groups(['1', '2', '3', '9']);
+        }
+
+        if (function_exists('in_groups') && in_groups(['1', '2', '3', '9'])) {
+            return true;
+        }
+
+        if ($actorId !== null && $actorId > 0) {
+            try {
+                if ($this->db->tableExists('auth_groups_users')) {
+                    return $this->getFileAccessService()->canAccessForUser($actorId, [1, 2, 3, 9]);
+                }
+            } catch (Throwable) {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
     private function buildSignedLampiranUrl(int $idCashout, bool $download = false, ?int $actorId = null): string
     {
         if (! function_exists('site_url')) {
@@ -1378,7 +1480,7 @@ class CashOutService
     private function getFileAccessService(): FileAccessService
     {
         if ($this->fileAccessService === null) {
-            $this->fileAccessService = new FileAccessService();
+            $this->fileAccessService = new FileAccessService($this->db);
         }
 
         return $this->fileAccessService;

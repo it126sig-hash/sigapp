@@ -133,12 +133,27 @@ class CashoutKavlingRepo
         usort($rows, static fn ($a, $b) => strcmp((string) $b->tanggal_transaksi, (string) $a->tanggal_transaksi));
 
         return array_map(static function ($row) {
+            $isKeuangan = ($row->source_type ?? '') === 'cashout_keuangan';
+
             return (object) [
-                'tanggal' => $row->tanggal_transaksi,
-                'nominal' => $row->nominal,
-                'keterangan' => $row->keterangan,
-                'departemen' => $row->departemen,
-                'item' => $row->label,
+                'tanggal'           => $row->tanggal_transaksi,
+                'nominal'           => $row->nominal,
+                'keterangan'        => $row->keterangan,
+                'departemen'        => $row->departemen,
+                'item'              => $row->label,
+                'source_type'       => $row->source_type ?? null,
+                'id_cashout'        => $isKeuangan ? ($row->id_cashout ?? null) : null,
+                'no_voucher'        => $isKeuangan ? ($row->no_voucher ?? null) : null,
+                'coa_no_akun'       => $isKeuangan ? ($row->coa_no_akun ?? null) : null,
+                'coa_nama_akun'     => $isKeuangan ? ($row->coa_nama_akun ?? null) : null,
+                'coa_kas_no_akun'   => $isKeuangan ? ($row->coa_kas_no_akun ?? null) : null,
+                'coa_kas_nama_akun' => $isKeuangan ? ($row->coa_kas_nama_akun ?? null) : null,
+                'penerima'          => $isKeuangan ? ($row->penerima ?? null) : null,
+                'allocation_type'   => $isKeuangan ? ($row->allocation_type ?? null) : null,
+                'total_header'      => $isKeuangan ? ($row->total_header ?? null) : null,
+                'kavling_count'     => $isKeuangan ? ($row->kavling_count ?? null) : null,
+                'lampiran_path'     => $isKeuangan ? ($row->lampiran_path ?? null) : null,
+                'lampiran_name'     => $isKeuangan ? ($row->lampiran_name ?? null) : null,
             ];
         }, $rows);
     }
@@ -152,10 +167,41 @@ class CashoutKavlingRepo
         $rows = [];
 
         if ($this->db->tableExists('cashout_alokasi')) {
-            $cashoutRows = $this->db->table('cashout_alokasi ca')
-                ->select('c.id, ca.nominal, c.tanggal_bayar, c.keterangan, c.no_voucher, c.coa_no_akun, c.coa_nama_akun, ca.allocation_type, lc.item')
+            $select = [
+                'c.id',
+                'c.id AS id_cashout',
+                'ca.nominal',
+                'c.total AS total_header',
+                'c.tanggal_bayar',
+                'c.keterangan',
+                'c.no_voucher',
+                'c.id_coa',
+                'c.coa_no_akun',
+                'c.coa_nama_akun',
+                'c.id_coa_kas',
+                'c.penerima',
+                'c.lampiran_path',
+                'c.lampiran_name',
+                'ca.allocation_type',
+                'lc.item',
+            ];
+
+            $builder = $this->db->table('cashout_alokasi ca')
                 ->join('cashout c', 'c.id = ca.id_cashout')
-                ->join('list_cashout lc', 'lc.id = c.id_item_cashout', 'left')
+                ->join('list_cashout lc', 'lc.id = c.id_item_cashout', 'left');
+
+            if ($this->db->tableExists('coa')) {
+                $builder
+                    ->join('coa coa', 'coa.id = c.id_coa', 'left')
+                    ->join('coa ck', 'ck.id = c.id_coa_kas', 'left');
+                $select[] = 'coa.no_akun AS master_coa_no_akun';
+                $select[] = 'coa.nama_akun AS master_coa_nama_akun';
+                $select[] = 'ck.no_akun AS coa_kas_no_akun';
+                $select[] = 'ck.nama_akun AS coa_kas_nama_akun';
+            }
+
+            $cashoutRows = $builder
+                ->select($select)
                 ->where('ca.target_type', 'kavling')
                 ->where('ca.id_kavling', $idKavling)
                 ->where('c.is_deleted', 0)
@@ -165,9 +211,38 @@ class CashoutKavlingRepo
                 ->groupEnd()
                 ->get()->getResult();
 
+            $cashoutIds = array_values(array_unique(array_filter(
+                array_map(static fn (object $r): int => (int) ($r->id ?? 0), $cashoutRows),
+                static fn (int $id): bool => $id > 0
+            )));
+
+            $kavlingCountMap = [];
+            if ($cashoutIds !== []) {
+                $countRows = $this->db->table('cashout_alokasi')
+                    ->select('id_cashout, COUNT(*) AS kavling_count', false)
+                    ->whereIn('id_cashout', $cashoutIds)
+                    ->where('target_type', 'kavling')
+                    ->groupBy('id_cashout')
+                    ->get()
+                    ->getResultArray();
+
+                foreach ($countRows as $cr) {
+                    $kavlingCountMap[(int) $cr['id_cashout']] = (int) $cr['kavling_count'];
+                }
+            }
+
             foreach ($cashoutRows as $row) {
+                $cid         = (int) ($row->id ?? 0);
+                $totalHeader = round((float) ($row->total_header ?? 0), 2);
+                $coaNoAkun   = $this->nullableString($row->coa_no_akun ?? null)
+                    ?? $this->nullableString($row->master_coa_no_akun ?? null);
+                $coaNamaAkun = $this->nullableString($row->coa_nama_akun ?? null)
+                    ?? $this->nullableString($row->master_coa_nama_akun ?? null);
+
                 $rows[] = (object) [
+                    'id_cashout'        => $cid,
                     'nominal'           => $row->nominal,
+                    'total_header'      => $totalHeader > 0 ? $totalHeader : round((float) $row->nominal, 2),
                     'tanggal_transaksi' => $row->tanggal_bayar,
                     'tanggal_bayar'     => $row->tanggal_bayar,
                     'label'             => $row->item ?: 'Cashout Keuangan',
@@ -175,10 +250,16 @@ class CashoutKavlingRepo
                     'keterangan'        => $row->keterangan,
                     'source_type'       => 'cashout_keuangan',
                     'departemen'        => 'Keuangan',
-                    'no_voucher'        => $row->no_voucher ?? null,
-                    'coa_no_akun'       => $row->coa_no_akun ?? null,
-                    'coa_nama_akun'     => $row->coa_nama_akun ?? null,
-                    'allocation_type'   => $row->allocation_type ?? 'direct',
+                    'no_voucher'        => $this->nullableString($row->no_voucher ?? null),
+                    'coa_no_akun'       => $coaNoAkun,
+                    'coa_nama_akun'     => $coaNamaAkun,
+                    'coa_kas_no_akun'   => $this->nullableString($row->coa_kas_no_akun ?? null),
+                    'coa_kas_nama_akun' => $this->nullableString($row->coa_kas_nama_akun ?? null),
+                    'penerima'          => $this->nullableString($row->penerima ?? null),
+                    'allocation_type'   => $this->nullableString($row->allocation_type ?? null) ?? 'direct',
+                    'kavling_count'     => $kavlingCountMap[$cid] ?? 1,
+                    'lampiran_path'     => $this->nullableString($row->lampiran_path ?? null),
+                    'lampiran_name'     => $this->nullableString($row->lampiran_name ?? null),
                 ];
             }
         } else {
@@ -191,7 +272,9 @@ class CashoutKavlingRepo
 
             foreach ($cashoutRows as $row) {
                 $rows[] = (object) [
+                    'id_cashout'        => (int) ($row->id ?? 0),
                     'nominal'           => $row->nominal,
+                    'total_header'      => round((float) $row->nominal, 2),
                     'tanggal_transaksi' => $row->tanggal_bayar,
                     'tanggal_bayar'     => $row->tanggal_bayar,
                     'label'             => $row->item ?: 'Cashout Keuangan',
@@ -199,6 +282,16 @@ class CashoutKavlingRepo
                     'keterangan'        => $row->keterangan,
                     'source_type'       => 'cashout_keuangan',
                     'departemen'        => 'Keuangan',
+                    'no_voucher'        => null,
+                    'coa_no_akun'       => null,
+                    'coa_nama_akun'     => null,
+                    'coa_kas_no_akun'   => null,
+                    'coa_kas_nama_akun' => null,
+                    'penerima'          => null,
+                    'allocation_type'   => 'direct',
+                    'kavling_count'     => 1,
+                    'lampiran_path'     => null,
+                    'lampiran_name'     => null,
                 ];
             }
         }
@@ -269,5 +362,16 @@ class CashoutKavlingRepo
         }
 
         return $rows;
+    }
+
+    private function nullableString(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $str = trim((string) $value);
+
+        return $str === '' ? null : $str;
     }
 }

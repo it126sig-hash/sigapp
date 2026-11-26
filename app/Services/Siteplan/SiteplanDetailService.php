@@ -131,11 +131,14 @@ class SiteplanDetailService
             $userId
         );
 
-        $d['cashout']       = $this->cashOutRepository->getRiwayatBayarCashOutByIDKavling($idKavling);
+        $d['cashout']       = $this->enrichCashoutLampiranUrls(
+            $this->cashOutRepository->getRiwayatBayarCashOutByIDKavling($idKavling),
+            $userId
+        );
         $d['hutang_subkon'] = $this->siteplanRepository->getDetailHutangSubkon($idKavling);
 
         $d['pencairan_akad'] = $this->pencairanAkadService->getData($idMkdtInt, $idKavling);
-        $d['finance_flow']   = $this->buildFinanceFlow($idKavling, $idMkdtInt, $mkdt, $breakdownByPaymentId);
+        $d['finance_flow']   = $this->buildFinanceFlow($idKavling, $idMkdtInt, $mkdt, $breakdownByPaymentId, $userId);
 
         $d['bayar_produksi'] = $this->siteplanRepository->getDetailBayarProduksi($idKavling);
         $d['si']             = $this->enrichFileRows(
@@ -466,7 +469,8 @@ class SiteplanDetailService
         int $idKavling,
         int $idMkdt,
         ?object $mkdt,
-        array $breakdownByPaymentId
+        array $breakdownByPaymentId,
+        ?int $userId = null
     ): array {
         $incomeRows = ($idMkdt > 0 || $idKavling > 0)
             ? $this->siteplanRepository->getDetailFinanceLedgerIncome(
@@ -488,7 +492,10 @@ class SiteplanDetailService
             $incomeTotal += (float) ($row->nominal ?? 0);
         }
 
-        $expenseRows  = $this->cashoutKavlingRepo->getCashoutRowsByKavling($idKavling);
+        $expenseRows  = $this->enrichCashoutLampiranUrls(
+            $this->cashoutKavlingRepo->getCashoutRowsByKavling($idKavling),
+            $userId
+        );
         $expenseTotal = 0.0;
         foreach ($expenseRows as $row) {
             $expenseTotal += (float) ($row->nominal ?? 0);
@@ -519,6 +526,72 @@ class SiteplanDetailService
             'retensi_bank_pending'         => $bankRetensiPending,
             'retensi_bank_counted'         => $bankRetensiCounted,
         ];
+    }
+
+    /**
+     * @param array<int, object> $rows
+     * @return array<int, object>
+     */
+    private function enrichCashoutLampiranUrls(array $rows, ?int $userId = null): array
+    {
+        if ($rows === []) {
+            return [];
+        }
+
+        if (! function_exists('site_url')) {
+            helper('url');
+        }
+
+        $allowLampiran = $this->canUserAccessCashoutLampiran($userId);
+
+        foreach ($rows as $row) {
+            if (! is_object($row)) {
+                continue;
+            }
+
+            $idCashout    = (int) ($row->id_cashout ?? $row->id ?? 0);
+            $lampiranPath = trim((string) ($row->lampiran_path ?? ''));
+            $hasLampiran  = $lampiranPath !== '' && $idCashout > 0;
+
+            if (isset($row->source_type) && $row->source_type !== 'cashout_keuangan') {
+                $hasLampiran = false;
+            }
+
+            $row->has_lampiran          = $hasLampiran;
+            $row->lampiran_access_url   = ($allowLampiran && $hasLampiran)
+                ? $this->fileAccessService->signedUrl('cashout_lampiran', $idCashout, 3600, null, false, $userId)
+                : null;
+            $row->lampiran_download_url = ($allowLampiran && $hasLampiran)
+                ? $this->fileAccessService->signedUrl('cashout_lampiran', $idCashout, 3600, null, true, $userId)
+                : null;
+        }
+
+        return $rows;
+    }
+
+    private function canUserAccessCashoutLampiran(?int $userId = null): bool
+    {
+        if (function_exists('logged_in') && logged_in()) {
+            if (! function_exists('in_groups')) {
+                helper('auth');
+            }
+
+            return function_exists('in_groups') && in_groups(['1', '2', '3', '9']);
+        }
+
+        if (function_exists('in_groups') && in_groups(['1', '2', '3', '9'])) {
+            return true;
+        }
+
+        if ($userId !== null && $userId > 0) {
+            try {
+                return $this->fileAccessService->canAccessForUser($userId, [1, 2, 3, 9]);
+            } catch (\Throwable) {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     private function resolveNilaiAkadEstimasi(?object $mkdt): float

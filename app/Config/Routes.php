@@ -613,6 +613,7 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
     $routes->post('cashout-v2/save', 'Cashout\CashoutV2Controller::save');
     $routes->post('cashout-v2/void/(:num)', 'Cashout\CashoutV2Controller::void/$1');
     $routes->get('cashout-v2/kavling-options', 'Cashout\CashoutV2Controller::kavlingOptions');
+    $routes->get('cashout-v2/kavling/(:num)', 'Cashout\CashoutV2Controller::kavlingContext/$1');
     $routes->get('cashout-kavling/meta', 'Cashout\CashoutKavlingController::meta');
     $routes->get('cashout-subkon/meta', 'Cashout\CashoutSubkonController::meta');
     $routes->get('pajak/meta', 'PajakController::meta');

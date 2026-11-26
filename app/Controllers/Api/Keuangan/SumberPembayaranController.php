@@ -68,6 +68,7 @@ class SumberPembayaranController extends BaseApiController
             'id_proyek'      => $idProyek,
             'id_cluster'     => $input['id_cluster'] ?? null,
             'id_jalan'       => $input['id_jalan'] ?? null,
+            'id_kavling'     => $input['id_kavling'] ?? null,
             'departemen'     => $input['departemen'] ?? '',
             'source_type'    => $input['source_type'] ?? '',
             'status_cashout' => $input['status_cashout'] ?? '',

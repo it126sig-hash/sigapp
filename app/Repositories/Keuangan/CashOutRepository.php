@@ -77,13 +77,98 @@ class CashOutRepository extends Model
             return null;
         }
 
-        $row = $this->db->table('kavling')
-            ->select('id_kavling, id_mkdt')
-            ->where('id_kavling', $idKavling)
+        $hasJalan      = $this->db->tableExists('jalan');
+        $hasCluster    = $hasJalan && $this->db->tableExists('cluster');
+        $hasProyek     = $hasCluster && $this->db->tableExists('proyek');
+        $hasTipe       = $this->db->tableExists('tipe') && $this->db->fieldExists('id_tipe', 'kavling');
+        $hasLuasTanah  = $this->db->fieldExists('luas_tanah', 'kavling');
+        $hasTipeManual = $this->db->fieldExists('tipe_manual', 'kavling');
+
+        $select = [
+            'k.id_kavling',
+            'k.id_mkdt',
+            'k.id_jalan',
+            'k.no_kavling',
+        ];
+        if ($hasLuasTanah) {
+            $select[] = 'k.luas_tanah';
+        }
+        if ($hasTipeManual) {
+            $select[] = 'k.tipe_manual';
+        }
+
+        $builder = $this->db->table('kavling k');
+        if ($hasJalan) {
+            $builder->join('jalan j', 'j.id_jalan = k.id_jalan', 'left');
+            $select[] = 'j.nama_jalan';
+        }
+        if ($hasCluster) {
+            $builder->join('cluster cl', 'cl.id_cluster = j.id_cluster', 'left');
+            $select[] = 'cl.id_cluster';
+            $select[] = 'cl.nama_cluster';
+            $select[] = 'cl.id_proyek';
+        }
+        if ($hasProyek) {
+            $builder->join('proyek p', 'p.id_proyek = cl.id_proyek', 'left');
+            $select[] = 'p.nama_proyek';
+        }
+        if ($hasTipe) {
+            $builder->join('tipe t', 't.id_tipe = k.id_tipe', 'left');
+            $select[] = 'k.id_tipe';
+            if ($this->db->fieldExists('tipe_rumah', 'tipe')) {
+                $select[] = 't.tipe_rumah';
+            }
+            if ($this->db->fieldExists('no_tipe_rumah', 'tipe')) {
+                $select[] = 't.no_tipe_rumah';
+            }
+            if ($this->db->fieldExists('lt', 'tipe')) {
+                $select[] = 't.lt';
+            }
+            if ($this->db->fieldExists('lb', 'tipe')) {
+                $select[] = 't.lb';
+            }
+        }
+
+        $row = $builder
+            ->select($select)
+            ->where('k.id_kavling', $idKavling)
             ->get()
             ->getRow();
 
-        return $row ?: null;
+        if (! $row) {
+            return null;
+        }
+
+        $namaJalan = trim((string) ($row->nama_jalan ?? ''));
+        $noKavling = trim((string) ($row->no_kavling ?? ''));
+        if ($namaJalan !== '' && $noKavling !== '') {
+            $kavlingLabel = "{$namaJalan} No {$noKavling}";
+        } elseif ($namaJalan !== '') {
+            $kavlingLabel = $namaJalan;
+        } elseif ($noKavling !== '') {
+            $kavlingLabel = "No {$noKavling}";
+        } else {
+            $kavlingLabel = '';
+        }
+
+        $luasTanah = isset($row->luas_tanah) && is_numeric($row->luas_tanah) ? (float) $row->luas_tanah : 0.0;
+        $ltTipe    = isset($row->lt) && is_numeric($row->lt) ? (float) $row->lt : 0.0;
+
+        $row->id_kavling    = (int) $row->id_kavling;
+        $row->id_mkdt       = ! empty($row->id_mkdt) ? (int) $row->id_mkdt : null;
+        $row->id_proyek     = ! empty($row->id_proyek) ? (int) $row->id_proyek : null;
+        $row->nama_proyek   = $this->nullableString($row->nama_proyek ?? null);
+        $row->id_cluster    = ! empty($row->id_cluster) ? (int) $row->id_cluster : null;
+        $row->nama_cluster  = $this->nullableString($row->nama_cluster ?? null);
+        $row->id_jalan      = ! empty($row->id_jalan) ? (int) $row->id_jalan : null;
+        $row->nama_jalan    = $namaJalan !== '' ? $namaJalan : null;
+        $row->no_kavling    = $noKavling !== '' ? $noKavling : null;
+        $row->kavling_label = $kavlingLabel;
+        $row->luas_kavling  = $luasTanah > 0 ? $luasTanah : ($ltTipe > 0 ? $ltTipe : null);
+        $row->nama_tipe     = $this->nullableString($row->tipe_rumah ?? null)
+            ?? $this->nullableString($row->tipe_manual ?? null);
+
+        return $row;
     }
 
     public function hasKonsumenForKavling(int $idKavling): bool
@@ -109,39 +194,57 @@ class CashOutRepository extends Model
             return [];
         }
 
-        return $this->db->table('cashout_alokasi ca')
-            ->select([
-                'c.id',
-                'c.id_kavling',
-                'c.id_item_cashout',
-                'ca.nominal AS nominal',
-                'c.total',
-                'c.tanggal_bayar',
-                'c.keterangan',
-                'c.no_voucher',
-                'c.id_proyek',
-                'c.id_coa',
-                'c.coa_no_akun',
-                'c.coa_nama_akun',
-                'c.penerima',
-                'c.status',
-                'c.is_deleted',
-                'c.add_by',
-                'c.created_at',
-                'c.edit_by',
-                'c.updated_at',
-                'ca.id AS id_alokasi',
-                'ca.target_type',
-                'ca.allocation_type',
-                'lc.item',
-                'u.username AS uadd_by',
-                'e.username AS uedit_by',
-                "COALESCE(NULLIF(u.name, ''), u.username) AS add_by_name",
-            ], false)
+        $select = [
+            'c.id',
+            'c.id_kavling',
+            'c.id_item_cashout',
+            'ca.nominal AS nominal',
+            'c.total',
+            'c.total AS total_header',
+            'c.tanggal_bayar',
+            'c.keterangan',
+            'c.no_voucher',
+            'c.id_proyek',
+            'c.id_coa',
+            'c.coa_no_akun',
+            'c.coa_nama_akun',
+            'c.id_coa_kas',
+            'c.penerima',
+            'c.lampiran_path',
+            'c.lampiran_name',
+            'c.status',
+            'c.is_deleted',
+            'c.add_by',
+            'c.created_at',
+            'c.edit_by',
+            'c.updated_at',
+            'ca.id AS id_alokasi',
+            'ca.target_type',
+            'ca.allocation_type',
+            'lc.item',
+            'u.username AS uadd_by',
+            'e.username AS uedit_by',
+            "COALESCE(NULLIF(u.name, ''), u.username) AS add_by_name",
+        ];
+
+        $builder = $this->db->table('cashout_alokasi ca')
             ->join('cashout c', 'c.id = ca.id_cashout')
             ->join('list_cashout lc', 'lc.id = c.id_item_cashout', 'left')
             ->join('users u', 'u.id = c.add_by', 'left')
-            ->join('users e', 'e.id = c.edit_by', 'left')
+            ->join('users e', 'e.id = c.edit_by', 'left');
+
+        if ($this->db->tableExists('coa')) {
+            $builder
+                ->join('coa coa', 'coa.id = c.id_coa', 'left')
+                ->join('coa ck', 'ck.id = c.id_coa_kas', 'left');
+            $select[] = 'coa.no_akun AS master_coa_no_akun';
+            $select[] = 'coa.nama_akun AS master_coa_nama_akun';
+            $select[] = 'ck.no_akun AS coa_kas_no_akun';
+            $select[] = 'ck.nama_akun AS coa_kas_nama_akun';
+        }
+
+        $rows = $builder
+            ->select($select, false)
             ->where('ca.target_type', 'kavling')
             ->where('ca.id_kavling', $id_kavling)
             ->where('c.is_deleted', 0)
@@ -154,6 +257,86 @@ class CashOutRepository extends Model
             ->orderBy('ca.id', 'DESC')
             ->get()
             ->getResult();
+
+        if ($rows === []) {
+            return [];
+        }
+
+        $cashoutIds = array_values(array_unique(array_filter(
+            array_map(static fn (object $row): int => (int) ($row->id ?? 0), $rows),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        $kavlingCountMap = [];
+        if ($cashoutIds !== []) {
+            $countRows = $this->db->table('cashout_alokasi')
+                ->select('id_cashout, COUNT(*) AS kavling_count', false)
+                ->whereIn('id_cashout', $cashoutIds)
+                ->where('target_type', 'kavling')
+                ->groupBy('id_cashout')
+                ->get()
+                ->getResultArray();
+
+            foreach ($countRows as $cr) {
+                $kavlingCountMap[(int) $cr['id_cashout']] = (int) $cr['kavling_count'];
+            }
+        }
+
+        $sourcesCountMap = [];
+        if ($cashoutIds !== [] && $this->db->tableExists('cashout_source')) {
+            $srcRows = $this->db->table('cashout_source')
+                ->select('id_cashout, COUNT(*) AS sources_count', false)
+                ->whereIn('id_cashout', $cashoutIds)
+                ->groupBy('id_cashout')
+                ->get()
+                ->getResultArray();
+
+            foreach ($srcRows as $sr) {
+                $sourcesCountMap[(int) $sr['id_cashout']] = (int) $sr['sources_count'];
+            }
+        }
+
+        foreach ($rows as $row) {
+            $cid          = (int) ($row->id ?? 0);
+            $kavlingCount = $kavlingCountMap[$cid] ?? 1;
+            $sourcesCount = $sourcesCountMap[$cid] ?? 0;
+
+            $row->id_coa        = isset($row->id_coa) && $row->id_coa !== null ? (int) $row->id_coa : null;
+            $row->coa_no_akun   = $this->nullableString($row->coa_no_akun ?? null)
+                ?? $this->nullableString($row->master_coa_no_akun ?? null);
+            $row->coa_nama_akun = $this->nullableString($row->coa_nama_akun ?? null)
+                ?? $this->nullableString($row->master_coa_nama_akun ?? null);
+            unset($row->master_coa_no_akun, $row->master_coa_nama_akun);
+
+            $row->id_coa_kas        = isset($row->id_coa_kas) && $row->id_coa_kas !== null ? (int) $row->id_coa_kas : null;
+            $row->coa_kas_no_akun   = $this->nullableString($row->coa_kas_no_akun ?? null);
+            $row->coa_kas_nama_akun = $this->nullableString($row->coa_kas_nama_akun ?? null);
+            $row->penerima          = $this->nullableString($row->penerima ?? null);
+            $row->lampiran_path     = $this->nullableString($row->lampiran_path ?? null);
+            $row->lampiran_name     = $this->nullableString($row->lampiran_name ?? null);
+
+            $totalHeader            = round((float) ($row->total_header ?? $row->total ?? 0), 2);
+            $row->total_header      = $totalHeader > 0 ? $totalHeader : round((float) ($row->nominal ?? 0), 2);
+            $row->allocation_type   = $this->nullableString($row->allocation_type ?? null) ?? 'direct';
+            $row->kavling_count     = $kavlingCount;
+            $row->sources_count     = $sourcesCount;
+            $row->target_scope      = $kavlingCount > 1
+                ? 'multi_kavling'
+                : (($row->target_type ?? 'kavling') === 'umum' ? 'umum' : 'single_kavling');
+        }
+
+        return $rows;
+    }
+
+    private function nullableString(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $str = trim((string) $value);
+
+        return $str === '' ? null : $str;
     }
 
     public function insertHeader(array $payload): int
