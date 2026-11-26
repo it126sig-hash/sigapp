@@ -13,6 +13,7 @@ class FinanceLedgerService
     public const SOURCE_DANA_JAMINAN = 'dana_jaminan';
     public const SOURCE_BANK_KPR_DISBURSEMENT = 'bank_kpr_disbursement';
     public const SOURCE_CASHOUT_SUBKON_ALLOCATION = 'cashout_subkon_allocation';
+    public const SOURCE_CASHOUT_ALOKASI = 'cashout_alokasi';
     public const SOURCE_BAYAR_PRODUKSI = 'bayar_produksi';
     public const SOURCE_PAJAK_PPH42 = 'pajak_pph42';
     public const SOURCE_PAJAK_PPN = 'pajak_ppn';
@@ -340,6 +341,75 @@ class FinanceLedgerService
         return $this->ledgerRepo->voidBySource(self::SOURCE_BAYAR_PRODUKSI, $idBayarProduksi, $actorId);
     }
 
+    public function recordExpenseFromCashout(int $idCashout, ?int $actorId = null): array
+    {
+        $cashout = $this->getCashout($idCashout);
+        if (! $cashout) {
+            throw new \RuntimeException('Data cashout tidak ditemukan');
+        }
+
+        if ((string) ($cashout->status ?? '') === 'void' || (int) ($cashout->is_deleted ?? 0) === 1) {
+            $this->voidByCashout($idCashout, $actorId);
+            return [];
+        }
+
+        $allocations = $this->getCashoutAllocations($idCashout);
+        if (empty($allocations)) {
+            throw new \RuntimeException('Alokasi cashout belum tersedia');
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $createdAt = $cashout->created_at ?: $now;
+        $addBy = $cashout->add_by ? (int) $cashout->add_by : $actorId;
+        $editBy = $actorId ?: ($cashout->edit_by ? (int) $cashout->edit_by : $addBy);
+        $itemName = trim((string) ($cashout->item ?? ''));
+        $label = 'Cashout Keuangan' . ($itemName !== '' ? ' - ' . $itemName : '');
+        $idProyek = ! empty($cashout->id_proyek) ? (int) $cashout->id_proyek : null;
+
+        $ids = [];
+        foreach ($allocations as $alloc) {
+            $ids[] = $this->ledgerRepo->upsertBySource([
+                'direction'         => self::DIRECTION_EXPENSE,
+                'source_type'       => self::SOURCE_CASHOUT_ALOKASI,
+                'source_id'         => (int) $alloc->id,
+                'source_detail_id'  => (int) $cashout->id,
+                'id_mkdt'           => null,
+                'id_kavling'        => ! empty($alloc->id_kavling) ? (int) $alloc->id_kavling : null,
+                'id_proyek'         => $idProyek,
+                'nominal'           => round($this->num($alloc->nominal ?? 0), 2),
+                'tanggal_transaksi' => $this->validLedgerDate($cashout->tanggal_bayar ?? null),
+                'label'             => $label,
+                'keterangan'        => $cashout->keterangan ?? null,
+                'status'            => 'active',
+                'is_deleted'        => 0,
+                'deleted_at'        => null,
+                'deleted_by'        => null,
+                'add_by'            => $addBy,
+                'created_at'        => $createdAt,
+                'edit_by'           => $editBy,
+                'updated_at'        => $cashout->updated_at ?: $now,
+            ]);
+        }
+
+        return $ids;
+    }
+
+    public function voidByCashout(int $idCashout, ?int $actorId = null): bool
+    {
+        if ($idCashout <= 0) {
+            return true;
+        }
+
+        $allocations = $this->getCashoutAllocations($idCashout);
+        foreach ($allocations as $alloc) {
+            $this->ledgerRepo->voidBySource(self::SOURCE_CASHOUT_ALOKASI, (int) $alloc->id, $actorId);
+        }
+
+        $this->ledgerRepo->voidBySourceDetail(self::SOURCE_CASHOUT_ALOKASI, $idCashout, $actorId);
+
+        return true;
+    }
+
     public function syncExpensesFromPajak(int $idPajak, ?int $actorId = null): array
     {
         $row = $this->getPajak($idPajak);
@@ -356,6 +426,11 @@ class FinanceLedgerService
     public function getTotalIncome(array $filters = []): float
     {
         return $this->ledgerRepo->sumIncome($filters);
+    }
+
+    public function getTotalExpense(array $filters = []): float
+    {
+        return $this->ledgerRepo->sumExpense($filters);
     }
 
     public function getTotalIncomeByMkdt(int $idMkdt): float
@@ -459,6 +534,33 @@ class FinanceLedgerService
         return $this->db->table('cashout_subkon_detail_allocation')
             ->where('id_cashout_subkon_detail', $idCashoutSubkonDetail)
             ->orderBy('id_kavling', 'ASC')
+            ->get()
+            ->getResult();
+    }
+
+    protected function getCashout(int $idCashout): ?object
+    {
+        if ($idCashout <= 0) {
+            return null;
+        }
+
+        return $this->db->table('cashout c')
+            ->select('c.*, lc.item')
+            ->join('list_cashout lc', 'lc.id = c.id_item_cashout', 'left')
+            ->where('c.id', $idCashout)
+            ->get()
+            ->getRow() ?: null;
+    }
+
+    protected function getCashoutAllocations(int $idCashout): array
+    {
+        if ($idCashout <= 0 || ! $this->db->tableExists('cashout_alokasi')) {
+            return [];
+        }
+
+        return $this->db->table('cashout_alokasi')
+            ->where('id_cashout', $idCashout)
+            ->orderBy('id', 'ASC')
             ->get()
             ->getResult();
     }

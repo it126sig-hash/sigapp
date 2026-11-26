@@ -1,0 +1,806 @@
+/* ==========================================================================
+   MODUL: KEUANGAN - PEMBAYARAN DEPARTEMEN (SUMBER CASHOUT)
+   Scope: .keuangan-sumber-page, #modal-sumber-detail
+   ========================================================================== */
+
+.keuangan-sumber-page {
+    --ksmb-primary: #2057a3;
+    --ksmb-primary-dark: #163f78;
+    --ksmb-primary-soft: #edf4ff;
+    --ksmb-info: #1f7a8c;
+    --ksmb-info-soft: #ecfeff;
+    --ksmb-success: #15803d;
+    --ksmb-success-soft: #ecfdf3;
+    --ksmb-warning: #d97706;
+    --ksmb-warning-soft: #fff7ed;
+    --ksmb-danger: #dc2626;
+    --ksmb-danger-soft: #fef2f2;
+    --ksmb-border: #e5e7eb;
+    --ksmb-input-border: #d8dde3;
+    --ksmb-text: #111827;
+    --ksmb-text-secondary: #374151;
+    --ksmb-muted: #6b7280;
+    --ksmb-bg-subtle: #f3f5f7;
+}
+
+.keuangan-sumber-page [hidden],
+#modal-sumber-detail [hidden] {
+    display: none !important;
+}
+
+.swal2-container {
+    z-index: 12000 !important;
+}
+
+/* Header & Top Actions */
+.keuangan-sumber-page .ksmb-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: .9rem;
+}
+
+.keuangan-sumber-page .ksmb-page-subtitle {
+    margin: .2rem 0 0;
+    color: var(--ksmb-muted);
+    font-size: .88rem;
+}
+
+.keuangan-sumber-page .ksmb-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .55rem;
+}
+
+.keuangan-sumber-page .ksmb-batch-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.4rem;
+    padding: .08rem .42rem;
+    margin-left: .35rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .24);
+    color: #fff;
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+/* Info Banner */
+.keuangan-sumber-page .ksmb-info-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    padding: .8rem 1rem;
+    margin-bottom: 1rem;
+    background: var(--ksmb-primary-soft);
+    border: 1px solid #bfdbfe;
+    border-left: 4px solid var(--ksmb-primary);
+    border-radius: 8px;
+    color: #1e3a5f;
+    font-size: .84rem;
+    line-height: 1.45;
+}
+
+.keuangan-sumber-page .ksmb-info-banner-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: 1.75rem;
+    height: 1.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: .5rem;
+    background: #dbeafe;
+    color: var(--ksmb-primary);
+    font-size: .9rem;
+}
+
+/* Cards */
+.keuangan-sumber-page .card {
+    border: 1px solid var(--ksmb-border);
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+.keuangan-sumber-page .card-header {
+    background: #fff;
+    border-bottom: 1px solid var(--ksmb-border);
+    padding: .95rem 1.25rem;
+    gap: .75rem;
+}
+
+/* KPI Summary Cards */
+.keuangan-sumber-page .ksmb-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .85rem;
+    margin-bottom: 1rem;
+}
+
+.keuangan-sumber-page .ksmb-kpi-card {
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    padding: .9rem 1.05rem;
+    background: #fff;
+    border: 1px solid var(--ksmb-border);
+    border-radius: 10px;
+    min-width: 0;
+}
+
+.keuangan-sumber-page .ksmb-kpi-body {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.keuangan-sumber-page .ksmb-kpi-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: 2.5rem;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: .65rem;
+    background: var(--ksmb-primary-soft);
+    color: var(--ksmb-primary);
+    font-size: 1rem;
+}
+
+.keuangan-sumber-page .ksmb-kpi-icon--info {
+    background: var(--ksmb-info-soft);
+    color: var(--ksmb-info);
+}
+
+.keuangan-sumber-page .ksmb-kpi-icon--success {
+    background: var(--ksmb-success-soft);
+    color: var(--ksmb-success);
+}
+
+.keuangan-sumber-page .ksmb-kpi-icon--warning {
+    background: var(--ksmb-warning-soft);
+    color: var(--ksmb-warning);
+}
+
+.keuangan-sumber-page .ksmb-kpi-label {
+    color: var(--ksmb-muted);
+    font-size: .74rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.keuangan-sumber-page .ksmb-kpi-value {
+    margin-top: .18rem;
+    color: var(--ksmb-text);
+    font-size: 1.18rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.keuangan-sumber-page .ksmb-kpi-sub {
+    margin-top: .18rem;
+    color: var(--ksmb-muted);
+    font-size: .72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.keuangan-sumber-page .ksmb-kpi-status-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3rem;
+    margin-top: .25rem;
+}
+
+.keuangan-sumber-page .ksmb-kpi-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+    padding: .14rem .45rem;
+    border-radius: 999px;
+    font-size: .7rem;
+    font-weight: 600;
+}
+
+.keuangan-sumber-page .ksmb-kpi-pill--danger {
+    background: var(--ksmb-danger-soft);
+    color: #991b1b;
+}
+
+.keuangan-sumber-page .ksmb-kpi-pill--warning {
+    background: var(--ksmb-warning-soft);
+    color: #9a3412;
+}
+
+.keuangan-sumber-page .ksmb-kpi-pill--success {
+    background: var(--ksmb-success-soft);
+    color: #166534;
+}
+
+/* Selection Summary */
+.keuangan-sumber-page .ksmb-selection-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.keuangan-sumber-page .ksmb-selection-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: .3rem .65rem;
+    border-radius: 999px;
+    background: var(--ksmb-primary-soft);
+    border: 1px solid #bfdbfe;
+    color: var(--ksmb-primary);
+    font-size: .76rem;
+    font-weight: 700;
+}
+
+/* Filter Toolbar */
+.keuangan-sumber-page .ksmb-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: 1rem 1.25rem;
+    background: #f8fafc;
+    border-bottom: 1px solid var(--ksmb-border);
+}
+
+.keuangan-sumber-page .ksmb-filter-fields {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .65rem;
+}
+
+.keuangan-sumber-page .ksmb-filter-group {
+    min-width: 155px;
+    flex: 1 1 160px;
+}
+
+.keuangan-sumber-page .ksmb-filter-group--date {
+    min-width: 145px;
+    max-width: 175px;
+}
+
+.keuangan-sumber-page .ksmb-filter-group--search {
+    flex: 1.5 1 220px;
+    min-width: 200px;
+}
+
+.keuangan-sumber-page .ksmb-filter-group label {
+    display: block;
+    margin-bottom: .25rem;
+    color: var(--ksmb-muted);
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+.keuangan-sumber-page .ksmb-filter-bar .form-control {
+    border-color: var(--ksmb-input-border);
+    border-radius: 8px;
+    font-size: .84rem;
+}
+
+.keuangan-sumber-page .ksmb-filter-bar .form-control:focus {
+    border-color: var(--ksmb-primary);
+    box-shadow: 0 0 0 .14rem rgba(32, 87, 163, .14);
+}
+
+.keuangan-sumber-page .ksmb-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+}
+
+/* Loading & Empty State */
+.keuangan-sumber-page .ksmb-loading-bar,
+#modal-sumber-detail .ksmb-loading-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    padding: .75rem 1rem;
+    background: #f8faff;
+    border-bottom: 1px solid #dbeafe;
+    color: #2057a3;
+    font-size: .82rem;
+    font-weight: 600;
+}
+
+.keuangan-sumber-page .ksmb-empty-state {
+    padding: 2.5rem 1.25rem;
+    text-align: center;
+    color: var(--ksmb-muted);
+}
+
+.keuangan-sumber-page .ksmb-empty-icon {
+    display: inline-flex;
+    width: 3.25rem;
+    height: 3.25rem;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: .75rem;
+    border-radius: 50%;
+    background: var(--ksmb-primary-soft);
+    color: var(--ksmb-primary);
+    font-size: 1.25rem;
+}
+
+.keuangan-sumber-page .ksmb-empty-state h5 {
+    color: var(--ksmb-text);
+    font-size: 1rem;
+    font-weight: 700;
+    margin-bottom: .35rem;
+}
+
+/* Table */
+.keuangan-sumber-page .ksmb-table {
+    margin-bottom: 0;
+    font-size: .83rem;
+}
+
+.keuangan-sumber-page .ksmb-table thead th {
+    background: #f8fafc;
+    color: var(--ksmb-text-secondary);
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+    border-top: 0;
+    border-bottom: 1px solid var(--ksmb-input-border);
+    padding: .75rem .8rem;
+    white-space: nowrap;
+}
+
+.keuangan-sumber-page .ksmb-table tbody td {
+    padding: .7rem .8rem;
+    vertical-align: middle;
+    color: var(--ksmb-text);
+    border-color: #edf0f2;
+}
+
+.keuangan-sumber-page .ksmb-table tbody tr:hover td {
+    background-color: #f8faff;
+}
+
+.keuangan-sumber-page .ksmb-table tbody tr.ksmb-row-selected td {
+    background-color: #edf4ff;
+}
+
+.keuangan-sumber-page .ksmb-col-check {
+    width: 44px;
+    padding-left: .85rem !important;
+    padding-right: .4rem !important;
+}
+
+.keuangan-sumber-page .ksmb-cell-primary {
+    font-weight: 600;
+    color: var(--ksmb-text);
+}
+
+.keuangan-sumber-page .ksmb-cell-sub {
+    display: block;
+    margin-top: .14rem;
+    color: var(--ksmb-muted);
+    font-size: .74rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.keuangan-sumber-page .ksmb-money {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.keuangan-sumber-page .ksmb-money--sisa {
+    color: #9a3412;
+}
+
+.keuangan-sumber-page .ksmb-money--done {
+    color: var(--ksmb-success);
+}
+
+/* Badges */
+.keuangan-sumber-page .ksmb-badge,
+#modal-sumber-detail .ksmb-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .28rem;
+    padding: .22rem .58rem;
+    border-radius: 999px;
+    font-size: .71rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.keuangan-sumber-page .ksmb-badge--dept,
+#modal-sumber-detail .ksmb-badge--dept {
+    background: var(--ksmb-primary-soft, #edf4ff);
+    color: var(--ksmb-primary, #2057a3);
+    border: 1px solid #bfdbfe;
+}
+
+.keuangan-sumber-page .ksmb-badge--belum,
+#modal-sumber-detail .ksmb-badge--belum {
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #dc2626;
+}
+
+.keuangan-sumber-page .ksmb-badge--sebagian,
+#modal-sumber-detail .ksmb-badge--sebagian {
+    background: #fff7ed;
+    color: #9a3412;
+    border: 1px solid #d97706;
+}
+
+.keuangan-sumber-page .ksmb-badge--sudah,
+#modal-sumber-detail .ksmb-badge--sudah {
+    background: #ecfdf3;
+    color: #166534;
+    border: 1px solid #15803d;
+}
+
+.keuangan-sumber-page .ksmb-badge--mismatch,
+#modal-sumber-detail .ksmb-badge--mismatch {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f59e0b;
+    margin-top: .25rem;
+}
+
+.keuangan-sumber-page .ksmb-status-stack {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+/* Row Actions */
+.keuangan-sumber-page .ksmb-row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    white-space: nowrap;
+}
+
+.keuangan-sumber-page .ksmb-btn-action {
+    padding: .28rem .58rem;
+    font-size: .76rem;
+    font-weight: 600;
+    border-radius: 6px;
+}
+
+/* Mobile Card List (hidden on desktop) */
+.keuangan-sumber-page .ksmb-mobile-list {
+    display: none;
+    padding: .85rem;
+    gap: .75rem;
+    flex-direction: column;
+}
+
+.keuangan-sumber-page .ksmb-mobile-card {
+    background: #fff;
+    border: 1px solid var(--ksmb-border);
+    border-radius: 10px;
+    padding: .85rem;
+}
+
+.keuangan-sumber-page .ksmb-mobile-card.ksmb-row-selected {
+    border-color: var(--ksmb-primary);
+    background: #f8fbff;
+}
+
+.keuangan-sumber-page .ksmb-mobile-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-bottom: .55rem;
+}
+
+.keuangan-sumber-page .ksmb-mobile-card-title {
+    font-weight: 700;
+    color: var(--ksmb-text);
+    font-size: .9rem;
+}
+
+.keuangan-sumber-page .ksmb-mobile-card-meta {
+    color: var(--ksmb-muted);
+    font-size: .76rem;
+    margin-bottom: .55rem;
+}
+
+.keuangan-sumber-page .ksmb-mobile-amounts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .4rem;
+    padding: .55rem;
+    background: #f9fafb;
+    border: 1px solid #edf0f2;
+    border-radius: 8px;
+    margin-bottom: .65rem;
+}
+
+.keuangan-sumber-page .ksmb-mobile-amount-label {
+    color: var(--ksmb-muted);
+    font-size: .68rem;
+    font-weight: 700;
+}
+
+.keuangan-sumber-page .ksmb-mobile-amount-val {
+    color: var(--ksmb-text);
+    font-size: .78rem;
+    font-weight: 700;
+}
+
+.keuangan-sumber-page .ksmb-mobile-card-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .45rem;
+}
+
+/* Modal Detail Baseline (#modal_detail / #bpb-detail-modal) */
+#modal-sumber-detail .modal-dialog {
+    margin: 1rem auto;
+    max-width: min(980px, calc(100vw - 32px));
+}
+
+#modal-sumber-detail .modal-content {
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    box-shadow: 0 18px 42px rgba(15, 23, 42, .16);
+    overflow: hidden;
+}
+
+#modal-sumber-detail .modal-header {
+    align-items: center;
+    background: #fff;
+    border-bottom: 1px solid #e5e7eb;
+    padding: .9rem 1.25rem;
+}
+
+#modal-sumber-detail .modal-title {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    color: #111827;
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin: 0;
+}
+
+#modal-sumber-detail .detail-title-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: 2.15rem;
+    height: 2.15rem;
+    align-items: center;
+    justify-content: center;
+    background: #edf4ff;
+    color: #2057a3;
+    border-radius: .65rem;
+    font-size: .95rem;
+}
+
+#modal-sumber-detail .ksmb-modal-subtitle {
+    display: block;
+    font-size: .76rem;
+    font-weight: 500;
+    color: #6b7280;
+    margin-top: .1rem;
+}
+
+#modal-sumber-detail .ksmb-modal-header-right {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+}
+
+#modal-sumber-detail .modal-body {
+    background: #f3f5f7;
+    max-height: calc(100vh - 9.5rem);
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+#modal-sumber-detail .card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: none;
+    margin-bottom: .9rem;
+}
+
+#modal-sumber-detail .info-row {
+    align-items: flex-start;
+    background: #f9fafb;
+    border: 1px solid #edf0f2;
+    border-radius: 6px;
+    margin: 0 0 .5rem;
+    padding: .48rem .65rem;
+}
+
+#modal-sumber-detail .info-label {
+    color: #6b7280;
+    font-size: .75rem;
+    font-weight: 700;
+    margin-bottom: .12rem;
+}
+
+#modal-sumber-detail .info-value {
+    color: #111827;
+    font-size: .86rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+#modal-sumber-detail .ksmb-mismatch-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    font-size: .84rem;
+    border-radius: 8px;
+}
+
+#modal-sumber-detail .ksmb-detail-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .7rem;
+}
+
+#modal-sumber-detail .ksmb-detail-stat {
+    padding: .75rem .9rem;
+    background: #f9fafb;
+    border: 1px solid #edf0f2;
+    border-radius: 8px;
+}
+
+#modal-sumber-detail .ksmb-detail-stat--success {
+    background: #ecfdf3;
+    border-color: #bbf7d0;
+}
+
+#modal-sumber-detail .ksmb-detail-stat--warning {
+    background: #fff7ed;
+    border-color: #fed7aa;
+}
+
+#modal-sumber-detail .ksmb-detail-stat-label {
+    color: #6b7280;
+    font-size: .74rem;
+    font-weight: 700;
+}
+
+#modal-sumber-detail .ksmb-detail-stat-value {
+    margin-top: .2rem;
+    color: #111827;
+    font-size: 1.12rem;
+    font-weight: 700;
+}
+
+#modal-sumber-detail .ksmb-linked-table {
+    margin-bottom: 0;
+    font-size: .82rem;
+}
+
+#modal-sumber-detail .ksmb-linked-table thead th {
+    background: #f8fafc;
+    color: #374151;
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    border-top: 0;
+    border-bottom: 1px solid #d8dde3;
+}
+
+#modal-sumber-detail .ksmb-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-weight: 700;
+    color: #2057a3;
+}
+
+#modal-sumber-detail .ksmb-linked-empty {
+    padding: 1rem;
+    text-align: center;
+    color: #6b7280;
+    background: #f9fafb;
+    border: 1px dashed #d8dde3;
+    border-radius: 8px;
+    font-size: .84rem;
+}
+
+#modal-sumber-detail .modal-footer {
+    background: #fff;
+    border-top: 1px solid #e5e7eb;
+    padding: .8rem 1.25rem;
+}
+
+/* Dark Mode Awareness */
+.dark-layout .keuangan-sumber-page .card,
+.dark-layout .keuangan-sumber-page .ksmb-kpi-card,
+.dark-layout .keuangan-sumber-page .card-header,
+.dark-layout .keuangan-sumber-page .ksmb-mobile-card,
+.dark-layout #modal-sumber-detail .modal-header,
+.dark-layout #modal-sumber-detail .modal-footer,
+.dark-layout #modal-sumber-detail .card {
+    background: #283046;
+    border-color: rgba(255, 255, 255, .08);
+    color: #d0d2d6;
+}
+
+.dark-layout .keuangan-sumber-page .ksmb-filter-bar,
+.dark-layout .keuangan-sumber-page .ksmb-table thead th,
+.dark-layout #modal-sumber-detail .modal-body,
+.dark-layout #modal-sumber-detail .info-row,
+.dark-layout #modal-sumber-detail .ksmb-detail-stat,
+.dark-layout #modal-sumber-detail .ksmb-linked-table thead th {
+    background: #1e2538;
+    border-color: rgba(255, 255, 255, .08);
+    color: #d0d2d6;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1199.98px) {
+    .keuangan-sumber-page .ksmb-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .keuangan-sumber-page {
+        padding-bottom: 5rem;
+    }
+
+    .keuangan-sumber-page .ksmb-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .keuangan-sumber-page .ksmb-header-actions {
+        width: 100%;
+    }
+
+    .keuangan-sumber-page .ksmb-filter-group,
+    .keuangan-sumber-page .ksmb-filter-group--date,
+    .keuangan-sumber-page .ksmb-filter-group--search {
+        min-width: 100%;
+        max-width: 100%;
+    }
+
+    .keuangan-sumber-page .ksmb-table-wrap {
+        display: none;
+    }
+
+    .keuangan-sumber-page .ksmb-mobile-list {
+        display: flex;
+    }
+
+    #modal-sumber-detail .modal-dialog {
+        margin: .5rem auto;
+        max-width: calc(100vw - 16px);
+    }
+
+    #modal-sumber-detail .modal-body {
+        max-height: calc(100vh - 6.5rem);
+        padding: .75rem;
+    }
+
+    #modal-sumber-detail .ksmb-detail-stats {
+        grid-template-columns: 1fr;
+    }
+}

@@ -1,0 +1,1066 @@
+/* ==========================================================================
+   MODUL: KEUANGAN - CASHOUT MULTI-KAVLING & BIAYA UMUM
+   Scope: .keuangan-cashout-page, #modal-cashout-form, #modal-cashout-detail
+   ========================================================================== */
+
+.keuangan-cashout-page {
+    --kco-primary: #2057a3;
+    --kco-primary-dark: #163f78;
+    --kco-primary-soft: #edf4ff;
+    --kco-info: #1f7a8c;
+    --kco-info-soft: #ecfeff;
+    --kco-success: #15803d;
+    --kco-success-soft: #ecfdf3;
+    --kco-warning: #d97706;
+    --kco-warning-soft: #fff7ed;
+    --kco-danger: #dc2626;
+    --kco-danger-soft: #fef2f2;
+    --kco-border: #e5e7eb;
+    --kco-input-border: #d8dde3;
+    --kco-text: #111827;
+    --kco-text-secondary: #374151;
+    --kco-muted: #6b7280;
+    --kco-bg-subtle: #f3f5f7;
+}
+
+.keuangan-cashout-page [hidden],
+#modal-cashout-form [hidden],
+#modal-cashout-detail [hidden] {
+    display: none !important;
+}
+
+.swal2-container {
+    z-index: 12000 !important;
+}
+
+/* Header & Top Actions */
+.keuangan-cashout-page .kco-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.keuangan-cashout-page .kco-page-subtitle {
+    margin: .22rem 0 0;
+    color: var(--kco-muted);
+    font-size: .88rem;
+}
+
+.keuangan-cashout-page .kco-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .55rem;
+}
+
+/* Cards */
+.keuangan-cashout-page .card {
+    border: 1px solid var(--kco-border);
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+.keuangan-cashout-page .card-header {
+    background: #fff;
+    border-bottom: 1px solid var(--kco-border);
+    padding: .95rem 1.25rem;
+    gap: .75rem;
+}
+
+/* KPI Summary Cards */
+.keuangan-cashout-page .kco-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .85rem;
+    margin-bottom: 1rem;
+}
+
+.keuangan-cashout-page .kco-kpi-card {
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    padding: .9rem 1.05rem;
+    background: #fff;
+    border: 1px solid var(--kco-border);
+    border-radius: 10px;
+    min-width: 0;
+}
+
+.keuangan-cashout-page .kco-kpi-body {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.keuangan-cashout-page .kco-kpi-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: 2.5rem;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: .65rem;
+    background: var(--kco-primary-soft);
+    color: var(--kco-primary);
+    font-size: 1rem;
+}
+
+.keuangan-cashout-page .kco-kpi-icon--info {
+    background: var(--kco-info-soft);
+    color: var(--kco-info);
+}
+
+.keuangan-cashout-page .kco-kpi-icon--success {
+    background: var(--kco-success-soft);
+    color: var(--kco-success);
+}
+
+.keuangan-cashout-page .kco-kpi-icon--danger {
+    background: var(--kco-danger-soft);
+    color: var(--kco-danger);
+}
+
+.keuangan-cashout-page .kco-kpi-label {
+    color: var(--kco-muted);
+    font-size: .74rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.keuangan-cashout-page .kco-kpi-value {
+    margin-top: .18rem;
+    color: var(--kco-text);
+    font-size: 1.18rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.keuangan-cashout-page .kco-kpi-sub {
+    margin-top: .18rem;
+    color: var(--kco-muted);
+    font-size: .72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.keuangan-cashout-page .kco-kpi-pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3rem;
+    margin-top: .25rem;
+}
+
+.keuangan-cashout-page .kco-kpi-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .22rem;
+    padding: .14rem .48rem;
+    border-radius: 999px;
+    font-size: .7rem;
+    font-weight: 600;
+}
+
+.keuangan-cashout-page .kco-kpi-pill--kavling {
+    background: var(--kco-primary-soft);
+    color: var(--kco-primary);
+}
+
+.keuangan-cashout-page .kco-kpi-pill--umum {
+    background: var(--kco-info-soft);
+    color: var(--kco-info);
+}
+
+/* Filter Toolbar */
+.keuangan-cashout-page .kco-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: 1rem 1.25rem;
+    background: #f8fafc;
+    border-bottom: 1px solid var(--kco-border);
+}
+
+.keuangan-cashout-page .kco-filter-fields {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .65rem;
+}
+
+.keuangan-cashout-page .kco-filter-group {
+    min-width: 145px;
+    flex: 1 1 155px;
+}
+
+.keuangan-cashout-page .kco-filter-group--coa {
+    min-width: 210px;
+    flex: 1.4 1 220px;
+}
+
+.keuangan-cashout-page .kco-filter-group--date {
+    min-width: 140px;
+    max-width: 170px;
+}
+
+.keuangan-cashout-page .kco-filter-group--search {
+    flex: 1.6 1 220px;
+    min-width: 195px;
+}
+
+.keuangan-cashout-page .kco-filter-group label {
+    display: block;
+    margin-bottom: .25rem;
+    color: var(--kco-muted);
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+.keuangan-cashout-page .kco-filter-bar .form-control {
+    border-color: var(--kco-input-border);
+    border-radius: 8px;
+    font-size: .84rem;
+}
+
+.keuangan-cashout-page .kco-filter-bar .form-control:focus {
+    border-color: var(--kco-primary);
+    box-shadow: 0 0 0 .14rem rgba(32, 87, 163, .14);
+}
+
+.keuangan-cashout-page .kco-filter-bar .select2-container {
+    width: 100% !important;
+}
+
+.keuangan-cashout-page .kco-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+}
+
+/* Loading & Empty State */
+.keuangan-cashout-page .kco-loading-bar,
+#modal-cashout-detail .kco-loading-bar,
+#modal-cashout-form .kco-loading-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    padding: .75rem 1rem;
+    background: #f8faff;
+    border-bottom: 1px solid #dbeafe;
+    color: #2057a3;
+    font-size: .82rem;
+    font-weight: 600;
+}
+
+.keuangan-cashout-page .kco-empty-state {
+    padding: 2.5rem 1.25rem;
+    text-align: center;
+    color: var(--kco-muted);
+}
+
+.keuangan-cashout-page .kco-empty-icon {
+    display: inline-flex;
+    width: 3.25rem;
+    height: 3.25rem;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: .75rem;
+    border-radius: 50%;
+    background: var(--kco-primary-soft);
+    color: var(--kco-primary);
+    font-size: 1.25rem;
+}
+
+.keuangan-cashout-page .kco-empty-state h5 {
+    color: var(--kco-text);
+    font-size: 1rem;
+    font-weight: 700;
+    margin-bottom: .35rem;
+}
+
+/* Desktop Table */
+.keuangan-cashout-page .kco-table {
+    margin-bottom: 0;
+    font-size: .83rem;
+}
+
+.keuangan-cashout-page .kco-table thead th {
+    background: #f8fafc;
+    color: var(--kco-text-secondary);
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+    border-top: 0;
+    border-bottom: 1px solid var(--kco-input-border);
+    padding: .75rem .8rem;
+    white-space: nowrap;
+}
+
+.keuangan-cashout-page .kco-table tbody td {
+    padding: .7rem .8rem;
+    vertical-align: middle;
+    color: var(--kco-text);
+    border-color: #edf0f2;
+}
+
+.keuangan-cashout-page .kco-table tbody tr:hover td {
+    background-color: #f8faff;
+}
+
+.keuangan-cashout-page .kco-row-void td {
+    opacity: .72;
+    background-color: #fefafa;
+}
+
+.keuangan-cashout-page .kco-code,
+#modal-cashout-form .kco-code,
+#modal-cashout-detail .kco-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-weight: 700;
+    color: #2057a3;
+    font-size: .8rem;
+}
+
+.keuangan-cashout-page .kco-cell-primary {
+    font-weight: 600;
+    color: var(--kco-text);
+}
+
+.keuangan-cashout-page .kco-cell-sub {
+    display: block;
+    margin-top: .14rem;
+    color: var(--kco-muted);
+    font-size: .74rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.keuangan-cashout-page .kco-money,
+#modal-cashout-form .kco-money,
+#modal-cashout-detail .kco-money {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* Badges */
+.keuangan-cashout-page .kco-badge,
+#modal-cashout-form .kco-badge,
+#modal-cashout-detail .kco-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .28rem;
+    padding: .22rem .56rem;
+    border-radius: 999px;
+    font-size: .71rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.keuangan-cashout-page .kco-badge--paid,
+#modal-cashout-detail .kco-badge--paid {
+    background: #ecfdf3;
+    color: #166534;
+    border: 1px solid #15803d;
+}
+
+.keuangan-cashout-page .kco-badge--void,
+#modal-cashout-detail .kco-badge--void {
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #dc2626;
+}
+
+.keuangan-cashout-page .kco-badge--kavling,
+#modal-cashout-form .kco-badge--kavling,
+#modal-cashout-detail .kco-badge--kavling {
+    background: #edf4ff;
+    color: #2057a3;
+    border: 1px solid #bfdbfe;
+}
+
+.keuangan-cashout-page .kco-badge--umum,
+#modal-cashout-form .kco-badge--umum,
+#modal-cashout-detail .kco-badge--umum {
+    background: #ecfeff;
+    color: #155e75;
+    border: 1px solid #a5f3fc;
+}
+
+.keuangan-cashout-page .kco-badge--neutral,
+#modal-cashout-form .kco-badge--neutral,
+#modal-cashout-detail .kco-badge--neutral {
+    background: #f3f4f6;
+    color: #374151;
+    border: 1px solid #d1d5db;
+}
+
+.keuangan-cashout-page .kco-badge--warning,
+#modal-cashout-form .kco-badge--warning,
+#modal-cashout-detail .kco-badge--warning {
+    background: #fff7ed;
+    color: #9a3412;
+    border: 1px solid #d97706;
+}
+
+.keuangan-cashout-page .kco-badge--coa {
+    background: #f8fafc;
+    color: #1e3a5f;
+    border: 1px solid #cbd5e1;
+}
+
+.keuangan-cashout-page .kco-meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .28rem;
+}
+
+.keuangan-cashout-page .kco-row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    white-space: nowrap;
+}
+
+.keuangan-cashout-page .kco-btn-action {
+    padding: .28rem .56rem;
+    font-size: .76rem;
+    font-weight: 600;
+    border-radius: 6px;
+}
+
+/* Mobile Card List (hidden on desktop) */
+.keuangan-cashout-page .kco-mobile-list {
+    display: none;
+    padding: .85rem;
+    gap: .75rem;
+    flex-direction: column;
+}
+
+.keuangan-cashout-page .kco-mobile-card {
+    background: #fff;
+    border: 1px solid var(--kco-border);
+    border-radius: 10px;
+    padding: .85rem;
+}
+
+.keuangan-cashout-page .kco-mobile-card.kco-row-void {
+    border-color: #fecaca;
+    background: #fefafa;
+}
+
+.keuangan-cashout-page .kco-mobile-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-bottom: .45rem;
+}
+
+.keuangan-cashout-page .kco-mobile-card-title {
+    font-weight: 700;
+    color: var(--kco-text);
+    font-size: .9rem;
+}
+
+.keuangan-cashout-page .kco-mobile-card-meta {
+    color: var(--kco-muted);
+    font-size: .76rem;
+    margin-bottom: .5rem;
+}
+
+.keuangan-cashout-page .kco-mobile-info-box {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .45rem;
+    padding: .55rem;
+    background: #f9fafb;
+    border: 1px solid #edf0f2;
+    border-radius: 8px;
+    margin-bottom: .6rem;
+}
+
+.keuangan-cashout-page .kco-mobile-info-label {
+    color: var(--kco-muted);
+    font-size: .68rem;
+    font-weight: 700;
+}
+
+.keuangan-cashout-page .kco-mobile-info-val {
+    color: var(--kco-text);
+    font-size: .78rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.keuangan-cashout-page .kco-mobile-card-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+}
+
+/* ==========================================================================
+   MODALS BASELINE (#modal_detail / #bpb-detail-modal)
+   ========================================================================== */
+
+#modal-cashout-form .modal-dialog {
+    margin: 1rem auto;
+    max-width: min(1140px, calc(100vw - 32px));
+}
+
+#modal-cashout-detail .modal-dialog {
+    margin: 1rem auto;
+    max-width: min(980px, calc(100vw - 32px));
+}
+
+#modal-cashout-form .modal-content,
+#modal-cashout-detail .modal-content {
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    box-shadow: 0 18px 42px rgba(15, 23, 42, .16);
+    overflow: hidden;
+}
+
+#modal-cashout-form .modal-header,
+#modal-cashout-detail .modal-header {
+    align-items: center;
+    background: #fff;
+    border-bottom: 1px solid #e5e7eb;
+    padding: .9rem 1.25rem;
+}
+
+#modal-cashout-form .modal-title,
+#modal-cashout-detail .modal-title {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    color: #111827;
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin: 0;
+}
+
+#modal-cashout-form .detail-title-icon,
+#modal-cashout-detail .detail-title-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: 2.15rem;
+    height: 2.15rem;
+    align-items: center;
+    justify-content: center;
+    background: #edf4ff;
+    color: #2057a3;
+    border-radius: .65rem;
+    font-size: .95rem;
+}
+
+#modal-cashout-form .kco-modal-subtitle,
+#modal-cashout-detail .kco-modal-subtitle {
+    display: block;
+    font-size: .76rem;
+    font-weight: 500;
+    color: #6b7280;
+    margin-top: .1rem;
+}
+
+#modal-cashout-detail .kco-modal-header-right {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+}
+
+#modal-cashout-form .modal-body,
+#modal-cashout-detail .modal-body {
+    background: #f3f5f7;
+    max-height: calc(100vh - 9.5rem);
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+#modal-cashout-form .card,
+#modal-cashout-detail .card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: none;
+    margin-bottom: .9rem;
+}
+
+#modal-cashout-form .card:last-child,
+#modal-cashout-detail .card:last-child {
+    margin-bottom: 0;
+}
+
+#modal-cashout-form .modal-footer,
+#modal-cashout-detail .modal-footer {
+    background: #fff;
+    border-top: 1px solid #e5e7eb;
+    padding: .8rem 1.25rem;
+}
+
+#modal-cashout-form label {
+    color: #374151;
+    font-size: .78rem;
+    font-weight: 700;
+}
+
+#modal-cashout-form .form-control {
+    border-color: #d8dde3;
+    border-radius: 8px;
+    font-size: .85rem;
+}
+
+#modal-cashout-form .form-control:focus {
+    border-color: #2057a3;
+    box-shadow: 0 0 0 .14rem rgba(32, 87, 163, .14);
+}
+
+#modal-cashout-form .input-group-text {
+    background: #f8fafc;
+    border-color: #d8dde3;
+    color: #374151;
+    font-weight: 700;
+    font-size: .82rem;
+    border-radius: 8px 0 0 8px;
+}
+
+#modal-cashout-form .select2-container {
+    width: 100% !important;
+}
+
+#modal-cashout-form .kco-coa-hint {
+    display: block;
+    margin-top: .25rem;
+    font-size: .74rem;
+    color: #6b7280;
+}
+
+#modal-cashout-form .kco-coa-hint.is-auto {
+    color: #15803d;
+    font-weight: 600;
+}
+
+/* Bagian 2: Target Alokasi & Multi-Kavling */
+#modal-cashout-form .kco-target-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: .65rem;
+    padding: .75rem .95rem;
+    border-radius: 8px;
+    font-size: .84rem;
+    line-height: 1.45;
+}
+
+#modal-cashout-form .kco-target-banner--umum {
+    background: #edf4ff;
+    border: 1px solid #bfdbfe;
+    border-left: 4px solid #2057a3;
+    color: #1e3a5f;
+}
+
+#modal-cashout-form .kco-target-banner--single {
+    background: #ecfdf3;
+    border: 1px solid #bbf7d0;
+    border-left: 4px solid #15803d;
+    color: #14532d;
+}
+
+#modal-cashout-form .kco-alloc-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+    padding: .65rem .85rem;
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px 8px 0 0;
+}
+
+#modal-cashout-form .kco-alloc-mode-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+}
+
+#modal-cashout-form .kco-alloc-table {
+    margin-bottom: 0;
+    font-size: .82rem;
+    border: 1px solid #e5e7eb;
+    border-top: 0;
+}
+
+#modal-cashout-form .kco-alloc-table thead th {
+    background: #f9fafb;
+    color: #374151;
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    border-top: 0;
+    border-bottom: 1px solid #d8dde3;
+}
+
+#modal-cashout-form .kco-alloc-table td {
+    vertical-align: middle;
+}
+
+#modal-cashout-form .kco-alloc-input {
+    max-width: 190px;
+    margin-left: auto;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+#modal-cashout-form .kco-diff-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .65rem .9rem;
+    border: 1px solid #e5e7eb;
+    border-top: 0;
+    border-radius: 0 0 8px 8px;
+    font-size: .82rem;
+    font-weight: 600;
+}
+
+#modal-cashout-form .kco-diff-bar--valid {
+    background: #ecfdf3;
+    border-color: #bbf7d0;
+    color: #166534;
+}
+
+#modal-cashout-form .kco-diff-bar--invalid {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
+}
+
+/* Bagian 3: Picker & Tabel Sumber Pembayaran */
+#modal-cashout-form .kco-source-picker-panel {
+    margin-bottom: .85rem;
+    padding: .85rem;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+}
+
+#modal-cashout-form .kco-source-picker-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-bottom: .6rem;
+}
+
+#modal-cashout-form .kco-source-picker-list {
+    max-height: 250px;
+    overflow-y: auto;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #fff;
+}
+
+#modal-cashout-form .kco-sources-table {
+    margin-bottom: 0;
+    font-size: .82rem;
+}
+
+#modal-cashout-form .kco-sources-table thead th {
+    background: #f8fafc;
+    color: #374151;
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    border-top: 0;
+    border-bottom: 1px solid #d8dde3;
+}
+
+#modal-cashout-form .kco-source-covered-input {
+    max-width: 175px;
+    margin-left: auto;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+#modal-cashout-form .kco-sources-empty {
+    padding: .9rem 1rem;
+    text-align: center;
+    color: #6b7280;
+    background: #f9fafb;
+    border: 1px dashed #d8dde3;
+    border-radius: 8px;
+    font-size: .82rem;
+}
+
+#modal-cashout-form .kco-sources-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-top: .65rem;
+    padding: .6rem .85rem;
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    font-size: .82rem;
+}
+
+/* Bagian 4: Dropzone Lampiran (Acuan .bpb-dropzone) */
+#modal-cashout-form .bpb-dropzone {
+    display: flex;
+    min-height: 130px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    padding: 1rem;
+    border: 2px dashed #b8c9df;
+    border-radius: .6rem;
+    background: #f8faff;
+    color: #455b78;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease;
+}
+
+#modal-cashout-form .bpb-dropzone > .fa,
+#modal-cashout-form .bpb-dropzone > .fas {
+    color: #2057a3;
+    font-size: 1.65rem;
+}
+
+#modal-cashout-form .bpb-dropzone small {
+    color: #7688a0;
+}
+
+#modal-cashout-form .bpb-dropzone:hover,
+#modal-cashout-form .bpb-dropzone:focus,
+#modal-cashout-form .bpb-dropzone.is-dragging {
+    border-color: #2057a3;
+    background: #eef4ff;
+    outline: none;
+}
+
+#modal-cashout-form .kco-file-preview-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-top: .75rem;
+    padding: .65rem .85rem;
+    background: #f8fafc;
+    border: 1px solid #d5e4fa;
+    border-radius: 8px;
+}
+
+#modal-cashout-form .kco-file-preview-meta {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    min-width: 0;
+}
+
+#modal-cashout-form .kco-file-thumb {
+    width: 44px;
+    height: 44px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #d8dde3;
+    background: #fff;
+}
+
+#modal-cashout-form .kco-file-name {
+    font-weight: 700;
+    color: #111827;
+    overflow-wrap: anywhere;
+}
+
+/* Detail Modal Info Rows & Tables */
+#modal-cashout-detail .info-row {
+    align-items: flex-start;
+    background: #f9fafb;
+    border: 1px solid #edf0f2;
+    border-radius: 6px;
+    margin: 0 0 .5rem;
+    padding: .48rem .65rem;
+}
+
+#modal-cashout-detail .info-label {
+    color: #6b7280;
+    font-size: .75rem;
+    font-weight: 700;
+    margin-bottom: .12rem;
+}
+
+#modal-cashout-detail .info-value {
+    color: #111827;
+    font-size: .86rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+#modal-cashout-detail .kco-detail-table {
+    margin-bottom: 0;
+    font-size: .82rem;
+}
+
+#modal-cashout-detail .kco-detail-table thead th {
+    background: #f8fafc;
+    color: #374151;
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    border-top: 0;
+    border-bottom: 1px solid #d8dde3;
+}
+
+#modal-cashout-detail .kco-lampiran-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .75rem .9rem;
+    background: #f8fafc;
+    border: 1px solid #d5e4fa;
+    border-radius: 8px;
+}
+
+#modal-cashout-detail .kco-void-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: .55rem;
+    border-radius: 8px;
+    font-size: .84rem;
+}
+
+/* Dark Mode Awareness */
+.dark-layout .keuangan-cashout-page .card,
+.dark-layout .keuangan-cashout-page .kco-kpi-card,
+.dark-layout .keuangan-cashout-page .card-header,
+.dark-layout .keuangan-cashout-page .kco-mobile-card,
+.dark-layout #modal-cashout-form .modal-header,
+.dark-layout #modal-cashout-form .modal-footer,
+.dark-layout #modal-cashout-form .card,
+.dark-layout #modal-cashout-detail .modal-header,
+.dark-layout #modal-cashout-detail .modal-footer,
+.dark-layout #modal-cashout-detail .card {
+    background: #283046;
+    border-color: rgba(255, 255, 255, .08);
+    color: #d0d2d6;
+}
+
+.dark-layout .keuangan-cashout-page .kco-filter-bar,
+.dark-layout .keuangan-cashout-page .kco-table thead th,
+.dark-layout #modal-cashout-form .modal-body,
+.dark-layout #modal-cashout-form .kco-alloc-toolbar,
+.dark-layout #modal-cashout-form .kco-source-picker-panel,
+.dark-layout #modal-cashout-form .kco-sources-summary,
+.dark-layout #modal-cashout-detail .modal-body,
+.dark-layout #modal-cashout-detail .info-row,
+.dark-layout #modal-cashout-detail .kco-detail-table thead th,
+.dark-layout #modal-cashout-detail .kco-lampiran-box {
+    background: #1e2538;
+    border-color: rgba(255, 255, 255, .08);
+    color: #d0d2d6;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1199.98px) {
+    .keuangan-cashout-page .kco-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .keuangan-cashout-page {
+        padding-bottom: 5rem;
+    }
+
+    .keuangan-cashout-page .kco-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .keuangan-cashout-page .kco-header-actions {
+        width: 100%;
+    }
+
+    .keuangan-cashout-page .kco-filter-group,
+    .keuangan-cashout-page .kco-filter-group--coa,
+    .keuangan-cashout-page .kco-filter-group--date,
+    .keuangan-cashout-page .kco-filter-group--search {
+        min-width: 100%;
+        max-width: 100%;
+    }
+
+    .keuangan-cashout-page .kco-table-wrap {
+        display: none;
+    }
+
+    .keuangan-cashout-page .kco-mobile-list {
+        display: flex;
+    }
+
+    #modal-cashout-form .modal-dialog,
+    #modal-cashout-detail .modal-dialog {
+        margin: .5rem auto;
+        max-width: calc(100vw - 16px);
+    }
+
+    #modal-cashout-form .modal-body,
+    #modal-cashout-detail .modal-body {
+        max-height: calc(100vh - 6.5rem);
+        padding: .75rem;
+    }
+
+    #modal-cashout-form .modal-footer,
+    #modal-cashout-detail .modal-footer {
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+    }
+
+    #modal-cashout-form .nav-tabs,
+    #modal-cashout-form .nav-pills,
+    #modal-cashout-detail .nav-tabs,
+    #modal-cashout-detail .nav-pills {
+        flex-direction: row !important;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: .25rem;
+    }
+
+    #modal-cashout-form .nav-tabs .nav-link,
+    #modal-cashout-form .nav-pills .nav-link,
+    #modal-cashout-detail .nav-tabs .nav-link,
+    #modal-cashout-detail .nav-pills .nav-link {
+        white-space: nowrap;
+    }
+
+    #modal-cashout-form .kco-alloc-input,
+    #modal-cashout-form .kco-source-covered-input {
+        max-width: 100%;
+    }
+}

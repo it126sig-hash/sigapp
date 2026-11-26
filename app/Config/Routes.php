@@ -595,6 +595,11 @@ $routes->post("/keuangan/pencairan-bank/get", '\App\Controllers\Api\Keuangan\Ban
 $routes->post("/keuangan/pencairan-bank/save", '\App\Controllers\Api\Keuangan\BankKprDisbursementController::save', ['filter' => 'login']);
 $routes->post("/keuangan/pencairan-bank/void/(:num)", '\App\Controllers\Api\Keuangan\BankKprDisbursementController::void/$1', ['filter' => 'login']);
 
+$routes->get('keuangan/cashout', '\App\Controllers\Web\Keuangan\Cashout\CashoutController::index', ['filter' => 'login']);
+$routes->get('keuangan/coa', '\App\Controllers\Web\Keuangan\CoaController::index', ['filter' => 'login']);
+$routes->get('keuangan/sumber-pembayaran', '\App\Controllers\Web\Keuangan\SumberPembayaranController::index', ['filter' => 'login']);
+$routes->get('keuangan/laporan-cashout', '\App\Controllers\Web\Keuangan\CashoutReportController::index', ['filter' => 'login']);
+
 $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', 'filter' => 'login'], function ($routes) {
     $routes->get('tagihan/meta', 'TagihanController::meta');
     $routes->get('pembayaran/meta', 'PembayaranController::meta');
@@ -602,11 +607,31 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
     $routes->get('pencairan-akad/meta', 'PencairanAkadController::meta');
     $routes->get('dana-jaminan/meta', 'DanaJaminanController::meta');
     $routes->get('cashout/meta', 'CashOutController::meta');
+    $routes->get('cashout-v2/meta', 'Cashout\CashoutV2Controller::meta');
+    $routes->match(['get', 'post'], 'cashout-v2/list', 'Cashout\CashoutV2Controller::list');
+    $routes->get('cashout-v2/detail/(:num)', 'Cashout\CashoutV2Controller::detail/$1');
+    $routes->post('cashout-v2/save', 'Cashout\CashoutV2Controller::save');
+    $routes->post('cashout-v2/void/(:num)', 'Cashout\CashoutV2Controller::void/$1');
+    $routes->get('cashout-v2/kavling-options', 'Cashout\CashoutV2Controller::kavlingOptions');
     $routes->get('cashout-kavling/meta', 'Cashout\CashoutKavlingController::meta');
     $routes->get('cashout-subkon/meta', 'Cashout\CashoutSubkonController::meta');
     $routes->get('pajak/meta', 'PajakController::meta');
     $routes->get('direksi/meta', 'DireksiController::meta');
     $routes->get('penagihan/meta', 'PenagihanController::meta');
+    $routes->get('coa/meta', 'CoaController::meta');
+    $routes->get('coa/list', 'CoaController::list');
+    $routes->post('coa/save', 'CoaController::save');
+    $routes->post('coa/toggle-active', 'CoaController::toggleActive');
+    $routes->post('coa/import-preview', 'CoaController::importPreview');
+    $routes->post('coa/import-commit', 'CoaController::importCommit');
+    $routes->post('coa/item-default/save', 'CoaController::saveItemDefault');
+    $routes->get('sumber-pembayaran/meta', 'SumberPembayaranController::meta');
+    $routes->match(['get', 'post'], 'sumber-pembayaran/list', 'SumberPembayaranController::list');
+    $routes->get('sumber-pembayaran/detail', 'SumberPembayaranController::detail');
+    $routes->get('laporan-cashout/meta', 'CashoutReportController::meta');
+    $routes->match(['get', 'post'], 'laporan-cashout/per-coa', 'CashoutReportController::perCoa');
+    $routes->match(['get', 'post'], 'laporan-cashout/kavling-vs-umum', 'CashoutReportController::kavlingVsUmum');
+    $routes->match(['get', 'post'], 'laporan-cashout/belum-dicashout', 'CashoutReportController::belumDicashout');
 });
 
 // Pajak modular explicit routes

@@ -2,31 +2,36 @@
 
 namespace App\Services\Produksi;
 
+use App\Repositories\Keuangan\CashoutSourceRepository;
 use App\Repositories\Produksi\ProduksiRepository;
 use App\Services\FileAccessService;
 use App\Services\FinanceLedgerService;
 use App\Services\KonsumenService;
 use App\Services\NotifikasiService;
+use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use RuntimeException;
 
 class ProduksiService
 {
-    protected ProduksiRepository   $repo;
-    protected ProduksiFileService  $fileService;
-    protected NotifikasiService    $notifService;
-    protected FileAccessService    $fileAccessService;
-    protected FinanceLedgerService $ledgerService;
-    protected KonsumenService      $konsumenService;
+    protected ProduksiRepository      $repo;
+    protected ProduksiFileService     $fileService;
+    protected NotifikasiService       $notifService;
+    protected FileAccessService       $fileAccessService;
+    protected FinanceLedgerService    $ledgerService;
+    protected KonsumenService         $konsumenService;
+    protected CashoutSourceRepository $cashoutSourceRepo;
     protected $db;
 
     public function __construct(
-        ?ProduksiRepository   $repo = null,
-        ?ProduksiFileService  $fileService = null,
-        ?NotifikasiService    $notifService = null,
-        ?FileAccessService    $fileAccessService = null,
-        ?FinanceLedgerService $ledgerService = null,
-        ?KonsumenService      $konsumenService = null
+        ?ProduksiRepository      $repo = null,
+        ?ProduksiFileService     $fileService = null,
+        ?NotifikasiService       $notifService = null,
+        ?FileAccessService       $fileAccessService = null,
+        ?FinanceLedgerService    $ledgerService = null,
+        ?KonsumenService         $konsumenService = null,
+        ?CashoutSourceRepository $cashoutSourceRepo = null,
+        ?BaseConnection          $db = null
     ) {
         $this->repo              = $repo ?? new ProduksiRepository();
         $this->fileService       = $fileService ?? new ProduksiFileService();
@@ -34,7 +39,8 @@ class ProduksiService
         $this->fileAccessService = $fileAccessService ?? new FileAccessService();
         $this->ledgerService     = $ledgerService ?? new FinanceLedgerService();
         $this->konsumenService   = $konsumenService ?? new KonsumenService();
-        $this->db                = \Config\Database::connect();
+        $this->db                = $db ?? $cashoutSourceRepo?->getDb() ?? \Config\Database::connect();
+        $this->cashoutSourceRepo = $cashoutSourceRepo ?? new CashoutSourceRepository($this->db);
     }
 
     public function cleanNumeric(mixed $value): float
@@ -223,7 +229,7 @@ class ProduksiService
                 throw new RuntimeException('data gagal disimpan');
             }
 
-            $this->ledgerService->recordExpenseFromBayarProduksi((int) $idBayarProduksi, $userId);
+            // Pengeluaran baru dicatat ke finance_ledger saat Keuangan membuat Cashout (source_type = cashout_alokasi).
 
             if ($this->db->transStatus() === false) {
                 throw new RuntimeException('transaksi gagal');
@@ -241,6 +247,7 @@ class ProduksiService
             'success'    => true,
             'messages'   => 'data berhasil disimpan',
             'id_kavling' => $idKavling,
+            'id'         => (int) $idBayarProduksi,
         ];
     }
 
@@ -252,6 +259,15 @@ class ProduksiService
 
         try {
             $this->db->transBegin();
+
+            if ($this->db->tableExists('cashout_source') && $this->cashoutSourceRepo->hasActiveLinks('bayar_produksi', $id)) {
+                $this->db->transRollback();
+
+                return [
+                    'success'  => false,
+                    'messages' => 'Pembayaran produksi sudah ditautkan ke Cashout Keuangan aktif. Void Cashout terkait terlebih dahulu sebelum menghapus.',
+                ];
+            }
 
             $idKavling = $this->repo->deleteBayar($id);
             if ($idKavling === null) {

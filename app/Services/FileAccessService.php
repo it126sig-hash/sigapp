@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\Files\File;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use RuntimeException;
@@ -35,6 +36,7 @@ class FileAccessService
         'mgm_bonus_file'    => [1, 3, 8, 9],
         'file_hargajual'    => [1, 2,  3, 4, 9],
         'cashout_subkon'    => [1, 2,  3, 7, 9],
+        'cashout_lampiran'  => [1, 2,  3, 9],
         'kavling_perintah_bangun' => [1, 2,  4, 7, 9],
         'mkdt_perintah'     => [1, 2,  4, 7, 9],
         'mkdt_file_spptb'   => [1, 2,  3, 4, 9],
@@ -62,9 +64,9 @@ class FileAccessService
 
     private $db;
 
-    public function __construct()
+    public function __construct(?BaseConnection $db = null)
     {
-        $this->db = db_connect();
+        $this->db = $db ?? db_connect();
     }
 
     public function store(UploadedFile $file, string $logicalDir): string
@@ -524,6 +526,23 @@ class FileAccessService
                 $row = $this->db->table('cashout_subkon')->where('id_cashout_subkon', $id)->get()->getRow();
                 $this->assertRow($row);
                 return $this->fileMeta($row->file_surat, basename((string) $row->file_surat), $this->sourceRoles[$source], $row);
+
+            case 'cashout_lampiran':
+                $row = $this->db->table('cashout')
+                    ->select('id, lampiran_path, lampiran_name')
+                    ->where('id', $id)
+                    ->get()
+                    ->getRow();
+                $this->assertRow($row);
+                if (trim((string) ($row->lampiran_path ?? '')) === '') {
+                    throw new RuntimeException('NOT_FOUND');
+                }
+                return $this->fileMeta(
+                    $row->lampiran_path,
+                    $row->lampiran_name ?: basename((string) $row->lampiran_path),
+                    $this->sourceRoles[$source],
+                    $row
+                );
 
             case 'kavling_perintah_bangun':
                 $row = $this->db->table('kavling')->select('id_kavling, perintah_bangun_file')->where('id_kavling', $id)->get()->getRow();

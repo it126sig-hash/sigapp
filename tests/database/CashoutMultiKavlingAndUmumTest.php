@@ -1,0 +1,706 @@
+<?php
+
+use App\Repositories\Keuangan\CashoutAlokasiRepository;
+use App\Repositories\Keuangan\CashOutRepository;
+use App\Repositories\Keuangan\CashoutSourceRepository;
+use App\Repositories\Keuangan\CoaRepository;
+use App\Repositories\Keuangan\FinanceLedgerRepository;
+use App\Repositories\Produksi\ProduksiRepository;
+use App\Services\FileAccessService;
+use App\Services\FinanceLedgerService as LegacyFinanceLedgerServiceShim;
+use App\Services\Keuangan\CashOutService;
+use App\Services\Keuangan\FinanceLedgerService;
+use App\Services\Keuangan\SumberPembayaran\ProduksiSourceAdapter;
+use App\Services\Keuangan\SumberPembayaran\SumberPembayaranService;
+use App\Services\NotifikasiService;
+use App\Services\Produksi\ProduksiFileService;
+use App\Services\Produksi\ProduksiService;
+use CodeIgniter\Database\BaseConnection;
+use CodeIgniter\Test\CIUnitTestCase;
+use Config\Database;
+
+final class CashoutMultiKavlingAndUmumTest extends CIUnitTestCase
+{
+    private BaseConnection $testDb;
+    private CashOutRepository $cashoutRepo;
+    private CashoutAlokasiRepository $alokasiRepo;
+    private CashoutSourceRepository $sourceRepo;
+    private CoaRepository $coaRepo;
+    private FinanceLedgerRepository $ledgerRepo;
+    private FinanceLedgerService $ledgerService;
+    private SumberPembayaranService $sumberService;
+    private CashOutService $cashoutService;
+    private ProduksiService $produksiService;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (! function_exists('site_url')) {
+            helper('url');
+        }
+
+        $this->testDb = Database::connect([
+            'DBDriver'    => 'SQLite3',
+            'database'    => ':memory:',
+            'DBPrefix'    => '',
+            'DBDebug'     => true,
+            'foreignKeys' => false,
+        ], false);
+
+        $this->createSchema();
+        $this->seedBaselineData();
+
+        $this->cashoutRepo   = new CashOutRepository($this->testDb);
+        $this->alokasiRepo   = new CashoutAlokasiRepository($this->testDb);
+        $this->sourceRepo    = new CashoutSourceRepository($this->testDb);
+        $this->coaRepo       = new CoaRepository($this->testDb);
+        $this->ledgerRepo    = new FinanceLedgerRepository($this->testDb);
+        $this->ledgerService = new FinanceLedgerService($this->testDb);
+        $this->sumberService = new SumberPembayaranService(
+            [new ProduksiSourceAdapter($this->testDb)],
+            $this->sourceRepo,
+            null,
+            $this->testDb
+        );
+
+        $this->cashoutService = new CashOutService(
+            $this->cashoutRepo,
+            null,
+            $this->testDb,
+            null,
+            $this->alokasiRepo,
+            $this->sourceRepo,
+            $this->coaRepo,
+            $this->ledgerService,
+            $this->sumberService
+        );
+
+        $testProduksiRepo = new class($this->testDb) extends ProduksiRepository {
+            public function __construct(BaseConnection $db)
+            {
+                $this->db = $db;
+            }
+        };
+
+        $mockFileService = $this->createMock(ProduksiFileService::class);
+        $mockNotif       = $this->createMock(NotifikasiService::class);
+        $mockFileAccess  = $this->createMock(FileAccessService::class);
+        $mockKonsumen    = $this->createMock(\App\Services\KonsumenService::class);
+
+        $this->produksiService = new ProduksiService(
+            $testProduksiRepo,
+            $mockFileService,
+            $mockNotif,
+            $mockFileAccess,
+            new LegacyFinanceLedgerServiceShim($this->testDb),
+            $mockKonsumen,
+            $this->sourceRepo,
+            $this->testDb
+        );
+    }
+
+    protected function tearDown(): void
+    {
+        $this->testDb->close();
+        parent::tearDown();
+    }
+
+    public function testDirectSingleKavlingCreatesOneAllocationAndOneLedgerWithProyek(): void
+    {
+        $result = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'id_coa_kas'      => 102,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => '500,000',
+            'penerima'        => 'PLN Cabang Bekasi',
+            'keterangan'      => 'Pembayaran KWH Kavling 1',
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [101],
+        ], null, 9);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame(201, $result['status_code']);
+        $data = $result['data'];
+
+        $this->assertSame('CO/2026/11/0001', $data['no_voucher']);
+        $this->assertSame(10, $data['id_proyek']);
+        $this->assertSame(101, $data['id_kavling']);
+        $this->assertSame(500000.0, $data['total']);
+        $this->assertSame('6101', $data['coa_no_akun']);
+        $this->assertSame('Biaya Listrik PLN', $data['coa_nama_akun']);
+        $this->assertSame('kavling', $data['target_type']);
+        $this->assertSame('direct', $data['allocation_type']);
+        $this->assertCount(1, $data['allocations']);
+        $this->assertSame(101, $data['allocations'][0]['id_kavling']);
+        $this->assertSame(500000.0, $data['allocations'][0]['nominal']);
+
+        $ledgerRows = $this->testDb->table('finance_ledger')->get()->getResultArray();
+        $this->assertCount(1, $ledgerRows);
+        $this->assertSame('expense', $ledgerRows[0]['direction']);
+        $this->assertSame(FinanceLedgerService::SOURCE_CASHOUT_ALOKASI, $ledgerRows[0]['source_type']);
+        $this->assertSame((int) $data['allocations'][0]['id'], (int) $ledgerRows[0]['source_id']);
+        $this->assertSame((int) $data['id'], (int) $ledgerRows[0]['source_detail_id']);
+        $this->assertSame(10, (int) $ledgerRows[0]['id_proyek']);
+        $this->assertSame(101, (int) $ledgerRows[0]['id_kavling']);
+        $this->assertNull($ledgerRows[0]['id_mkdt']);
+        $this->assertSame(500000.0, (float) $ledgerRows[0]['nominal']);
+        $this->assertSame('active', $ledgerRows[0]['status']);
+
+        $riwayat = $this->cashoutRepo->getRiwayatBayarCashOutByIDKavling(101);
+        $this->assertCount(1, $riwayat);
+        $this->assertSame(500000.0, (float) $riwayat[0]->nominal);
+        $this->assertSame('direct', $riwayat[0]->allocation_type);
+        $this->assertSame('CO/2026/11/0001', $riwayat[0]->no_voucher);
+        $this->assertSame('Listrik / PLN', $riwayat[0]->item);
+    }
+
+    public function testMultiKavlingAutoEqualSplitsFloorAndRemainderToLastRow(): void
+    {
+        $result = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 2,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 100000,
+            'target_type'     => 'kavling',
+            'allocation_mode' => 'auto_equal',
+            'kavling_ids'     => [101, 102, 103],
+            'keterangan'      => 'Bagi rata 3 kavling',
+        ], null, 9);
+
+        $this->assertTrue($result['success']);
+        $data = $result['data'];
+        $this->assertNull($data['id_kavling']);
+        $this->assertSame('auto_equal', $data['allocation_type']);
+        $this->assertSame(3, $data['kavling_count']);
+
+        $allocs = $data['allocations'];
+        $this->assertCount(3, $allocs);
+        $this->assertSame(33333.33, $allocs[0]['nominal']);
+        $this->assertSame(33333.33, $allocs[1]['nominal']);
+        $this->assertSame(33333.34, $allocs[2]['nominal']);
+        $this->assertSame(100000.0, round(array_sum(array_column($allocs, 'nominal')), 2));
+
+        $ledgerRows = $this->testDb->table('finance_ledger')->orderBy('id', 'ASC')->get()->getResultArray();
+        $this->assertCount(3, $ledgerRows);
+        $this->assertSame(33333.33, (float) $ledgerRows[0]['nominal']);
+        $this->assertSame(33333.33, (float) $ledgerRows[1]['nominal']);
+        $this->assertSame(33333.34, (float) $ledgerRows[2]['nominal']);
+
+        // Pastikan riwayat per kavling menampilkan porsi alokasi masing-masing
+        $riwayat101 = $this->cashoutRepo->getRiwayatBayarCashOutByIDKavling(101);
+        $riwayat103 = $this->cashoutRepo->getRiwayatBayarCashOutByIDKavling(103);
+        $this->assertCount(1, $riwayat101);
+        $this->assertSame(33333.33, (float) $riwayat101[0]->nominal);
+        $this->assertCount(1, $riwayat103);
+        $this->assertSame(33333.34, (float) $riwayat103[0]->nominal);
+    }
+
+    public function testMultiKavlingManualValidAndMismatchRejected(): void
+    {
+        $bad = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 2,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 100000,
+            'target_type'     => 'kavling',
+            'allocation_mode' => 'manual',
+            'allocations'     => [
+                ['id_kavling' => 101, 'nominal' => 50000],
+                ['id_kavling' => 102, 'nominal' => 30000],
+                ['id_kavling' => 103, 'nominal' => 15000],
+            ],
+        ], null, 9);
+
+        $this->assertFalse($bad['success']);
+        $this->assertSame(422, $bad['status_code']);
+        $this->assertStringContainsString('selisih', strtolower($bad['messages']));
+        $this->assertSame(0, $this->testDb->table('cashout')->countAllResults());
+        $this->assertSame(0, $this->testDb->table('cashout_alokasi')->countAllResults());
+        $this->assertSame(0, $this->testDb->table('finance_ledger')->countAllResults());
+
+        $good = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 2,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 100000,
+            'target_type'     => 'kavling',
+            'allocation_mode' => 'manual',
+            'allocations'     => json_encode([
+                ['id_kavling' => 101, 'nominal' => '50,000'],
+                ['id_kavling' => 102, 'nominal' => '30,000'],
+                ['id_kavling' => 103, 'nominal' => '20,000'],
+            ]),
+        ], null, 9);
+
+        $this->assertTrue($good['success']);
+        $this->assertSame('manual', $good['data']['allocation_type']);
+        $this->assertSame(50000.0, $good['data']['allocations'][0]['nominal']);
+        $this->assertSame(30000.0, $good['data']['allocations'][1]['nominal']);
+        $this->assertSame(20000.0, $good['data']['allocations'][2]['nominal']);
+        $this->assertSame(3, $this->testDb->table('finance_ledger')->countAllResults());
+    }
+
+    public function testCashoutUmumWithoutKavlingAndWithoutKonsumenCheck(): void
+    {
+        $result = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 2,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 250000,
+            'target_type'     => 'umum',
+            'penerima'        => 'PDAM Proyek',
+            'keterangan'      => 'Biaya umum kantor pemasaran',
+        ], null, 9);
+
+        $this->assertTrue($result['success']);
+        $data = $result['data'];
+
+        $this->assertNull($data['id_kavling']);
+        $this->assertSame('umum', $data['target_type']);
+        $this->assertSame('umum', $data['allocation_type']);
+        $this->assertSame(0, $data['kavling_count']);
+        $this->assertCount(1, $data['allocations']);
+        $this->assertNull($data['allocations'][0]['id_kavling']);
+        $this->assertSame('umum', $data['allocations'][0]['target_type']);
+        $this->assertSame(250000.0, $data['allocations'][0]['nominal']);
+
+        $ledger = $this->testDb->table('finance_ledger')->get()->getRowArray();
+        $this->assertNotNull($ledger);
+        $this->assertNull($ledger['id_kavling']);
+        $this->assertSame(10, (int) $ledger['id_proyek']);
+        $this->assertSame(250000.0, (float) $ledger['nominal']);
+
+        $this->assertSame(250000.0, $this->ledgerService->getTotalExpense(['id_proyek' => 10]));
+    }
+
+    public function testValidationRejectsMixedTargetsCrossProjectInvalidCoaAndMissingKonsumen(): void
+    {
+        // 1. Campuran umum + kavling
+        $mixed1 = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 100000,
+            'target_type'     => 'umum',
+            'kavling_ids'     => [101],
+        ]);
+        $this->assertFalse($mixed1['success']);
+        $this->assertSame(422, $mixed1['status_code']);
+
+        // 2. Campuran dalam allocations array
+        $mixed2 = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 100000,
+            'target_type'     => 'kavling',
+            'allocation_mode' => 'manual',
+            'allocations'     => [
+                ['target_type' => 'kavling', 'id_kavling' => 101, 'nominal' => 50000],
+                ['target_type' => 'umum', 'id_kavling' => null, 'nominal' => 50000],
+            ],
+        ]);
+        $this->assertFalse($mixed2['success']);
+        $this->assertSame(422, $mixed2['status_code']);
+
+        // 3. Kavling beda proyek (201 ada di proyek 20)
+        $crossProject = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 100000,
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [101, 201],
+        ]);
+        $this->assertFalse($crossProject['success']);
+        $this->assertSame(422, $crossProject['status_code']);
+
+        // 4. COA header ditolak (100 = header)
+        $headerCoa = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 100,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 100000,
+            'target_type'     => 'umum',
+        ]);
+        $this->assertFalse($headerCoa['success']);
+        $this->assertSame(422, $headerCoa['status_code']);
+
+        // 5. COA nonaktif ditolak (103 = nonaktif)
+        $inactiveCoa = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 103,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 100000,
+            'target_type'     => 'umum',
+        ]);
+        $this->assertFalse($inactiveCoa['success']);
+        $this->assertSame(422, $inactiveCoa['status_code']);
+
+        // 6. COA beda proyek ditolak (201 = milik proyek 20)
+        $otherProjectCoa = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 201,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 100000,
+            'target_type'     => 'umum',
+        ]);
+        $this->assertFalse($otherProjectCoa['success']);
+        $this->assertSame(422, $otherProjectCoa['status_code']);
+
+        // 7. Kavling tanpa konsumen ditolak (104 belum punya mkdt/konsumen)
+        $noKonsumen = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 100000,
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [104],
+        ]);
+        $this->assertFalse($noKonsumen['success']);
+        $this->assertSame(422, $noKonsumen['status_code']);
+
+        // 8. Duplikat kavling_ids ditolak
+        $dupKavling = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 100000,
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [101, 101],
+        ]);
+        $this->assertFalse($dupKavling['success']);
+        $this->assertSame(422, $dupKavling['status_code']);
+
+        // 9. COA kas header / nonaktif / beda proyek ditolak
+        $badCoaKas = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'id_coa_kas'      => 100,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 100000,
+            'target_type'     => 'umum',
+        ]);
+        $this->assertFalse($badCoaKas['success']);
+        $this->assertSame(422, $badCoaKas['status_code']);
+
+        // Pastikan tidak ada data kotor tersimpan
+        $this->assertSame(0, $this->testDb->table('cashout')->countAllResults());
+        $this->assertSame(0, $this->testDb->table('cashout_alokasi')->countAllResults());
+        $this->assertSame(0, $this->testDb->table('finance_ledger')->countAllResults());
+    }
+
+    public function testProduksiStopAutoLedgerSourceLinkingOverCoverProtectionAndVoidRevertsCoverage(): void
+    {
+        // 1. Produksi input bayar_produksi -> 0 baris finance_ledger!
+        $prodSave = $this->produksiService->saveBayarProduksi(101, 1, '1,000,000', '2026-11-20', 'KWH Tahap 1', 7);
+        $this->assertTrue($prodSave['success']);
+        $idBayarProduksi = (int) $prodSave['id'];
+        $this->assertGreaterThan(0, $idBayarProduksi);
+        $this->assertSame(0, $this->testDb->table('finance_ledger')->countAllResults());
+
+        // 2. Tautkan cashout parsial 400.000 ke bayar_produksi
+        $co1 = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-22',
+            'total'           => 400000,
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [101],
+            'sources'         => [
+                ['source_type' => 'bayar_produksi', 'source_id' => $idBayarProduksi, 'nominal_covered' => 400000],
+            ],
+        ], null, 9);
+        $this->assertTrue($co1['success']);
+        $idCo1 = (int) $co1['data']['id'];
+
+        $srcAfterCo1 = $this->sumberService->getSourceDetail('bayar_produksi', $idBayarProduksi);
+        $this->assertSame('sebagian', $srcAfterCo1['status_cashout']);
+        $this->assertSame(400000.0, $srcAfterCo1['nominal_covered']);
+        $this->assertSame(600000.0, $srcAfterCo1['nominal_sisa']);
+
+        // 3. Tolak over-cover (sisa 600.000, coba 650.000)
+        $overCover = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-23',
+            'total'           => 650000,
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [101],
+            'sources'         => [
+                ['source_type' => 'bayar_produksi', 'source_id' => $idBayarProduksi, 'nominal_covered' => 650000],
+            ],
+        ], null, 9);
+        $this->assertFalse($overCover['success']);
+        $this->assertSame(422, $overCover['status_code']);
+
+        // 3b. Tolak duplikat (source_type, source_id) & total covered melebihi total cashout
+        $dupSource = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-23',
+            'total'           => 500000,
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [101],
+            'sources'         => [
+                ['source_type' => 'bayar_produksi', 'source_id' => $idBayarProduksi, 'nominal_covered' => 200000],
+                ['source_type' => 'bayar_produksi', 'source_id' => $idBayarProduksi, 'nominal_covered' => 100000],
+            ],
+        ], null, 9);
+        $this->assertFalse($dupSource['success']);
+        $this->assertSame(422, $dupSource['status_code']);
+
+        $exceedTotal = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-23',
+            'total'           => 300000,
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [101],
+            'sources'         => [
+                ['source_type' => 'bayar_produksi', 'source_id' => $idBayarProduksi, 'nominal_covered' => 400000],
+            ],
+        ], null, 9);
+        $this->assertFalse($exceedTotal['success']);
+        $this->assertSame(422, $exceedTotal['status_code']);
+
+        // 4. Tautkan sisa 600.000 hingga sudah_dicashout
+        $co2 = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-24',
+            'total'           => 600000,
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [101],
+            'sources'         => [
+                ['source_type' => 'bayar_produksi', 'source_id' => $idBayarProduksi, 'nominal_covered' => 600000],
+            ],
+        ], null, 9);
+        $this->assertTrue($co2['success']);
+        $idCo2 = (int) $co2['data']['id'];
+
+        $srcFull = $this->sumberService->getSourceDetail('bayar_produksi', $idBayarProduksi);
+        $this->assertSame('sudah_dicashout', $srcFull['status_cashout']);
+        $this->assertSame(0.0, $srcFull['nominal_sisa']);
+        $this->assertSame(1000000.0, $this->ledgerService->getTotalExpense(['id_proyek' => 10]));
+
+        // 5. ProduksiService::deleteBayarProduksi() ditolak saat tertaut cashout aktif
+        $delBlocked = $this->produksiService->deleteBayarProduksi($idBayarProduksi, 7);
+        $this->assertFalse($delBlocked['success']);
+        $this->assertStringContainsString('Void Cashout', $delBlocked['messages']);
+        $this->assertSame(1, $this->testDb->table('bayar_produksi')->where('id', $idBayarProduksi)->countAllResults());
+
+        // 6. Void kedua cashout -> seluruh ledger void, status coverage kembali ke belum_dicashout, deleteBayarProduksi diizinkan
+        $void1 = $this->cashoutService->voidCashOut($idCo1, 'Salah nominal termin', 9);
+        $this->assertTrue($void1['success']);
+        $this->assertSame('void', $void1['data']['status']);
+        $this->assertSame(600000.0, $this->ledgerService->getTotalExpense(['id_proyek' => 10]));
+
+        $srcPartialAfterVoid1 = $this->sumberService->getSourceDetail('bayar_produksi', $idBayarProduksi);
+        $this->assertSame('sebagian', $srcPartialAfterVoid1['status_cashout']);
+        $this->assertSame(600000.0, $srcPartialAfterVoid1['nominal_covered']);
+
+        $void2 = $this->cashoutService->voidCashOut($idCo2, 'Batalkan sisa', 9);
+        $this->assertTrue($void2['success']);
+        $this->assertSame(0.0, $this->ledgerService->getTotalExpense(['id_proyek' => 10]));
+
+        $activeLedgers = $this->testDb->table('finance_ledger')->where('is_deleted', 0)->countAllResults();
+        $this->assertSame(0, $activeLedgers);
+
+        $srcReset = $this->sumberService->getSourceDetail('bayar_produksi', $idBayarProduksi);
+        $this->assertSame('belum_dicashout', $srcReset['status_cashout']);
+        $this->assertSame(0.0, $srcReset['nominal_covered']);
+        $this->assertSame(1000000.0, $srcReset['nominal_sisa']);
+
+        // 7. Sekarang hapus bayar_produksi diizinkan
+        $delAllowed = $this->produksiService->deleteBayarProduksi($idBayarProduksi, 7);
+        $this->assertTrue($delAllowed['success']);
+        $this->assertSame(0, $this->testDb->table('bayar_produksi')->where('id', $idBayarProduksi)->countAllResults());
+    }
+
+    public function testLegacySaveCashOutAndListFiltersAndKavlingOptionsAndLampiranUrl(): void
+    {
+        // Legacy modal saveCashOut (memanfaatkan coa_item_default untuk item 1 di proyek 10)
+        $legacySave = $this->cashoutService->saveCashOut([
+            'id_kavling'          => 101,
+            'co-untuk_pembayaran' => 1,
+            'co-tanggal_bayar'    => '2026-11-25',
+            'co-nominal'          => '150,000',
+            'co-keterangan'       => 'Legacy modal input',
+        ], 9);
+        $this->assertTrue($legacySave['success']);
+        $idLegacy = (int) $legacySave['id_cashout'];
+        $this->assertSame('CO/2026/11/0001', $legacySave['no_voucher']);
+
+        // Simulasikan lampiran_path pada row tersebut dan cek signed URL di getDetailV2
+        $this->testDb->table('cashout')->where('id', $idLegacy)->update([
+            'lampiran_path' => 'uploads/cashout/20261125/bukti.pdf',
+            'lampiran_name' => 'bukti.pdf',
+        ]);
+
+        $detail = $this->cashoutService->getDetailV2($idLegacy, 9);
+        $this->assertNotNull($detail);
+        $this->assertSame(101, $detail['id_coa']);
+        $this->assertStringContainsString('files/cashout_lampiran/' . $idLegacy, (string) $detail['lampiran_access_url']);
+        $this->assertStringContainsString('sig=', (string) $detail['lampiran_access_url']);
+
+        // Cek FileAccessService untuk source key cashout_lampiran (role 1,2,3,9 diizinkan, role 7 ditolak)
+        $this->testDb->query('CREATE TABLE auth_groups_users (group_id INTEGER, user_id INTEGER)');
+        $this->testDb->table('auth_groups_users')->insertBatch([
+            ['group_id' => 3, 'user_id' => 9],
+            ['group_id' => 7, 'user_id' => 7],
+        ]);
+        $fileAccess = new FileAccessService($this->testDb);
+        $this->assertTrue($fileAccess->canAccessForUser(9, [1, 2, 3, 9]));
+        $refMethod = new \ReflectionMethod(FileAccessService::class, 'resolveMetadata');
+        $refMethod->setAccessible(true);
+        $meta = $refMethod->invoke($fileAccess, 'cashout_lampiran', $idLegacy, false, 9);
+        $this->assertSame('uploads/cashout/20261125/bukti.pdf', $meta['logical_path']);
+        $this->assertSame('bukti.pdf', $meta['file_name']);
+        $this->assertSame([1, 2, 3, 9], $meta['roles']);
+        $this->assertTrue($fileAccess->canAccessForUser(9, $meta['roles']));
+        $this->assertFalse($fileAccess->canAccessForUser(7, $meta['roles']));
+
+        // Tambah cashout umum di bulan sama -> sequence nomor voucher berlanjut ke 0002
+        $umum = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 2,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 200000,
+            'target_type'     => 'umum',
+            'penerima'        => 'Toko Bangunan',
+        ], null, 9);
+        $this->assertTrue($umum['success']);
+        $this->assertSame('CO/2026/11/0002', $umum['data']['no_voucher']);
+
+        // Filter list: target_type = umum vs kavling
+        $listUmum = $this->cashoutService->getListV2(['id_proyek' => 10, 'target_type' => 'umum'], 9);
+        $this->assertSame(1, $listUmum['summary']['total_count']);
+        $this->assertSame(200000.0, $listUmum['summary']['total_nominal']);
+
+        $listKav = $this->cashoutService->getListV2(['id_proyek' => 10, 'target_type' => 'kavling'], 9);
+        $this->assertSame(1, $listKav['summary']['total_count']);
+        $this->assertSame(150000.0, $listKav['summary']['total_nominal']);
+
+        // Legacy deleteCashOut -> void + ledger void
+        $delLegacy = $this->cashoutService->deleteCashOut($idLegacy, 9);
+        $this->assertTrue($delLegacy['success']);
+
+        $listVoid = $this->cashoutService->getListV2(['id_proyek' => 10, 'status' => 'void'], 9);
+        $this->assertSame(1, $listVoid['summary']['void_count']);
+        $this->assertSame(150000.0, $listVoid['summary']['total_nominal_void']);
+
+        // Cek kavling options (proyek 10 punya 4 kavling: 101,102,103 has_konsumen=true; 104 has_konsumen=false)
+        $options = $this->cashoutService->getKavlingOptions(10);
+        $this->assertCount(4, $options['kavlings']);
+        $byId = [];
+        foreach ($options['kavlings'] as $opt) {
+            $byId[$opt['id_kavling']] = $opt;
+        }
+        $this->assertTrue($byId[101]['has_konsumen']);
+        $this->assertFalse($byId[104]['has_konsumen']);
+    }
+
+    private function createSchema(): void
+    {
+        $this->testDb->query('CREATE TABLE proyek (id_proyek INTEGER PRIMARY KEY, nama_proyek TEXT, kode_keuangan TEXT, order_by INTEGER, deleted_at TEXT)');
+        $this->testDb->query('CREATE TABLE cluster (id_cluster INTEGER PRIMARY KEY, id_proyek INTEGER, nama_cluster TEXT, is_active INTEGER, deleted_at TEXT)');
+        $this->testDb->query('CREATE TABLE jalan (id_jalan INTEGER PRIMARY KEY, id_cluster INTEGER, nama_jalan TEXT, deleted_at TEXT)');
+        $this->testDb->query('CREATE TABLE konsumen (id_konsumen INTEGER PRIMARY KEY, nama_konsumen TEXT)');
+        $this->testDb->query('CREATE TABLE mkdt (id_mkdt INTEGER PRIMARY KEY, id_konsumen INTEGER)');
+        $this->testDb->query('CREATE TABLE kavling (id_kavling INTEGER PRIMARY KEY, id_mkdt INTEGER, id_jalan INTEGER, no_kavling TEXT)');
+        $this->testDb->query('CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, name TEXT)');
+        $this->testDb->query('CREATE TABLE list_cashout (id INTEGER PRIMARY KEY, item TEXT, sort INTEGER, deleted_at TEXT)');
+        $this->testDb->query('CREATE TABLE coa (id INTEGER PRIMARY KEY AUTOINCREMENT, id_proyek INTEGER, no_akun TEXT, nama_akun TEXT, tipe_akun TEXT, parent_id INTEGER, level INTEGER, is_header INTEGER, is_active INTEGER, sort_order INTEGER, add_by INTEGER, edit_by INTEGER, created_at TEXT, updated_at TEXT)');
+        $this->testDb->query('CREATE TABLE coa_item_default (id INTEGER PRIMARY KEY AUTOINCREMENT, id_proyek INTEGER, id_item_cashout INTEGER, id_coa INTEGER, created_at TEXT, updated_at TEXT)');
+        $this->testDb->query('CREATE TABLE cashout (id INTEGER PRIMARY KEY AUTOINCREMENT, id_kavling INTEGER, id_item_cashout INTEGER, nominal REAL, tanggal_bayar TEXT, keterangan TEXT, is_deleted INTEGER DEFAULT 0, deleted_at TEXT, deleted_by INTEGER, add_by INTEGER, created_at TEXT, edit_by INTEGER, updated_at TEXT, no_voucher TEXT UNIQUE, id_proyek INTEGER, total REAL DEFAULT 0, id_coa INTEGER, coa_no_akun TEXT, coa_nama_akun TEXT, id_coa_kas INTEGER, penerima TEXT, lampiran_path TEXT, lampiran_name TEXT, status TEXT DEFAULT "paid", void_reason TEXT, void_at TEXT, void_by INTEGER)');
+        $this->testDb->query('CREATE TABLE cashout_alokasi (id INTEGER PRIMARY KEY AUTOINCREMENT, id_cashout INTEGER, target_type TEXT, id_kavling INTEGER, nominal REAL, allocation_type TEXT, created_at TEXT, updated_at TEXT)');
+        $this->testDb->query('CREATE TABLE cashout_source (id INTEGER PRIMARY KEY AUTOINCREMENT, id_cashout INTEGER, source_type TEXT, source_id INTEGER, nominal_covered REAL, nominal_snapshot REAL, id_spp INTEGER, add_by INTEGER, created_at TEXT)');
+        $this->testDb->query('CREATE TABLE finance_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, direction TEXT, source_type TEXT, source_id INTEGER, source_detail_id INTEGER, id_mkdt INTEGER, id_kavling INTEGER, id_proyek INTEGER, nominal REAL, tanggal_transaksi TEXT, label TEXT, keterangan TEXT, status TEXT DEFAULT "active", is_deleted INTEGER DEFAULT 0, deleted_at TEXT, deleted_by INTEGER, add_by INTEGER, created_at TEXT, edit_by INTEGER, updated_at TEXT, UNIQUE(source_type, source_id))');
+        $this->testDb->query('CREATE TABLE list_bayar_produksi (id INTEGER PRIMARY KEY, item TEXT, sort INTEGER, deleted_at TEXT)');
+        $this->testDb->query('CREATE TABLE bayar_produksi (id INTEGER PRIMARY KEY AUTOINCREMENT, id_kavling INTEGER, id_item_produksi INTEGER, nominal REAL, tanggal_bayar TEXT, keterangan TEXT, add_by INTEGER, created_at TEXT)');
+    }
+
+    private function seedBaselineData(): void
+    {
+        $this->testDb->table('proyek')->insertBatch([
+            ['id_proyek' => 10, 'nama_proyek' => 'Proyek Alpha', 'kode_keuangan' => 'ALP', 'order_by' => 1, 'deleted_at' => null],
+            ['id_proyek' => 20, 'nama_proyek' => 'Proyek Beta', 'kode_keuangan' => 'BET', 'order_by' => 2, 'deleted_at' => null],
+        ]);
+        $this->testDb->table('cluster')->insertBatch([
+            ['id_cluster' => 1, 'id_proyek' => 10, 'nama_cluster' => 'Cluster 1', 'is_active' => 1, 'deleted_at' => null],
+            ['id_cluster' => 2, 'id_proyek' => 20, 'nama_cluster' => 'Cluster 2', 'is_active' => 1, 'deleted_at' => null],
+        ]);
+        $this->testDb->table('jalan')->insertBatch([
+            ['id_jalan' => 1, 'id_cluster' => 1, 'nama_jalan' => 'Blok A', 'deleted_at' => null],
+            ['id_jalan' => 2, 'id_cluster' => 2, 'nama_jalan' => 'Blok B', 'deleted_at' => null],
+        ]);
+        $this->testDb->table('konsumen')->insertBatch([
+            ['id_konsumen' => 1, 'nama_konsumen' => 'Andi'],
+            ['id_konsumen' => 2, 'nama_konsumen' => 'Budi'],
+            ['id_konsumen' => 3, 'nama_konsumen' => 'Citra'],
+            ['id_konsumen' => 4, 'nama_konsumen' => 'Dewi'],
+        ]);
+        $this->testDb->table('mkdt')->insertBatch([
+            ['id_mkdt' => 1, 'id_konsumen' => 1],
+            ['id_mkdt' => 2, 'id_konsumen' => 2],
+            ['id_mkdt' => 3, 'id_konsumen' => 3],
+            ['id_mkdt' => 4, 'id_konsumen' => 4],
+        ]);
+        $this->testDb->table('kavling')->insertBatch([
+            ['id_kavling' => 101, 'id_mkdt' => 1, 'id_jalan' => 1, 'no_kavling' => '1'],
+            ['id_kavling' => 102, 'id_mkdt' => 2, 'id_jalan' => 1, 'no_kavling' => '2'],
+            ['id_kavling' => 103, 'id_mkdt' => 3, 'id_jalan' => 1, 'no_kavling' => '3'],
+            ['id_kavling' => 104, 'id_mkdt' => null, 'id_jalan' => 1, 'no_kavling' => '4'],
+            ['id_kavling' => 201, 'id_mkdt' => 4, 'id_jalan' => 2, 'no_kavling' => '5'],
+        ]);
+        $this->testDb->table('users')->insertBatch([
+            ['id' => 7, 'username' => 'produksi_u', 'name' => 'Staf Produksi'],
+            ['id' => 9, 'username' => 'keu_u', 'name' => 'Staf Keuangan'],
+        ]);
+        $this->testDb->table('list_cashout')->insertBatch([
+            ['id' => 1, 'item' => 'Listrik / PLN', 'sort' => 1, 'deleted_at' => null],
+            ['id' => 2, 'item' => 'Operasional Proyek', 'sort' => 2, 'deleted_at' => null],
+        ]);
+        $this->testDb->table('list_bayar_produksi')->insert([
+            'id'         => 1,
+            'item'       => 'KWH',
+            'sort'       => 1,
+            'deleted_at' => null,
+        ]);
+        $this->testDb->table('coa')->insertBatch([
+            ['id' => 100, 'id_proyek' => 10, 'no_akun' => '6000', 'nama_akun' => 'Beban Proyek Header', 'tipe_akun' => 'Beban', 'parent_id' => null, 'level' => 0, 'is_header' => 1, 'is_active' => 1, 'sort_order' => 1],
+            ['id' => 101, 'id_proyek' => 10, 'no_akun' => '6101', 'nama_akun' => 'Biaya Listrik PLN', 'tipe_akun' => 'Beban', 'parent_id' => 100, 'level' => 1, 'is_header' => 0, 'is_active' => 1, 'sort_order' => 2],
+            ['id' => 102, 'id_proyek' => 10, 'no_akun' => '1101', 'nama_akun' => 'Kas Proyek Alpha', 'tipe_akun' => 'Kas & Bank', 'parent_id' => null, 'level' => 0, 'is_header' => 0, 'is_active' => 1, 'sort_order' => 3],
+            ['id' => 103, 'id_proyek' => 10, 'no_akun' => '6199', 'nama_akun' => 'Biaya Nonaktif', 'tipe_akun' => 'Beban', 'parent_id' => 100, 'level' => 1, 'is_header' => 0, 'is_active' => 0, 'sort_order' => 4],
+            ['id' => 201, 'id_proyek' => 20, 'no_akun' => '6101', 'nama_akun' => 'Biaya Listrik Proyek Beta', 'tipe_akun' => 'Beban', 'parent_id' => null, 'level' => 0, 'is_header' => 0, 'is_active' => 1, 'sort_order' => 1],
+        ]);
+        $this->testDb->table('coa_item_default')->insert([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+        ]);
+    }
+}

@@ -137,7 +137,13 @@ class CashOutController extends BaseApiController
     {
         $input = $this->readRequestData();
         $id = (int) ($id ?? $input['id'] ?? 0);
-        $result = $this->cashoutService->deleteCashOut($id);
+        $userId = function_exists('user_id') ? (int) (user_id() ?? 0) : 0;
+        $reason = trim((string) ($input['void_reason'] ?? $input['reason'] ?? ''));
+        $result = $this->cashoutService->deleteCashOut(
+            $id,
+            $userId > 0 ? $userId : null,
+            $reason !== '' ? $reason : 'Dihapus melalui modal Cashout'
+        );
         $statusCode = (int) ($result['status_code'] ?? 422);
         unset($result['status_code']);
 

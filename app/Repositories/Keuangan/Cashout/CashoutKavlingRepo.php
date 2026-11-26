@@ -48,6 +48,15 @@ class CashoutKavlingRepo
 
     private function dataTablesBaseQuery(string $search = '', $idProyek = null)
     {
+        $coSubquery = $this->db->tableExists('cashout_alokasi')
+            ? "(SELECT ca.id_kavling, SUM(ca.nominal) AS total "
+                . "FROM cashout_alokasi ca "
+                . "JOIN cashout c ON c.id = ca.id_cashout "
+                . "WHERE ca.target_type = 'kavling' AND ca.id_kavling IS NOT NULL "
+                . "AND c.is_deleted = 0 AND (c.status IS NULL OR c.status != 'void') "
+                . "GROUP BY ca.id_kavling) co"
+            : '(SELECT id_kavling, SUM(nominal) AS total FROM cashout WHERE is_deleted = 0 GROUP BY id_kavling) co';
+
         $builder = $this->db->table('kavling k')
             ->select("
                 k.id_kavling,
@@ -71,7 +80,7 @@ class CashoutKavlingRepo
             ->join('mkdt m', 'm.id_mkdt = k.id_mkdt', 'left')
             ->join('konsumen kon', 'kon.id_konsumen = m.id_konsumen', 'left')
             ->join(
-                '(SELECT id_kavling, SUM(nominal) AS total FROM cashout WHERE is_deleted = 0 GROUP BY id_kavling) co',
+                $coSubquery,
                 'co.id_kavling = k.id_kavling',
                 'left',
                 false
@@ -136,25 +145,62 @@ class CashoutKavlingRepo
 
     public function getCashoutRowsByKavling(int $idKavling): array
     {
-        $rows = [];
-        $cashoutRows = $this->db->table('cashout c')
-            ->select('c.id, c.nominal, c.tanggal_bayar, c.keterangan, lc.item')
-            ->join('list_cashout lc', 'lc.id = c.id_item_cashout', 'left')
-            ->where('c.id_kavling', $idKavling)
-            ->where('c.is_deleted', 0)
-            ->get()->getResult();
+        if ($idKavling <= 0) {
+            return [];
+        }
 
-        foreach ($cashoutRows as $row) {
-            $rows[] = (object) [
-                'nominal' => $row->nominal,
-                'tanggal_transaksi' => $row->tanggal_bayar,
-                'tanggal_bayar' => $row->tanggal_bayar,
-                'label' => $row->item ?: 'Cashout Keuangan',
-                'item' => $row->item ?: 'Cashout Keuangan',
-                'keterangan' => $row->keterangan,
-                'source_type' => 'cashout_keuangan',
-                'departemen' => 'Keuangan',
-            ];
+        $rows = [];
+
+        if ($this->db->tableExists('cashout_alokasi')) {
+            $cashoutRows = $this->db->table('cashout_alokasi ca')
+                ->select('c.id, ca.nominal, c.tanggal_bayar, c.keterangan, c.no_voucher, c.coa_no_akun, c.coa_nama_akun, ca.allocation_type, lc.item')
+                ->join('cashout c', 'c.id = ca.id_cashout')
+                ->join('list_cashout lc', 'lc.id = c.id_item_cashout', 'left')
+                ->where('ca.target_type', 'kavling')
+                ->where('ca.id_kavling', $idKavling)
+                ->where('c.is_deleted', 0)
+                ->groupStart()
+                    ->where('c.status', null)
+                    ->orWhere('c.status !=', 'void')
+                ->groupEnd()
+                ->get()->getResult();
+
+            foreach ($cashoutRows as $row) {
+                $rows[] = (object) [
+                    'nominal'           => $row->nominal,
+                    'tanggal_transaksi' => $row->tanggal_bayar,
+                    'tanggal_bayar'     => $row->tanggal_bayar,
+                    'label'             => $row->item ?: 'Cashout Keuangan',
+                    'item'              => $row->item ?: 'Cashout Keuangan',
+                    'keterangan'        => $row->keterangan,
+                    'source_type'       => 'cashout_keuangan',
+                    'departemen'        => 'Keuangan',
+                    'no_voucher'        => $row->no_voucher ?? null,
+                    'coa_no_akun'       => $row->coa_no_akun ?? null,
+                    'coa_nama_akun'     => $row->coa_nama_akun ?? null,
+                    'allocation_type'   => $row->allocation_type ?? 'direct',
+                ];
+            }
+        } else {
+            $cashoutRows = $this->db->table('cashout c')
+                ->select('c.id, c.nominal, c.tanggal_bayar, c.keterangan, lc.item')
+                ->join('list_cashout lc', 'lc.id = c.id_item_cashout', 'left')
+                ->where('c.id_kavling', $idKavling)
+                ->where('c.is_deleted', 0)
+                ->get()->getResult();
+
+            foreach ($cashoutRows as $row) {
+                $rows[] = (object) [
+                    'nominal'           => $row->nominal,
+                    'tanggal_transaksi' => $row->tanggal_bayar,
+                    'tanggal_bayar'     => $row->tanggal_bayar,
+                    'label'             => $row->item ?: 'Cashout Keuangan',
+                    'item'              => $row->item ?: 'Cashout Keuangan',
+                    'keterangan'        => $row->keterangan,
+                    'source_type'       => 'cashout_keuangan',
+                    'departemen'        => 'Keuangan',
+                ];
+            }
         }
 
         if ($this->db->tableExists('finance_ledger')) {
