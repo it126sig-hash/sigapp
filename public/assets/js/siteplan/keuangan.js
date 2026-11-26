@@ -1941,252 +1941,1555 @@ $("#keu-history-dajam-tab").on("shown.bs.tab", function () {
 
 /****************************** end of dana akad ****************************************/
 /****************************** end of keunagan ****************************************/
-/****************************** Cash Out ****************************************/
-var co = [];
-$("#co-untuk_pembayaran").select2({
-  placeholder: "Pilih Item Pembayaran",
-  allowClear: true,
-  ajax: {
-    url: base_url + "keuangan/cashout/listitem/ambil",
-    dataType: "json",
-    delay: 250,
-    method: "post",
-    data: function (params) {
-      return {
-        [csrfName]: csrfHash,
-        search: params.term,
-      };
-    },
-    processResults: function (r) {
-      csrfHash = r.token;
+/****************************** Cash Out (API V2) ****************************************/
+var CASHOUT_MAX_LAMPIRAN_BYTES = 10 * 1024 * 1024;
+var CASHOUT_ALLOWED_LAMPIRAN_EXTS = ["pdf", "jpg", "jpeg", "png", "webp"];
 
-      let results = [];
-      $.each(r.list_item, function (k, v) {
-        results.push({
-          id: v.id,
-          text: v.item,
-        });
-      });
+var siteplanCashoutState = {
+  idKavling: null,
+  idProyek: 0,
+  kavling: null,
+  konsumen: null,
+  riwayat: [],
+  sumberTersedia: [],
+  canManage: true,
+  metaCache: {},
+  metaReqSeq: 0,
+  contextReqSeq: 0,
+  selectedFile: null,
+  fileObjectUrl: null,
+  coaAutoMatched: false,
+  nominalAutoFilledFromSumber: false,
+  isSubmitting: false,
+  isResetting: false,
+  eventsBound: false,
+};
 
-      return {
-        results: results,
-      };
-    },
-    cache: false,
-  },
-});
+function cashoutV2Endpoint(path) {
+  const root = String(typeof base_url !== "undefined" ? base_url : "/").replace(/\/+$/, "");
+  const suffix = String(path || "").replace(/^\/+/, "");
+  return root + "/" + suffix;
+}
+
+function cashoutEscapeHtml(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function cashoutRound2(value) {
+  const n = Number(value || 0);
+  if (!isFinite(n)) return 0;
+  return Math.round(n * 100) / 100;
+}
+
+function cashoutToNumericString(value) {
+  const val = cashoutRound2(value);
+  if (Math.abs(val - Math.round(val)) < 0.0001) {
+    return String(Math.round(val));
+  }
+  return val.toFixed(2);
+}
 
 function cashoutBiayaToNumber(value) {
   if (value === null || value === undefined || value === "") return 0;
   return parseFloat(String(value).replace(/,/g, "")) || 0;
 }
 
+function cashoutParseAmount(raw) {
+  if (typeof raw === "number") {
+    return isFinite(raw) ? cashoutRound2(Math.max(0, raw)) : 0;
+  }
+  if (raw == null) return 0;
+  const str = String(raw).trim();
+  if (!str) return 0;
+
+  let cleaned = str.replace(/[^\d.,-]/g, "");
+  if (!cleaned) return 0;
+
+  const hasComma = cleaned.indexOf(",") !== -1;
+  const hasDot = cleaned.indexOf(".") !== -1;
+
+  if (hasComma && hasDot) {
+    if (cleaned.lastIndexOf(",") > cleaned.lastIndexOf(".")) {
+      cleaned = cleaned.replace(/\./g, "").replace(",", ".");
+    } else {
+      cleaned = cleaned.replace(/,/g, "");
+    }
+  } else if (hasComma) {
+    const commaParts = cleaned.split(",");
+    if (commaParts.length > 2) {
+      cleaned = cleaned.replace(/,/g, "");
+    } else {
+      const afterComma = commaParts[1] || "";
+      cleaned = afterComma.length <= 2 ? commaParts[0] + "." + afterComma : cleaned.replace(/,/g, "");
+    }
+  } else if (hasDot) {
+    const dotParts = cleaned.split(".");
+    if (dotParts.length > 2) {
+      cleaned = cleaned.replace(/\./g, "");
+    } else {
+      const afterDot = dotParts[1] || "";
+      if (afterDot.length === 3 && dotParts[0].length >= 1) {
+        cleaned = cleaned.replace(/\./g, "");
+      }
+    }
+  }
+
+  const num = parseFloat(cleaned);
+  return isFinite(num) ? cashoutRound2(Math.max(0, num)) : 0;
+}
+
+function cashoutFormatRupiah(amount) {
+  const num = cashoutRound2(amount);
+  const hasFraction = Math.abs(num - Math.round(num)) > 0.004;
+  return (
+    "Rp " +
+    num.toLocaleString("id-ID", {
+      minimumFractionDigits: hasFraction ? 2 : 0,
+      maximumFractionDigits: hasFraction ? 2 : 0,
+    })
+  );
+}
+
+function cashoutFormatDate(dateStr) {
+  if (!dateStr) return "-";
+  const raw = String(dateStr).trim();
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2}))?/);
+  if (!match) return raw;
+  const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  const monthIdx = parseInt(match[2], 10) - 1;
+  const monthLabel = months[monthIdx] || match[2];
+  return match[3] + " " + monthLabel + " " + match[1];
+}
+
+function cashoutFormatBytes(bytes) {
+  const size = Number(bytes || 0);
+  if (size < 1024) return size + " B";
+  if (size < 1024 * 1024) return (size / 1024).toFixed(1) + " KB";
+  return (size / (1024 * 1024)).toFixed(2) + " MB";
+}
+
+function cashoutTodayIso() {
+  const now = new Date();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  return now.getFullYear() + "-" + mm + "-" + dd;
+}
+
+function syncCashoutCsrf(res) {
+  if (res && res.token && typeof csrfHash !== "undefined") {
+    csrfHash = res.token;
+    if (typeof csrfName !== "undefined" && csrfName) {
+      $('input[name="' + csrfName + '"]').val(csrfHash);
+    }
+  }
+}
+
+function cashoutCsrfHeaders() {
+  const headers = {};
+  if (typeof csrfHash !== "undefined" && csrfHash) {
+    headers["X-CSRF-TOKEN"] = csrfHash;
+  }
+  return headers;
+}
+
+function extractCashoutError(xhr, fallback) {
+  let json = xhr && xhr.responseJSON ? xhr.responseJSON : null;
+  if (!json && xhr && xhr.responseText) {
+    try {
+      json = JSON.parse(xhr.responseText);
+    } catch (e) {
+      json = null;
+    }
+  }
+  if (json) {
+    syncCashoutCsrf(json);
+    let msg = json.messages || json.message || "";
+    if (json.errors && typeof json.errors === "object") {
+      const details = [];
+      Object.keys(json.errors).forEach(function (key) {
+        if (json.errors[key]) {
+          details.push(String(json.errors[key]));
+        }
+      });
+      if (details.length > 0 && (!msg || details.join(" ").indexOf(msg) === -1)) {
+        msg = msg ? msg + " (" + details.join("; ") + ")" : details.join("; ");
+      }
+    }
+    if (msg) return String(msg);
+  }
+  return fallback || "Terjadi kesalahan pada server.";
+}
+
+function showCashoutAlert(type, message) {
+  const $area = $("#co-alert-area");
+  if (!$area.length) return;
+  const cls = type === "success" ? "alert-success" : type === "warning" ? "alert-warning" : "alert-danger";
+  const icon =
+    type === "success"
+      ? "fas fa-check-circle"
+      : type === "warning"
+        ? "fas fa-exclamation-triangle"
+        : "fas fa-exclamation-circle";
+  $area
+    .removeClass("d-none alert-danger alert-success alert-warning alert-info")
+    .addClass(cls)
+    .html('<i class="' + icon + ' mr-50" aria-hidden="true"></i>' + cashoutEscapeHtml(message || ""));
+  const $body = $("#modal-cashout-keu .keu-co-body");
+  if ($body.length && type !== "success") {
+    $body.scrollTop(0);
+  }
+}
+
+function clearCashoutAlert() {
+  const $area = $("#co-alert-area");
+  if (!$area.length) return;
+  $area
+    .addClass("d-none")
+    .removeClass("alert-danger alert-success alert-warning alert-info")
+    .empty();
+}
+
 function renderCashoutBiayaMkdt(biaya = {}) {
+  const data = biaya && typeof biaya === "object" && !Array.isArray(biaya) ? biaya : {};
   $("#fm-co-biaya-mkdt [data-cashout-biaya-mkdt]").each(function () {
     const key = $(this).attr("data-cashout-biaya-mkdt");
-    $(this).html("Rp. " + num_format(cashoutBiayaToNumber(biaya[key])));
+    $(this).html("Rp. " + num_format(cashoutBiayaToNumber(data[key])));
   });
 }
 
-function hapus_cashout(id) {
-  Swal.fire({
-    title: "Hapus Data?",
-    text: "",
-    type: "warning",
-    showCancelButton: true,
-    confirmButtonColor: "#3085d6",
-    cancelButtonColor: "#d33",
-    confirmButtonText: "Ya!",
-    confirmButtonClass: "btn btn-primary",
-    cancelButtonClass: "btn btn-danger ml-1",
-    buttonsStyling: !1,
-  }).then(function (t) {
-    if (t.value) {
-      let sbtn = ".co-del-btn";
-      $.ajax({
-        url: base_url + "keuangan/cashout/delete",
-        type: "post",
-        data: {
-          [csrfName]: csrfHash,
-          id: id,
-        },
-        dataType: "json",
-        beforeSend: function () {
-          simpanBtn(sbtn, true, '<i class="fa fa-spinner fa-spin"></i>');
-        },
-        success: function (r) {
-          csrfHash = r.token;
-          if (r.success === true) {
-            swal("success", r.messages);
-            simpanBtn(sbtn, false, "", '<i class="fa fa-trash"></i>');
-            isi_cashout(r.id_kavling);
-          } else {
-            swal("error", "Terjadi kesalahan", r.messages);
-            simpanBtn(sbtn, false, "", '<i class="fa fa-trash"></i>');
-          }
-        },
-        error: function (r) {
-          Swal.fire({
-            //position: 'bottom-end',
-            icon: "error",
-            title: "terjadi kesalahan",
-            showConfirmButton: false,
-            // timer: 1500
-          });
-          simpanBtn(sbtn, false, "", '<i class="fa fa-trash"></i>');
-        },
-      });
+function ensureCashoutDatePicker() {
+  const input = document.getElementById("co-tgl_bayar");
+  if (!input) return null;
+  if (!input._flatpickr && typeof flatpickr === "function") {
+    flatpickr(input, {
+      altInput: true,
+      altFormat: "F j, Y",
+      dateFormat: "Y-m-d",
+    });
+  }
+  return input._flatpickr || null;
+}
+
+function setCashoutDateValue(dateStr) {
+  const iso = dateStr || cashoutTodayIso();
+  const fp = ensureCashoutDatePicker();
+  if (fp && typeof fp.setDate === "function") {
+    fp.setDate(iso, false, "Y-m-d");
+  } else {
+    $("#co-tgl_bayar").val(iso);
+  }
+}
+
+function getCashoutDateValue() {
+  const input = document.getElementById("co-tgl_bayar");
+  if (!input) return "";
+  if (input._flatpickr && input._flatpickr.selectedDates && input._flatpickr.selectedDates.length > 0) {
+    return input._flatpickr.formatDate(input._flatpickr.selectedDates[0], "Y-m-d");
+  }
+  return $.trim($(input).val() || "");
+}
+
+function setCashoutNominalInputValue(amount) {
+  const $el = $("#co-nominal");
+  const val = cashoutRound2(amount);
+  const el = $el[0];
+  if (val <= 0) {
+    if (el && el.cleave && typeof el.cleave.setRawValue === "function") {
+      el.cleave.setRawValue("");
+    } else {
+      $el.val("");
+    }
+    return;
+  }
+  const formatted = num_format(val);
+  $el.val(formatted);
+  if (el && el.cleave && typeof el.cleave.setRawValue === "function") {
+    el.cleave.setRawValue(cashoutToNumericString(val));
+  } else {
+    $el.trigger("keyup");
+  }
+}
+
+function resolveCashoutKavlingId(idKav) {
+  if (idKav !== null && idKav !== undefined && String(idKav).trim() !== "") {
+    const parsed = parseInt(idKav, 10);
+    if (parsed > 0) return parsed;
+  }
+  const activeEditdtt =
+    typeof window.editdtt !== "undefined"
+      ? window.editdtt
+      : typeof editdtt !== "undefined"
+        ? editdtt
+        : null;
+  if (Array.isArray(activeEditdtt) && activeEditdtt[0]) {
+    const sh = activeEditdtt[0];
+    if (sh.data && sh.data.id_kavling) {
+      const fromData = parseInt(sh.data.id_kavling, 10);
+      if (fromData > 0) return fromData;
+    }
+    if (typeof sh.id === "string" && sh.id.length > 3) {
+      const fromShId = parseInt(sh.id.substr(3), 10);
+      if (fromShId > 0) return fromShId;
+    }
+  }
+  return 0;
+}
+
+function renderCashoutKavlingHero(kavling) {
+  const kav = kavling || {};
+  const fallbackKav = [kav.nama_jalan, kav.no_kavling ? "No. " + kav.no_kavling : ""]
+    .filter(Boolean)
+    .join(" ");
+  const kavLabel = kav.kavling_label || fallbackKav || ("Kavling #" + (kav.id_kavling || ""));
+  const headerParts = [kav.nama_proyek, kav.nama_cluster, kavLabel].filter(function (part) {
+    return Boolean(part && String(part).trim() !== "");
+  });
+  const headerText = headerParts.join(" · ") || "-";
+
+  const tipeName = String(kav.nama_tipe || kav.tipe_rumah || kav.tipe_manual || "").trim();
+  const noTipe = String(kav.no_tipe_rumah || "").trim();
+  let tipeInfo = "";
+  if (tipeName && noTipe) {
+    tipeInfo = "Tipe " + tipeName + " (" + noTipe + ")";
+  } else if (tipeName || noTipe) {
+    tipeInfo = "Tipe " + (tipeName || noTipe);
+  }
+  if (kav.luas_kavling) {
+    tipeInfo = tipeInfo ? tipeInfo + " · LT " + kav.luas_kavling + " m²" : "LT " + kav.luas_kavling + " m²";
+  }
+
+  let html =
+    '<span class="d-block text-light">' +
+    '<i class="fas fa-map-marker-alt mr-50" aria-hidden="true"></i>' +
+    cashoutEscapeHtml(headerText) +
+    "</span>";
+  if (tipeInfo) {
+    html +=
+      '<small class="d-block text-light mt-25" style="opacity:.88;">' +
+      '<i class="fas fa-home mr-50" aria-hidden="true"></i>' +
+      cashoutEscapeHtml(tipeInfo) +
+      "</small>";
+  }
+  $("#modal-cashout-keu .label_alamat").html(html);
+}
+
+function initCashoutSelect2($el, options) {
+  if (!$.fn || typeof $.fn.select2 !== "function" || !$el || !$el.length) {
+    return;
+  }
+  if ($el.hasClass("select2-hidden-accessible")) {
+    $el.select2("destroy");
+  }
+  $el.select2(
+    $.extend(
+      {
+        width: "100%",
+        dropdownParent: $("#modal-cashout-keu"),
+      },
+      options || {},
+    ),
+  );
+}
+
+function buildCashoutGroupedCoaOptionsHtml(coaOptions, emptyLabel) {
+  const groups = {};
+  const groupOrder = [];
+
+  (coaOptions || []).forEach(function (opt) {
+    const groupKey = opt.parent_id ? String(opt.parent_id) : "__root__";
+    const groupLabel = opt.parent_no_akun
+      ? opt.parent_no_akun + (opt.parent_nama_akun ? " — " + opt.parent_nama_akun : "")
+      : "Akun Utama (Tanpa Induk)";
+
+    if (!groups[groupKey]) {
+      groups[groupKey] = { label: groupLabel, items: [] };
+      groupOrder.push(groupKey);
+    }
+    groups[groupKey].items.push(opt);
+  });
+
+  let html = '<option value="">' + cashoutEscapeHtml(emptyLabel || "-- Pilih Akun COA --") + "</option>";
+  groupOrder.forEach(function (key) {
+    const grp = groups[key];
+    html += '<optgroup label="' + cashoutEscapeHtml(grp.label) + '">';
+    grp.items.forEach(function (item) {
+      const id = Number(item.id || 0);
+      const label = (item.no_akun || "") + " - " + (item.nama_akun || "");
+      html += '<option value="' + id + '">' + cashoutEscapeHtml(label) + "</option>";
+    });
+    html += "</optgroup>";
+  });
+
+  return html;
+}
+
+function getCashoutActiveMeta() {
+  const key = String(siteplanCashoutState.idProyek || 0);
+  return (
+    siteplanCashoutState.metaCache[key] || {
+      list_item_cashout: [],
+      item_defaults: [],
+      coa_options: [],
+      coa_kas_options: [],
+    }
+  );
+}
+
+function updateCashoutCoaHint(mode, itemLabel, coaLabel) {
+  const $hint = $("#co-coa-auto-hint");
+  if (!$hint.length) return;
+  $hint.removeClass("is-auto text-danger");
+
+  if (mode === "empty") {
+    $hint
+      .addClass("text-danger")
+      .text("Proyek ini belum memiliki akun COA Leaf aktif. Tambahkan akun di Master COA terlebih dahulu.");
+    return;
+  }
+  if (mode === "auto") {
+    $hint
+      .addClass("is-auto")
+      .html(
+        '<i class="fas fa-magic mr-25" aria-hidden="true"></i>Otomatis terisi dari default item <strong>' +
+          cashoutEscapeHtml(itemLabel || "") +
+          "</strong> (" +
+          cashoutEscapeHtml(coaLabel || "") +
+          ").",
+      );
+    return;
+  }
+  if (mode === "inactive") {
+    $hint.text("COA default item sedang nonaktif. Silakan pilih akun COA biaya aktif secara manual.");
+    return;
+  }
+  if (mode === "manual") {
+    $hint.text("Item ini belum dipetakan. Silakan pilih akun COA biaya secara manual.");
+    return;
+  }
+  $hint.text("Akun COA biaya terisi otomatis jika item sudah dipetakan.");
+}
+
+function applyCashoutDefaultCoa() {
+  const itemId = Number($("#co-untuk_pembayaran").val() || 0);
+  const meta = getCashoutActiveMeta();
+  const coaOpts = Array.isArray(meta.coa_options) ? meta.coa_options : [];
+
+  if (itemId <= 0) {
+    if (siteplanCashoutState.coaAutoMatched) {
+      siteplanCashoutState.coaAutoMatched = false;
+      $("#co-id_coa").val("").trigger("change.select2");
+    }
+    updateCashoutCoaHint(coaOpts.length === 0 ? "empty" : "default");
+    return;
+  }
+
+  const defaults =
+    Array.isArray(meta.item_defaults) && meta.item_defaults.length > 0
+      ? meta.item_defaults
+      : Array.isArray(meta.list_item_cashout)
+        ? meta.list_item_cashout
+        : [];
+
+  const found = defaults.find(function (it) {
+    return Number(it.id_item_cashout || it.id || 0) === itemId;
+  });
+
+  if (found && found.id_coa) {
+    const coaExists = coaOpts.some(function (c) {
+      return Number(c.id) === Number(found.id_coa);
+    });
+    if (coaExists && Number(found.coa_is_active) !== 0) {
+      siteplanCashoutState.coaAutoMatched = true;
+      $("#co-id_coa").val(String(found.id_coa)).trigger("change.select2");
+      updateCashoutCoaHint(
+        "auto",
+        found.nama_item || found.item || "",
+        (found.no_akun || "") + " - " + (found.nama_akun || ""),
+      );
+      return;
+    }
+    siteplanCashoutState.coaAutoMatched = false;
+    updateCashoutCoaHint("inactive");
+    return;
+  }
+
+  if (siteplanCashoutState.coaAutoMatched) {
+    siteplanCashoutState.coaAutoMatched = false;
+    $("#co-id_coa").val("").trigger("change.select2");
+  }
+  updateCashoutCoaHint(coaOpts.length === 0 ? "empty" : "manual");
+}
+
+function populateCashoutMetaDropdowns(meta) {
+  const wasResetting = siteplanCashoutState.isResetting;
+  siteplanCashoutState.isResetting = true;
+  try {
+    const data = meta || {};
+    const items = Array.isArray(data.list_item_cashout) ? data.list_item_cashout : [];
+    const coaOpts = Array.isArray(data.coa_options) ? data.coa_options : [];
+    const coaKasOpts = Array.isArray(data.coa_kas_options) ? data.coa_kas_options : [];
+
+    let itemHtml = '<option value="">-- Pilih Item Cashout --</option>';
+    items.forEach(function (item) {
+      const id = Number(item.id_item_cashout || item.id || 0);
+      if (id <= 0) return;
+      const hasDefault = item.id_coa && Number(item.coa_is_active) !== 0;
+      const suffix = hasDefault && item.no_akun ? " [" + item.no_akun + "]" : "";
+      const label = (item.nama_item || item.item || "Item #" + id) + suffix;
+      itemHtml += '<option value="' + id + '">' + cashoutEscapeHtml(label) + "</option>";
+    });
+
+    const $item = $("#co-untuk_pembayaran");
+    $item.html(itemHtml).val("");
+    initCashoutSelect2($item, {
+      placeholder: "-- Pilih Item Cashout --",
+      allowClear: true,
+    });
+
+    const $coa = $("#co-id_coa");
+    $coa.html(buildCashoutGroupedCoaOptionsHtml(coaOpts, "-- Pilih Akun COA Biaya --")).val("");
+    initCashoutSelect2($coa, {
+      placeholder: "-- Pilih Akun COA Biaya --",
+      allowClear: true,
+    });
+
+    const $coaKas = $("#co-id_coa_kas");
+    $coaKas.html(buildCashoutGroupedCoaOptionsHtml(coaKasOpts, "-- Tidak ditentukan --")).val("");
+    initCashoutSelect2($coaKas, {
+      placeholder: "-- Tidak ditentukan --",
+      allowClear: true,
+    });
+
+    siteplanCashoutState.coaAutoMatched = false;
+    updateCashoutCoaHint(coaOpts.length === 0 ? "empty" : "default");
+  } finally {
+    siteplanCashoutState.isResetting = wasResetting;
+  }
+}
+
+function loadCashoutMetaForProyek(idProyek) {
+  const pid = Number(idProyek || 0);
+  const cacheKey = String(pid);
+
+  if (siteplanCashoutState.metaCache[cacheKey]) {
+    populateCashoutMetaDropdowns(siteplanCashoutState.metaCache[cacheKey]);
+    return $.Deferred().resolve(siteplanCashoutState.metaCache[cacheKey]).promise();
+  }
+
+  const reqSeq = ++siteplanCashoutState.metaReqSeq;
+  return $.ajax({
+    url: cashoutV2Endpoint("api/keuangan/cashout-v2/meta"),
+    type: "GET",
+    dataType: "json",
+    data: pid > 0 ? { id_proyek: pid } : {},
+  })
+    .done(function (res) {
+      syncCashoutCsrf(res);
+      if (reqSeq !== siteplanCashoutState.metaReqSeq) return;
+      if (res && res.success && res.data) {
+        siteplanCashoutState.metaCache[cacheKey] = res.data;
+        populateCashoutMetaDropdowns(res.data);
+      }
+    })
+    .fail(function (xhr) {
+      if (reqSeq !== siteplanCashoutState.metaReqSeq) return;
+      showCashoutAlert("danger", extractCashoutError(xhr, "Gagal memuat daftar item dan akun COA."));
+    });
+}
+
+function clearCashoutSelectedFile() {
+  if (siteplanCashoutState.fileObjectUrl) {
+    try {
+      URL.revokeObjectURL(siteplanCashoutState.fileObjectUrl);
+    } catch (e) {}
+    siteplanCashoutState.fileObjectUrl = null;
+  }
+  siteplanCashoutState.selectedFile = null;
+  $("#co-lampiran").val("");
+  $("#co-lampiran-dropzone").removeClass("is-dragging");
+  $("#co-lampiran-preview").addClass("d-none").empty();
+  $("#co-lampiran-clear").addClass("d-none");
+}
+
+function handleCashoutSelectedFile(file) {
+  if (!file) return;
+  clearCashoutAlert();
+
+  const fileName = String(file.name || "lampiran");
+  const ext = fileName.indexOf(".") !== -1 ? fileName.split(".").pop().toLowerCase() : "";
+  if (CASHOUT_ALLOWED_LAMPIRAN_EXTS.indexOf(ext) === -1) {
+    clearCashoutSelectedFile();
+    const errExt = "Format lampiran harus PDF, JPG, JPEG, PNG, atau WEBP.";
+    showCashoutAlert("danger", errExt);
+    swal("error", "Format File Tidak Valid", errExt);
+    return;
+  }
+
+  if (file.size > CASHOUT_MAX_LAMPIRAN_BYTES) {
+    clearCashoutSelectedFile();
+    const errSize = "Ukuran file lampiran maksimal 10 MB.";
+    showCashoutAlert("danger", errSize);
+    swal("error", "Ukuran File Terlalu Besar", errSize);
+    return;
+  }
+
+  clearCashoutSelectedFile();
+  siteplanCashoutState.selectedFile = file;
+
+  let thumbHtml = '<i class="fas fa-file-pdf text-danger" style="font-size:1.25rem;" aria-hidden="true"></i>';
+  if (ext !== "pdf" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+    siteplanCashoutState.fileObjectUrl = URL.createObjectURL(file);
+    thumbHtml =
+      '<img src="' +
+      cashoutEscapeHtml(siteplanCashoutState.fileObjectUrl) +
+      '" alt="Pratinjau lampiran" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid #bfdbfe;flex-shrink:0;">';
+  }
+
+  $("#co-lampiran-preview")
+    .html(
+      thumbHtml +
+        '<div class="min-w-0">' +
+        '<div class="text-truncate" style="max-width:340px;">' +
+        cashoutEscapeHtml(fileName) +
+        "</div>" +
+        '<small class="text-muted d-block">' +
+        cashoutEscapeHtml(cashoutFormatBytes(file.size)) +
+        "</small>" +
+        "</div>",
+    )
+    .removeClass("d-none");
+  $("#co-lampiran-clear").removeClass("d-none");
+}
+
+function updateCashoutSumberSummary(autoSyncNominal) {
+  let checkedCount = 0;
+  let totalSisa = 0;
+
+  $("#co-sumber-list .co-sumber-checkbox").each(function () {
+    const isChecked = Boolean(this.checked);
+    $(this).closest(".sco-sumber-item").toggleClass("is-selected", isChecked);
+    if (isChecked) {
+      checkedCount += 1;
+      totalSisa = cashoutRound2(totalSisa + Number($(this).attr("data-sisa") || 0));
     }
   });
+
+  $("#co-sumber-summary").html(
+    "Dipilih: <strong>" +
+      checkedCount +
+      ' sumber</strong> · Total nominal sumber: <strong class="sco-money">' +
+      cashoutEscapeHtml(cashoutFormatRupiah(totalSisa)) +
+      "</strong>",
+  );
+
+  if (!autoSyncNominal) return;
+
+  const currentNominal = cashoutParseAmount($("#co-nominal").val());
+  if (checkedCount > 0) {
+    if (currentNominal <= 0 || siteplanCashoutState.nominalAutoFilledFromSumber) {
+      setCashoutNominalInputValue(totalSisa);
+      siteplanCashoutState.nominalAutoFilledFromSumber = true;
+    }
+  } else if (siteplanCashoutState.nominalAutoFilledFromSumber) {
+    setCashoutNominalInputValue(0);
+    siteplanCashoutState.nominalAutoFilledFromSumber = false;
+  }
 }
-function isi_cashout(id_kav = null) {
-  if (!editdtt[0] && !id_kav) {
+
+function renderCashoutSumberList(sumberList) {
+  const rows = Array.isArray(sumberList) ? sumberList : [];
+  const $wrapper = $("#co-sumber-wrapper");
+  const $list = $("#co-sumber-list");
+  const $count = $("#co-sumber-count");
+
+  if (rows.length === 0) {
+    $wrapper.addClass("d-none");
+    $count.text("0");
+    $list.empty();
+    updateCashoutSumberSummary(false);
+    return;
+  }
+
+  $wrapper.removeClass("d-none");
+  $count.text(String(rows.length));
+
+  const html = rows
+    .map(function (src, idx) {
+      const sisa = cashoutRound2(src.nominal_sisa != null ? src.nominal_sisa : src.nominal || 0);
+      const nominalAsli = cashoutRound2(src.nominal || sisa);
+      const hasPartial = nominalAsli > sisa + 0.005;
+      const metaParts = [cashoutFormatDate(src.tanggal), src.keterangan].filter(function (v) {
+        return Boolean(v && String(v).trim() !== "");
+      });
+
+      return (
+        '<label class="sco-sumber-item mb-0" data-index="' +
+        idx +
+        '">' +
+        '<span class="sco-sumber-item-check">' +
+        '<input type="checkbox" class="co-sumber-checkbox mt-25" data-index="' +
+        idx +
+        '" data-source-type="' +
+        cashoutEscapeHtml(src.source_type || "") +
+        '" data-source-id="' +
+        Number(src.source_id || 0) +
+        '" data-sisa="' +
+        cashoutToNumericString(sisa) +
+        '">' +
+        "<span>" +
+        '<span class="d-flex flex-wrap align-items-center" style="gap:.35rem;">' +
+        '<span class="sco-badge sco-badge--primary">' +
+        cashoutEscapeHtml(src.departemen_label || src.source_type || "Departemen") +
+        "</span>" +
+        '<strong class="text-dark">' +
+        cashoutEscapeHtml(src.item_label || "-") +
+        "</strong>" +
+        "</span>" +
+        '<span class="d-block sco-sumber-item-meta">' +
+        cashoutEscapeHtml(metaParts.join(" · ") || "-") +
+        "</span>" +
+        "</span>" +
+        "</span>" +
+        '<span class="sco-sumber-item-amount">' +
+        '<span class="d-block sco-money text-dark">' +
+        cashoutEscapeHtml(cashoutFormatRupiah(sisa)) +
+        "</span>" +
+        (hasPartial
+          ? '<small class="text-muted">dari ' + cashoutEscapeHtml(cashoutFormatRupiah(nominalAsli)) + "</small>"
+          : "") +
+        "</span>" +
+        "</label>"
+      );
+    })
+    .join("");
+
+  $list.html(html);
+  updateCashoutSumberSummary(false);
+}
+
+function renderCashoutHistoryTable(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const $tbody = $("#cashout-table tbody");
+
+  if (list.length === 0) {
+    $tbody.html(
+      '<tr><td colspan="6" class="text-center text-muted py-2">Belum ada riwayat transaksi cashout untuk kavling ini.</td></tr>',
+    );
+    $("#co-total-riwayat").text("Rp 0");
+    return;
+  }
+
+  let totalAktif = 0;
+  const html = list
+    .map(function (val) {
+      const id = Number(val.id || 0);
+      const isVoid = Number(val.is_deleted || 0) === 1 || String(val.status || "") === "void";
+      const nominalAlokasi = cashoutRound2(val.nominal || 0);
+      const totalHeader = cashoutRound2(val.total_header || val.total || nominalAlokasi);
+      const kavlingCount = Number(val.kavling_count || 1);
+      const sourcesCount = Number(val.sources_count || 0);
+
+      if (!isVoid) {
+        totalAktif = cashoutRound2(totalAktif + nominalAlokasi);
+      }
+
+      const voucher = val.no_voucher || "#" + id;
+      const col1 =
+        '<div class="sco-code">' +
+        cashoutEscapeHtml(voucher) +
+        "</div>" +
+        '<div class="small text-muted">' +
+        cashoutEscapeHtml(cashoutFormatDate(val.tanggal_bayar)) +
+        "</div>" +
+        (val.add_by_name
+          ? '<div class="small text-muted">Oleh: ' + cashoutEscapeHtml(val.add_by_name) + "</div>"
+          : "");
+
+      let coaBadge = "";
+      if (val.coa_no_akun || val.coa_nama_akun) {
+        coaBadge =
+          '<div class="mt-25"><span class="sco-badge sco-badge--coa">' +
+          '<span class="sco-code">' +
+          cashoutEscapeHtml(val.coa_no_akun || "") +
+          "</span> " +
+          cashoutEscapeHtml(val.coa_nama_akun || "") +
+          "</span></div>";
+      }
+      const coaKasText = [val.coa_kas_no_akun, val.coa_kas_nama_akun].filter(Boolean).join(" - ");
+      const col2 =
+        '<div class="font-weight-bold text-dark">' +
+        cashoutEscapeHtml(val.item || "-") +
+        "</div>" +
+        coaBadge +
+        (coaKasText
+          ? '<div class="small text-muted mt-25">Kas: ' + cashoutEscapeHtml(coaKasText) + "</div>"
+          : "");
+
+      const col3 =
+        (val.penerima
+          ? '<div class="font-weight-bold text-dark">' + cashoutEscapeHtml(val.penerima) + "</div>"
+          : "") +
+        '<div class="small text-muted">' +
+        cashoutEscapeHtml(val.keterangan || "-") +
+        "</div>" +
+        (sourcesCount > 0
+          ? '<div class="mt-25"><span class="sco-badge sco-badge--primary"><i class="fas fa-link" aria-hidden="true"></i> ' +
+            sourcesCount +
+            " Sumber</span></div>"
+          : "");
+
+      const col4 =
+        '<div class="sco-money text-dark">' +
+        cashoutEscapeHtml(cashoutFormatRupiah(nominalAlokasi)) +
+        "</div>" +
+        (kavlingCount > 1
+          ? '<div class="mt-25"><span class="sco-badge sco-badge--multi">Multi-Kavling (' +
+            kavlingCount +
+            " kav)</span></div>" +
+            '<div class="small text-muted mt-25">Total Voucher: ' +
+            cashoutEscapeHtml(cashoutFormatRupiah(totalHeader)) +
+            "</div>"
+          : "");
+
+      let col5 = '<span class="text-muted">-</span>';
+      if (val.lampiran_access_url) {
+        col5 =
+          '<div class="btn-group btn-group-sm" role="group" aria-label="Lampiran bukti">' +
+          '<a href="' +
+          cashoutEscapeHtml(val.lampiran_access_url) +
+          '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm co-lampiran-view" title="Lihat lampiran">' +
+          '<i class="fas fa-eye" aria-hidden="true"></i></a>' +
+          (val.lampiran_download_url
+            ? '<a href="' +
+              cashoutEscapeHtml(val.lampiran_download_url) +
+              '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm co-lampiran-download" title="Unduh lampiran">' +
+              '<i class="fas fa-download" aria-hidden="true"></i></a>'
+            : "") +
+          "</div>";
+      } else if (val.has_lampiran) {
+        col5 = '<span class="small text-muted" title="Lampiran tersedia untuk Keuangan/Manajemen">Ada</span>';
+      }
+
+      let col6 = '<span class="sco-badge sco-badge--void">Void</span>';
+      if (!isVoid) {
+        col6 =
+          siteplanCashoutState.canManage !== false
+            ? '<button type="button" class="btn btn-outline-danger btn-sm co-void-btn" data-id="' +
+              id +
+              '" title="Void transaksi cashout">' +
+              '<i class="fas fa-ban mr-25" aria-hidden="true"></i>Void</button>'
+            : '<span class="text-muted">-</span>';
+      }
+
+      return (
+        '<tr class="' +
+        (isVoid ? "sco-row-void" : "") +
+        '" data-id="' +
+        id +
+        '">' +
+        "<td>" +
+        col1 +
+        "</td>" +
+        "<td>" +
+        col2 +
+        "</td>" +
+        "<td>" +
+        col3 +
+        "</td>" +
+        '<td class="text-right">' +
+        col4 +
+        "</td>" +
+        '<td class="text-center">' +
+        col5 +
+        "</td>" +
+        '<td class="text-center">' +
+        col6 +
+        "</td>" +
+        "</tr>"
+      );
+    })
+    .join("");
+
+  $tbody.html(html);
+  $("#co-total-riwayat").text(cashoutFormatRupiah(totalAktif));
+}
+
+function notifyCashoutHostUpdated(idKavling, action) {
+  if ($.fn && $.fn.DataTable) {
+    if ($.fn.DataTable.isDataTable("#cashout-kavling-table")) {
+      $("#cashout-kavling-table").DataTable().ajax.reload(null, false);
+    }
+    if ($.fn.DataTable.isDataTable("#table-cashout-kavling")) {
+      $("#table-cashout-kavling").DataTable().ajax.reload(null, false);
+    }
+  }
+  if (typeof window.load_kavling === "function") {
+    try {
+      window.load_kavling();
+    } catch (e) {}
+  }
+  $(document).trigger("sigapp:cashout-updated", [
+    { id_kavling: Number(idKavling || 0), action: action || "updated" },
+  ]);
+}
+
+function ensureCashoutModalEventsBound() {
+  if (siteplanCashoutState.eventsBound) return;
+  siteplanCashoutState.eventsBound = true;
+
+  $(document)
+    .off("submit.siteplanCashout", "#fm-cashout-keu")
+    .on("submit.siteplanCashout", "#fm-cashout-keu", function (e) {
+      e.preventDefault();
+      save_cashout();
+    });
+
+  $(document)
+    .off("change.siteplanCashout", "#co-untuk_pembayaran")
+    .on("change.siteplanCashout", "#co-untuk_pembayaran", function () {
+      if (siteplanCashoutState.isResetting) return;
+      $("#modal-cashout-keu").removeData("isConfirmedClose");
+      applyCashoutDefaultCoa();
+    });
+
+  $(document)
+    .off("change.siteplanCashout", "#co-id_coa")
+    .on("change.siteplanCashout", "#co-id_coa", function () {
+      if (siteplanCashoutState.isResetting) return;
+      $("#modal-cashout-keu").removeData("isConfirmedClose");
+      siteplanCashoutState.coaAutoMatched = false;
+      const meta = getCashoutActiveMeta();
+      const hasCoa = Array.isArray(meta.coa_options) && meta.coa_options.length > 0;
+      updateCashoutCoaHint(hasCoa ? "default" : "empty");
+    });
+
+  $(document)
+    .off("input.siteplanCashout", "#co-nominal")
+    .on("input.siteplanCashout", "#co-nominal", function () {
+      if (siteplanCashoutState.isResetting) return;
+      siteplanCashoutState.nominalAutoFilledFromSumber = false;
+      $("#modal-cashout-keu").removeData("isConfirmedClose");
+    });
+
+  $(document)
+    .off("input.siteplanCashout change.siteplanCashout", "#co-id_coa_kas, #co-tgl_bayar, #co-penerima, #co-keterangan")
+    .on(
+      "input.siteplanCashout change.siteplanCashout",
+      "#co-id_coa_kas, #co-tgl_bayar, #co-penerima, #co-keterangan",
+      function () {
+        if (siteplanCashoutState.isResetting) return;
+        $("#modal-cashout-keu").removeData("isConfirmedClose");
+      },
+    );
+
+  $(document)
+    .off("change.siteplanCashout", "#co-sumber-list .co-sumber-checkbox")
+    .on("change.siteplanCashout", "#co-sumber-list .co-sumber-checkbox", function () {
+      if (siteplanCashoutState.isResetting) return;
+      $("#modal-cashout-keu").removeData("isConfirmedClose");
+      updateCashoutSumberSummary(true);
+    });
+
+  $(document)
+    .off("click.siteplanCashout", "#co-lampiran-dropzone")
+    .on("click.siteplanCashout", "#co-lampiran-dropzone", function () {
+      $("#co-lampiran").trigger("click");
+    });
+
+  $(document)
+    .off("keydown.siteplanCashout", "#co-lampiran-dropzone")
+    .on("keydown.siteplanCashout", "#co-lampiran-dropzone", function (e) {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        $("#co-lampiran").trigger("click");
+      }
+    });
+
+  $(document)
+    .off("dragenter.siteplanCashout dragover.siteplanCashout", "#co-lampiran-dropzone")
+    .on("dragenter.siteplanCashout dragover.siteplanCashout", "#co-lampiran-dropzone", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      $(this).addClass("is-dragging");
+    });
+
+  $(document)
+    .off("dragleave.siteplanCashout dragend.siteplanCashout", "#co-lampiran-dropzone")
+    .on("dragleave.siteplanCashout dragend.siteplanCashout", "#co-lampiran-dropzone", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      $(this).removeClass("is-dragging");
+    });
+
+  $(document)
+    .off("drop.siteplanCashout", "#co-lampiran-dropzone")
+    .on("drop.siteplanCashout", "#co-lampiran-dropzone", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      $(this).removeClass("is-dragging");
+      const files =
+        e.originalEvent && e.originalEvent.dataTransfer && e.originalEvent.dataTransfer.files
+          ? e.originalEvent.dataTransfer.files
+          : null;
+      if (files && files.length > 0) {
+        $("#modal-cashout-keu").removeData("isConfirmedClose");
+        handleCashoutSelectedFile(files[0]);
+      }
+    });
+
+  $(document)
+    .off("change.siteplanCashout", "#co-lampiran")
+    .on("change.siteplanCashout", "#co-lampiran", function () {
+      const file = this.files && this.files[0] ? this.files[0] : null;
+      if (file) {
+        $("#modal-cashout-keu").removeData("isConfirmedClose");
+        handleCashoutSelectedFile(file);
+      }
+    });
+
+  $(document)
+    .off("click.siteplanCashout", "#co-lampiran-clear")
+    .on("click.siteplanCashout", "#co-lampiran-clear", function () {
+      clearCashoutSelectedFile();
+    });
+
+  $(document)
+    .off("click.siteplanCashout", "#cashout-table tbody .co-void-btn")
+    .on("click.siteplanCashout", "#cashout-table tbody .co-void-btn", function () {
+      const id = Number($(this).attr("data-id") || 0);
+      const row = (siteplanCashoutState.riwayat || []).find(function (item) {
+        return Number(item.id) === id;
+      });
+      void_cashout(
+        row
+          ? {
+              id: Number(row.id),
+              no_voucher: row.no_voucher || "",
+              kavling_count: Number(row.kavling_count || 1),
+              sources_count: Number(row.sources_count || 0),
+              total_header: Number(row.total_header || row.total || row.nominal || 0),
+            }
+          : { id: id },
+      );
+    });
+
+  $("#modal-cashout-keu")
+    .off("hidden.bs.modal.siteplanCashout")
+    .on("hidden.bs.modal.siteplanCashout", function () {
+      clearCashoutSelectedFile();
+      clearCashoutAlert();
+    });
+
+  if ($.fn && typeof $.fn.tooltip === "function") {
+    $("#co-btn-full-menu").tooltip();
+  }
+}
+
+function resetCashoutModalForm(options) {
+  const opts = options || {};
+  const preserveAlert = Boolean(opts.preserveAlert);
+  const keepOpen = Boolean(opts.keepOpen);
+
+  siteplanCashoutState.isResetting = true;
+  try {
+    if (!preserveAlert) {
+      clearCashoutAlert();
+    }
+
+    const formEl = document.getElementById("fm-cashout-keu");
+    if (formEl) {
+      formEl.reset();
+    }
+
+    siteplanCashoutState.coaAutoMatched = false;
+    siteplanCashoutState.nominalAutoFilledFromSumber = false;
+
+    clearCashoutSelectedFile();
+    setCashoutNominalInputValue(0);
+    $("#co-penerima").val("");
+    $("#co-keterangan").val("");
+    setCashoutDateValue(cashoutTodayIso());
+
+    if ($("#co-untuk_pembayaran").hasClass("select2-hidden-accessible")) {
+      $("#co-untuk_pembayaran").val("").trigger("change.select2");
+    } else {
+      $("#co-untuk_pembayaran").val("");
+    }
+    if ($("#co-id_coa").hasClass("select2-hidden-accessible")) {
+      $("#co-id_coa").val("").trigger("change.select2");
+    } else {
+      $("#co-id_coa").val("");
+    }
+    if ($("#co-id_coa_kas").hasClass("select2-hidden-accessible")) {
+      $("#co-id_coa_kas").val("").trigger("change.select2");
+    } else {
+      $("#co-id_coa_kas").val("");
+    }
+    updateCashoutCoaHint("default");
+
+    $("#co-sumber-wrapper").addClass("d-none");
+    $("#co-sumber-count").text("0");
+    $("#co-sumber-list").empty();
+    updateCashoutSumberSummary(false);
+
+    $("#cashout-table tbody").html(
+      '<tr><td colspan="6" class="text-center text-muted py-2"><i class="fa fa-spinner fa-spin mr-50" aria-hidden="true"></i> Memuat data cashout...</td></tr>',
+    );
+    $("#co-total-riwayat").text("Rp 0");
+
+    if (!keepOpen) {
+      renderCashoutBiayaMkdt({});
+      $("#modal-cashout-keu .label_alamat").empty();
+      $("#fm-co-label_konsumen").text("Memuat...");
+      $("#fm-co-label_tgl").text("-");
+      $("#fm-co-label_bookingfee").text("0");
+    }
+  } finally {
+    siteplanCashoutState.isResetting = false;
+  }
+}
+
+function isi_cashout(id_kav = null, opts = {}) {
+  const idKavling = resolveCashoutKavlingId(id_kav);
+  if (idKavling <= 0) {
     return swal("error", "Tidak ada kavling yang dipilih");
   }
 
-  var sh = editdtt[0],
-    id_kavling = id_kav ?? sh.id.substr(3);
+  ensureCashoutModalEventsBound();
 
-  co = [];
+  const options = opts && typeof opts === "object" ? opts : {};
+  const keepOpen = Boolean(options.keepOpen);
+  const preserveAlert = Boolean(options.preserveAlert);
 
-  $("#fm-cashout-keu")[0].reset();
-  $("#cashout-table tbody").html("");
-  renderCashoutBiayaMkdt({});
-  $.ajax({
-    url: base_url + "keuangan/cashout/ambil",
-    type: "post",
-    data: {
-      [csrfName]: csrfHash,
-      id_kavling: id_kavling,
-    },
+  siteplanCashoutState.idKavling = idKavling;
+  const reqSeq = ++siteplanCashoutState.contextReqSeq;
+
+  resetCashoutModalForm({
+    keepOpen: keepOpen,
+    preserveAlert: preserveAlert,
+  });
+
+  if (!keepOpen) {
+    if (typeof window.initModalListener === "function") {
+      window.initModalListener("#modal-cashout-keu");
+    }
+    $("#modal-cashout-keu")
+      .removeData("isConfirmedClose")
+      .modal({
+        backdrop: "static",
+        keyboard: false,
+        focus: false,
+      });
+    const modalInstance = $("#modal-cashout-keu").data("bs.modal");
+    if (modalInstance) {
+      modalInstance._enforceFocus = function () {};
+    }
+  }
+
+  return $.ajax({
+    url: cashoutV2Endpoint("api/keuangan/cashout-v2/kavling/" + idKavling),
+    type: "GET",
     dataType: "json",
     beforeSend: function () {
       $("#loading").removeClass("hidden");
     },
-    success: function (r) {
+  })
+    .done(function (res) {
       $("#loading").addClass("hidden");
-      csrfHash = r.token;
-      let d = Array.isArray(r.riwayat_bayar) ? r.riwayat_bayar : [];
-      let konsumen = r.konsumen || {};
-      renderCashoutBiayaMkdt(r.biaya_mkdt || {});
+      syncCashoutCsrf(res);
+      if (reqSeq !== siteplanCashoutState.contextReqSeq) return;
 
-      $("#co-untuk_pembayaran, #co-tanggal_bayar, #co-nominal, #co-keterangan, #add-form-btn-cashout").prop(
-        "disabled",
-        false,
-      );
-
-      if (d.length == 0) {
-        $("#cashout-table tbody").html(
-          "<tr><td colspan='5' class='text-center'>Data tidak ditemukan</td></tr>",
-        );
-      } else {
-        $.each(d, function (index, val) {
-          let btn = `<button type="button" class="btn btn-danger btn-sm co-del-btn" onclick="hapus_cashout(${val.id})"><i class="fa fa-trash"></i></button>`;
-          let row = `
-        <tr>
-            <td>${btn}</td>
-            <td>${val.item}</td>
-            <td>${format_date(val.tanggal_bayar) ?? "-"}</td>
-            <td>${num_format(val.nominal) ?? "0"}</td>
-            <td>${val.keterangan ?? "-"}</td>
-        </tr>`;
-          $("#cashout-table tbody").append(row);
-        });
+      if (!res || !res.success || !res.data || !res.data.kavling) {
+        const msg = (res && res.messages) || "Data konteks cashout kavling tidak ditemukan.";
+        showCashoutAlert("danger", msg);
+        if (!keepOpen) {
+          swal("error", "Terjadi kesalahan", msg);
+        }
+        return;
       }
 
-      $("#cashout-id_kavling").val(id_kavling);
+      const data = res.data;
+      const kavling = data.kavling;
+      const konsumen = data.konsumen || null;
+      const biayaMkdt = data.biaya_mkdt && !Array.isArray(data.biaya_mkdt) ? data.biaya_mkdt : {};
+      const riwayat = Array.isArray(data.riwayat_bayar) ? data.riwayat_bayar : [];
+      const sumberTersedia = Array.isArray(data.sumber_tersedia) ? data.sumber_tersedia : [];
 
-      let nama_proyek = dt_proyek?.nama_proyek ?? sh.data.nama_proyek;
-      let label_alamat = setLabelAlamat(
-        nama_proyek,
-        sh.data.nama_jalan,
-        sh.data.no_kavling,
-        sh.data2.no_tipe_rumah,
-        sh.data2.tipe_rumah,
+      siteplanCashoutState.kavling = kavling;
+      siteplanCashoutState.konsumen = konsumen;
+      siteplanCashoutState.riwayat = riwayat;
+      siteplanCashoutState.sumberTersedia = sumberTersedia;
+      siteplanCashoutState.idProyek = Number(kavling.id_proyek || 0);
+      siteplanCashoutState.canManage = data.can_manage !== false;
+
+      $("#cashout-id_kavling").val(String(kavling.id_kavling || idKavling));
+      $("#co-id_proyek").val(siteplanCashoutState.idProyek > 0 ? String(siteplanCashoutState.idProyek) : "");
+
+      renderCashoutKavlingHero(kavling);
+      renderCashoutBiayaMkdt(biayaMkdt);
+
+      $("#fm-co-label_konsumen").text(
+        konsumen && konsumen.nama_konsumen ? konsumen.nama_konsumen : "Belum ada konsumen",
       );
-      $("#modal-cashout-keu .label_alamat").html(label_alamat);
+      $("#fm-co-label_tgl").text(
+        konsumen && konsumen.booking_tgl ? cashoutFormatDate(konsumen.booking_tgl) : "-",
+      );
+      $("#fm-co-label_bookingfee").text(
+        num_format(cashoutBiayaToNumber(konsumen ? konsumen.booking_fee : 0)),
+      );
 
-      // load label konsumen
-      $("#fm-co-label_konsumen").html(konsumen.nama_konsumen || "-");
-      $("#fm-co-label_tgl").html(konsumen.booking_tgl ? format_date(konsumen.booking_tgl) : "-");
-      $("#fm-co-label_bookingfee").html(num_format(cashoutBiayaToNumber(konsumen.harga_jual)));
-      initModalListener("#modal-cashout-keu");
-      $("#modal-cashout-keu").modal({
-        backdrop: "static",
-        keyboard: false,
-      });
-    },
-    error: function (r) {
+      const disableForm = data.can_manage === false;
+      $(
+        "#co-untuk_pembayaran, #co-id_coa, #co-id_coa_kas, #co-tgl_bayar, #co-nominal, #co-penerima, #co-keterangan, #add-form-btn-cashout",
+      ).prop("disabled", disableForm);
+      const fp = ensureCashoutDatePicker();
+      if (fp && fp.altInput) {
+        fp.altInput.disabled = disableForm;
+      }
+
+      renderCashoutSumberList(sumberTersedia);
+      renderCashoutHistoryTable(riwayat);
+      loadCashoutMetaForProyek(siteplanCashoutState.idProyek);
+    })
+    .fail(function (xhr) {
       $("#loading").addClass("hidden");
-      Swal.fire({
-        //position: 'bottom-end',
-        icon: "error",
-        title: "terjadi kesalahan",
-        showConfirmButton: false,
-        // timer: 1500
-      });
-    },
-  });
+      if (reqSeq !== siteplanCashoutState.contextReqSeq) return;
+      const errMsg = extractCashoutError(xhr, "Gagal memuat data cashout kavling.");
+      showCashoutAlert("danger", errMsg);
+      $("#cashout-table tbody").html(
+        '<tr><td colspan="6" class="text-center text-danger py-2">' +
+          cashoutEscapeHtml(errMsg) +
+          "</td></tr>",
+      );
+      if (!keepOpen) {
+        swal("error", "Terjadi kesalahan", errMsg);
+      }
+    });
 }
 
 function save_cashout() {
-  if ($("#co-untuk_pembayaran").val() == null) {
-    return swal("error", "Item pembayaran harus diisi");
+  if (siteplanCashoutState.isSubmitting) return;
+  clearCashoutAlert();
+
+  const idKavling = Number($("#cashout-id_kavling").val() || siteplanCashoutState.idKavling || 0);
+  const idProyek = Number($("#co-id_proyek").val() || siteplanCashoutState.idProyek || 0);
+  const idItemCashout = Number($("#co-untuk_pembayaran").val() || 0);
+  const idCoa = Number($("#co-id_coa").val() || 0);
+  const idCoaKas = Number($("#co-id_coa_kas").val() || 0);
+  const tanggalBayar = getCashoutDateValue();
+  const nominal = cashoutParseAmount($("#co-nominal").val());
+  const penerima = $.trim($("#co-penerima").val() || "");
+  const keterangan = $.trim($("#co-keterangan").val() || "");
+
+  if (idKavling <= 0) {
+    const msgKav = "Kavling tidak valid.";
+    showCashoutAlert("danger", msgKav);
+    return swal("error", msgKav);
   }
-  if ($("#co-tanggal_bayar").val() == "") {
-    return swal("error", "Tanggal pembayaran harus diisi");
+  if (idProyek <= 0) {
+    const msgProyek = "Proyek kavling belum terdeteksi. Silakan muat ulang modal.";
+    showCashoutAlert("danger", msgProyek);
+    return swal("error", msgProyek);
   }
-  if ($("#co-nominal").val() == "" || $("#co-nominal").val() <= 0) {
-    return swal("error", "Nominal pembayaran harus diisi");
+  if (idItemCashout <= 0) {
+    const msgItem = "Item cashout wajib dipilih.";
+    showCashoutAlert("danger", msgItem);
+    return swal("error", msgItem);
+  }
+  if (idCoa <= 0) {
+    const msgCoa = "Akun COA biaya wajib dipilih.";
+    showCashoutAlert("danger", msgCoa);
+    return swal("error", msgCoa);
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggalBayar)) {
+    const msgTgl = "Tanggal pembayaran wajib diisi (format YYYY-MM-DD).";
+    showCashoutAlert("danger", msgTgl);
+    return swal("error", msgTgl);
+  }
+  if (nominal <= 0) {
+    const msgNom = "Nominal pembayaran harus lebih dari Rp 0.";
+    showCashoutAlert("danger", msgNom);
+    return swal("error", msgNom);
+  }
+  if (penerima.length > 150) {
+    const msgPen = "Nama penerima maksimal 150 karakter.";
+    showCashoutAlert("danger", msgPen);
+    return swal("error", msgPen);
   }
 
-  Swal.fire({
-    title: "Simpan Data?",
-    text: "",
-    type: "warning",
-    showCancelButton: true,
-    confirmButtonColor: "#3085d6",
-    cancelButtonColor: "#d33",
-    confirmButtonText: "Ya!",
-    confirmButtonClass: "btn btn-primary",
-    cancelButtonClass: "btn btn-danger ml-1",
-    buttonsStyling: !1,
-  }).then(function (t) {
-    if (t.value) {
-      let sbtn = "#add-form-btn-cashout";
-      $.ajax({
-        url: base_url + "keuangan/cashout/save",
-        type: "post",
-        data:
-          $("#fm-cashout-keu").serialize() + "&" + csrfName + "=" + csrfHash,
-        dataType: "json",
-        beforeSend: function () {
-          simpanBtn(sbtn, true);
-        },
-        success: function (r) {
-          csrfHash = r.token;
-          if (r.success === true) {
-            swal("success", r.messages);
-            simpanBtn(sbtn, false);
-            isi_cashout(r.id_kavling);
-          } else {
-            swal("error", "Terjadi kesalahan", r.messages);
-            simpanBtn(sbtn, false);
-          }
-        },
-        error: function (r) {
-          Swal.fire({
-            //position: 'bottom-end',
-            icon: "error",
-            title: "terjadi kesalahan",
-            showConfirmButton: false,
-            // timer: 1500
-          });
-          simpanBtn(sbtn, false);
-        },
+  const checkedSources = [];
+  let totalSumberCovered = 0;
+  $("#co-sumber-list .co-sumber-checkbox:checked").each(function () {
+    const idx = Number($(this).attr("data-index"));
+    const src = siteplanCashoutState.sumberTersedia[idx];
+    if (!src) return;
+    const sisa = cashoutRound2(src.nominal_sisa != null ? src.nominal_sisa : src.nominal || 0);
+    if (sisa > 0) {
+      totalSumberCovered = cashoutRound2(totalSumberCovered + sisa);
+      checkedSources.push({
+        source_type: src.source_type,
+        source_id: Number(src.source_id),
+        nominal_covered: Number(cashoutToNumericString(sisa)),
       });
     }
   });
+
+  if (checkedSources.length > 0 && totalSumberCovered > nominal + 0.005) {
+    const msgSrc =
+      "Total nominal sumber terpilih (" +
+      cashoutFormatRupiah(totalSumberCovered) +
+      ") melebihi nominal cashout (" +
+      cashoutFormatRupiah(nominal) +
+      ").";
+    showCashoutAlert("danger", msgSrc);
+    return swal("error", "Validasi Nominal Sumber", msgSrc);
+  }
+
+  const fd = new FormData();
+  if (typeof csrfName !== "undefined" && csrfName && typeof csrfHash !== "undefined" && csrfHash) {
+    fd.append(csrfName, csrfHash);
+  }
+  fd.append("target_type", "kavling");
+  fd.append("id_proyek", String(idProyek));
+  fd.append("allocation_mode", "direct");
+  fd.append("kavling_ids[]", String(idKavling));
+  fd.append("id_item_cashout", String(idItemCashout));
+  fd.append("id_coa", String(idCoa));
+  if (idCoaKas > 0) {
+    fd.append("id_coa_kas", String(idCoaKas));
+  }
+  fd.append("tanggal_bayar", tanggalBayar);
+  fd.append("total", cashoutToNumericString(nominal));
+  fd.append("nominal", cashoutToNumericString(nominal));
+  fd.append("penerima", penerima);
+  fd.append("keterangan", keterangan);
+
+  if (checkedSources.length > 0) {
+    fd.append("sources", JSON.stringify(checkedSources));
+  }
+  if (siteplanCashoutState.selectedFile) {
+    fd.append("lampiran", siteplanCashoutState.selectedFile);
+  }
+
+  const sbtn = "#add-form-btn-cashout";
+  siteplanCashoutState.isSubmitting = true;
+
+  return $.ajax({
+    url: cashoutV2Endpoint("api/keuangan/cashout-v2/save"),
+    type: "POST",
+    data: fd,
+    processData: false,
+    contentType: false,
+    dataType: "json",
+    headers: cashoutCsrfHeaders(),
+    beforeSend: function () {
+      simpanBtn(sbtn, true);
+    },
+  })
+    .done(function (res) {
+      syncCashoutCsrf(res);
+      if (!res || res.success !== true) {
+        const failMsg = (res && res.messages) || "Gagal menyimpan transaksi cashout.";
+        showCashoutAlert("danger", failMsg);
+        swal("error", "Terjadi kesalahan", failMsg);
+        return;
+      }
+
+      const voucher = res.data && res.data.no_voucher ? res.data.no_voucher : "";
+      const okMsg =
+        (res.messages || "Cashout berhasil disimpan.") + (voucher ? " (" + voucher + ")" : "");
+
+      $("#modal-cashout-keu").data("isConfirmedClose", true);
+      showCashoutAlert("success", okMsg);
+      if (typeof Swal !== "undefined") {
+        Swal.fire({
+          icon: "success",
+          title: "Cashout Tersimpan",
+          text: okMsg,
+          timer: 2000,
+          showConfirmButton: false,
+        });
+      }
+
+      notifyCashoutHostUpdated(idKavling, "saved");
+      isi_cashout(idKavling, { keepOpen: true, preserveAlert: true });
+    })
+    .fail(function (xhr) {
+      const errMsg = extractCashoutError(xhr, "Gagal menyimpan transaksi cashout.");
+      showCashoutAlert("danger", errMsg);
+      swal("error", "Terjadi kesalahan", errMsg);
+    })
+    .always(function () {
+      siteplanCashoutState.isSubmitting = false;
+      simpanBtn(sbtn, false);
+    });
 }
+
+function executeVoidCashout(idCashout, reason) {
+  const activeKavlingId = Number($("#cashout-id_kavling").val() || siteplanCashoutState.idKavling || 0);
+  const postData = { void_reason: reason };
+  if (typeof csrfName !== "undefined" && csrfName && typeof csrfHash !== "undefined" && csrfHash) {
+    postData[csrfName] = csrfHash;
+  }
+
+  return $.ajax({
+    url: cashoutV2Endpoint("api/keuangan/cashout-v2/void/" + idCashout),
+    type: "POST",
+    data: postData,
+    dataType: "json",
+    headers: cashoutCsrfHeaders(),
+    beforeSend: function () {
+      $("#loading").removeClass("hidden");
+      $("#cashout-table .co-void-btn").prop("disabled", true);
+    },
+  })
+    .done(function (res) {
+      $("#loading").addClass("hidden");
+      syncCashoutCsrf(res);
+      if (!res || res.success !== true) {
+        const failMsg = (res && res.messages) || "Gagal membatalkan transaksi cashout.";
+        showCashoutAlert("danger", failMsg);
+        swal("error", "Gagal Void", failMsg);
+        $("#cashout-table .co-void-btn").prop("disabled", false);
+        return;
+      }
+
+      const okMsg = res.messages || "Transaksi cashout berhasil di-void.";
+      showCashoutAlert("success", okMsg);
+      if (typeof Swal !== "undefined") {
+        Swal.fire({
+          icon: "success",
+          title: "Cashout Di-void",
+          text: okMsg,
+          timer: 2000,
+          showConfirmButton: false,
+        });
+      }
+
+      notifyCashoutHostUpdated(activeKavlingId, "voided");
+      if (activeKavlingId > 0) {
+        isi_cashout(activeKavlingId, { keepOpen: true, preserveAlert: true });
+      }
+    })
+    .fail(function (xhr) {
+      $("#loading").addClass("hidden");
+      $("#cashout-table .co-void-btn").prop("disabled", false);
+      const errMsg = extractCashoutError(xhr, "Gagal membatalkan transaksi cashout.");
+      showCashoutAlert("danger", errMsg);
+      swal("error", "Gagal Void", errMsg);
+    });
+}
+
+function void_cashout(metaOrId) {
+  let row = null;
+  if (metaOrId && typeof metaOrId === "object") {
+    row = metaOrId;
+  } else {
+    const targetId = Number(metaOrId || 0);
+    row =
+      (siteplanCashoutState.riwayat || []).find(function (item) {
+        return Number(item.id) === targetId;
+      }) || { id: targetId };
+  }
+
+  const idCashout = Number(row && row.id ? row.id : 0);
+  if (idCashout <= 0) {
+    return swal("error", "Terjadi kesalahan", "ID transaksi cashout tidak valid.");
+  }
+
+  const voucherLabel = row.no_voucher ? String(row.no_voucher) : "#" + idCashout;
+  const kavlingCount = Number(row.kavling_count || 1);
+  const sourcesCount = Number(row.sources_count || 0);
+  const totalHeader = Number(row.total_header || row.total || row.nominal || 0);
+
+  if (typeof Swal === "undefined") {
+    const promptReason = window.prompt("Masukkan alasan void untuk voucher " + voucherLabel + ":");
+    if (promptReason && $.trim(promptReason)) {
+      return executeVoidCashout(idCashout, $.trim(promptReason));
+    }
+    return null;
+  }
+
+  let warningHtml =
+    "<div>Voucher <strong>" +
+    cashoutEscapeHtml(voucherLabel) +
+    "</strong> akan dibatalkan (<em>void</em>) dan dikeluarkan dari realisasi biaya.</div>";
+
+  if (kavlingCount > 1 || sourcesCount > 0) {
+    warningHtml +=
+      '<div class="alert alert-warning text-left mt-1 mb-0 p-75" style="font-size:.85rem;line-height:1.45;">' +
+      '<strong><i class="fas fa-exclamation-triangle mr-25" aria-hidden="true"></i>Perhatian Dampak Void:</strong>' +
+      '<ul class="mb-0 mt-25 pl-1">';
+    if (kavlingCount > 1) {
+      warningHtml +=
+        "<li>Transaksi ini mencakup <strong>Multi-Kavling (" +
+        kavlingCount +
+        " kavling)</strong> dengan total voucher <strong>" +
+        cashoutEscapeHtml(cashoutFormatRupiah(totalHeader)) +
+        "</strong>. Void akan membatalkan seluruh alokasi pada <strong>" +
+        kavlingCount +
+        " kavling</strong> tersebut.</li>";
+    }
+    if (sourcesCount > 0) {
+      warningHtml +=
+        "<li>Transaksi ini terhubung dengan <strong>" +
+        sourcesCount +
+        " sumber pembayaran departemen</strong>. Tautan akan dilepas sehingga sisa sumber kembali tersedia untuk dicashout ulang.</li>";
+    }
+    warningHtml += "</ul></div>";
+  }
+
+  return Swal.fire({
+    icon: "warning",
+    title: "Void Transaksi Cashout?",
+    html: warningHtml,
+    input: "textarea",
+    inputLabel: "Alasan Void (Wajib)",
+    inputPlaceholder: "Contoh: Salah pilih kavling / nominal revisi / batal bayar...",
+    inputAttributes: {
+      maxlength: 255,
+      "aria-label": "Alasan void cashout",
+    },
+    showCancelButton: true,
+    confirmButtonText: "Ya, Void Cashout",
+    cancelButtonText: "Batal",
+    confirmButtonColor: "#dc2626",
+    cancelButtonColor: "#6b7280",
+    inputValidator: function (value) {
+      if (!value || !$.trim(value)) {
+        return "Alasan void wajib diisi!";
+      }
+      return null;
+    },
+  }).then(function (result) {
+    if (!result || result.dismiss || result.isConfirmed === false) {
+      return;
+    }
+    const reason = $.trim(result.value || "");
+    if (reason) {
+      executeVoidCashout(idCashout, reason);
+    }
+  });
+}
+
+function hapus_cashout(id) {
+  return void_cashout(id);
+}
+
+window.isi_cashout = isi_cashout;
+window.save_cashout = save_cashout;
+window.void_cashout = void_cashout;
+window.hapus_cashout = hapus_cashout;
+
+$(function () {
+  if ($("#modal-cashout-keu").length) {
+    ensureCashoutModalEventsBound();
+  }
+});
 
 /****************************** End Of Cash Out ****************************************/
