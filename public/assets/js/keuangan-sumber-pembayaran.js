@@ -12,7 +12,10 @@
         rowMap: {},
         selectedMap: {},
         selectedProjectId: null,
-        isLoading: false
+        isLoading: false,
+        clusterOptions: Array.isArray(config.clusterOptions) ? config.clusterOptions : [],
+        jalanOptions: Array.isArray(config.jalanOptions) ? config.jalanOptions : [],
+        metaReqSeq: 0
     };
 
     function escapeHtml(value) {
@@ -139,9 +142,170 @@
         return html;
     }
 
+    function pad2(num) {
+        return num < 10 ? ('0' + num) : String(num);
+    }
+
+    function formatIsoDate(dateObj) {
+        return dateObj.getFullYear() + '-' + pad2(dateObj.getMonth() + 1) + '-' + pad2(dateObj.getDate());
+    }
+
+    function getBaseDateObj() {
+        var todayStr = String(config.today || '').trim();
+        var m = todayStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (m) {
+            return new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+        }
+        var now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function getDatePresetRange(preset) {
+        var base = getBaseDateObj();
+        var year = base.getFullYear();
+        var month = base.getMonth();
+
+        if (preset === '7d') {
+            var start7d = new Date(year, month, base.getDate() - 6);
+            return {
+                date_from: formatIsoDate(start7d),
+                date_to: formatIsoDate(base)
+            };
+        }
+
+        if (preset === 'ytd') {
+            return {
+                date_from: year + '-01-01',
+                date_to: year + '-12-31'
+            };
+        }
+
+        // Default '1m': tanggal 1 s/d akhir bulan berjalan
+        var firstDay = new Date(year, month, 1);
+        var lastDay = new Date(year, month + 1, 0);
+        return {
+            date_from: formatIsoDate(firstDay),
+            date_to: formatIsoDate(lastDay)
+        };
+    }
+
+    function setActiveDatePresetButton(activePreset) {
+        $('.ksmb-preset-btn').each(function () {
+            var isMatch = activePreset && String($(this).data('preset') || '') === activePreset;
+            $(this).toggleClass('is-active', Boolean(isMatch)).attr('aria-pressed', isMatch ? 'true' : 'false');
+        });
+    }
+
+    function applyDatePreset(preset, shouldLoad) {
+        var range = getDatePresetRange(preset || '1m');
+        $('#ksmb-filter-date-from').val(range.date_from);
+        $('#ksmb-filter-date-to').val(range.date_to);
+        setActiveDatePresetButton(preset || '1m');
+        if (shouldLoad) {
+            loadList();
+        }
+    }
+
+    function syncActiveDatePreset() {
+        var fromVal = $('#ksmb-filter-date-from').val() || '';
+        var toVal = $('#ksmb-filter-date-to').val() || '';
+        var presets = ['7d', '1m', 'ytd'];
+        var matched = '';
+        for (var i = 0; i < presets.length; i++) {
+            var r = getDatePresetRange(presets[i]);
+            if (fromVal === r.date_from && toVal === r.date_to) {
+                matched = presets[i];
+                break;
+            }
+        }
+        setActiveDatePresetButton(matched);
+    }
+
+    function renderClusterOptions(clusters, selectedClusterId) {
+        var $select = $('#ksmb-filter-cluster');
+        var hasProyek = Number($('#ksmb-filter-proyek').val() || 0) > 0;
+        var list = hasProyek && Array.isArray(clusters) ? clusters : [];
+        var selectedNum = hasProyek ? Number(selectedClusterId || 0) : 0;
+
+        var html = '<option value="">Semua Cluster</option>';
+        list.forEach(function (c) {
+            var cid = Number(c.id_cluster || 0);
+            if (cid > 0) {
+                html += '<option value="' + cid + '"' + (selectedNum === cid ? ' selected' : '') + '>' +
+                    escapeHtml(c.nama_cluster || ('Cluster #' + cid)) +
+                    '</option>';
+            }
+        });
+
+        $select.html(html).prop('disabled', !hasProyek);
+        if (!hasProyek) {
+            $select.val('');
+        }
+    }
+
+    function renderJalanOptions(clusterId, selectedJalanId, jalansSource) {
+        var $select = $('#ksmb-filter-jalan');
+        var hasProyek = Number($('#ksmb-filter-proyek').val() || 0) > 0;
+        var jalans = hasProyek
+            ? (Array.isArray(jalansSource) ? jalansSource : (state.jalanOptions || []))
+            : [];
+        var cidNum = hasProyek ? Number(clusterId || 0) : 0;
+        var selectedNum = hasProyek ? Number(selectedJalanId || 0) : 0;
+
+        var filtered = cidNum > 0
+            ? jalans.filter(function (j) { return Number(j.id_cluster || 0) === cidNum; })
+            : jalans;
+
+        var html = '<option value="">Semua Jalan</option>';
+        filtered.forEach(function (j) {
+            var jid = Number(j.id_jalan || 0);
+            if (jid > 0) {
+                html += '<option value="' + jid + '"' + (selectedNum === jid ? ' selected' : '') + '>' +
+                    escapeHtml(j.nama_jalan || ('Jalan #' + jid)) +
+                    '</option>';
+            }
+        });
+
+        $select.html(html).prop('disabled', !hasProyek);
+        if (!hasProyek) {
+            $select.val('');
+        }
+    }
+
+    function refreshFilterMetaForProject(proyekId) {
+        var reqSeq = ++state.metaReqSeq;
+        if (!proyekId || Number(proyekId) <= 0) {
+            state.clusterOptions = [];
+            state.jalanOptions = [];
+            renderClusterOptions([], '');
+            renderJalanOptions('', '', []);
+            return $.Deferred().resolve().promise();
+        }
+
+        return $.ajax({
+            url: urls.meta,
+            type: 'GET',
+            dataType: 'json',
+            data: { id_proyek: Number(proyekId) }
+        }).done(function (res) {
+            updateToken(res);
+            if (reqSeq !== state.metaReqSeq) {
+                return;
+            }
+            if (res && res.success && res.data) {
+                state.clusterOptions = Array.isArray(res.data.cluster_options) ? res.data.cluster_options : [];
+                state.jalanOptions = Array.isArray(res.data.jalan_options) ? res.data.jalan_options : [];
+                renderClusterOptions(state.clusterOptions, '');
+                renderJalanOptions('', '', state.jalanOptions);
+            }
+        });
+    }
+
     function currentFilters() {
         return {
             id_proyek: $('#ksmb-filter-proyek').val() || '',
+            id_cluster: $('#ksmb-filter-cluster').val() || '',
+            id_jalan: $('#ksmb-filter-jalan').val() || '',
             departemen: $('#ksmb-filter-departemen').val() || '',
             status_cashout: $('#ksmb-filter-status').val() || '',
             date_from: $('#ksmb-filter-date-from').val() || '',
@@ -644,6 +808,25 @@
     }
 
     function bindEvents() {
+        $('#ksmb-filter-proyek').on('change', function () {
+            var pid = $(this).val() || '';
+            refreshFilterMetaForProject(pid);
+        });
+
+        $('#ksmb-filter-cluster').on('change', function () {
+            var cid = $(this).val() || '';
+            renderJalanOptions(cid, '');
+        });
+
+        $(document).on('click', '.ksmb-preset-btn', function () {
+            var preset = String($(this).data('preset') || '1m');
+            applyDatePreset(preset, true);
+        });
+
+        $('#ksmb-filter-date-from, #ksmb-filter-date-to').on('change input', function () {
+            syncActiveDatePreset();
+        });
+
         $('#ksmb-filter-form').on('submit', function (e) {
             e.preventDefault();
             loadList();
@@ -653,10 +836,13 @@
             $('#ksmb-filter-proyek').val(defaultProjectVal);
             $('#ksmb-filter-departemen').val('');
             $('#ksmb-filter-status').val('');
-            $('#ksmb-filter-date-from').val('');
-            $('#ksmb-filter-date-to').val('');
+            applyDatePreset('1m', false);
             $('#ksmb-filter-search').val('');
-            loadList();
+            refreshFilterMetaForProject(defaultProjectVal).always(function () {
+                $('#ksmb-filter-cluster').val('');
+                renderJalanOptions('', '');
+                loadList();
+            });
         });
 
         $('#ksmb-btn-refresh').on('click', function () {
@@ -695,6 +881,9 @@
     }
 
     $(function () {
+        applyDatePreset('1m', false);
+        renderClusterOptions(defaultProjectVal ? state.clusterOptions : [], '');
+        renderJalanOptions('', '', defaultProjectVal ? state.jalanOptions : []);
         bindEvents();
         loadList();
     });

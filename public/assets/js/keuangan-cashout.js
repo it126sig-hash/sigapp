@@ -17,7 +17,9 @@
         rowMap: {},
         summary: {},
         isLoading: false,
-        filterMetaReqSeq: 0
+        filterMetaReqSeq: 0,
+        clusterOptions: Array.isArray(initialMeta.cluster_options) ? initialMeta.cluster_options : [],
+        jalanOptions: Array.isArray(initialMeta.jalan_options) ? initialMeta.jalan_options : []
     };
 
     var detailState = {
@@ -328,6 +330,85 @@
        HALAMAN UTAMA: FILTER, KPI SUMMARY, TABEL DESKTOP, MOBILE CARDS
        ====================================================================== */
 
+    function pad2(num) {
+        return num < 10 ? ('0' + num) : String(num);
+    }
+
+    function formatIsoDate(dateObj) {
+        return dateObj.getFullYear() + '-' + pad2(dateObj.getMonth() + 1) + '-' + pad2(dateObj.getDate());
+    }
+
+    function getBaseDateObj() {
+        var todayStr = String(config.today || '').trim();
+        var m = todayStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (m) {
+            return new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+        }
+        var now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function getDatePresetRange(preset) {
+        var base = getBaseDateObj();
+        var year = base.getFullYear();
+        var month = base.getMonth();
+
+        if (preset === '7d') {
+            var start7d = new Date(year, month, base.getDate() - 6);
+            return {
+                date_from: formatIsoDate(start7d),
+                date_to: formatIsoDate(base)
+            };
+        }
+
+        if (preset === 'ytd') {
+            return {
+                date_from: year + '-01-01',
+                date_to: year + '-12-31'
+            };
+        }
+
+        // Default '1m': tanggal 1 s/d akhir bulan berjalan
+        var firstDay = new Date(year, month, 1);
+        var lastDay = new Date(year, month + 1, 0);
+        return {
+            date_from: formatIsoDate(firstDay),
+            date_to: formatIsoDate(lastDay)
+        };
+    }
+
+    function setActiveDatePresetButton(activePreset) {
+        $('.kco-preset-btn').each(function () {
+            var isMatch = activePreset && String($(this).data('preset') || '') === activePreset;
+            $(this).toggleClass('is-active', Boolean(isMatch)).attr('aria-pressed', isMatch ? 'true' : 'false');
+        });
+    }
+
+    function applyDatePreset(preset, shouldLoad) {
+        var range = getDatePresetRange(preset || '1m');
+        $('#kco-filter-date-from').val(range.date_from);
+        $('#kco-filter-date-to').val(range.date_to);
+        setActiveDatePresetButton(preset || '1m');
+        if (shouldLoad) {
+            loadList();
+        }
+    }
+
+    function syncActiveDatePreset() {
+        var fromVal = $('#kco-filter-date-from').val() || '';
+        var toVal = $('#kco-filter-date-to').val() || '';
+        var presets = ['7d', '1m', 'ytd'];
+        var matched = '';
+        for (var i = 0; i < presets.length; i++) {
+            var r = getDatePresetRange(presets[i]);
+            if (fromVal === r.date_from && toVal === r.date_to) {
+                matched = presets[i];
+                break;
+            }
+        }
+        setActiveDatePresetButton(matched);
+    }
+
     function renderFilterCoaOptions(coaOptions) {
         var $select = $('#kco-filter-coa');
         var prevVal = $select.val() || '';
@@ -341,9 +422,62 @@
         });
     }
 
+    function renderListFilterClusterOptions(clusters, selectedClusterId) {
+        var $select = $('#kco-filter-cluster');
+        var hasProyek = Number($('#kco-filter-proyek').val() || 0) > 0;
+        var list = hasProyek && Array.isArray(clusters) ? clusters : [];
+        var selectedNum = hasProyek ? Number(selectedClusterId || 0) : 0;
+
+        var html = '<option value="">Semua Cluster</option>';
+        list.forEach(function (c) {
+            var cid = Number(c.id_cluster || 0);
+            if (cid > 0) {
+                html += '<option value="' + cid + '"' + (selectedNum === cid ? ' selected' : '') + '>' +
+                    escapeHtml(c.nama_cluster || ('Cluster #' + cid)) +
+                    '</option>';
+            }
+        });
+
+        $select.html(html).prop('disabled', !hasProyek);
+        if (!hasProyek) {
+            $select.val('');
+        }
+    }
+
+    function renderListFilterJalanOptions(clusterId, selectedJalanId, jalansSource) {
+        var $select = $('#kco-filter-jalan');
+        var hasProyek = Number($('#kco-filter-proyek').val() || 0) > 0;
+        var jalans = hasProyek
+            ? (Array.isArray(jalansSource) ? jalansSource : (listState.jalanOptions || []))
+            : [];
+        var cidNum = hasProyek ? Number(clusterId || 0) : 0;
+        var selectedNum = hasProyek ? Number(selectedJalanId || 0) : 0;
+
+        var filtered = cidNum > 0
+            ? jalans.filter(function (j) { return Number(j.id_cluster || 0) === cidNum; })
+            : jalans;
+
+        var html = '<option value="">Semua Jalan</option>';
+        filtered.forEach(function (j) {
+            var jid = Number(j.id_jalan || 0);
+            if (jid > 0) {
+                html += '<option value="' + jid + '"' + (selectedNum === jid ? ' selected' : '') + '>' +
+                    escapeHtml(j.nama_jalan || ('Jalan #' + jid)) +
+                    '</option>';
+            }
+        });
+
+        $select.html(html).prop('disabled', !hasProyek);
+        if (!hasProyek) {
+            $select.val('');
+        }
+    }
+
     function currentListFilters() {
         return {
             id_proyek: $('#kco-filter-proyek').val() || '',
+            id_cluster: $('#kco-filter-cluster').val() || '',
+            id_jalan: $('#kco-filter-jalan').val() || '',
             date_from: $('#kco-filter-date-from').val() || '',
             date_to: $('#kco-filter-date-to').val() || '',
             id_coa: $('#kco-filter-coa').val() || '',
@@ -635,7 +769,11 @@
     function refreshListFilterCoaForProject(proyekId) {
         var reqSeq = ++listState.filterMetaReqSeq;
         if (!proyekId || Number(proyekId) <= 0) {
+            listState.clusterOptions = [];
+            listState.jalanOptions = [];
             renderFilterCoaOptions(initialMeta.coa_options || []);
+            renderListFilterClusterOptions([], '');
+            renderListFilterJalanOptions('', '', []);
             return $.Deferred().resolve().promise();
         }
 
@@ -650,7 +788,11 @@
                 return;
             }
             if (res && res.success && res.data) {
+                listState.clusterOptions = Array.isArray(res.data.cluster_options) ? res.data.cluster_options : [];
+                listState.jalanOptions = Array.isArray(res.data.jalan_options) ? res.data.jalan_options : [];
                 renderFilterCoaOptions(res.data.coa_options || []);
+                renderListFilterClusterOptions(listState.clusterOptions, '');
+                renderListFilterJalanOptions('', '', listState.jalanOptions);
             }
         });
     }
@@ -1923,7 +2065,7 @@
                 return;
             }
 
-            $('#modal-cashout-form').modal('hide');
+            $('#modal-cashout-form').data('isConfirmedClose', true).modal('hide');
             var createdVoucher = (res.data && res.data.no_voucher) ? (' (' + res.data.no_voucher + ')') : '';
             notifySuccess('Cashout Tersimpan', (res.messages || 'Transaksi cashout berhasil disimpan.') + createdVoucher);
             loadList();
@@ -2169,6 +2311,20 @@
             refreshListFilterCoaForProject(pid);
         });
 
+        $('#kco-filter-cluster').on('change', function () {
+            var cid = $(this).val() || '';
+            renderListFilterJalanOptions(cid, '');
+        });
+
+        $(document).on('click', '.kco-preset-btn', function () {
+            var preset = String($(this).data('preset') || '1m');
+            applyDatePreset(preset, true);
+        });
+
+        $('#kco-filter-date-from, #kco-filter-date-to').on('change input', function () {
+            syncActiveDatePreset();
+        });
+
         $('#kco-filter-form').on('submit', function (e) {
             e.preventDefault();
             loadList();
@@ -2176,13 +2332,14 @@
 
         $('#kco-btn-reset').on('click', function () {
             $('#kco-filter-proyek').val(defaultProjectVal);
-            $('#kco-filter-date-from').val('');
-            $('#kco-filter-date-to').val('');
+            applyDatePreset('1m', false);
             $('#kco-filter-target').val('');
             $('#kco-filter-status').val('paid');
             $('#kco-filter-search').val('');
             refreshListFilterCoaForProject(defaultProjectVal).always(function () {
                 $('#kco-filter-coa').val('').trigger('change.select2');
+                $('#kco-filter-cluster').val('');
+                renderListFilterJalanOptions('', '');
                 loadList();
             });
         });
@@ -2461,8 +2618,14 @@
     }
 
     $(function () {
+        applyDatePreset('1m', false);
         renderFilterCoaOptions(initialMeta.coa_options || []);
+        renderListFilterClusterOptions(defaultProjectVal ? listState.clusterOptions : [], '');
+        renderListFilterJalanOptions('', '', defaultProjectVal ? listState.jalanOptions : []);
         bindEvents();
+        if (typeof window.initModalListener === 'function') {
+            window.initModalListener('#modal-cashout-form');
+        }
         loadList();
         handleUrlPrefillIfNeeded();
     });

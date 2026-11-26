@@ -7,7 +7,7 @@ $todayDate   = (string) ($todayDate ?? date('Y-m-d'));
 <!-- Modal Form Input Cashout Multi-Kavling / Biaya Umum -->
 <div class="modal fade" id="modal-cashout-form" tabindex="-1" role="dialog" aria-labelledby="kco-form-title" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable" role="document">
-        <div class="modal-content">
+        <form class="modal-content" id="kco-form" novalidate>
             <div class="modal-header">
                 <h5 class="modal-title" id="kco-form-title">
                     <span class="detail-title-icon" aria-hidden="true"><i class="fas fa-cash-register"></i></span>
@@ -23,8 +23,7 @@ $todayDate   = (string) ($todayDate ?? date('Y-m-d'));
                 </button>
             </div>
 
-            <form id="kco-form" novalidate>
-                <div class="modal-body">
+            <div class="modal-body">
                     <div id="kco-form-error" class="alert alert-danger" role="alert" hidden></div>
                     <div id="kco-form-prefill-info" class="alert alert-info" role="alert" hidden></div>
 
@@ -324,14 +323,13 @@ $todayDate   = (string) ($todayDate ?? date('Y-m-d'));
                     <small class="text-muted" id="kco-form-footer-note">
                         Pastikan Akun COA Biaya dan nominal alokasi sudah sesuai sebelum menyimpan.
                     </small>
-                    <div class="d-flex align-items-center" style="gap: .5rem;">
+                    <div class="d-flex align-items-center kco-form-footer-actions" style="gap: .5rem;">
                         <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Batal</button>
                         <button type="submit" class="btn btn-primary" id="kco-btn-submit">
                             <i class="fas fa-save mr-50"></i>Simpan Cashout
                         </button>
                     </div>
                 </div>
-            </form>
-        </div>
+        </form>
     </div>
 </div>

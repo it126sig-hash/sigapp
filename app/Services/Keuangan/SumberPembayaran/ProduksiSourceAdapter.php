@@ -42,6 +42,16 @@ class ProduksiSourceAdapter implements SourceAdapterInterface
             $builder->where('cl.id_proyek', $idProyek);
         }
 
+        $idCluster = isset($filters['id_cluster']) && $filters['id_cluster'] !== '' ? (int) $filters['id_cluster'] : 0;
+        if ($idCluster > 0) {
+            $builder->where('cl.id_cluster', $idCluster);
+        }
+
+        $idJalan = isset($filters['id_jalan']) && $filters['id_jalan'] !== '' ? (int) $filters['id_jalan'] : 0;
+        if ($idJalan > 0) {
+            $builder->where('j.id_jalan', $idJalan);
+        }
+
         $dateFrom = trim((string) ($filters['date_from'] ?? ''));
         if ($dateFrom !== '') {
             $builder->where('bp.tanggal_bayar >=', $dateFrom);
@@ -119,7 +129,10 @@ class ProduksiSourceAdapter implements SourceAdapterInterface
                 'bp.created_at',
                 'lbp.item AS item_label',
                 'k.no_kavling',
+                'j.id_jalan',
                 'j.nama_jalan',
+                'cl.id_cluster',
+                'cl.nama_cluster',
                 'cl.id_proyek',
                 'p.nama_proyek',
                 'kon.nama_konsumen',
@@ -157,6 +170,10 @@ class ProduksiSourceAdapter implements SourceAdapterInterface
             'departemen_label'=> self::DEPARTMENT_LABEL,
             'id_proyek'       => isset($row['id_proyek']) && $row['id_proyek'] !== null ? (int) $row['id_proyek'] : null,
             'nama_proyek'     => $this->nullableString($row['nama_proyek'] ?? null),
+            'id_cluster'      => isset($row['id_cluster']) && $row['id_cluster'] !== null ? (int) $row['id_cluster'] : null,
+            'nama_cluster'    => $this->nullableString($row['nama_cluster'] ?? null),
+            'id_jalan'        => isset($row['id_jalan']) && $row['id_jalan'] !== null ? (int) $row['id_jalan'] : null,
+            'nama_jalan'      => $this->nullableString($namaJalan),
             'id_kavling'      => isset($row['id_kavling']) && $row['id_kavling'] !== null ? (int) $row['id_kavling'] : null,
             'kavling_label'   => $kavlingLabel,
             'nama_konsumen'   => $this->nullableString($row['nama_konsumen'] ?? null),

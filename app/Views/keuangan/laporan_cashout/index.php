@@ -21,6 +21,9 @@ $activeId         = (int) ($activeProject['id'] ?? ($active_project->id_proyek ?
 $activeName       = (string) ($activeProject['name'] ?? ($active_project->nama_proyek ?? ''));
 $permissions      = is_array($metaData['permissions'] ?? null) ? $metaData['permissions'] : [];
 $canCreateCashout = ! empty($permissions['can_create_cashout']);
+$todayDate        = date('Y-m-d');
+$defaultDateFrom  = date('Y-m-01');
+$defaultDateTo    = date('Y-m-t');
 ?>
 
 <link rel="stylesheet" type="text/css" href="<?= base_url('app-assets/vendors/css/extensions/sweetalert2.min.css') ?>">
@@ -56,6 +59,12 @@ $canCreateCashout = ! empty($permissions['can_create_cashout']);
         <div class="card klc-global-filter-card">
             <div class="card-body">
                 <form id="klc-global-filter-form" class="klc-global-filter-form">
+                    <div class="klc-date-presets" role="group" aria-label="Pintasan periode tanggal">
+                        <span class="klc-date-presets-label"><i class="far fa-calendar-alt mr-25" aria-hidden="true"></i>Periode:</span>
+                        <button type="button" class="klc-preset-btn" data-preset="7d" aria-pressed="false">7 Hari</button>
+                        <button type="button" class="klc-preset-btn is-active" data-preset="1m" aria-pressed="true">1 Bulan</button>
+                        <button type="button" class="klc-preset-btn" data-preset="ytd" aria-pressed="false">Tahun Berjalan</button>
+                    </div>
                     <div class="klc-filter-fields">
                         <div class="klc-filter-group klc-filter-group--proyek">
                             <label for="klc-filter-proyek">Proyek</label>
@@ -69,13 +78,39 @@ $canCreateCashout = ! empty($permissions['can_create_cashout']);
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <div class="klc-filter-group">
+                            <label for="klc-filter-cluster">Cluster</label>
+                            <select id="klc-filter-cluster" class="form-control" <?= $activeId <= 0 ? 'disabled' : '' ?>>
+                                <option value="">Semua Cluster</option>
+                                <?php if ($activeId > 0): ?>
+                                    <?php foreach ($clusterOptions as $cl): ?>
+                                        <option value="<?= (int) ($cl['id_cluster'] ?? 0) ?>">
+                                            <?= esc($cl['nama_cluster'] ?? '') ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </select>
+                        </div>
+                        <div class="klc-filter-group">
+                            <label for="klc-filter-jalan">Jalan</label>
+                            <select id="klc-filter-jalan" class="form-control" <?= $activeId <= 0 ? 'disabled' : '' ?>>
+                                <option value="">Semua Jalan</option>
+                                <?php if ($activeId > 0): ?>
+                                    <?php foreach ($jalanOptions as $jl): ?>
+                                        <option value="<?= (int) ($jl['id_jalan'] ?? 0) ?>">
+                                            <?= esc($jl['nama_jalan'] ?? '') ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </select>
+                        </div>
                         <div class="klc-filter-group klc-filter-group--date">
                             <label for="klc-filter-date-from">Dari Tanggal</label>
-                            <input type="date" id="klc-filter-date-from" class="form-control">
+                            <input type="date" id="klc-filter-date-from" class="form-control" value="<?= esc($defaultDateFrom) ?>">
                         </div>
                         <div class="klc-filter-group klc-filter-group--date">
                             <label for="klc-filter-date-to">Sampai Tanggal</label>
-                            <input type="date" id="klc-filter-date-to" class="form-control">
+                            <input type="date" id="klc-filter-date-to" class="form-control" value="<?= esc($defaultDateTo) ?>">
                         </div>
                     </div>
                     <div class="klc-filter-actions">
@@ -232,28 +267,6 @@ $canCreateCashout = ! empty($permissions['can_create_cashout']);
                 <div class="tab-pane fade" id="klc-pane-kvu" role="tabpanel" aria-labelledby="klc-tab-kvu">
                     <form id="klc-kvu-filter-form" class="klc-subfilter-bar">
                         <div class="klc-filter-fields">
-                            <div class="klc-filter-group">
-                                <label for="klc-kvu-cluster">Cluster</label>
-                                <select id="klc-kvu-cluster" class="form-control">
-                                    <option value="">Semua Cluster</option>
-                                    <?php foreach ($clusterOptions as $cl): ?>
-                                        <option value="<?= (int) ($cl['id_cluster'] ?? 0) ?>">
-                                            <?= esc($cl['nama_cluster'] ?? '') ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                            <div class="klc-filter-group">
-                                <label for="klc-kvu-jalan">Jalan</label>
-                                <select id="klc-kvu-jalan" class="form-control">
-                                    <option value="">Semua Jalan</option>
-                                    <?php foreach ($jalanOptions as $jl): ?>
-                                        <option value="<?= (int) ($jl['id_jalan'] ?? 0) ?>">
-                                            <?= esc($jl['nama_jalan'] ?? '') ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
                             <div class="klc-filter-group klc-filter-group--search">
                                 <label for="klc-kvu-search">Pencarian</label>
                                 <input type="text" id="klc-kvu-search" class="form-control" placeholder="Kavling, konsumen, voucher, penerima, keterangan...">
@@ -512,6 +525,8 @@ $canCreateCashout = ! empty($permissions['can_create_cashout']);
     </div>
 </div>
 
+<?= view('keuangan/laporan_cashout/partials/transaksi_modal') ?>
+
 <script src="<?= base_url('app-assets/vendors/js/vendors.min.js') ?>"></script>
 <script src="<?= base_url('app-assets/vendors/js/extensions/sweetalert2.all.min.js') ?>"></script>
 <script src="<?= base_url('app-assets/vendors/js/forms/select/select2.full.min.js') ?>"></script>
@@ -522,6 +537,7 @@ window.KEUANGAN_LAPORAN_CASHOUT_CONFIG = <?= json_encode([
         'perCoa'         => base_url('api/keuangan/laporan-cashout/per-coa'),
         'kavlingVsUmum'  => base_url('api/keuangan/laporan-cashout/kavling-vs-umum'),
         'belumDicashout' => base_url('api/keuangan/laporan-cashout/belum-dicashout'),
+        'transaksi'      => base_url('api/keuangan/laporan-cashout/transaksi'),
         'cashout'        => base_url('keuangan/cashout'),
     ],
     'csrfName'          => csrf_token(),
@@ -533,6 +549,9 @@ window.KEUANGAN_LAPORAN_CASHOUT_CONFIG = <?= json_encode([
     'jalanOptions'      => $jalanOptions,
     'departemenList'    => $departemenList,
     'canCreateCashout'  => $canCreateCashout,
+    'today'             => $todayDate,
+    'defaultDateFrom'   => $defaultDateFrom,
+    'defaultDateTo'     => $defaultDateTo,
 ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 </script>
 <script src="<?= base_url('assets/js/keuangan-laporan-cashout.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/keuangan-laporan-cashout.js') ?>"></script>

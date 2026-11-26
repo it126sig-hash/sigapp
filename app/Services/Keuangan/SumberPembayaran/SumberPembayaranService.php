@@ -90,6 +90,42 @@ class SumberPembayaranService
             }
         }
 
+        $effectiveProyekId = (int) ($activeProject['id'] ?? 0);
+        $clusterOptions    = [];
+        $jalanOptions      = [];
+
+        if ($effectiveProyekId > 0) {
+            $clusters = $this->db->table('cluster')
+                ->select('id_cluster, nama_cluster, id_proyek')
+                ->where('id_proyek', $effectiveProyekId)
+                ->where('deleted_at', null)
+                ->orderBy('nama_cluster', 'ASC')
+                ->get()
+                ->getResultArray();
+
+            $jalan = $this->db->table('jalan j')
+                ->select('j.id_jalan, j.id_cluster, j.nama_jalan')
+                ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
+                ->where('cl.id_proyek', $effectiveProyekId)
+                ->where('cl.deleted_at', null)
+                ->where('j.deleted_at', null)
+                ->orderBy('j.nama_jalan', 'ASC')
+                ->get()
+                ->getResultArray();
+
+            $clusterOptions = array_map(static fn (array $r): array => [
+                'id_cluster'   => (int) $r['id_cluster'],
+                'nama_cluster' => (string) ($r['nama_cluster'] ?? ''),
+                'id_proyek'    => (int) $r['id_proyek'],
+            ], $clusters);
+
+            $jalanOptions = array_map(static fn (array $r): array => [
+                'id_jalan'   => (int) $r['id_jalan'],
+                'id_cluster' => (int) $r['id_cluster'],
+                'nama_jalan' => (string) ($r['nama_jalan'] ?? ''),
+            ], $jalan);
+        }
+
         $departemenList = [];
         foreach ($this->adapters as $adapter) {
             $departemenList[] = [
@@ -121,6 +157,8 @@ class SumberPembayaranService
         return [
             'active_project'  => $activeProject,
             'proyek_list'     => $proyekList,
+            'cluster_options' => $clusterOptions,
+            'jalan_options'   => $jalanOptions,
             'departemen_list' => $departemenList,
             'status_options'  => $statusOptions,
             'permissions'     => [

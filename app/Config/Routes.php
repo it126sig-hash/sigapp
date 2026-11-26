@@ -632,6 +632,7 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
     $routes->match(['get', 'post'], 'laporan-cashout/per-coa', 'CashoutReportController::perCoa');
     $routes->match(['get', 'post'], 'laporan-cashout/kavling-vs-umum', 'CashoutReportController::kavlingVsUmum');
     $routes->match(['get', 'post'], 'laporan-cashout/belum-dicashout', 'CashoutReportController::belumDicashout');
+    $routes->match(['get', 'post'], 'laporan-cashout/transaksi', 'CashoutReportController::transaksi');
 });
 
 // Pajak modular explicit routes

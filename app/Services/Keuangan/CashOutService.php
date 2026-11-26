@@ -197,6 +197,15 @@ class CashOutService
 
     public function getListV2(array $filters = [], ?int $actorId = null): array
     {
+        if (array_key_exists('id_cluster', $filters)) {
+            $idCluster             = (int) ($filters['id_cluster'] ?? 0);
+            $filters['id_cluster'] = $idCluster > 0 ? $idCluster : null;
+        }
+        if (array_key_exists('id_jalan', $filters)) {
+            $idJalan             = (int) ($filters['id_jalan'] ?? 0);
+            $filters['id_jalan'] = $idJalan > 0 ? $idJalan : null;
+        }
+
         $result = $this->repo->getListV2($filters);
         $rows   = $result['rows'] ?? [];
         if ($rows === []) {

@@ -255,6 +255,62 @@
     border-bottom: 1px solid var(--ksmb-border);
 }
 
+.keuangan-sumber-page .ksmb-date-presets {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+    padding-bottom: .55rem;
+    border-bottom: 1px solid #e9eef5;
+}
+
+.keuangan-sumber-page .ksmb-date-presets-label {
+    color: var(--ksmb-muted);
+    font-size: .74rem;
+    font-weight: 700;
+    margin-right: .15rem;
+}
+
+.keuangan-sumber-page .ksmb-preset-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: .26rem .68rem;
+    background: #fff;
+    color: var(--ksmb-text-secondary);
+    border: 1px solid var(--ksmb-input-border);
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.keuangan-sumber-page .ksmb-preset-btn:hover {
+    background: var(--ksmb-primary-soft);
+    border-color: var(--ksmb-primary);
+    color: var(--ksmb-primary);
+}
+
+.keuangan-sumber-page .ksmb-preset-btn:focus {
+    outline: none;
+    box-shadow: 0 0 0 .14rem rgba(32, 87, 163, .18);
+}
+
+.keuangan-sumber-page .ksmb-preset-btn.is-active {
+    background: var(--ksmb-primary);
+    border-color: var(--ksmb-primary);
+    color: #fff;
+}
+
+.keuangan-sumber-page .ksmb-preset-btn.is-active:hover {
+    background: var(--ksmb-primary-dark);
+    border-color: var(--ksmb-primary-dark);
+    color: #fff;
+}
+
 .keuangan-sumber-page .ksmb-filter-fields {
     display: flex;
     flex: 1 1 auto;
@@ -753,6 +809,22 @@
     background: #1e2538;
     border-color: rgba(255, 255, 255, .08);
     color: #d0d2d6;
+}
+
+.dark-layout .keuangan-sumber-page .ksmb-date-presets {
+    border-bottom-color: rgba(255, 255, 255, .08);
+}
+
+.dark-layout .keuangan-sumber-page .ksmb-preset-btn {
+    background: #283046;
+    border-color: rgba(255, 255, 255, .14);
+    color: #d0d2d6;
+}
+
+.dark-layout .keuangan-sumber-page .ksmb-preset-btn.is-active {
+    background: #2057a3;
+    border-color: #2057a3;
+    color: #fff;
 }
 
 /* Responsive Breakpoints */

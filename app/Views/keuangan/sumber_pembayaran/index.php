@@ -1,6 +1,8 @@
 <?php
 $metaData         = is_array($meta ?? null) ? $meta : [];
 $proyekList       = is_array($metaData['proyek_list'] ?? null) ? $metaData['proyek_list'] : [];
+$clusterOptions   = is_array($metaData['cluster_options'] ?? null) ? $metaData['cluster_options'] : [];
+$jalanOptions     = is_array($metaData['jalan_options'] ?? null) ? $metaData['jalan_options'] : [];
 $departemenList   = is_array($metaData['departemen_list'] ?? null) ? $metaData['departemen_list'] : [];
 $statusOptions    = is_array($metaData['status_options'] ?? null) ? $metaData['status_options'] : [];
 $activeProject    = $metaData['active_project'] ?? null;
@@ -8,6 +10,9 @@ $activeId         = (int) ($activeProject['id'] ?? ($active_project->id_proyek ?
 $activeName       = (string) ($activeProject['name'] ?? ($active_project->nama_proyek ?? ''));
 $permissions      = is_array($metaData['permissions'] ?? null) ? $metaData['permissions'] : [];
 $canCreateCashout = ! empty($permissions['can_create_cashout']);
+$todayDate        = date('Y-m-d');
+$defaultDateFrom  = date('Y-m-01');
+$defaultDateTo    = date('Y-m-t');
 ?>
 
 <link rel="stylesheet" type="text/css" href="<?= base_url('app-assets/vendors/css/extensions/sweetalert2.min.css') ?>">
@@ -108,6 +113,12 @@ $canCreateCashout = ! empty($permissions['can_create_cashout']);
             </div>
 
             <form id="ksmb-filter-form" class="ksmb-filter-bar">
+                <div class="ksmb-date-presets" role="group" aria-label="Pintasan periode tanggal">
+                    <span class="ksmb-date-presets-label"><i class="far fa-calendar-alt mr-25" aria-hidden="true"></i>Periode:</span>
+                    <button type="button" class="ksmb-preset-btn" data-preset="7d" aria-pressed="false">7 Hari</button>
+                    <button type="button" class="ksmb-preset-btn is-active" data-preset="1m" aria-pressed="true">1 Bulan</button>
+                    <button type="button" class="ksmb-preset-btn" data-preset="ytd" aria-pressed="false">Tahun Berjalan</button>
+                </div>
                 <div class="ksmb-filter-fields">
                     <div class="ksmb-filter-group">
                         <label for="ksmb-filter-proyek">Proyek</label>
@@ -119,6 +130,18 @@ $canCreateCashout = ! empty($permissions['can_create_cashout']);
                                     <?= esc($proyek['nama_proyek'] ?? ('Proyek #' . $pid)) ?>
                                 </option>
                             <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="ksmb-filter-group">
+                        <label for="ksmb-filter-cluster">Cluster</label>
+                        <select id="ksmb-filter-cluster" class="form-control" <?= $activeId <= 0 ? 'disabled' : '' ?>>
+                            <option value="">Semua Cluster</option>
+                        </select>
+                    </div>
+                    <div class="ksmb-filter-group">
+                        <label for="ksmb-filter-jalan">Jalan</label>
+                        <select id="ksmb-filter-jalan" class="form-control" <?= $activeId <= 0 ? 'disabled' : '' ?>>
+                            <option value="">Semua Jalan</option>
                         </select>
                     </div>
                     <div class="ksmb-filter-group">
@@ -145,11 +168,11 @@ $canCreateCashout = ! empty($permissions['can_create_cashout']);
                     </div>
                     <div class="ksmb-filter-group ksmb-filter-group--date">
                         <label for="ksmb-filter-date-from">Dari Tanggal</label>
-                        <input type="date" id="ksmb-filter-date-from" class="form-control">
+                        <input type="date" id="ksmb-filter-date-from" class="form-control" value="<?= esc($defaultDateFrom) ?>">
                     </div>
                     <div class="ksmb-filter-group ksmb-filter-group--date">
                         <label for="ksmb-filter-date-to">Sampai Tanggal</label>
-                        <input type="date" id="ksmb-filter-date-to" class="form-control">
+                        <input type="date" id="ksmb-filter-date-to" class="form-control" value="<?= esc($defaultDateTo) ?>">
                     </div>
                     <div class="ksmb-filter-group ksmb-filter-group--search">
                         <label for="ksmb-filter-search">Pencarian</label>
@@ -362,9 +385,14 @@ window.KEUANGAN_SUMBER_CONFIG = <?= json_encode([
     'csrfHash'         => csrf_hash(),
     'activeProject'    => $activeProject,
     'proyekList'       => $proyekList,
+    'clusterOptions'   => $clusterOptions,
+    'jalanOptions'     => $jalanOptions,
     'departemenList'   => $departemenList,
     'statusOptions'    => $statusOptions,
     'canCreateCashout' => $canCreateCashout,
+    'today'            => $todayDate,
+    'defaultDateFrom'  => $defaultDateFrom,
+    'defaultDateTo'    => $defaultDateTo,
 ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 </script>
 <script src="<?= base_url('assets/js/keuangan-sumber-pembayaran.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/keuangan-sumber-pembayaran.js') ?>"></script>

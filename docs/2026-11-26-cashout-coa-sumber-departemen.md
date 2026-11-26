@@ -2,8 +2,8 @@
 
 - **Tanggal Mulai:** 2026-11-26
 - **Modul Terkait:** `Keuangan` *(sentuhan minimal di `Produksi`, `Siteplan`)*
-- **Mode Tugas:** `FEATURE`
-- **Status Keseluruhan:** `COMPLETED` (`DONE — Lulus QA Independen & Sinkronisasi Docs`)
+- **Mode Tugas:** `FEATURE` *(Lanjutan Fase F1–F4: `FEATURE + BUGFIX`)*
+- **Status Keseluruhan:** `COMPLETED` (`DONE — Seluruh Fase A1–E2 & F1–F4 Lulus QA Independen & Sinkronisasi Docs`)
 
 ---
 
@@ -34,6 +34,10 @@
 | **Fase D4** | Frontend: Laporan Cashout & Cek Kompatibilitas `/cashout/kavling` + Modal Siteplan | `sigapp-frontend` (`flash`) | `DONE` | 3 file (`laporan_cashout/index.php`, CSS, JS); `/cashout/kavling` & `#modal-cashout-keu` 100% kompatibel |
 | **Fase E1** | QA Independen & Playwright E2E Audit (`$sigapp-local-testing`, `codegraph`, `spark`) | `sigapp-qa` (`flash`) | `DONE` | Sertifikat QA `PASS` (0 console error, 0 broken callers, 25 PHPUnit PASS, E2E semua skenario & void lulus) |
 | **Fase E2** | Sinkronisasi `MODULE.md` (`module:sync`) & Finalisasi Dokumen Kerja | `sigapp-docs` (`flash_lite`) | `DONE` | `php spark module:sync Keuangan` sukses, `MODULE.md` & `2026-11-26-cashout-coa-sumber-departemen.md` final 100% sinkron git status |
+| **Fase F1** | Backend filter `id_cluster`/`id_jalan` (Cashout, Sumber, Laporan) + endpoint paginasi `/api/keuangan/laporan-cashout/transaksi` + Tests | `sigapp-engineer` (`inherit`) | `DONE` | 13 file; 29 tests (452 assertions) PASS; MySQL 8 smoke check selisih ledger = 0 |
+| **Fase F2** | Frontend fix footer `#modal-cashout-form` + `initModalListener`, default tgl 1–akhir bulan + pintasan + filter Cluster/Jalan di Cashout & Pembayaran Departemen | `sigapp-frontend` (`inherit`) | `DONE` | 7 file; flex modal footer sticky, `initModalListener`, preset `7d`/`1m`/`ytd`, cascading Cluster/Jalan bersih |
+| **Fase F3** | Frontend Laporan Cashout: default tgl + pintasan + filter Cluster/Jalan global + modal drill-down daftar cashout berpaginasi | `sigapp-frontend` (`inherit`) | `DONE` | 4 file (`laporan_cashout/index.php`, `partials/transaksi_modal.php`, CSS, JS); `php -l`, `node --check`, `git diff --check` bersih |
+| **Fase F4** | QA Independen E2E (`sigapp-qa`) & Sinkronisasi `MODULE.md` + Finalisasi Work Doc (`sigapp-docs`) | `sigapp-qa` + `sigapp-docs` | `DONE` | F4A QA `PASS` (29/29 PHPUnit 452 assertions, 0 broken callers, Playwright E2E 0 error); F4B `module:sync Keuangan`, `MODULE.md`, & Work Doc final 100% sinkron `git status --short` |
 
 ---
 
@@ -119,6 +123,36 @@
   - Memperbarui `docs/2026-11-26-cashout-coa-sumber-departemen.md`: Status Keseluruhan `COMPLETED`, Pelacak Progres Fase E2 `DONE`, dan menyelaraskan `## 4. Ringkasan File Final` (termasuk `app/Libraries/ModuleManager/ModuleCatalog.php`) agar sinkron 100% dengan `git status --short`.
   - Mode tugas adalah `FEATURE` (bukan `REFACTOR` modul penuh), sehingga `docs/MIGRATION_PROGRESS.md` tidak diubah. Tidak ada penambahan/perubahan notifikasi outbox, sehingga `docs/modul-notifikasi.md` tidak diubah.
 
+### [2026-11-26 14:33] Fase F1 — Backend Filter Cluster/Jalan & Endpoint Paginasi Laporan (`sigapp-engineer`, `inherit`)
+- **Perubahan:** Menambah filter `id_cluster` & `id_jalan` di `CashOutRepository::getListV2`, `CashOutService`, `CashoutV2Controller`, `ProduksiSourceAdapter`, `SumberPembayaranService` (+ `cluster_options`/`jalan_options` di `meta`), `SumberPembayaranController`, `CashoutReportRepository` (`getSummaryPerCoa`, `getUmumList`, `getLedgerCashoutTotal`), `CashoutReportService`, & `CashoutReportController`; menambah endpoint paginasi `GET|POST /api/keuangan/laporan-cashout/transaksi` (`CashoutReportRepository::getTransaksiListPaginated`, `CashoutReportService::getTransaksiListPaginated` dengan Signed URL `FileAccessService`); memperluas 3 DB test.
+- **Debugging / Temuan:** Aman terhadap MySQL 8 `ONLY_FULL_GROUP_BY` & perbedaan collation `cashout` vs `coa`.
+- **Verifikasi:** `php -l` 13/13 file bersih; PHPUnit 29 tests / 452 assertions PASS; smoke check MySQL 8 selisih ledger = `0` di level semua/cluster/jalan; `php spark routes` valid.
+
+### [2026-11-26 14:42] Fase F2 — Frontend Fix Modal Cashout & Filter Cashout/Sumber Departemen (`sigapp-frontend`, `inherit`)
+- **Perubahan:** Memperbaiki struktur flexbox `#modal-cashout-form` (`<form class="modal-content" id="kco-form">` direct children + flex CSS) agar footer tombol selalu terlihat di viewport; memasang `window.initModalListener('#modal-cashout-form')` dengan bypass `isConfirmedClose` saat submit berhasil; menambahkan default periode tanggal 1–akhir bulan berjalan, pintasan `7 Hari`/`1 Bulan`/`Tahun Berjalan`, dan filter cascading `Cluster` & `Jalan` pada `/keuangan/cashout` dan `/keuangan/sumber-pembayaran`.
+- **Debugging / Temuan:** Tidak ada kendala.
+- **Verifikasi:** `php -l` (3/3 View), `node --check` (2/2 JS), dan `git diff --check` lulus 0 error.
+
+### [2026-11-26 14:52] Fase F3 — Frontend Laporan Cashout & Modal Drill-Down Berpaginasi (`sigapp-frontend`, `inherit`)
+- **Perubahan:** Memperbarui `app/Views/keuangan/laporan_cashout/index.php`, `public/assets/css/keuangan-laporan-cashout.css`, `public/assets/js/keuangan-laporan-cashout.js`, dan membuat `app/Views/keuangan/laporan_cashout/partials/transaksi_modal.php` (default tgl 1–akhir bulan berjalan, pintasan `7 Hari`/`1 Bulan`/`Tahun Berjalan`, promosi filter global Cluster/Jalan & hapus duplikat di Tab 2, trigger klik jumlah transaksi di Tab 1 & Tab 2 -> modal `#modal-laporan-cashout-list` dengan server-side pagination, search, `per_page`, dan Signed URL lampiran).
+- **Debugging / Temuan:** Tidak ada kendala.
+- **Verifikasi:** `php -l` (2/2 View), `node --check`, dan `git diff --check` lulus 0 error; 0 sisa selector lama (`klc-kvu-cluster`/`klc-kvu-jalan`), 0 `uploads/`, 0 `time()`.
+
+### [2026-11-26 15:05] Fase F4A — Inspeksi QA Independen & Playwright E2E (`sigapp-qa`) — DONE
+- **Hasil Sertifikat QA:** `PASS` (tanpa bug blokir; tidak perlu remediasi).
+- **Verifikasi:**
+  - PHPUnit: 29/29 tests (452 assertions) PASS.
+  - `codegraph` & grep: 0 broken callers pada endpoint, service, dan repository yang diperluas.
+  - Playwright E2E: seluruh skenario perbaikan footer flexbox `#modal-cashout-form` + `window.initModalListener('#modal-cashout-form')` (bypass `isConfirmedClose` saat submit sukses), default filter tanggal 1–akhir bulan berjalan + pintasan (`7 Hari`, `1 Bulan`, `Tahun Berjalan`), cascading filter `Cluster` & `Jalan` di `/keuangan/cashout`, `/keuangan/sumber-pembayaran`, dan `/keuangan/laporan-cashout` (rekonsiliasi ledger `selisih = 0`), serta modal drill-down `#modal-laporan-cashout-list` berpaginasi server-side (`/api/keuangan/laporan-cashout/transaksi`) + Signed URL lampiran lulus penuh; 0 console error 404/500.
+
+### [2026-11-26 15:09] Fase F4B — Sinkronisasi Dokumentasi, Katalog Modul, & Finalisasi (`sigapp-docs`) — DONE
+- **Perubahan:**
+  - Menambahkan `'keuangan/laporan_cashout/partials'` ke array `'views'` modul `Keuangan` di `app/Libraries/ModuleManager/ModuleCatalog.php` (lulus `php -l`).
+  - Menjalankan `php spark module:sync Keuangan` untuk menyinkronkan inventori `CashoutReportService::getTransaksiListPaginated`, `CashoutReportRepository::getTransaksiListPaginated`, serta view `app/Views/keuangan/laporan_cashout/partials/transaksi_modal.php` ke `docs/modules/Keuangan/MODULE.md`.
+  - Memperbarui `docs/modules/Keuangan/MODULE.md`: menambahkan endpoint `GET|POST /api/keuangan/laporan-cashout/transaksi`, memperbarui `## Key Functions`, dan menambahkan entri teratas `2026-11-26 [FEATURE + BUGFIX] — Perbaikan Modal Cashout, Filter Periode/Lokasi, & Drill-Down Laporan Berpaginasi` di `## Change Log`.
+  - Memfinalisasi `docs/2026-11-26-cashout-coa-sumber-departemen.md`: mengubah `Status Keseluruhan` menjadi `COMPLETED`, baris `Fase F4` menjadi `DONE`, menambahkan log Fase F4A & F4B, serta menyelaraskan `## 4. Ringkasan File Final` 100% dengan `git status --short`.
+  - Mode tugas adalah `FEATURE + BUGFIX` (bukan `REFACTOR` modul penuh) dan tidak menambah/mengubah notifikasi, sehingga `docs/MIGRATION_PROGRESS.md` dan `docs/modul-notifikasi.md` tidak diubah.
+
 ---
 
 ## 4. Ringkasan File Final
@@ -153,10 +187,42 @@ Berikut adalah daftar file final yang termodifikasi dan baru (sinkron 100% denga
    - `app/Views/keuangan/coa/index.php`, `public/assets/css/keuangan-coa.css`, `public/assets/js/keuangan-coa.js`
    - `app/Views/keuangan/sumber_pembayaran/index.php`, `public/assets/css/keuangan-sumber-pembayaran.css`, `public/assets/js/keuangan-sumber-pembayaran.js`
    - `app/Views/keuangan/cashout/index.php`, `partials/form_modal.php`, `partials/detail_modal.php`, `public/assets/css/keuangan-cashout.css`, `public/assets/js/keuangan-cashout.js`
-   - `app/Views/keuangan/laporan_cashout/index.php`, `public/assets/css/keuangan-laporan-cashout.css`, `public/assets/js/keuangan-laporan-cashout.js`
+   - `app/Views/keuangan/laporan_cashout/index.php`, `app/Views/keuangan/laporan_cashout/partials/transaksi_modal.php`, `public/assets/css/keuangan-laporan-cashout.css`, `public/assets/js/keuangan-laporan-cashout.js`
 6. **Tests & Work Document:**
    - `tests/database/CashoutMultiKavlingAndUmumTest.php`
    - `tests/database/CashoutReportAndRecapTest.php`
    - `tests/database/SumberPembayaranProduksiTest.php`
    - `tests/unit/CoaImportServiceTest.php`
    - `docs/2026-11-26-cashout-coa-sumber-departemen.md`
+
+### Delta Working Tree Fase F1–F4 (Sinkron 100% dengan `git status --short`):
+**Modified (`M` — 26 file):**
+1. `app/Config/Routes.php`
+2. `app/Controllers/Api/Keuangan/Cashout/CashoutV2Controller.php`
+3. `app/Controllers/Api/Keuangan/CashoutReportController.php`
+4. `app/Controllers/Api/Keuangan/SumberPembayaranController.php`
+5. `app/Libraries/ModuleManager/ModuleCatalog.php`
+6. `app/Repositories/Keuangan/CashOutRepository.php`
+7. `app/Repositories/Keuangan/CashoutReportRepository.php`
+8. `app/Services/Keuangan/CashOutService.php`
+9. `app/Services/Keuangan/CashoutReportService.php`
+10. `app/Services/Keuangan/SumberPembayaran/ProduksiSourceAdapter.php`
+11. `app/Services/Keuangan/SumberPembayaran/SumberPembayaranService.php`
+12. `app/Views/keuangan/cashout/index.php`
+13. `app/Views/keuangan/cashout/partials/form_modal.php`
+14. `app/Views/keuangan/laporan_cashout/index.php`
+15. `app/Views/keuangan/sumber_pembayaran/index.php`
+16. `docs/2026-11-26-cashout-coa-sumber-departemen.md`
+17. `docs/modules/Keuangan/MODULE.md`
+18. `public/assets/css/keuangan-cashout.css`
+19. `public/assets/css/keuangan-laporan-cashout.css`
+20. `public/assets/css/keuangan-sumber-pembayaran.css`
+21. `public/assets/js/keuangan-cashout.js`
+22. `public/assets/js/keuangan-laporan-cashout.js`
+23. `public/assets/js/keuangan-sumber-pembayaran.js`
+24. `tests/database/CashoutMultiKavlingAndUmumTest.php`
+25. `tests/database/CashoutReportAndRecapTest.php`
+26. `tests/database/SumberPembayaranProduksiTest.php`
+
+**Untracked / New (`??` — 1 file):**
+1. `app/Views/keuangan/laporan_cashout/partials/transaksi_modal.php`

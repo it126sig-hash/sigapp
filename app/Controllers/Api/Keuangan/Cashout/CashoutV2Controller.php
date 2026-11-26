@@ -89,6 +89,8 @@ class CashoutV2Controller extends BaseApiController
             'id_proyek'   => $idProyek,
             'date_from'   => $input['date_from'] ?? '',
             'date_to'     => $input['date_to'] ?? '',
+            'id_cluster'  => $input['id_cluster'] ?? null,
+            'id_jalan'    => $input['id_jalan'] ?? null,
             'id_coa'      => $input['id_coa'] ?? null,
             'target_type' => $input['target_type'] ?? '',
             'status'      => $input['status'] ?? 'paid',

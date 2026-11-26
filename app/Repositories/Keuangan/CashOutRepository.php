@@ -271,6 +271,27 @@ class CashOutRepository extends Model
             );
         }
 
+        $idCluster = isset($filters['id_cluster']) && $filters['id_cluster'] !== '' ? (int) $filters['id_cluster'] : 0;
+        $idJalan   = isset($filters['id_jalan']) && $filters['id_jalan'] !== '' ? (int) $filters['id_jalan'] : 0;
+        if ($idCluster > 0 || $idJalan > 0) {
+            $locConditions = [
+                'ca_loc.id_cashout = c.id',
+                "ca_loc.target_type = 'kavling'",
+            ];
+            if ($idCluster > 0) {
+                $locConditions[] = "j_loc.id_cluster = {$idCluster}";
+            }
+            if ($idJalan > 0) {
+                $locConditions[] = "j_loc.id_jalan = {$idJalan}";
+            }
+            $locWhere = implode(' AND ', $locConditions);
+            $builder->where(
+                "EXISTS (SELECT 1 FROM cashout_alokasi ca_loc JOIN kavling k_loc ON k_loc.id_kavling = ca_loc.id_kavling JOIN jalan j_loc ON j_loc.id_jalan = k_loc.id_jalan WHERE {$locWhere})",
+                null,
+                false
+            );
+        }
+
         $status = strtolower(trim((string) ($filters['status'] ?? 'paid')));
         if ($status === '' || $status === 'paid') {
             $builder->where('c.is_deleted', 0)

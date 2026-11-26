@@ -188,6 +188,62 @@
     border-bottom: 1px solid var(--kco-border);
 }
 
+.keuangan-cashout-page .kco-date-presets {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+    padding-bottom: .55rem;
+    border-bottom: 1px solid #e9eef5;
+}
+
+.keuangan-cashout-page .kco-date-presets-label {
+    color: var(--kco-muted);
+    font-size: .74rem;
+    font-weight: 700;
+    margin-right: .15rem;
+}
+
+.keuangan-cashout-page .kco-preset-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: .26rem .68rem;
+    background: #fff;
+    color: var(--kco-text-secondary);
+    border: 1px solid var(--kco-input-border);
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.keuangan-cashout-page .kco-preset-btn:hover {
+    background: var(--kco-primary-soft);
+    border-color: var(--kco-primary);
+    color: var(--kco-primary);
+}
+
+.keuangan-cashout-page .kco-preset-btn:focus {
+    outline: none;
+    box-shadow: 0 0 0 .14rem rgba(32, 87, 163, .18);
+}
+
+.keuangan-cashout-page .kco-preset-btn.is-active {
+    background: var(--kco-primary);
+    border-color: var(--kco-primary);
+    color: #fff;
+}
+
+.keuangan-cashout-page .kco-preset-btn.is-active:hover {
+    background: var(--kco-primary-dark);
+    border-color: var(--kco-primary-dark);
+    color: #fff;
+}
+
 .keuangan-cashout-page .kco-filter-fields {
     display: flex;
     flex: 1 1 auto;
@@ -520,6 +576,7 @@
 #modal-cashout-form .modal-dialog {
     margin: 1rem auto;
     max-width: min(1140px, calc(100vw - 32px));
+    max-height: calc(100vh - 2rem);
 }
 
 #modal-cashout-detail .modal-dialog {
@@ -533,6 +590,18 @@
     border-radius: 10px;
     box-shadow: 0 18px 42px rgba(15, 23, 42, .16);
     overflow: hidden;
+}
+
+#modal-cashout-form .modal-content {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 2rem);
+    overflow: hidden;
+}
+
+#modal-cashout-form .modal-header,
+#modal-cashout-form .modal-footer {
+    flex-shrink: 0;
 }
 
 #modal-cashout-form .modal-header,
@@ -583,7 +652,15 @@
     gap: .65rem;
 }
 
-#modal-cashout-form .modal-body,
+#modal-cashout-form .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    background: #f3f5f7;
+    overflow-y: auto;
+    padding: 1rem;
+}
+
 #modal-cashout-detail .modal-body {
     background: #f3f5f7;
     max-height: calc(100vh - 9.5rem);
@@ -987,6 +1064,22 @@
     color: #d0d2d6;
 }
 
+.dark-layout .keuangan-cashout-page .kco-date-presets {
+    border-bottom-color: rgba(255, 255, 255, .08);
+}
+
+.dark-layout .keuangan-cashout-page .kco-preset-btn {
+    background: #283046;
+    border-color: rgba(255, 255, 255, .14);
+    color: #d0d2d6;
+}
+
+.dark-layout .keuangan-cashout-page .kco-preset-btn.is-active {
+    background: #2057a3;
+    border-color: #2057a3;
+    color: #fff;
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 1199.98px) {
     .keuangan-cashout-page .kco-kpi-grid {
@@ -1023,19 +1116,45 @@
         display: flex;
     }
 
-    #modal-cashout-form .modal-dialog,
+    #modal-cashout-form .modal-dialog {
+        margin: .5rem auto;
+        max-width: calc(100vw - 16px);
+        max-height: calc(100vh - 1rem);
+        max-height: calc(100dvh - 1rem);
+    }
+
+    #modal-cashout-form .modal-content {
+        max-height: calc(100vh - 1rem);
+        max-height: calc(100dvh - 1rem);
+    }
+
     #modal-cashout-detail .modal-dialog {
         margin: .5rem auto;
         max-width: calc(100vw - 16px);
     }
 
-    #modal-cashout-form .modal-body,
+    #modal-cashout-form .modal-body {
+        max-height: none;
+        padding: .75rem;
+    }
+
     #modal-cashout-detail .modal-body {
         max-height: calc(100vh - 6.5rem);
         padding: .75rem;
     }
 
-    #modal-cashout-form .modal-footer,
+    #modal-cashout-form .modal-footer {
+        flex-direction: column;
+        align-items: stretch;
+        gap: .45rem;
+        padding: .65rem .85rem;
+    }
+
+    #modal-cashout-form .kco-form-footer-actions {
+        justify-content: flex-end;
+        width: 100%;
+    }
+
     #modal-cashout-detail .modal-footer {
         position: sticky;
         bottom: 0;

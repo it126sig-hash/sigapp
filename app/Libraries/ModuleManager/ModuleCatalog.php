@@ -410,6 +410,7 @@ class ModuleCatalog
                     'keuangan/cashout',
                     'keuangan/cashout/partials',
                     'keuangan/laporan_cashout',
+                    'keuangan/laporan_cashout/partials',
                     'cashout_kavling',
                     'cashout_subkon',
                     'laporan',

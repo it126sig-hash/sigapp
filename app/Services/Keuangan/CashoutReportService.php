@@ -5,6 +5,7 @@ namespace App\Services\Keuangan;
 use App\Repositories\Keuangan\CashoutReportRepository;
 use App\Repositories\Keuangan\CashOutRepository;
 use App\Repositories\Keuangan\CoaRepository;
+use App\Services\FileAccessService;
 use App\Services\Keuangan\SumberPembayaran\SumberPembayaranService;
 use App\Services\Proyek\ActiveProyekService;
 use App\Services\Settings\MenuAccessService;
@@ -20,6 +21,7 @@ class CashoutReportService
     private CashOutRepository $cashoutRepo;
     private SumberPembayaranService $sumberService;
     private ?ActiveProyekService $activeProyekService;
+    private ?FileAccessService $fileAccessService;
     private ?MenuAccessService $menuAccessService = null;
 
     public function __construct(
@@ -28,7 +30,8 @@ class CashoutReportService
         ?CashOutRepository $cashoutRepo = null,
         ?SumberPembayaranService $sumberService = null,
         ?ActiveProyekService $activeProyekService = null,
-        ?BaseConnection $db = null
+        ?BaseConnection $db = null,
+        ?FileAccessService $fileAccessService = null
     ) {
         $this->db                  = $db ?? $reportRepo?->getDb() ?? \Config\Database::connect();
         $this->reportRepo          = $reportRepo ?? new CashoutReportRepository($this->db);
@@ -36,6 +39,7 @@ class CashoutReportService
         $this->cashoutRepo         = $cashoutRepo ?? new CashOutRepository($this->db);
         $this->sumberService       = $sumberService ?? new SumberPembayaranService([], null, $activeProyekService, $this->db);
         $this->activeProyekService = $activeProyekService;
+        $this->fileAccessService   = $fileAccessService;
     }
 
     public function getMetaPayload(?int $idProyek = null): array
@@ -130,6 +134,8 @@ class CashoutReportService
             'id_proyek'   => isset($filters['id_proyek']) && $filters['id_proyek'] !== '' ? (int) $filters['id_proyek'] : null,
             'date_from'   => trim((string) ($filters['date_from'] ?? '')),
             'date_to'     => trim((string) ($filters['date_to'] ?? '')),
+            'id_cluster'  => isset($filters['id_cluster']) && $filters['id_cluster'] !== '' ? (int) $filters['id_cluster'] : null,
+            'id_jalan'    => isset($filters['id_jalan']) && $filters['id_jalan'] !== '' ? (int) $filters['id_jalan'] : null,
             'target_type' => $this->normalizeTargetType($filters['target_type'] ?? 'all'),
             'id_coa'      => $filters['id_coa'] ?? null,
         ];
@@ -223,6 +229,8 @@ class CashoutReportService
 
         $delegateFilters = [
             'id_proyek'   => isset($filters['id_proyek']) && $filters['id_proyek'] !== '' ? (int) $filters['id_proyek'] : null,
+            'id_cluster'  => isset($filters['id_cluster']) && $filters['id_cluster'] !== '' ? (int) $filters['id_cluster'] : null,
+            'id_jalan'    => isset($filters['id_jalan']) && $filters['id_jalan'] !== '' ? (int) $filters['id_jalan'] : null,
             'departemen'  => trim((string) ($filters['departemen'] ?? '')),
             'source_type' => trim((string) ($filters['source_type'] ?? '')),
             'date_from'   => trim((string) ($filters['date_from'] ?? '')),
@@ -288,6 +296,48 @@ class CashoutReportService
         ];
     }
 
+    public function getTransaksiListPaginated(array $filters = [], int $page = 1, int $perPage = 10, ?int $actorId = null): array
+    {
+        $normalizedFilters = [
+            'id_proyek'   => isset($filters['id_proyek']) && $filters['id_proyek'] !== '' ? (int) $filters['id_proyek'] : null,
+            'date_from'   => trim((string) ($filters['date_from'] ?? '')),
+            'date_to'     => trim((string) ($filters['date_to'] ?? '')),
+            'id_cluster'  => isset($filters['id_cluster']) && $filters['id_cluster'] !== '' ? (int) $filters['id_cluster'] : null,
+            'id_jalan'    => isset($filters['id_jalan']) && $filters['id_jalan'] !== '' ? (int) $filters['id_jalan'] : null,
+            'target_type' => $this->normalizeTargetType($filters['target_type'] ?? 'all'),
+            'id_coa'      => $filters['id_coa'] ?? null,
+            'id_kavling'  => isset($filters['id_kavling']) && $filters['id_kavling'] !== '' ? (int) $filters['id_kavling'] : null,
+            'search'      => trim((string) ($filters['search'] ?? '')),
+        ];
+
+        $result = $this->reportRepo->getTransaksiListPaginated($normalizedFilters, $page, $perPage);
+        $rows   = $result['rows'] ?? [];
+
+        if ($rows !== []) {
+            foreach ($rows as &$row) {
+                $idCashout = (int) ($row['id_cashout'] ?? 0);
+                if (! empty($row['has_lampiran']) && $idCashout > 0) {
+                    $row['lampiran_access_url'] = $this->buildSignedLampiranUrl($idCashout, false, $actorId);
+                } else {
+                    $row['lampiran_access_url'] = null;
+                }
+            }
+            unset($row);
+            $result['rows'] = $rows;
+        }
+
+        return $result;
+    }
+
+    private function buildSignedLampiranUrl(int $idCashout, bool $download = false, ?int $actorId = null): string
+    {
+        if (! function_exists('site_url')) {
+            helper('url');
+        }
+
+        return $this->getFileAccessService()->signedUrl('cashout_lampiran', $idCashout, 3600, null, $download, $actorId);
+    }
+
     private function normalizeTargetType(mixed $value): string
     {
         $val = strtolower(trim((string) $value));
@@ -302,6 +352,15 @@ class CashoutReportService
         }
 
         return $this->activeProyekService;
+    }
+
+    private function getFileAccessService(): FileAccessService
+    {
+        if ($this->fileAccessService === null) {
+            $this->fileAccessService = new FileAccessService();
+        }
+
+        return $this->fileAccessService;
     }
 
     private function getMenuAccessService(): MenuAccessService

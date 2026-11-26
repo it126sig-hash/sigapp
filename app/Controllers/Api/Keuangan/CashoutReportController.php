@@ -73,6 +73,8 @@ class CashoutReportController extends BaseApiController
             'id_proyek'   => $this->resolveProyekFilter($input),
             'date_from'   => $input['date_from'] ?? '',
             'date_to'     => $input['date_to'] ?? '',
+            'id_cluster'  => $input['id_cluster'] ?? null,
+            'id_jalan'    => $input['id_jalan'] ?? null,
             'target_type' => $input['target_type'] ?? 'all',
             'id_coa'      => $input['id_coa'] ?? null,
         ];
@@ -128,6 +130,8 @@ class CashoutReportController extends BaseApiController
         $input   = $this->readRequestData();
         $filters = [
             'id_proyek'      => $this->resolveProyekFilter($input),
+            'id_cluster'     => $input['id_cluster'] ?? null,
+            'id_jalan'       => $input['id_jalan'] ?? null,
             'departemen'     => $input['departemen'] ?? '',
             'source_type'    => $input['source_type'] ?? '',
             'status_mode'    => $input['status_mode'] ?? ($input['status_cashout'] ?? ($input['status'] ?? 'belum_tuntas')),
@@ -146,6 +150,47 @@ class CashoutReportController extends BaseApiController
             log_message('error', 'CashoutReportController::belumDicashout error: ' . $e->getMessage());
 
             return $this->error('Gagal memuat laporan pembayaran departemen belum dicashout.', 500);
+        }
+    }
+
+    public function transaksi(): ResponseInterface
+    {
+        if ($denied = $this->ensureMenuAccess(self::MENU_URL)) {
+            return $denied;
+        }
+
+        $input   = $this->readRequestData();
+        $filters = [
+            'id_proyek'   => $this->resolveProyekFilter($input),
+            'date_from'   => $input['date_from'] ?? '',
+            'date_to'     => $input['date_to'] ?? '',
+            'id_cluster'  => $input['id_cluster'] ?? null,
+            'id_jalan'    => $input['id_jalan'] ?? null,
+            'target_type' => $input['target_type'] ?? 'all',
+            'id_coa'      => $input['id_coa'] ?? null,
+            'id_kavling'  => $input['id_kavling'] ?? null,
+            'search'      => $input['search'] ?? '',
+        ];
+
+        $page    = isset($input['page']) && (int) $input['page'] > 0 ? (int) $input['page'] : 1;
+        $perPage = isset($input['per_page']) && (int) $input['per_page'] > 0 ? (int) $input['per_page'] : 10;
+        $actorId = function_exists('user_id') ? (int) (user_id() ?? 0) : 0;
+
+        try {
+            $data = $this->reportService->getTransaksiListPaginated(
+                $filters,
+                $page,
+                $perPage,
+                $actorId > 0 ? $actorId : null
+            );
+
+            return $this->success($data, 'Daftar transaksi laporan cashout berhasil dimuat.');
+        } catch (ServiceException $e) {
+            return $this->error($e->getMessage(), $e->getStatusCode(), $e->getErrors() ?: null);
+        } catch (Throwable $e) {
+            log_message('error', 'CashoutReportController::transaksi error: ' . $e->getMessage());
+
+            return $this->error('Gagal memuat daftar transaksi laporan cashout.', 500);
         }
     }
 

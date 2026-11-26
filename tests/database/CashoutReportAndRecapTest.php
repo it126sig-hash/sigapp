@@ -501,6 +501,316 @@ final class CashoutReportAndRecapTest extends CIUnitTestCase
         $this->assertArrayHasKey('permissions', $meta);
     }
 
+    public function testLocationFiltersClusterAndJalanAcrossPerCoaKavlingVsUmumAndBelumDicashout(): void
+    {
+        // Tambah lokasi kedua pada Proyek Alpha (id_proyek = 10):
+        // - Cluster 1: Jalan 1 (Blok A -> kav 101,102,103) & Jalan 2 (Blok A2 -> kav 104)
+        // - Cluster 2: Jalan 3 (Blok B -> kav 105)
+        $this->testDb->table('cluster')->insert([
+            'id_cluster'   => 2,
+            'id_proyek'    => 10,
+            'nama_cluster' => 'Cluster Beta',
+            'is_active'    => 1,
+            'deleted_at'   => null,
+        ]);
+        $this->testDb->table('jalan')->insertBatch([
+            ['id_jalan' => 2, 'id_cluster' => 1, 'nama_jalan' => 'Blok A2', 'deleted_at' => null],
+            ['id_jalan' => 3, 'id_cluster' => 2, 'nama_jalan' => 'Blok B', 'deleted_at' => null],
+        ]);
+        $this->testDb->table('konsumen')->insertBatch([
+            ['id_konsumen' => 4, 'nama_konsumen' => 'Dedi'],
+            ['id_konsumen' => 5, 'nama_konsumen' => 'Eka'],
+        ]);
+        $this->testDb->table('mkdt')->insertBatch([
+            ['id_mkdt' => 4, 'id_konsumen' => 4, 'status_mkdt' => 'Akad'],
+            ['id_mkdt' => 5, 'id_konsumen' => 5, 'status_mkdt' => 'Akad'],
+        ]);
+        $this->testDb->table('kavling')->insertBatch([
+            ['id_kavling' => 104, 'id_mkdt' => 4, 'id_jalan' => 2, 'id_tipe' => 1, 'no_kavling' => '4'],
+            ['id_kavling' => 105, 'id_mkdt' => 5, 'id_jalan' => 3, 'id_tipe' => 1, 'no_kavling' => '5'],
+        ]);
+
+        // Cashout 1: Direct kavling 101 (Cluster 1, Jalan 1) = 500k (COA 101)
+        $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-10',
+            'total'           => 500000,
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [101],
+            'penerima'        => 'PLN',
+        ], null, 9);
+
+        // Cashout 2: Multi-kavling 101 (C1/J1), 104 (C1/J2), 105 (C2/J3) = 900k (300k per kavling, COA 102)
+        $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 2,
+            'id_coa'          => 102,
+            'tanggal_bayar'   => '2026-11-12',
+            'total'           => 900000,
+            'target_type'     => 'kavling',
+            'allocation_mode' => 'auto_equal',
+            'kavling_ids'     => [101, 104, 105],
+            'penerima'        => 'PDAM',
+        ], null, 9);
+
+        // Cashout 3: Biaya Umum Proyek = 250k (COA 102) -> harus tidak masuk saat filter lokasi aktif
+        $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 3,
+            'id_coa'          => 102,
+            'tanggal_bayar'   => '2026-11-15',
+            'total'           => 250000,
+            'target_type'     => 'umum',
+            'penerima'        => 'Kantor Proyek',
+        ], null, 9);
+
+        // A. Per-COA dengan filter Cluster 1 (kav 101 = 500k+300k, kav 104 = 300k; umum & kav 105 excluded)
+        $perCoaC1 = $this->reportService->getPerCoaReport(['id_proyek' => 10, 'id_cluster' => 1]);
+        $this->assertCount(2, $perCoaC1['rows']);
+        $this->assertSame('6101', $perCoaC1['rows'][0]['coa_no_akun']);
+        $this->assertSame(500000.0, $perCoaC1['rows'][0]['total_nominal']);
+        $this->assertSame('6102', $perCoaC1['rows'][1]['coa_no_akun']);
+        $this->assertSame(600000.0, $perCoaC1['rows'][1]['kavling_nominal']);
+        $this->assertSame(0.0, $perCoaC1['rows'][1]['umum_nominal']);
+        $this->assertSame(1100000.0, $perCoaC1['summary']['grand_total']);
+        $this->assertSame(0.0, $perCoaC1['summary']['total_umum']);
+
+        // Per-COA dengan filter Jalan 2 (hanya kav 104 = 300k pada COA 102)
+        $perCoaJ2 = $this->reportService->getPerCoaReport(['id_proyek' => 10, 'id_jalan' => 2]);
+        $this->assertCount(1, $perCoaJ2['rows']);
+        $this->assertSame('6102', $perCoaJ2['rows'][0]['coa_no_akun']);
+        $this->assertSame(300000.0, $perCoaJ2['summary']['grand_total']);
+
+        // B. Kavling vs Umum dengan filter Cluster 1 -> umum = [], ledger_selisih = 0
+        $kvC1 = $this->reportService->getKavlingVsUmumReport(['id_proyek' => 10, 'id_cluster' => 1]);
+        $this->assertSame(2, $kvC1['summary']['kavling_count']); // kav 101 & 104
+        $this->assertSame(1100000.0, $kvC1['summary']['total_kavling']);
+        $this->assertSame([], $kvC1['umum_rows']);
+        $this->assertSame(0.0, $kvC1['summary']['total_umum']);
+        $this->assertSame(1100000.0, $kvC1['summary']['grand_total']);
+        $this->assertSame(1100000.0, $kvC1['summary']['ledger_cashout_total']);
+        $this->assertSame(0.0, $kvC1['summary']['ledger_selisih']);
+
+        // Kavling vs Umum dengan filter Jalan 1 -> kav 101 (800k), ledger_selisih = 0
+        $kvJ1 = $this->reportService->getKavlingVsUmumReport(['id_proyek' => 10, 'id_jalan' => 1]);
+        $this->assertSame(1, $kvJ1['summary']['kavling_count']);
+        $this->assertSame(800000.0, $kvJ1['summary']['total_kavling']);
+        $this->assertSame(800000.0, $kvJ1['summary']['ledger_cashout_total']);
+        $this->assertSame(0.0, $kvJ1['summary']['ledger_selisih']);
+
+        // Kavling vs Umum dengan filter Cluster 2 -> kav 105 (300k), ledger_selisih = 0
+        $kvC2 = $this->reportService->getKavlingVsUmumReport(['id_proyek' => 10, 'id_cluster' => 2]);
+        $this->assertSame(1, $kvC2['summary']['kavling_count']);
+        $this->assertSame(105, $kvC2['kavling_rows'][0]['id_kavling']);
+        $this->assertSame(300000.0, $kvC2['summary']['total_kavling']);
+        $this->assertSame(300000.0, $kvC2['summary']['ledger_cashout_total']);
+        $this->assertSame(0.0, $kvC2['summary']['ledger_selisih']);
+
+        // C. Belum Dicashout dengan filter Cluster / Jalan
+        $this->testDb->table('bayar_produksi')->insertBatch([
+            ['id' => 11, 'id_kavling' => 101, 'id_item_produksi' => 1, 'nominal' => 100000, 'tanggal_bayar' => '2026-11-01', 'keterangan' => 'C1 J1', 'add_by' => 7, 'created_at' => '2026-11-01 08:00:00'],
+            ['id' => 12, 'id_kavling' => 104, 'id_item_produksi' => 2, 'nominal' => 200000, 'tanggal_bayar' => '2026-11-02', 'keterangan' => 'C1 J2', 'add_by' => 7, 'created_at' => '2026-11-02 08:00:00'],
+            ['id' => 13, 'id_kavling' => 105, 'id_item_produksi' => 3, 'nominal' => 350000, 'tanggal_bayar' => '2026-11-03', 'keterangan' => 'C2 J3', 'add_by' => 7, 'created_at' => '2026-11-03 08:00:00'],
+        ]);
+
+        $belumC1 = $this->reportService->getBelumDicashoutReport(['id_proyek' => 10, 'id_cluster' => 1]);
+        $this->assertSame(2, $belumC1['summary']['total_count']);
+        $this->assertSame(300000.0, $belumC1['summary']['total_sisa']);
+
+        $belumJ2 = $this->reportService->getBelumDicashoutReport(['id_proyek' => 10, 'id_jalan' => 2]);
+        $this->assertSame(1, $belumJ2['summary']['total_count']);
+        $this->assertSame(12, $belumJ2['rows'][0]['source_id']);
+        $this->assertSame(200000.0, $belumJ2['summary']['total_sisa']);
+
+        $belumC2 = $this->reportService->getBelumDicashoutReport(['id_proyek' => 10, 'id_cluster' => 2]);
+        $this->assertSame(1, $belumC2['summary']['total_count']);
+        $this->assertSame(13, $belumC2['rows'][0]['source_id']);
+        $this->assertSame(350000.0, $belumC2['summary']['total_sisa']);
+    }
+
+    public function testTransaksiListPaginatedDrilldownFiltersAndLampiranUrl(): void
+    {
+        // Seed 7 transaksi aktif (untuk uji paginasi per_page=5 -> hal 1: 5 baris, hal 2: 2 baris) + 1 transaksi void
+        $co1 = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-02',
+            'total'           => 100000,
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [101],
+            'penerima'        => 'Vendor Satu',
+            'keterangan'      => 'Tagihan PLN 1',
+        ], null, 9);
+        $this->assertTrue($co1['success']);
+
+        // Pasang lampiran pada transaksi #1 untuk uji signed URL
+        $co1Id = (int) $co1['data']['id'];
+        $this->testDb->table('cashout')->where('id', $co1Id)->update([
+            'lampiran_path' => 'uploads/cashout/20261102/bukti-pln.pdf',
+            'lampiran_name' => 'bukti-pln.pdf',
+        ]);
+
+        // #2: Multi-kavling 101, 102, 103 (900k -> 300k/kavling, COA 102)
+        $co2 = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 2,
+            'id_coa'          => 102,
+            'tanggal_bayar'   => '2026-11-03',
+            'total'           => 900000,
+            'target_type'     => 'kavling',
+            'allocation_mode' => 'auto_equal',
+            'kavling_ids'     => [101, 102, 103],
+            'penerima'        => 'PDAM Bekasi',
+            'keterangan'      => 'Sambungan PDAM 3 unit',
+        ], null, 9);
+        $this->assertTrue($co2['success']);
+
+        // #3: Umum (COA 102, 250k)
+        $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 3,
+            'id_coa'          => 102,
+            'tanggal_bayar'   => '2026-11-04',
+            'total'           => 250000,
+            'target_type'     => 'umum',
+            'penerima'        => 'Toko ATK',
+            'keterangan'      => 'Konsumsi & ATK Proyek',
+        ], null, 9);
+
+        // #4, #5, #6: 3 transaksi tambahan pada COA 101 (kav 101, 102, 103)
+        foreach ([
+            ['tgl' => '2026-11-05', 'kav' => 101, 'tot' => 120000, 'pen' => 'Vendor Empat'],
+            ['tgl' => '2026-11-06', 'kav' => 102, 'tot' => 130000, 'pen' => 'Vendor Lima'],
+            ['tgl' => '2026-11-07', 'kav' => 103, 'tot' => 140000, 'pen' => 'Vendor Enam'],
+        ] as $tx) {
+            $res = $this->cashoutService->saveCashOutV2([
+                'id_proyek'       => 10,
+                'id_item_cashout' => 1,
+                'id_coa'          => 101,
+                'tanggal_bayar'   => $tx['tgl'],
+                'total'           => $tx['tot'],
+                'target_type'     => 'kavling',
+                'kavling_ids'     => [$tx['kav']],
+                'penerima'        => $tx['pen'],
+            ], null, 9);
+            $this->assertTrue($res['success']);
+        }
+
+        // #7: Transaksi historis tanpa COA (150k, kav 101)
+        $this->testDb->table('cashout')->insert([
+            'id_kavling'      => 101,
+            'id_item_cashout' => 1,
+            'nominal'         => 150000,
+            'tanggal_bayar'   => '2026-11-01',
+            'keterangan'      => 'Historis tanpa akun COA',
+            'is_deleted'      => 0,
+            'no_voucher'      => 'CO/2026/11/0099',
+            'id_proyek'       => 10,
+            'total'           => 150000,
+            'id_coa'          => null,
+            'coa_no_akun'     => null,
+            'coa_nama_akun'   => null,
+            'penerima'        => 'Penerima Historis',
+            'status'          => 'paid',
+            'add_by'          => 9,
+        ]);
+        $histId = (int) $this->testDb->insertID();
+        $this->testDb->table('cashout_alokasi')->insert([
+            'id_cashout'      => $histId,
+            'target_type'     => 'kavling',
+            'id_kavling'      => 101,
+            'nominal'         => 150000,
+            'allocation_type' => 'direct',
+        ]);
+
+        // #8: Transaksi Void -> tidak boleh masuk daftar!
+        $voidRes = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-08',
+            'total'           => 888000,
+            'target_type'     => 'umum',
+            'penerima'        => 'Harus Void',
+        ], null, 9);
+        $this->cashoutService->voidCashOut((int) $voidRes['data']['id'], 'Void paginasi test', 9);
+
+        // Total aktif = 100k + 900k + 250k + 120k + 130k + 140k + 150k = 1.790.000 (7 transaksi)
+        $page1 = $this->reportService->getTransaksiListPaginated(['id_proyek' => 10], 1, 5, 9);
+        $this->assertCount(5, $page1['rows']);
+        $this->assertSame(1, $page1['pagination']['page']);
+        $this->assertSame(5, $page1['pagination']['per_page']);
+        $this->assertSame(7, $page1['pagination']['total_items']);
+        $this->assertSame(2, $page1['pagination']['total_pages']);
+        $this->assertSame(1, $page1['pagination']['from']);
+        $this->assertSame(5, $page1['pagination']['to']);
+        $this->assertSame(7, $page1['summary']['total_transaksi']);
+        $this->assertSame(1790000.0, $page1['summary']['total_nominal']);
+        // Urutan DESC tanggal_bayar: teratas 2026-11-07
+        $this->assertSame('2026-11-07', $page1['rows'][0]['tanggal_bayar']);
+
+        // Halaman 2 -> 2 transaksi terakhir (2026-11-02 & 2026-11-01)
+        $page2 = $this->reportService->getTransaksiListPaginated(['id_proyek' => 10], 2, 5, 9);
+        $this->assertCount(2, $page2['rows']);
+        $this->assertSame(2, $page2['pagination']['page']);
+        $this->assertSame(6, $page2['pagination']['from']);
+        $this->assertSame(7, $page2['pagination']['to']);
+        $this->assertSame(7, $page2['summary']['total_transaksi']);
+        $this->assertSame(1790000.0, $page2['summary']['total_nominal']);
+
+        // Cek lampiran_access_url pada transaksi #1 (muncul di hal 2 indeks 0)
+        $rowWithLampiran = $page2['rows'][0];
+        $this->assertSame($co1Id, $rowWithLampiran['id_cashout']);
+        $this->assertTrue($rowWithLampiran['has_lampiran']);
+        $this->assertSame('bukti-pln.pdf', $rowWithLampiran['lampiran_name']);
+        $this->assertStringContainsString('files/cashout_lampiran/' . $co1Id, (string) $rowWithLampiran['lampiran_access_url']);
+        $this->assertStringContainsString('sig=', (string) $rowWithLampiran['lampiran_access_url']);
+
+        // Clamp page melebihi total_pages & per_page < 5 -> clamp ke 5
+        $clamped = $this->reportService->getTransaksiListPaginated(['id_proyek' => 10], 99, 2, 9);
+        $this->assertSame(5, $clamped['pagination']['per_page']);
+        $this->assertSame(2, $clamped['pagination']['page']);
+        $this->assertCount(2, $clamped['rows']);
+
+        // Drill-down by id_coa = 102 (2 transaksi: multi-kavling 900k + umum 250k = 1.150.000)
+        $byCoa102 = $this->reportService->getTransaksiListPaginated(['id_proyek' => 10, 'id_coa' => 102], 1, 10, 9);
+        $this->assertSame(2, $byCoa102['summary']['total_transaksi']);
+        $this->assertSame(1150000.0, $byCoa102['summary']['total_nominal']);
+
+        // Drill-down by id_coa = 'none' (historis tanpa COA -> 1 transaksi 150k)
+        $byNoCoa = $this->reportService->getTransaksiListPaginated(['id_proyek' => 10, 'id_coa' => 'none'], 1, 10, 9);
+        $this->assertSame(1, $byNoCoa['summary']['total_transaksi']);
+        $this->assertSame(150000.0, $byNoCoa['summary']['total_nominal']);
+        $this->assertSame($histId, $byNoCoa['rows'][0]['id_cashout']);
+        $this->assertNull($byNoCoa['rows'][0]['id_coa']);
+
+        // Drill-down by id_kavling = 102 (multi-kavling porsi 300k dari total 900k + direct 130k = 430k!)
+        $byKav102 = $this->reportService->getTransaksiListPaginated(['id_proyek' => 10, 'id_kavling' => 102], 1, 10, 9);
+        $this->assertSame(2, $byKav102['summary']['total_transaksi']);
+        $this->assertSame(430000.0, $byKav102['summary']['total_nominal']);
+
+        $multiRow = null;
+        foreach ($byKav102['rows'] as $r) {
+            if ($r['id_cashout'] === (int) $co2['data']['id']) {
+                $multiRow = $r;
+                break;
+            }
+        }
+        $this->assertNotNull($multiRow);
+        $this->assertSame(300000.0, $multiRow['nominal_filtered']);
+        $this->assertSame(900000.0, $multiRow['total_cashout']);
+        $this->assertSame(3, $multiRow['kavling_count']);
+        $this->assertStringContainsString('kavling lainnya', $multiRow['kavling_summary']);
+
+        // Filter search
+        $bySearch = $this->reportService->getTransaksiListPaginated(['id_proyek' => 10, 'search' => 'PDAM Bekasi'], 1, 10, 9);
+        $this->assertSame(1, $bySearch['summary']['total_transaksi']);
+        $this->assertSame(900000.0, $bySearch['summary']['total_nominal']);
+    }
+
     private function createSchema(): void
     {
         $this->testDb->query('CREATE TABLE proyek (id_proyek INTEGER PRIMARY KEY, nama_proyek TEXT, kode_keuangan TEXT, order_by INTEGER, deleted_at TEXT)');

@@ -66,6 +66,8 @@ class SumberPembayaranController extends BaseApiController
 
         $filters = [
             'id_proyek'      => $idProyek,
+            'id_cluster'     => $input['id_cluster'] ?? null,
+            'id_jalan'       => $input['id_jalan'] ?? null,
             'departemen'     => $input['departemen'] ?? '',
             'source_type'    => $input['source_type'] ?? '',
             'status_cashout' => $input['status_cashout'] ?? '',

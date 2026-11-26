@@ -26,8 +26,8 @@ final class SumberPembayaranProduksiTest extends CIUnitTestCase
         ], false);
 
         $this->testDb->query('CREATE TABLE proyek (id_proyek INTEGER PRIMARY KEY, nama_proyek TEXT, kode_keuangan TEXT, order_by INTEGER, deleted_at TEXT)');
-        $this->testDb->query('CREATE TABLE cluster (id_cluster INTEGER PRIMARY KEY, id_proyek INTEGER)');
-        $this->testDb->query('CREATE TABLE jalan (id_jalan INTEGER PRIMARY KEY, id_cluster INTEGER, nama_jalan TEXT)');
+        $this->testDb->query('CREATE TABLE cluster (id_cluster INTEGER PRIMARY KEY, id_proyek INTEGER, nama_cluster TEXT, deleted_at TEXT)');
+        $this->testDb->query('CREATE TABLE jalan (id_jalan INTEGER PRIMARY KEY, id_cluster INTEGER, nama_jalan TEXT, deleted_at TEXT)');
         $this->testDb->query('CREATE TABLE konsumen (id_konsumen INTEGER PRIMARY KEY, nama_konsumen TEXT)');
         $this->testDb->query('CREATE TABLE mkdt (id_mkdt INTEGER PRIMARY KEY, id_konsumen INTEGER)');
         $this->testDb->query('CREATE TABLE kavling (id_kavling INTEGER PRIMARY KEY, id_mkdt INTEGER, id_jalan INTEGER, no_kavling TEXT)');
@@ -42,12 +42,12 @@ final class SumberPembayaranProduksiTest extends CIUnitTestCase
             ['id_proyek' => 20, 'nama_proyek' => 'Proyek Beta', 'kode_keuangan' => 'BET', 'order_by' => 2, 'deleted_at' => null],
         ]);
         $this->testDb->table('cluster')->insertBatch([
-            ['id_cluster' => 1, 'id_proyek' => 10],
-            ['id_cluster' => 2, 'id_proyek' => 20],
+            ['id_cluster' => 1, 'id_proyek' => 10, 'nama_cluster' => 'Cluster Alpha 1', 'deleted_at' => null],
+            ['id_cluster' => 2, 'id_proyek' => 20, 'nama_cluster' => 'Cluster Beta 1', 'deleted_at' => null],
         ]);
         $this->testDb->table('jalan')->insertBatch([
-            ['id_jalan' => 1, 'id_cluster' => 1, 'nama_jalan' => 'Blok A'],
-            ['id_jalan' => 2, 'id_cluster' => 2, 'nama_jalan' => 'Blok B'],
+            ['id_jalan' => 1, 'id_cluster' => 1, 'nama_jalan' => 'Blok A', 'deleted_at' => null],
+            ['id_jalan' => 2, 'id_cluster' => 2, 'nama_jalan' => 'Blok B', 'deleted_at' => null],
         ]);
         $this->testDb->table('konsumen')->insertBatch([
             ['id_konsumen' => 1, 'nama_konsumen' => 'Andi'],
@@ -242,5 +242,70 @@ final class SumberPembayaranProduksiTest extends CIUnitTestCase
         $this->assertSame('sebagian', $updatedDetail['status_cashout']);
         $this->assertSame(250000.0, $updatedDetail['nominal_covered']);
         $this->assertSame(250000.0, $updatedDetail['nominal_sisa']);
+    }
+
+    public function testFilterClusterJalanAndMetaClusterJalanOptions(): void
+    {
+        // Tambah cluster kedua, jalan kedua & ketiga pada proyek 10 (plus 1 cluster deleted untuk pastikan terfilter)
+        $this->testDb->table('cluster')->insertBatch([
+            ['id_cluster' => 3, 'id_proyek' => 10, 'nama_cluster' => 'Cluster Alpha 2', 'deleted_at' => null],
+            ['id_cluster' => 4, 'id_proyek' => 10, 'nama_cluster' => 'Cluster Terhapus', 'deleted_at' => '2026-10-01 00:00:00'],
+        ]);
+        $this->testDb->table('jalan')->insertBatch([
+            ['id_jalan' => 3, 'id_cluster' => 1, 'nama_jalan' => 'Blok A2', 'deleted_at' => null],
+            ['id_jalan' => 4, 'id_cluster' => 3, 'nama_jalan' => 'Blok C', 'deleted_at' => null],
+            ['id_jalan' => 5, 'id_cluster' => 3, 'nama_jalan' => 'Blok Terhapus', 'deleted_at' => '2026-10-01 00:00:00'],
+        ]);
+        $this->testDb->table('kavling')->insertBatch([
+            ['id_kavling' => 103, 'id_mkdt' => 1, 'id_jalan' => 3, 'no_kavling' => '3'],
+            ['id_kavling' => 104, 'id_mkdt' => 2, 'id_jalan' => 4, 'no_kavling' => '4'],
+        ]);
+        $this->testDb->table('bayar_produksi')->insertBatch([
+            ['id' => 6, 'id_kavling' => 103, 'id_item_produksi' => 1, 'nominal' => 300000, 'tanggal_bayar' => '2026-11-18', 'keterangan' => 'Jalan 3 Cluster 1', 'add_by' => 7, 'created_at' => '2026-11-18 08:00:00'],
+            ['id' => 7, 'id_kavling' => 104, 'id_item_produksi' => 2, 'nominal' => 450000, 'tanggal_bayar' => '2026-11-19', 'keterangan' => 'Jalan 4 Cluster 3', 'add_by' => 7, 'created_at' => '2026-11-19 08:00:00'],
+        ]);
+
+        // Filter id_cluster = 3 -> hanya source_id = 7
+        $byCluster3 = $this->service->listSources(['id_proyek' => 10, 'id_cluster' => 3]);
+        $this->assertSame(1, $byCluster3['summary']['total_count']);
+        $this->assertSame(7, $byCluster3['rows'][0]['source_id']);
+        $this->assertSame(3, $byCluster3['rows'][0]['id_cluster']);
+        $this->assertSame('Cluster Alpha 2', $byCluster3['rows'][0]['nama_cluster']);
+        $this->assertSame(4, $byCluster3['rows'][0]['id_jalan']);
+        $this->assertSame('Blok C', $byCluster3['rows'][0]['nama_jalan']);
+
+        // Filter id_jalan = 3 -> hanya source_id = 6
+        $byJalan3 = $this->service->listSources(['id_proyek' => 10, 'id_jalan' => 3]);
+        $this->assertSame(1, $byJalan3['summary']['total_count']);
+        $this->assertSame(6, $byJalan3['rows'][0]['source_id']);
+        $this->assertSame(1, $byJalan3['rows'][0]['id_cluster']);
+        $this->assertSame('Cluster Alpha 1', $byJalan3['rows'][0]['nama_cluster']);
+
+        // Filter id_cluster = 1 -> 5 rows (id 1,2,3,4 pada jalan 1 + id 6 pada jalan 3)
+        $byCluster1 = $this->service->listSources(['id_proyek' => 10, 'id_cluster' => 1]);
+        $this->assertSame(5, $byCluster1['summary']['total_count']);
+
+        // Meta payload dengan proyek 10 -> hanya cluster & jalan aktif milik proyek 10
+        $stubActive = $this->createMock(\App\Services\Proyek\ActiveProyekService::class);
+        $stubActive->method('resolveAndGet')->willReturn(null);
+        $svcWithStub = new SumberPembayaranService(
+            [new ProduksiSourceAdapter($this->testDb)],
+            $this->sourceRepo,
+            $stubActive,
+            $this->testDb
+        );
+
+        $meta10 = $svcWithStub->getMetaPayload(10);
+        $this->assertCount(2, $meta10['cluster_options']); // id_cluster 1 & 3 (4 deleted, 2 proyek beta)
+        $this->assertSame([1, 3], array_column($meta10['cluster_options'], 'id_cluster'));
+        $this->assertCount(3, $meta10['jalan_options']); // id_jalan 1, 3, 4 (5 deleted, 2 proyek beta)
+        $jalanIds = array_column($meta10['jalan_options'], 'id_jalan');
+        sort($jalanIds);
+        $this->assertSame([1, 3, 4], $jalanIds);
+
+        // Meta payload saat active project kosong -> cluster_options & jalan_options aman = []
+        $metaEmpty = $svcWithStub->getMetaPayload(null);
+        $this->assertSame([], $metaEmpty['cluster_options']);
+        $this->assertSame([], $metaEmpty['jalan_options']);
     }
 }

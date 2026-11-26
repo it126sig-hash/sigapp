@@ -623,6 +623,95 @@ final class CashoutMultiKavlingAndUmumTest extends CIUnitTestCase
         $this->assertFalse($byId[104]['has_konsumen']);
     }
 
+    public function testListV2FiltersByClusterAndJalan(): void
+    {
+        // Tambah Cluster 3 & Jalan 3 pada Proyek 10 beserta kavling 105
+        $this->testDb->table('cluster')->insert([
+            'id_cluster'   => 3,
+            'id_proyek'    => 10,
+            'nama_cluster' => 'Cluster 3',
+            'is_active'    => 1,
+            'deleted_at'   => null,
+        ]);
+        $this->testDb->table('jalan')->insert([
+            'id_jalan'   => 3,
+            'id_cluster' => 3,
+            'nama_jalan' => 'Blok C',
+            'deleted_at' => null,
+        ]);
+        $this->testDb->table('kavling')->insert([
+            'id_kavling' => 105,
+            'id_mkdt'    => 1,
+            'id_jalan'   => 3,
+            'no_kavling' => '5',
+        ]);
+
+        // 1. Direct kavling 101 (Cluster 1, Jalan 1)
+        $co1 = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-20',
+            'total'           => 200000,
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [101],
+        ], null, 9);
+        $this->assertTrue($co1['success']);
+
+        // 2. Direct kavling 105 (Cluster 3, Jalan 3)
+        $co2 = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-21',
+            'total'           => 300000,
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [105],
+        ], null, 9);
+        $this->assertTrue($co2['success']);
+
+        // 3. Multi-kavling 101 (C1/J1) & 105 (C3/J3)
+        $co3 = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-22',
+            'total'           => 400000,
+            'target_type'     => 'kavling',
+            'allocation_mode' => 'auto_equal',
+            'kavling_ids'     => [101, 105],
+        ], null, 9);
+        $this->assertTrue($co3['success']);
+
+        // 4. Biaya Umum proyek -> harus tidak muncul saat filter cluster/jalan aktif
+        $co4 = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 2,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-23',
+            'total'           => 150000,
+            'target_type'     => 'umum',
+        ], null, 9);
+        $this->assertTrue($co4['success']);
+
+        $byC1 = $this->cashoutService->getListV2(['id_proyek' => 10, 'id_cluster' => 1], 9);
+        $c1Ids = array_column($byC1['rows'], 'id');
+        sort($c1Ids);
+        $this->assertSame([(int) $co1['data']['id'], (int) $co3['data']['id']], $c1Ids);
+
+        $byJ3 = $this->cashoutService->getListV2(['id_proyek' => 10, 'id_jalan' => 3], 9);
+        $j3Ids = array_column($byJ3['rows'], 'id');
+        sort($j3Ids);
+        $this->assertSame([(int) $co2['data']['id'], (int) $co3['data']['id']], $j3Ids);
+
+        $umumWithCluster = $this->cashoutService->getListV2([
+            'id_proyek'   => 10,
+            'target_type' => 'umum',
+            'id_cluster'  => 1,
+        ], 9);
+        $this->assertSame(0, $umumWithCluster['summary']['total_count']);
+    }
+
     private function createSchema(): void
     {
         $this->testDb->query('CREATE TABLE proyek (id_proyek INTEGER PRIMARY KEY, nama_proyek TEXT, kode_keuangan TEXT, order_by INTEGER, deleted_at TEXT)');

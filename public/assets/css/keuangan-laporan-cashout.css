@@ -1,9 +1,10 @@
 /* ==========================================================================
    MODUL: KEUANGAN - LAPORAN CASHOUT
-   Scope: .keuangan-laporan-cashout-page
+   Scope: .keuangan-laporan-cashout-page, #modal-laporan-cashout-list
    ========================================================================== */
 
-.keuangan-laporan-cashout-page {
+.keuangan-laporan-cashout-page,
+#modal-laporan-cashout-list {
     --klc-primary: #2057a3;
     --klc-primary-dark: #163f78;
     --klc-primary-soft: #edf4ff;
@@ -23,7 +24,8 @@
     --klc-bg-subtle: #f3f5f7;
 }
 
-.keuangan-laporan-cashout-page [hidden] {
+.keuangan-laporan-cashout-page [hidden],
+#modal-laporan-cashout-list [hidden] {
     display: none !important;
 }
 
@@ -82,6 +84,62 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: .75rem;
+}
+
+.keuangan-laporan-cashout-page .klc-date-presets {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+    padding-bottom: .55rem;
+    border-bottom: 1px solid #e9eef5;
+}
+
+.keuangan-laporan-cashout-page .klc-date-presets-label {
+    color: var(--klc-muted);
+    font-size: .74rem;
+    font-weight: 700;
+    margin-right: .15rem;
+}
+
+.keuangan-laporan-cashout-page .klc-preset-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: .26rem .68rem;
+    background: #fff;
+    color: var(--klc-text-secondary);
+    border: 1px solid var(--klc-input-border);
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.keuangan-laporan-cashout-page .klc-preset-btn:hover {
+    background: var(--klc-primary-soft);
+    border-color: var(--klc-primary);
+    color: var(--klc-primary);
+}
+
+.keuangan-laporan-cashout-page .klc-preset-btn:focus {
+    outline: none;
+    box-shadow: 0 0 0 .14rem rgba(32, 87, 163, .18);
+}
+
+.keuangan-laporan-cashout-page .klc-preset-btn.is-active {
+    background: var(--klc-primary);
+    border-color: var(--klc-primary);
+    color: #fff;
+}
+
+.keuangan-laporan-cashout-page .klc-preset-btn.is-active:hover {
+    background: var(--klc-primary-dark);
+    border-color: var(--klc-primary-dark);
+    color: #fff;
 }
 
 .keuangan-laporan-cashout-page .klc-filter-fields {
@@ -583,12 +641,417 @@
     padding: .28rem .58rem;
 }
 
+/* Interactive Transaction Count Pill Trigger (Drill-down) */
+.keuangan-laporan-cashout-page .klc-tx-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    min-width: 2.6rem;
+    padding: .22rem .62rem;
+    background: var(--klc-primary-soft);
+    color: var(--klc-primary);
+    border: 1px solid #bfdbfe;
+    border-radius: 999px;
+    font-size: .8rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+
+.keuangan-laporan-cashout-page .klc-tx-trigger i {
+    font-size: .7rem;
+    opacity: .85;
+}
+
+.keuangan-laporan-cashout-page .klc-tx-trigger:hover {
+    background: var(--klc-primary);
+    border-color: var(--klc-primary);
+    color: #fff;
+}
+
+.keuangan-laporan-cashout-page .klc-tx-trigger:focus {
+    outline: none;
+    box-shadow: 0 0 0 .16rem rgba(32, 87, 163, .22);
+}
+
+/* ==========================================================================
+   MODAL DAFTAR TRANSAKSI CASHOUT BERPAGINASI (#modal-laporan-cashout-list)
+   Baseline: #modal_detail / #modal-cashout-form (flex scrollable)
+   ========================================================================== */
+
+#modal-laporan-cashout-list .modal-dialog {
+    margin: 1rem auto;
+    max-width: min(1160px, calc(100vw - 32px));
+    max-height: calc(100vh - 2rem);
+}
+
+#modal-laporan-cashout-list .modal-content {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 2rem);
+    border: 1px solid var(--klc-border);
+    border-radius: 10px;
+    box-shadow: 0 18px 42px rgba(15, 23, 42, .16);
+    overflow: hidden;
+}
+
+#modal-laporan-cashout-list .modal-header,
+#modal-laporan-cashout-list .modal-footer {
+    flex-shrink: 0;
+    background: #fff;
+}
+
+#modal-laporan-cashout-list .modal-header {
+    align-items: center;
+    border-bottom: 1px solid var(--klc-border);
+    padding: .9rem 1.25rem;
+}
+
+#modal-laporan-cashout-list .modal-title {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    color: var(--klc-text);
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin: 0;
+    min-width: 0;
+}
+
+#modal-laporan-cashout-list .detail-title-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: 2.15rem;
+    height: 2.15rem;
+    align-items: center;
+    justify-content: center;
+    background: var(--klc-primary-soft);
+    color: var(--klc-primary);
+    border-radius: .65rem;
+    font-size: .95rem;
+}
+
+#modal-laporan-cashout-list .klc-tx-title-wrap {
+    min-width: 0;
+}
+
+#modal-laporan-cashout-list .klc-tx-modal-subtitle {
+    display: block;
+    font-size: .76rem;
+    font-weight: 500;
+    color: var(--klc-muted);
+    margin-top: .12rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+#modal-laporan-cashout-list .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    background: var(--klc-bg-subtle);
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+#modal-laporan-cashout-list .card {
+    background: #fff;
+    border: 1px solid var(--klc-border);
+    border-radius: 8px;
+    box-shadow: none;
+    margin-bottom: .85rem;
+}
+
+#modal-laporan-cashout-list .klc-tx-toolbar-card .card-body {
+    padding: .75rem 1rem;
+}
+
+#modal-laporan-cashout-list .klc-tx-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+#modal-laporan-cashout-list .klc-tx-summary-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem;
+}
+
+#modal-laporan-cashout-list .klc-tx-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .32rem;
+    padding: .3rem .68rem;
+    border-radius: 999px;
+    font-size: .76rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+#modal-laporan-cashout-list .klc-tx-pill--count {
+    background: var(--klc-primary-soft);
+    color: var(--klc-primary);
+    border: 1px solid #bfdbfe;
+}
+
+#modal-laporan-cashout-list .klc-tx-pill--nominal {
+    background: var(--klc-success-soft);
+    color: #166534;
+    border: 1px solid #bbf7d0;
+}
+
+#modal-laporan-cashout-list .klc-tx-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .55rem;
+}
+
+#modal-laporan-cashout-list .klc-tx-search-group {
+    width: 280px;
+    max-width: 100%;
+}
+
+#modal-laporan-cashout-list .form-control {
+    border-color: var(--klc-input-border);
+    border-radius: 8px;
+    font-size: .82rem;
+}
+
+#modal-laporan-cashout-list .klc-tx-search-group .form-control {
+    border-radius: 8px 0 0 8px;
+}
+
+#modal-laporan-cashout-list .klc-tx-search-group .btn {
+    border-radius: 0 8px 8px 0;
+}
+
+#modal-laporan-cashout-list .form-control:focus {
+    border-color: var(--klc-primary);
+    box-shadow: 0 0 0 .14rem rgba(32, 87, 163, .14);
+}
+
+#modal-laporan-cashout-list .klc-tx-perpage-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    white-space: nowrap;
+}
+
+#modal-laporan-cashout-list .klc-tx-perpage-wrap label {
+    color: var(--klc-muted);
+    font-size: .75rem;
+    font-weight: 700;
+}
+
+#modal-laporan-cashout-list .klc-tx-perpage-wrap select {
+    width: auto;
+    min-width: 68px;
+}
+
+#modal-laporan-cashout-list .klc-tx-table-card {
+    overflow: hidden;
+}
+
+#modal-laporan-cashout-list .klc-tx-loading-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    padding: .72rem 1rem;
+    background: #f8faff;
+    border-bottom: 1px solid #dbeafe;
+    color: var(--klc-primary);
+    font-size: .82rem;
+    font-weight: 600;
+}
+
+#modal-laporan-cashout-list .klc-tx-table {
+    margin-bottom: 0;
+    font-size: .82rem;
+}
+
+#modal-laporan-cashout-list .klc-tx-table thead th {
+    background: #f8fafc;
+    color: var(--klc-text-secondary);
+    font-size: .71rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+    border-top: 0;
+    border-bottom: 1px solid var(--klc-input-border);
+    padding: .68rem .8rem;
+    white-space: nowrap;
+}
+
+#modal-laporan-cashout-list .klc-tx-table tbody td {
+    padding: .62rem .8rem;
+    vertical-align: middle;
+    color: var(--klc-text);
+    border-color: #edf0f2;
+}
+
+#modal-laporan-cashout-list .klc-tx-table tbody tr:hover td {
+    background-color: #f8faff;
+}
+
+#modal-laporan-cashout-list .klc-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .8rem;
+    font-weight: 700;
+    color: var(--klc-primary);
+    white-space: nowrap;
+}
+
+#modal-laporan-cashout-list .klc-cell-primary {
+    font-weight: 600;
+    color: var(--klc-text);
+}
+
+#modal-laporan-cashout-list .klc-cell-sub {
+    display: block;
+    margin-top: .12rem;
+    color: var(--klc-muted);
+    font-size: .73rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+#modal-laporan-cashout-list .klc-money {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+#modal-laporan-cashout-list .klc-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .28rem;
+    padding: .2rem .52rem;
+    border-radius: 999px;
+    font-size: .7rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+#modal-laporan-cashout-list .klc-badge--neutral {
+    background: #f3f4f6;
+    color: #4b5563;
+    border: 1px solid #d1d5db;
+}
+
+#modal-laporan-cashout-list .klc-badge--dept {
+    background: var(--klc-primary-soft);
+    color: var(--klc-primary);
+    border: 1px solid #bfdbfe;
+}
+
+#modal-laporan-cashout-list .klc-tx-lampiran-btn {
+    white-space: nowrap;
+    border-radius: 6px;
+    font-size: .74rem;
+    font-weight: 600;
+    padding: .22rem .52rem;
+}
+
+#modal-laporan-cashout-list .klc-tx-empty-state {
+    padding: 2.2rem 1.25rem;
+    text-align: center;
+    color: var(--klc-muted);
+}
+
+#modal-laporan-cashout-list .klc-tx-empty-icon {
+    display: inline-flex;
+    width: 3rem;
+    height: 3rem;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: .6rem;
+    border-radius: 50%;
+    background: var(--klc-primary-soft);
+    color: var(--klc-primary);
+    font-size: 1.15rem;
+}
+
+#modal-laporan-cashout-list .klc-tx-empty-state h5 {
+    color: var(--klc-text);
+    font-size: .95rem;
+    font-weight: 700;
+    margin-bottom: .25rem;
+}
+
+#modal-laporan-cashout-list .klc-tx-modal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+    border-top: 1px solid var(--klc-border);
+    padding: .75rem 1.25rem;
+}
+
+#modal-laporan-cashout-list .klc-tx-page-info {
+    color: var(--klc-muted);
+    font-size: .78rem;
+    font-weight: 600;
+}
+
+#modal-laporan-cashout-list .klc-tx-footer-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .65rem;
+}
+
+#modal-laporan-cashout-list .klc-tx-pagination .page-link {
+    color: var(--klc-text-secondary);
+    border-color: var(--klc-input-border);
+    font-size: .78rem;
+    font-weight: 600;
+    padding: .28rem .58rem;
+    line-height: 1.25;
+}
+
+#modal-laporan-cashout-list .klc-tx-pagination .page-link:hover {
+    background: var(--klc-primary-soft);
+    border-color: var(--klc-primary);
+    color: var(--klc-primary);
+}
+
+#modal-laporan-cashout-list .klc-tx-pagination .page-link:focus {
+    box-shadow: 0 0 0 .14rem rgba(32, 87, 163, .18);
+}
+
+#modal-laporan-cashout-list .klc-tx-pagination .page-item.active .page-link {
+    background: var(--klc-primary);
+    border-color: var(--klc-primary);
+    color: #fff;
+}
+
+#modal-laporan-cashout-list .klc-tx-pagination .page-item.disabled .page-link {
+    color: #9ca3af;
+    background: #f9fafb;
+    border-color: var(--klc-border);
+}
+
 /* Dark Mode Awareness */
 .dark-layout .keuangan-laporan-cashout-page .card,
 .dark-layout .keuangan-laporan-cashout-page .klc-kpi-card,
 .dark-layout .keuangan-laporan-cashout-page .card-header,
 .dark-layout .keuangan-laporan-cashout-page .klc-tabs-header,
-.dark-layout .keuangan-laporan-cashout-page .klc-table-card {
+.dark-layout .keuangan-laporan-cashout-page .klc-table-card,
+.dark-layout #modal-laporan-cashout-list .modal-header,
+.dark-layout #modal-laporan-cashout-list .modal-footer,
+.dark-layout #modal-laporan-cashout-list .card {
     background: #283046;
     border-color: rgba(255, 255, 255, .08);
     color: #d0d2d6;
@@ -598,23 +1061,76 @@
 .dark-layout .keuangan-laporan-cashout-page .klc-table thead th,
 .dark-layout .keuangan-laporan-cashout-page .klc-table tfoot td,
 .dark-layout .keuangan-laporan-cashout-page .klc-table tfoot th,
-.dark-layout .keuangan-laporan-cashout-page .klc-ledger-banner {
+.dark-layout .keuangan-laporan-cashout-page .klc-ledger-banner,
+.dark-layout #modal-laporan-cashout-list .modal-body,
+.dark-layout #modal-laporan-cashout-list .klc-tx-table thead th,
+.dark-layout #modal-laporan-cashout-list .klc-tx-loading-bar {
     background: #1e2538;
     border-color: rgba(255, 255, 255, .08);
     color: #d0d2d6;
+}
+
+.dark-layout .keuangan-laporan-cashout-page .klc-date-presets {
+    border-bottom-color: rgba(255, 255, 255, .08);
+}
+
+.dark-layout .keuangan-laporan-cashout-page .klc-preset-btn {
+    background: #283046;
+    border-color: rgba(255, 255, 255, .14);
+    color: #d0d2d6;
+}
+
+.dark-layout .keuangan-laporan-cashout-page .klc-preset-btn.is-active {
+    background: #2057a3;
+    border-color: #2057a3;
+    color: #fff;
+}
+
+.dark-layout .keuangan-laporan-cashout-page .klc-tx-trigger {
+    background: rgba(32, 87, 163, .22);
+    border-color: rgba(147, 197, 253, .35);
+    color: #93c5fd;
+}
+
+.dark-layout .keuangan-laporan-cashout-page .klc-tx-trigger:hover {
+    background: #2057a3;
+    border-color: #2057a3;
+    color: #fff;
 }
 
 .dark-layout .keuangan-laporan-cashout-page .klc-table tbody td,
 .dark-layout .keuangan-laporan-cashout-page .klc-kpi-value,
 .dark-layout .keuangan-laporan-cashout-page .klc-cell-primary,
 .dark-layout .keuangan-laporan-cashout-page .klc-ledger-metric-val,
-.dark-layout .keuangan-laporan-cashout-page .klc-empty-state h5 {
+.dark-layout .keuangan-laporan-cashout-page .klc-empty-state h5,
+.dark-layout #modal-laporan-cashout-list .modal-title,
+.dark-layout #modal-laporan-cashout-list .klc-tx-table tbody td,
+.dark-layout #modal-laporan-cashout-list .klc-cell-primary,
+.dark-layout #modal-laporan-cashout-list .klc-tx-empty-state h5 {
     color: #e5e7eb;
     border-color: rgba(255, 255, 255, .06);
 }
 
-.dark-layout .keuangan-laporan-cashout-page .klc-table tbody tr:hover td {
+.dark-layout .keuangan-laporan-cashout-page .klc-table tbody tr:hover td,
+.dark-layout #modal-laporan-cashout-list .klc-tx-table tbody tr:hover td {
     background-color: rgba(255, 255, 255, .04);
+}
+
+.dark-layout #modal-laporan-cashout-list .klc-tx-pagination .page-link {
+    background: #1e2538;
+    border-color: rgba(255, 255, 255, .12);
+    color: #d0d2d6;
+}
+
+.dark-layout #modal-laporan-cashout-list .klc-tx-pagination .page-item.active .page-link {
+    background: #2057a3;
+    border-color: #2057a3;
+    color: #fff;
+}
+
+.dark-layout #modal-laporan-cashout-list .klc-tx-pagination .page-item.disabled .page-link {
+    background: #1b2132;
+    color: #6b7280;
 }
 
 /* Responsive Breakpoints */
@@ -666,5 +1182,37 @@
     .keuangan-laporan-cashout-page .nav-tabs .nav-link,
     .keuangan-laporan-cashout-page .nav-pills .nav-link {
         white-space: nowrap;
+    }
+
+    #modal-laporan-cashout-list .modal-dialog {
+        margin: .5rem auto;
+        max-width: calc(100vw - 16px);
+        max-height: calc(100vh - 1rem);
+        max-height: calc(100dvh - 1rem);
+    }
+
+    #modal-laporan-cashout-list .modal-content {
+        max-height: calc(100vh - 1rem);
+        max-height: calc(100dvh - 1rem);
+    }
+
+    #modal-laporan-cashout-list .modal-body {
+        padding: .75rem;
+    }
+
+    #modal-laporan-cashout-list .klc-tx-controls,
+    #modal-laporan-cashout-list .klc-tx-search-group {
+        width: 100%;
+    }
+
+    #modal-laporan-cashout-list .klc-tx-modal-footer {
+        flex-direction: column;
+        align-items: stretch;
+        padding: .65rem .85rem;
+    }
+
+    #modal-laporan-cashout-list .klc-tx-footer-right {
+        justify-content: space-between;
+        width: 100%;
     }
 }

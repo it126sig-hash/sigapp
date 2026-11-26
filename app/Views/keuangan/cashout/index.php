@@ -7,9 +7,11 @@ $activeProject = $metaData['active_project'] ?? null;
 $activeId      = (int) ($activeProject['id'] ?? ($active_project->id_proyek ?? 0));
 $activeName    = (string) ($activeProject['name'] ?? ($active_project->nama_proyek ?? ''));
 $permissions   = is_array($metaData['permissions'] ?? null) ? $metaData['permissions'] : [];
-$canCreate     = ! empty($permissions['can_create']);
-$canVoid       = ! empty($permissions['can_void']);
-$todayDate     = date('Y-m-d');
+$canCreate       = ! empty($permissions['can_create']);
+$canVoid         = ! empty($permissions['can_void']);
+$todayDate       = date('Y-m-d');
+$defaultDateFrom = date('Y-m-01');
+$defaultDateTo   = date('Y-m-t');
 ?>
 
 <link rel="stylesheet" type="text/css" href="<?= base_url('app-assets/vendors/css/extensions/sweetalert2.min.css') ?>">
@@ -93,6 +95,12 @@ $todayDate     = date('Y-m-d');
             </div>
 
             <form id="kco-filter-form" class="kco-filter-bar">
+                <div class="kco-date-presets" role="group" aria-label="Pintasan periode tanggal">
+                    <span class="kco-date-presets-label"><i class="far fa-calendar-alt mr-25" aria-hidden="true"></i>Periode:</span>
+                    <button type="button" class="kco-preset-btn" data-preset="7d" aria-pressed="false">7 Hari</button>
+                    <button type="button" class="kco-preset-btn is-active" data-preset="1m" aria-pressed="true">1 Bulan</button>
+                    <button type="button" class="kco-preset-btn" data-preset="ytd" aria-pressed="false">Tahun Berjalan</button>
+                </div>
                 <div class="kco-filter-fields">
                     <div class="kco-filter-group">
                         <label for="kco-filter-proyek">Proyek</label>
@@ -106,13 +114,25 @@ $todayDate     = date('Y-m-d');
                             <?php endforeach; ?>
                         </select>
                     </div>
+                    <div class="kco-filter-group">
+                        <label for="kco-filter-cluster">Cluster</label>
+                        <select id="kco-filter-cluster" class="form-control" <?= $activeId <= 0 ? 'disabled' : '' ?>>
+                            <option value="">Semua Cluster</option>
+                        </select>
+                    </div>
+                    <div class="kco-filter-group">
+                        <label for="kco-filter-jalan">Jalan</label>
+                        <select id="kco-filter-jalan" class="form-control" <?= $activeId <= 0 ? 'disabled' : '' ?>>
+                            <option value="">Semua Jalan</option>
+                        </select>
+                    </div>
                     <div class="kco-filter-group kco-filter-group--date">
                         <label for="kco-filter-date-from">Dari Tanggal</label>
-                        <input type="date" id="kco-filter-date-from" class="form-control">
+                        <input type="date" id="kco-filter-date-from" class="form-control" value="<?= esc($defaultDateFrom) ?>">
                     </div>
                     <div class="kco-filter-group kco-filter-group--date">
                         <label for="kco-filter-date-to">Sampai Tanggal</label>
-                        <input type="date" id="kco-filter-date-to" class="form-control">
+                        <input type="date" id="kco-filter-date-to" class="form-control" value="<?= esc($defaultDateTo) ?>">
                     </div>
                     <div class="kco-filter-group kco-filter-group--coa">
                         <label for="kco-filter-coa">Akun COA</label>
@@ -235,7 +255,9 @@ window.KEUANGAN_CASHOUT_CONFIG = <?= json_encode([
         'can_void'   => $canVoid,
         'can_manage' => ! empty($permissions['can_manage']),
     ],
-    'today' => $todayDate,
+    'today'           => $todayDate,
+    'defaultDateFrom' => $defaultDateFrom,
+    'defaultDateTo'   => $defaultDateTo,
 ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 </script>
 <script src="<?= base_url('assets/js/keuangan-cashout.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/keuangan-cashout.js') ?>"></script>

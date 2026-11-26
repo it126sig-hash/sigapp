@@ -30,6 +30,25 @@
         }
     };
 
+    var txModalState = {
+        title: 'Daftar Transaksi Cashout',
+        contextLabel: '',
+        id_proyek: '',
+        date_from: '',
+        date_to: '',
+        id_cluster: '',
+        id_jalan: '',
+        target_type: 'all',
+        id_coa: '',
+        id_kavling: '',
+        search: '',
+        page: 1,
+        per_page: 10,
+        total_pages: 0,
+        total_items: 0,
+        seq: 0
+    };
+
     function escapeHtml(value) {
         return $('<div>').text(String(value == null ? '' : value)).html();
     }
@@ -137,9 +156,91 @@
         $('#klc-error-banner').prop('hidden', true).empty();
     }
 
+    function pad2(num) {
+        return num < 10 ? ('0' + num) : String(num);
+    }
+
+    function formatIsoDate(dateObj) {
+        return dateObj.getFullYear() + '-' + pad2(dateObj.getMonth() + 1) + '-' + pad2(dateObj.getDate());
+    }
+
+    function getBaseDateObj() {
+        var todayStr = String(config.today || '').trim();
+        var m = todayStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (m) {
+            return new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+        }
+        var now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function getDatePresetRange(preset) {
+        var base = getBaseDateObj();
+        var year = base.getFullYear();
+        var month = base.getMonth();
+
+        if (preset === '7d') {
+            var start7d = new Date(year, month, base.getDate() - 6);
+            return {
+                date_from: formatIsoDate(start7d),
+                date_to: formatIsoDate(base)
+            };
+        }
+
+        if (preset === 'ytd') {
+            return {
+                date_from: year + '-01-01',
+                date_to: year + '-12-31'
+            };
+        }
+
+        // Default '1m': tanggal 1 s/d akhir bulan berjalan
+        var firstDay = new Date(year, month, 1);
+        var lastDay = new Date(year, month + 1, 0);
+        return {
+            date_from: formatIsoDate(firstDay),
+            date_to: formatIsoDate(lastDay)
+        };
+    }
+
+    function setActiveDatePresetButton(activePreset) {
+        $('.klc-preset-btn').each(function () {
+            var isMatch = activePreset && String($(this).data('preset') || '') === activePreset;
+            $(this).toggleClass('is-active', Boolean(isMatch)).attr('aria-pressed', isMatch ? 'true' : 'false');
+        });
+    }
+
+    function syncActiveDatePreset() {
+        var fromVal = $('#klc-filter-date-from').val() || '';
+        var toVal = $('#klc-filter-date-to').val() || '';
+        var presets = ['7d', '1m', 'ytd'];
+        var matched = '';
+        for (var i = 0; i < presets.length; i++) {
+            var r = getDatePresetRange(presets[i]);
+            if (fromVal === r.date_from && toVal === r.date_to) {
+                matched = presets[i];
+                break;
+            }
+        }
+        setActiveDatePresetButton(matched);
+    }
+
+    function applyDatePreset(preset, shouldLoad) {
+        var range = getDatePresetRange(preset || '1m');
+        $('#klc-filter-date-from').val(range.date_from);
+        $('#klc-filter-date-to').val(range.date_to);
+        setActiveDatePresetButton(preset || '1m');
+        if (shouldLoad) {
+            markAllTabsDirty();
+            loadActiveTab(true);
+        }
+    }
+
     function getGlobalFilters() {
         return {
             id_proyek: $('#klc-filter-proyek').val() || '',
+            id_cluster: $('#klc-filter-cluster').val() || '',
+            id_jalan: $('#klc-filter-jalan').val() || '',
             date_from: $('#klc-filter-date-from').val() || '',
             date_to: $('#klc-filter-date-to').val() || ''
         };
@@ -184,16 +285,19 @@
     }
 
     function populateClusterSelect() {
-        var $sel = $('#klc-kvu-cluster');
-        var prev = $sel.val() || '';
+        var $sel = $('#klc-filter-cluster');
+        var hasProyek = Number($('#klc-filter-proyek').val() || 0) > 0;
+        var prev = hasProyek ? ($sel.val() || '') : '';
         var html = '<option value="">Semua Cluster</option>';
 
-        state.clusterOptions.forEach(function (cl) {
-            html += '<option value="' + escapeHtml(cl.id_cluster) + '">' + escapeHtml(cl.nama_cluster || '') + '</option>';
-        });
+        if (hasProyek) {
+            state.clusterOptions.forEach(function (cl) {
+                html += '<option value="' + escapeHtml(cl.id_cluster) + '">' + escapeHtml(cl.nama_cluster || '') + '</option>';
+            });
+        }
 
-        $sel.html(html);
-        if (prev && $sel.find('option[value="' + prev.replace(/"/g, '\\"') + '"]').length) {
+        $sel.html(html).prop('disabled', !hasProyek);
+        if (hasProyek && prev && $sel.find('option[value="' + prev.replace(/"/g, '\\"') + '"]').length) {
             $sel.val(prev);
         } else {
             $sel.val('');
@@ -201,20 +305,23 @@
     }
 
     function populateJalanSelect(selectedClusterId) {
-        var $sel = $('#klc-kvu-jalan');
-        var prev = $sel.val() || '';
-        var clusterIdNum = Number(selectedClusterId || 0);
+        var $sel = $('#klc-filter-jalan');
+        var hasProyek = Number($('#klc-filter-proyek').val() || 0) > 0;
+        var prev = hasProyek ? ($sel.val() || '') : '';
+        var clusterIdNum = hasProyek ? Number(selectedClusterId || 0) : 0;
         var html = '<option value="">Semua Jalan</option>';
 
-        state.jalanOptions.forEach(function (jl) {
-            if (clusterIdNum > 0 && Number(jl.id_cluster || 0) !== clusterIdNum) {
-                return;
-            }
-            html += '<option value="' + escapeHtml(jl.id_jalan) + '">' + escapeHtml(jl.nama_jalan || '') + '</option>';
-        });
+        if (hasProyek) {
+            state.jalanOptions.forEach(function (jl) {
+                if (clusterIdNum > 0 && Number(jl.id_cluster || 0) !== clusterIdNum) {
+                    return;
+                }
+                html += '<option value="' + escapeHtml(jl.id_jalan) + '">' + escapeHtml(jl.nama_jalan || '') + '</option>';
+            });
+        }
 
-        $sel.html(html);
-        if (prev && $sel.find('option[value="' + prev.replace(/"/g, '\\"') + '"]').length) {
+        $sel.html(html).prop('disabled', !hasProyek);
+        if (hasProyek && prev && $sel.find('option[value="' + prev.replace(/"/g, '\\"') + '"]').length) {
             $sel.val(prev);
         } else {
             $sel.val('');
@@ -222,6 +329,9 @@
     }
 
     function reloadProjectMeta(proyekVal, doneCallback) {
+        $('#klc-filter-cluster').val('');
+        $('#klc-filter-jalan').val('');
+
         if (!proyekVal) {
             state.coaOptions = [];
             state.clusterOptions = [];
@@ -386,9 +496,14 @@
         var html = '';
         rows.forEach(function (row) {
             var hasCoa = Boolean(row.has_coa);
+            var trxCount = Number(row.transaksi_count || 0);
             var rowTotal = Number(row.total_nominal || 0);
             var pct = grandTotal > 0 ? (rowTotal / grandTotal) * 100 : 0;
             var pctClamped = Math.max(0, Math.min(100, pct));
+            var coaKey = hasCoa ? String(row.id_coa || '') : 'none';
+            var coaLabel = hasCoa
+                ? $.trim((row.coa_no_akun ? row.coa_no_akun + ' - ' : '') + (row.coa_nama_akun || ''))
+                : 'Tanpa COA (Historis)';
 
             html += '<tr>';
             html += '<td>';
@@ -408,7 +523,19 @@
             }
             html += '</td>';
 
-            html += '<td class="text-right klc-money">' + Number(row.transaksi_count || 0).toLocaleString('id-ID') + '</td>';
+            html += '<td class="text-right klc-money">';
+            if (trxCount > 0) {
+                html += '<button type="button" class="klc-tx-trigger klc-btn-drilldown-coa" ' +
+                    'data-coa-id="' + escapeHtml(coaKey) + '" ' +
+                    'data-coa-label="' + escapeHtml(coaLabel) + '" ' +
+                    'title="Klik untuk melihat daftar transaksi">' +
+                    '<i class="fas fa-list-ul" aria-hidden="true"></i>' +
+                    '<span>' + trxCount.toLocaleString('id-ID') + '</span>' +
+                    '</button>';
+            } else {
+                html += '<span class="text-muted">0</span>';
+            }
+            html += '</td>';
             html += '<td class="text-right klc-money">' + escapeHtml(formatRupiah(row.kavling_nominal || 0)) + '</td>';
             html += '<td class="text-right klc-money">' + escapeHtml(formatRupiah(row.umum_nominal || 0)) + '</td>';
             html += '<td class="text-right klc-money"><strong>' + escapeHtml(formatRupiah(rowTotal)) + '</strong></td>';
@@ -423,7 +550,16 @@
         });
 
         $tbody.html(html);
-        $('#klc-coa-foot-trx').text(totalTrx.toLocaleString('id-ID'));
+        if (totalTrx > 0) {
+            $('#klc-coa-foot-trx').html(
+                '<button type="button" class="klc-tx-trigger klc-btn-drilldown-coa-all" title="Klik untuk melihat daftar transaksi">' +
+                '<i class="fas fa-list-ul" aria-hidden="true"></i>' +
+                '<span>' + totalTrx.toLocaleString('id-ID') + '</span>' +
+                '</button>'
+            );
+        } else {
+            $('#klc-coa-foot-trx').text('0');
+        }
         $('#klc-coa-foot-kavling').text(formatRupiah(totalKavling));
         $('#klc-coa-foot-umum').text(formatRupiah(totalUmum));
         $('#klc-coa-foot-total').text(formatRupiah(grandTotal));
@@ -442,13 +578,9 @@
         clearPageError();
         $('#klc-kvu-loading').prop('hidden', false);
 
-        var subCluster = $('#klc-kvu-cluster').val() || '';
-        var subJalan = $('#klc-kvu-jalan').val() || '';
         var subSearch = $.trim($('#klc-kvu-search').val() || '');
 
         var payload = $.extend({}, globalFilters, {
-            id_cluster: subCluster,
-            id_jalan: subJalan,
             search: subSearch
         });
 
@@ -472,7 +604,7 @@
             state.loadedTabs.kvu = true;
             state.dirtyTabs.kvu = false;
 
-            renderKavlingVsUmum(kavlingRows, umumRows, summary, Boolean(subCluster || subJalan || subSearch));
+            renderKavlingVsUmum(kavlingRows, umumRows, summary, Boolean(globalFilters.id_cluster || globalFilters.id_jalan || subSearch));
         }).fail(function (xhr) {
             if (seq !== state.seq.kvu) {
                 return;
@@ -574,7 +706,20 @@
                 }
                 kavHtml += '</td>';
                 kavHtml += '<td>' + escapeHtml(row.nama_konsumen || '-') + '</td>';
-                kavHtml += '<td class="text-right klc-money">' + trx.toLocaleString('id-ID') + '</td>';
+                kavHtml += '<td class="text-right klc-money">';
+                if (trx > 0 && Number(row.id_kavling || 0) > 0) {
+                    kavHtml += '<button type="button" class="klc-tx-trigger klc-btn-drilldown-kavling" ' +
+                        'data-kavling-id="' + escapeHtml(row.id_kavling) + '" ' +
+                        'data-kavling-label="' + escapeHtml(primaryLoc) + '" ' +
+                        'data-konsumen-label="' + escapeHtml(row.nama_konsumen || '') + '" ' +
+                        'title="Klik untuk melihat daftar transaksi">' +
+                        '<i class="fas fa-list-ul" aria-hidden="true"></i>' +
+                        '<span>' + trx.toLocaleString('id-ID') + '</span>' +
+                        '</button>';
+                } else {
+                    kavHtml += '<span class="text-muted">' + trx.toLocaleString('id-ID') + '</span>';
+                }
+                kavHtml += '</td>';
                 kavHtml += '<td class="text-right klc-money"><strong>' + escapeHtml(formatRupiah(row.total_nominal || 0)) + '</strong></td>';
                 kavHtml += '</tr>';
             });
@@ -777,6 +922,340 @@
         $tfoot.prop('hidden', false);
     }
 
+    /* ======================================================================
+       MODAL DRILL-DOWN: DAFTAR TRANSAKSI CASHOUT BERPAGINASI
+       ====================================================================== */
+    function getSelectedOptionLabel(selector, emptyLabel) {
+        var $sel = $(selector);
+        var val = $sel.val() || '';
+        if (!val) {
+            return emptyLabel || '';
+        }
+        var $opt = $sel.find('option:selected');
+        return $opt.length ? $.trim($opt.text()) : '';
+    }
+
+    function buildTxModalSubtitle(ctx) {
+        var parts = [];
+        if (ctx.contextLabel) {
+            parts.push(ctx.contextLabel);
+        }
+
+        if (ctx.target_type === 'kavling' && !ctx.id_kavling) {
+            parts.push('Target: Per Kavling');
+        } else if (ctx.target_type === 'umum') {
+            parts.push('Target: Biaya Umum Proyek');
+        }
+
+        if (ctx.date_from && ctx.date_to) {
+            parts.push('Periode: ' + formatTanggal(ctx.date_from) + ' s/d ' + formatTanggal(ctx.date_to));
+        } else if (ctx.date_from) {
+            parts.push('Mulai: ' + formatTanggal(ctx.date_from));
+        } else if (ctx.date_to) {
+            parts.push('Sampai: ' + formatTanggal(ctx.date_to));
+        } else {
+            parts.push('Semua Periode');
+        }
+
+        var locParts = [getSelectedProjectLabel()];
+        var clusterLabel = getSelectedOptionLabel('#klc-filter-cluster', '');
+        var jalanLabel = getSelectedOptionLabel('#klc-filter-jalan', '');
+        if (clusterLabel) {
+            locParts.push('Cluster ' + clusterLabel);
+        }
+        if (jalanLabel) {
+            locParts.push('Jalan ' + jalanLabel);
+        }
+        parts.push(locParts.join(' · '));
+
+        return parts.join(' | ');
+    }
+
+    function buildPaginationItems(currentPage, totalPages) {
+        if (totalPages <= 7) {
+            var all = [];
+            for (var p = 1; p <= totalPages; p++) {
+                all.push(p);
+            }
+            return all;
+        }
+
+        var items = [1];
+        var start = Math.max(2, currentPage - 1);
+        var end = Math.min(totalPages - 1, currentPage + 1);
+
+        if (currentPage <= 3) {
+            start = 2;
+            end = 4;
+        } else if (currentPage >= totalPages - 2) {
+            start = totalPages - 3;
+            end = totalPages - 1;
+        }
+
+        if (start > 2) {
+            items.push('ellipsis');
+        }
+        for (var i = start; i <= end; i++) {
+            items.push(i);
+        }
+        if (end < totalPages - 1) {
+            items.push('ellipsis');
+        }
+        items.push(totalPages);
+        return items;
+    }
+
+    function renderTransaksiPagination(currentPage, totalPages) {
+        var $ul = $('#klc-tx-pagination');
+        if (!totalPages || totalPages < 1) {
+            $ul.empty();
+            return;
+        }
+
+        var html = '';
+        var prevDisabled = currentPage <= 1;
+        html += '<li class="page-item' + (prevDisabled ? ' disabled' : '') + '">';
+        html += '<button type="button" class="page-link klc-tx-page-btn" data-page="' + (currentPage - 1) + '"' + (prevDisabled ? ' disabled' : '') + ' aria-label="Halaman sebelumnya">Prev</button>';
+        html += '</li>';
+
+        var items = buildPaginationItems(currentPage, totalPages);
+        items.forEach(function (item) {
+            if (item === 'ellipsis') {
+                html += '<li class="page-item disabled"><span class="page-link">&hellip;</span></li>';
+            } else {
+                var isActive = item === currentPage;
+                html += '<li class="page-item' + (isActive ? ' active' : '') + '">';
+                html += '<button type="button" class="page-link klc-tx-page-btn" data-page="' + item + '"' + (isActive ? ' aria-current="page"' : '') + '>' + item + '</button>';
+                html += '</li>';
+            }
+        });
+
+        var nextDisabled = currentPage >= totalPages;
+        html += '<li class="page-item' + (nextDisabled ? ' disabled' : '') + '">';
+        html += '<button type="button" class="page-link klc-tx-page-btn" data-page="' + (currentPage + 1) + '"' + (nextDisabled ? ' disabled' : '') + ' aria-label="Halaman berikutnya">Next</button>';
+        html += '</li>';
+
+        $ul.html(html);
+    }
+
+    function renderTransaksiModal(rows, pagination, summary) {
+        var pg = pagination || {};
+        var sm = summary || {};
+        var page = Number(pg.page || txModalState.page || 1);
+        var perPage = Number(pg.per_page || txModalState.per_page || 10);
+        var totalItems = Number(pg.total_items || 0);
+        var totalPages = Number(pg.total_pages || 0);
+        var from = Number(pg.from || 0);
+        var to = Number(pg.to || 0);
+
+        txModalState.page = page;
+        txModalState.per_page = perPage;
+        txModalState.total_items = totalItems;
+        txModalState.total_pages = totalPages;
+
+        var totalTrx = Number(sm.total_transaksi != null ? sm.total_transaksi : totalItems);
+        var totalNominal = Number(sm.total_nominal || 0);
+
+        $('#klc-tx-summary-count').text(totalTrx.toLocaleString('id-ID'));
+        $('#klc-tx-summary-nominal').text(formatRupiah(totalNominal));
+
+        if (totalItems > 0 && from > 0 && to >= from) {
+            $('#klc-tx-page-info').text(
+                'Menampilkan ' + from.toLocaleString('id-ID') + '–' + to.toLocaleString('id-ID') +
+                ' dari ' + totalItems.toLocaleString('id-ID') + ' transaksi'
+            );
+        } else {
+            $('#klc-tx-page-info').text('Menampilkan 0 dari 0 transaksi');
+        }
+
+        renderTransaksiPagination(page, totalPages);
+
+        var $tbody = $('#klc-tx-tbody');
+        var $tableWrap = $('#klc-tx-table-wrap');
+        var $empty = $('#klc-tx-empty');
+
+        if (!rows || rows.length === 0) {
+            $tbody.empty();
+            $tableWrap.prop('hidden', true);
+            $empty.html(
+                '<div class="klc-tx-empty-icon"><i class="fas fa-receipt"></i></div>' +
+                '<h5>Tidak Ada Transaksi Ditemukan</h5>' +
+                '<p class="mb-0">Belum ada transaksi Cashout yang sesuai dengan filter atau kata kunci pencarian ini.</p>'
+            ).prop('hidden', false);
+            return;
+        }
+
+        $empty.prop('hidden', true).empty();
+        $tableWrap.prop('hidden', false);
+
+        var startNum = from > 0 ? from : (((page - 1) * perPage) + 1);
+        var html = '';
+
+        rows.forEach(function (row, idx) {
+            var rowNum = startNum + idx;
+            var coaLabel = '';
+            if (row.coa_no_akun || row.coa_nama_akun) {
+                coaLabel = $.trim((row.coa_no_akun ? row.coa_no_akun + ' - ' : '') + (row.coa_nama_akun || ''));
+            } else {
+                coaLabel = 'Tanpa COA (Historis)';
+            }
+
+            var kavCount = Number(row.kavling_count || 0);
+            var isUmum = row.target_type === 'umum' || kavCount === 0;
+            var nominalFiltered = Number(row.nominal_filtered != null ? row.nominal_filtered : (row.total_cashout || 0));
+            var totalCashout = Number(row.total_cashout != null ? row.total_cashout : nominalFiltered);
+            var hasPartialDiff = totalCashout > 0 && (totalCashout - nominalFiltered) > 0.005;
+
+            html += '<tr>';
+            html += '<td class="text-center text-muted font-weight-bold">' + rowNum.toLocaleString('id-ID') + '</td>';
+
+            html += '<td>';
+            html += '<div class="klc-code">' + escapeHtml(row.no_voucher || ('#' + (row.id_cashout || '-'))) + '</div>';
+            html += '<span class="klc-cell-sub">' + escapeHtml(formatTanggal(row.tanggal_bayar)) + '</span>';
+            if (row.nama_proyek) {
+                html += '<span class="klc-cell-sub">' + escapeHtml(row.nama_proyek) + '</span>';
+            }
+            html += '</td>';
+
+            html += '<td>';
+            html += '<div class="klc-cell-primary">' + escapeHtml(row.item || 'Cashout Keuangan') + '</div>';
+            html += '<span class="klc-cell-sub">' + escapeHtml(coaLabel) + '</span>';
+            html += '</td>';
+
+            html += '<td>';
+            if (isUmum) {
+                html += '<span class="klc-badge klc-badge--neutral"><i class="fas fa-building" aria-hidden="true"></i>Biaya Umum Proyek</span>';
+            } else {
+                html += '<span class="klc-badge klc-badge--dept"><i class="fas fa-home" aria-hidden="true"></i>' + kavCount.toLocaleString('id-ID') + ' Kavling</span>';
+                if (row.kavling_summary) {
+                    html += '<span class="klc-cell-sub">' + escapeHtml(row.kavling_summary) + '</span>';
+                }
+            }
+            html += '</td>';
+
+            html += '<td>';
+            html += '<div class="klc-cell-primary">' + escapeHtml(row.penerima || '-') + '</div>';
+            if (row.keterangan) {
+                html += '<span class="klc-cell-sub">' + escapeHtml(row.keterangan) + '</span>';
+            }
+            if (row.add_by_name) {
+                html += '<span class="klc-cell-sub">Input: ' + escapeHtml(row.add_by_name) + '</span>';
+            }
+            html += '</td>';
+
+            html += '<td class="text-right klc-money">';
+            html += '<strong>' + escapeHtml(formatRupiah(nominalFiltered)) + '</strong>';
+            if (hasPartialDiff) {
+                html += '<span class="klc-cell-sub">dari total ' + escapeHtml(formatRupiah(totalCashout)) + '</span>';
+            }
+            html += '</td>';
+
+            html += '<td class="text-center">';
+            if (row.has_lampiran && row.lampiran_access_url) {
+                html += '<a href="' + escapeHtml(row.lampiran_access_url) + '" target="_blank" rel="noopener noreferrer" ' +
+                    'class="btn btn-outline-primary btn-sm klc-tx-lampiran-btn" ' +
+                    'title="' + escapeHtml(row.lampiran_name || 'Lihat Lampiran') + '">' +
+                    '<i class="fas fa-paperclip mr-25" aria-hidden="true"></i>Lihat</a>';
+            } else {
+                html += '<span class="text-muted small">-</span>';
+            }
+            html += '</td>';
+            html += '</tr>';
+        });
+
+        $tbody.html(html);
+    }
+
+    function loadTransaksiModalPage(page) {
+        if (!urls.transaksi) {
+            return;
+        }
+
+        txModalState.page = Math.max(1, Number(page || 1));
+        $('#klc-tx-error').prop('hidden', true).empty();
+        $('#klc-tx-loading').prop('hidden', false);
+
+        var payload = {
+            id_proyek: txModalState.id_proyek,
+            date_from: txModalState.date_from,
+            date_to: txModalState.date_to,
+            id_cluster: txModalState.id_cluster,
+            id_jalan: txModalState.id_jalan,
+            target_type: txModalState.target_type || 'all',
+            id_coa: txModalState.id_coa,
+            id_kavling: txModalState.id_kavling,
+            search: txModalState.search,
+            page: txModalState.page,
+            per_page: txModalState.per_page
+        };
+
+        var seq = ++txModalState.seq;
+        $.ajax({
+            url: urls.transaksi,
+            type: 'POST',
+            dataType: 'json',
+            headers: csrfHeaders(),
+            data: appendCsrf(payload)
+        }).done(function (res) {
+            if (seq !== txModalState.seq) {
+                return;
+            }
+            updateToken(res);
+            var data = (res && res.data) || {};
+            var rows = Array.isArray(data.rows) ? data.rows : [];
+            renderTransaksiModal(rows, data.pagination || {}, data.summary || {});
+        }).fail(function (xhr) {
+            if (seq !== txModalState.seq) {
+                return;
+            }
+            $('#klc-tx-error')
+                .text(extractErrorMessage(xhr, 'Gagal memuat daftar transaksi Cashout.'))
+                .prop('hidden', false);
+            renderTransaksiModal([], null, null);
+        }).always(function () {
+            if (seq === txModalState.seq) {
+                $('#klc-tx-loading').prop('hidden', true);
+            }
+        });
+    }
+
+    function openTransaksiModal(options) {
+        var opts = options || {};
+        var globalFilters = getGlobalFilters();
+        if (!validateDateRange(globalFilters)) {
+            return;
+        }
+
+        txModalState.title = opts.title || 'Daftar Transaksi Cashout';
+        txModalState.contextLabel = opts.contextLabel || '';
+        txModalState.id_proyek = globalFilters.id_proyek;
+        txModalState.date_from = globalFilters.date_from;
+        txModalState.date_to = globalFilters.date_to;
+        txModalState.id_cluster = globalFilters.id_cluster;
+        txModalState.id_jalan = globalFilters.id_jalan;
+        txModalState.target_type = opts.target_type || 'all';
+        txModalState.id_coa = opts.id_coa != null ? String(opts.id_coa) : '';
+        txModalState.id_kavling = opts.id_kavling != null ? String(opts.id_kavling) : '';
+        txModalState.search = '';
+        txModalState.page = 1;
+        txModalState.per_page = Number($('#klc-tx-per-page').val() || 10);
+
+        $('#klc-tx-search').val('');
+        $('#klc-tx-modal-title').text(txModalState.title);
+        $('#klc-tx-modal-subtitle').text(buildTxModalSubtitle(txModalState));
+        $('#klc-tx-error').prop('hidden', true).empty();
+        $('#klc-tx-empty').prop('hidden', true).empty();
+        $('#klc-tx-table-wrap').prop('hidden', false);
+        $('#klc-tx-tbody').empty();
+        $('#klc-tx-pagination').empty();
+        $('#klc-tx-summary-count').text('0');
+        $('#klc-tx-summary-nominal').text('Rp 0');
+        $('#klc-tx-page-info').text('Memuat...');
+
+        $('#modal-laporan-cashout-list').modal('show');
+        loadTransaksiModalPage(1);
+    }
+
     function loadActiveTab(force) {
         if (state.activeTab === 'coa') {
             if (force || state.dirtyTabs.coa || !state.loadedTabs.coa) {
@@ -801,7 +1280,18 @@
             loadActiveTab(false);
         });
 
-        // Global project change -> reload meta options & active tab
+        // Date preset buttons
+        $('.klc-preset-btn').on('click', function () {
+            var preset = String($(this).data('preset') || '1m');
+            applyDatePreset(preset, true);
+        });
+
+        // Sync preset pill when manual date inputs change
+        $('#klc-filter-date-from, #klc-filter-date-to').on('change', function () {
+            syncActiveDatePreset();
+        });
+
+        // Global project change -> reload meta options (COA, Cluster, Jalan) & active tab
         $('#klc-filter-proyek').on('change', function () {
             var val = $(this).val() || '';
             markAllTabsDirty();
@@ -810,27 +1300,44 @@
             });
         });
 
+        // Global Cluster & Jalan cascading filter
+        $('#klc-filter-cluster').on('change', function () {
+            populateJalanSelect($(this).val() || 0);
+            markAllTabsDirty();
+            loadActiveTab(true);
+        });
+        $('#klc-filter-jalan').on('change', function () {
+            markAllTabsDirty();
+            loadActiveTab(true);
+        });
+
         // Global filter apply
         $('#klc-global-filter-form').on('submit', function (e) {
             e.preventDefault();
             if (!validateDateRange(getGlobalFilters())) {
                 return;
             }
+            syncActiveDatePreset();
             markAllTabsDirty();
             loadActiveTab(true);
         });
 
-        // Global filter reset
+        // Global filter reset (kembalikan ke proyek aktif + rentang 1 bulan berjalan)
         $('#klc-btn-reset-global').on('click', function () {
             var prevProyek = $('#klc-filter-proyek').val() || '';
+            var defaultRange = getDatePresetRange('1m');
+            var resetFrom = config.defaultDateFrom || defaultRange.date_from;
+            var resetTo = config.defaultDateTo || defaultRange.date_to;
+
             $('#klc-filter-proyek').val(defaultProjectVal);
-            $('#klc-filter-date-from').val('');
-            $('#klc-filter-date-to').val('');
+            $('#klc-filter-cluster').val('');
+            $('#klc-filter-jalan').val('');
+            $('#klc-filter-date-from').val(resetFrom);
+            $('#klc-filter-date-to').val(resetTo);
+            setActiveDatePresetButton('1m');
 
             $('#klc-coa-target-type').val('all');
             $('#klc-coa-filter-id').val('');
-            $('#klc-kvu-cluster').val('');
-            $('#klc-kvu-jalan').val('');
             $('#klc-kvu-search').val('');
             $('#klc-belum-departemen').val('');
             $('#klc-belum-status').val('belum_tuntas');
@@ -842,6 +1349,7 @@
                     loadActiveTab(true);
                 });
             } else {
+                populateClusterSelect();
                 populateJalanSelect(0);
                 loadActiveTab(true);
             }
@@ -859,20 +1367,55 @@
             loadPerCoa();
         });
 
+        // Tab 1 drill-down triggers
+        $('#klc-coa-tbody').on('click', '.klc-btn-drilldown-coa', function () {
+            var coaId = $(this).attr('data-coa-id') || '';
+            var coaLabel = $(this).attr('data-coa-label') || 'Tanpa COA (Historis)';
+            openTransaksiModal({
+                title: 'Daftar Transaksi Cashout',
+                contextLabel: 'COA: ' + coaLabel,
+                id_coa: coaId,
+                id_kavling: '',
+                target_type: $('#klc-coa-target-type').val() || 'all'
+            });
+        });
+
+        $('#klc-coa-tfoot').on('click', '.klc-btn-drilldown-coa-all', function () {
+            var selectedCoaId = $('#klc-coa-filter-id').val() || '';
+            var selectedCoaLabel = selectedCoaId
+                ? ('COA: ' + getSelectedOptionLabel('#klc-coa-filter-id', 'Semua Akun COA'))
+                : 'Semua Akun COA';
+            openTransaksiModal({
+                title: 'Daftar Transaksi Cashout',
+                contextLabel: selectedCoaLabel,
+                id_coa: selectedCoaId,
+                id_kavling: '',
+                target_type: $('#klc-coa-target-type').val() || 'all'
+            });
+        });
+
         // Tab 2 sub-filters
-        $('#klc-kvu-cluster').on('change', function () {
-            populateJalanSelect($(this).val() || 0);
-            loadKavlingVsUmum();
-        });
-        $('#klc-kvu-jalan').on('change', function () {
-            loadKavlingVsUmum();
-        });
         $('#klc-kvu-filter-form').on('submit', function (e) {
             e.preventDefault();
             loadKavlingVsUmum();
         });
         $('#klc-kvu-btn-refresh').on('click', function () {
             loadKavlingVsUmum();
+        });
+
+        // Tab 2 drill-down trigger (Rekap Biaya per Kavling)
+        $('#klc-kvu-kavling-tbody').on('click', '.klc-btn-drilldown-kavling', function () {
+            var kavlingId = $(this).attr('data-kavling-id') || '';
+            var kavlingLabel = $(this).attr('data-kavling-label') || ('Kavling #' + kavlingId);
+            var konsumenLabel = $(this).attr('data-konsumen-label') || '';
+            var ctxLabel = 'Kavling: ' + kavlingLabel + (konsumenLabel ? (' (' + konsumenLabel + ')') : '');
+            openTransaksiModal({
+                title: 'Daftar Transaksi Cashout',
+                contextLabel: ctxLabel,
+                id_coa: '',
+                id_kavling: kavlingId,
+                target_type: 'kavling'
+            });
         });
 
         // Tab 3 sub-filters
@@ -886,14 +1429,44 @@
         $('#klc-belum-btn-refresh').on('click', function () {
             loadBelumDicashout();
         });
+
+        // Modal Daftar Transaksi: Search, Per-Page, & Pagination
+        $('#klc-tx-search-form').on('submit', function (e) {
+            e.preventDefault();
+            txModalState.search = $.trim($('#klc-tx-search').val() || '');
+            loadTransaksiModalPage(1);
+        });
+
+        $('#klc-tx-per-page').on('change', function () {
+            txModalState.per_page = Number($(this).val() || 10);
+            loadTransaksiModalPage(1);
+        });
+
+        $('#klc-tx-pagination').on('click', '.klc-tx-page-btn', function () {
+            var $btn = $(this);
+            if ($btn.prop('disabled') || $btn.closest('.page-item').hasClass('disabled')) {
+                return;
+            }
+            var targetPage = Number($btn.data('page') || 0);
+            if (targetPage >= 1 && targetPage !== txModalState.page) {
+                loadTransaksiModalPage(targetPage);
+            }
+        });
     }
 
     $(document).ready(function () {
-        if (!defaultProjectVal) {
-            populateCoaSelect();
-            populateClusterSelect();
-            populateJalanSelect(0);
+        var defaultRange = getDatePresetRange('1m');
+        if (!$('#klc-filter-date-from').val()) {
+            $('#klc-filter-date-from').val(config.defaultDateFrom || defaultRange.date_from);
         }
+        if (!$('#klc-filter-date-to').val()) {
+            $('#klc-filter-date-to').val(config.defaultDateTo || defaultRange.date_to);
+        }
+        syncActiveDatePreset();
+
+        populateCoaSelect();
+        populateClusterSelect();
+        populateJalanSelect($('#klc-filter-cluster').val() || 0);
         bindEvents();
         loadActiveTab(true);
     });
