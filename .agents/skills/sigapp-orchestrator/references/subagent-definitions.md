@@ -8,13 +8,15 @@ Setiap agen dirancang dengan prinsip **Single Responsibility (Satu Agen, Satu Ta
 
 ## Ringkasan Hak Akses & Wewenang Sub-Agent
 
-| Nama Sub-Agent (`Name`) | Fase | `EnableWriteTools` | `EnableMCPTools` | `EnableSubagentTools` | Wewenang File & Tool |
-|---|:---:|:---:|:---:|:---:|---|
-| **`sigapp-explorer`** | Fase 1 & RCA | `false` | `true` (`codegraph`) | `false` | **100% Read-Only.** Hanya membaca `MODULE.md`, file kode, dan memetakan *callers*/*blast radius* via `codegraph_explore` + grep. |
-| **`sigapp-engineer`** | Fase 2 & 3B *(Backend)* | `true` | `true` (`codegraph`) | `false` | **Backend CI4 Executor.** Hanya mengubah file Backend (`app/Controllers/`, `app/Services/`, `app/Repositories/`, `app/Models/`, `app/Config/Routes.php`) sesuai Plan + `php -l`. |
-| **`sigapp-frontend`** | Fase 2 & 3B *(Frontend/UI)* | `true` | `true` (`codegraph`) | `false` | **Frontend & UI Specialist.** Hanya mengubah file View (`app/Views/`), CSS (`public/assets/css/`), JS (`public/assets/js/`), dan template laporan sesuai skill `sigapp-ui-acuan`. |
-| **`sigapp-qa`** | Fase 3 | `true` *(Hanya CLI)* | `true` (`playwright`, `codegraph`) | `false` | **Independent Auditor.** Menjalankan Playwright E2E, `codegraph_explore`, dan CLI `php spark`. **DILARANG mengubah file apapun.** |
-| **`sigapp-docs`** | Fase 4 | `true` *(Hanya Docs)* | `false` | `false` | **Docs Custodian.** **WAJIB di setiap tugas:** menjalankan `php spark module:sync <Modul>` & memperbarui `docs/modules/<Modul>/MODULE.md` (status modul, routes, controller, service, repo, model, view, public contracts, fungsi penting, fungsi deprecated, & change log), mengaudit & memfinalisasi `docs/YYYY-MM-DD-<slug-nama-pekerjaan>.md`, memperbarui `docs/MIGRATION_PROGRESS.md` (khusus REFACTOR) & `docs/modul-notifikasi.md`, serta cek `git status`. |
+| Nama Sub-Agent (`Name`) | Fase | Default `Model` | `EnableWriteTools` | `EnableMCPTools` | `EnableSubagentTools` | Wewenang File & Tool |
+|---|:---:|:---:|:---:|:---:|:---:|---|
+| **`sigapp-explorer`** | Fase 1 & RCA | `flash` *(atau `inherit` jika RCA rumit)* | `false` | `true` (`codegraph`) | `false` | **100% Read-Only.** Hanya membaca `MODULE.md`, file kode, dan memetakan *callers*/*blast radius* via `codegraph_explore` + grep. |
+| **`sigapp-engineer`** | Fase 2 & 3B *(Backend)* | `inherit` *(atau `flash` jika bugfix kecil)* | `true` | `true` (`codegraph`) | `false` | **Backend CI4 Executor.** Hanya mengubah file Backend (`app/Controllers/`, `app/Services/`, `app/Repositories/`, `app/Models/`, `app/Config/Routes.php`) sesuai Plan + `php -l`. |
+| **`sigapp-frontend`** | Fase 2 & 3B *(Frontend/UI)* | `flash` *(atau `inherit` jika UI/JS kompleks)* | `true` | `true` (`codegraph`) | `false` | **Frontend & UI Specialist.** Hanya mengubah file View (`app/Views/`), CSS (`public/assets/css/`), JS (`public/assets/js/`), dan template laporan sesuai skill `sigapp-ui-acuan`. |
+| **`sigapp-qa`** | Fase 3 | `flash` | `true` *(Hanya CLI)* | `true` (`playwright`, `codegraph`) | `false` | **Independent Auditor.** Menjalankan Playwright E2E, `codegraph_explore`, dan CLI `php spark`. **DILARANG mengubah file apapun.** |
+| **`sigapp-docs`** | Fase 4 | `flash_lite` | `true` *(Hanya Docs)* | `false` | `false` | **Docs Custodian.** **WAJIB di setiap tugas:** menjalankan `php spark module:sync <Modul>` & memperbarui `docs/modules/<Modul>/MODULE.md` (status modul, routes, controller, service, repo, model, view, public contracts, fungsi penting, fungsi deprecated, & change log), mengaudit & memfinalisasi `docs/YYYY-MM-DD-<slug-nama-pekerjaan>.md`, memperbarui `docs/MIGRATION_PROGRESS.md` (khusus REFACTOR) & `docs/modul-notifikasi.md`, serta cek `git status`. |
+
+> **Kebijakan Model Hemat Token (`invoke_subagent`):** Master Orchestrator wajib meneruskan parameter `Model` sesuai kolom **Default `Model`** di atas agar pemakaian token efisien (kecuali User meminta model tertentu secara eksplisit). Gunakan `flash_lite` untuk dokumentasi terstruktur (`sigapp-docs`), `flash` untuk eksplorasi/QA/UI rutin (`sigapp-explorer`, `sigapp-qa`, `sigapp-frontend`), dan pertahankan `inherit` untuk logika bisnis/transaksi DB backend (`sigapp-engineer`).
 
 ---
 
@@ -37,7 +39,7 @@ Setiap agen dirancang dengan prinsip **Single Responsibility (Satu Agen, Satu Ta
 {
   "TypeName": "sigapp-explorer",
   "Role": "Codebase Explorer & Architect",
-  "Model": "inherit",
+  "Model": "flash",
   "Prompt": "TUGAS FASE 1 (EKSPLORASI & ANALISIS):\nModul Target: [NamaModul]\nMode Tugas: [FEATURE | BUGFIX | REFACTOR | UI_REPORT]\nPermintaan: [Deskripsi tugas atau gejala bug]\n\nLangkah Wajib:\n1. Baca `docs/modules/[NamaModul]/MODULE.md`.\n2. Gunakan MCP `codegraph_explore` (projectPath: `c:\\Users\\Salivs\\Data\\laragon\\www\\sigapp.dev`) dan grep untuk memetakan semua callers dan blast radius dari simbol/endpoint yang akan disentuh.\n3. Identifikasi dan pisahkan File Inventory untuk Backend (`sigapp-engineer`) dan Frontend (`sigapp-frontend`).\n4. Usulkan urutan pembagian fase eksekusi (`Fase A`, `Fase B`, `Fase C`, ...) berdasarkan dependensi database/layer/file.\n5. Kembalikan laporan terstruktur ke Master Orchestrator untuk penyusunan Implementation/Bugfix Plan."
 }
 ```
@@ -89,7 +91,7 @@ Setiap agen dirancang dengan prinsip **Single Responsibility (Satu Agen, Satu Ta
 {
   "TypeName": "sigapp-frontend",
   "Role": "Frontend & UI Specialist",
-  "Model": "inherit",
+  "Model": "flash",
   "Prompt": "TUGAS FASE [2 / 3B] (EKSEKUSI FRONTEND & UI):\nModul: [NamaModul] | Mode: [FEATURE | BUGFIX | REFACTOR | UI_REPORT]\nFase Eksekusi Aktif: [Fase C — Nama Fase]\nDokumen Log Kerja: docs/YYYY-MM-DD-<slug-nama-pekerjaan>.md (diperbarui Orchestrator setelah fase lulus)\n\nRencana Frontend/UI yang Harus Dieksekusi:\n[Tempelkan poin-poin Implementation Plan / Bugfix Plan khusus Fase Eksekusi Aktif ini]\n\nKontrak Data / Endpoint Backend yang Tersedia:\n[Daftar endpoint API / variabel View dari sigapp-engineer]\n\nFile Inventory Frontend yang Diizinkan Diubah pada Fase Ini:\n- [Daftar path file di app/Views/, public/assets/css/, public/assets/js/]\n\nLangkah Wajib:\n1. WAJIB BACA skill `.agents/skills/sigapp-ui-acuan/SKILL.md` dan `.agents/skills/sigapp-ui-acuan/references/ui-recipes.md` sebelum menulis kode.\n2. Tempatkan CSS di `public/assets/css/<modul>.css` dan JS di `public/assets/js/<modul>.js` dengan cache-busting `?v=<?= filemtime(FCPATH . 'assets/...') ?>`.\n3. Patuhi scoping CSS (`.<modul>-page` / `#<id-modal>`), warna `#2057a3`, `divider divider-left`, anatomi `#modal_detail`, mobile tab 1 baris, dan URL `FileAccessService`.\n4. Jalankan `php -l` pada file View PHP yang diubah, `node --check` pada file JS yang diubah (jika tersedia), dan `git diff --check`, lalu laporkan hasilnya (termasuk daftar perubahan View/CSS/JS serta temuan debugging/verifikasi untuk `docs/YYYY-MM-DD-<slug-nama-pekerjaan>.md` dan `sigapp-docs`) ke Master Orchestrator."
 }
 ```
@@ -115,7 +117,7 @@ Setiap agen dirancang dengan prinsip **Single Responsibility (Satu Agen, Satu Ta
 {
   "TypeName": "sigapp-qa",
   "Role": "Independent QA Inspector",
-  "Model": "inherit",
+  "Model": "flash",
   "Prompt": "TUGAS FASE 3 (INSPEKSI QA INDEPENDEN):\nModul: [NamaModul] | Mode: [FEATURE | BUGFIX | REFACTOR | UI_REPORT]\nFase Eksekusi Aktif: [Fase D1 / Fase C1 — QA Independen]\nCatatan: Hasil uji & RCA akan direkam oleh Orchestrator ke `docs/YYYY-MM-DD-<slug-nama-pekerjaan>.md`.\n\nSimbol/File yang Baru Diubah:\n- Backend (`sigapp-engineer`): [Daftar file/simbol backend atau N/A]\n- Frontend (`sigapp-frontend`): [Daftar file View/CSS/JS atau N/A]\n\nLangkah Wajib:\n1. BACA SKILL: Wajib baca `.agents/skills/sigapp-local-testing/SKILL.md` sebelum membuka browser.\n2. CODEGRAPH AUDIT: Gunakan MCP `codegraph_explore` dan grep untuk memastikan 0 broken callers pada simbol/endpoint yang diubah.\n3. PLAYWRIGHT E2E & UI CHECK: Buka `http://localhost/sigapp.dev`, login sebagai departemen [NamaDepartemen] (user: `[Username]`, pass: `[Password]`), uji skenario [Skenario Uji], cek kepatuhan `sigapp-ui-acuan` (jika ada perubahan UI), dan cek `browser_console_messages` (wajib 0 error 404/500).\n4. CLI SPARK CHECK:\n   - Jika rute berubah/bertambah: jalankan `php spark routes`\n   - Jika simbol dihapus/dipindah: jalankan `php spark module:deadcode [NamaModul]`\n   - Jika mode REFACTOR: jalankan `php spark module:status` (target >= 80% REFACTORED)\n\nINGAT: Kamu dilarang mengedit file kode apapun. Kembalikan Sertifikat QA (`PASS` atau `FAIL` beserta RCA lengkap dan domain bug: Backend/Frontend) ke Master Orchestrator."
 }
 ```
@@ -141,7 +143,7 @@ Setiap agen dirancang dengan prinsip **Single Responsibility (Satu Agen, Satu Ta
 {
   "TypeName": "sigapp-docs",
   "Role": "Docs & Ledger Custodian",
-  "Model": "inherit",
+  "Model": "flash_lite",
   "Prompt": "TUGAS FASE 4 (PEREKAMAN PERUBAHAN, SINKRONISASI MODUL, & FINALISASI WORK DOC):\nModul: [NamaModul] | Mode: [FEATURE | BUGFIX | REFACTOR | UI_REPORT]\nFase Eksekusi Aktif: [Fase D2 / Fase C2 — Dokumentasi & Finalisasi]\nWork Doc Target: docs/YYYY-MM-DD-<slug-nama-pekerjaan>.md\nStatus QA: PASS (Telah diverifikasi oleh sigapp-qa)\n\nRingkasan Perubahan yang Baru Diselesaikan:\n- Routes & Public Contracts: [Rincian rute/kontrak baru atau diubah]\n- Backend (Controller / Service / Repo / Model): [Rincian file & method yang ditambah/diubah]\n- Frontend (View / CSS / JS): [Rincian file View/CSS/JS yang ditambah/diubah]\n- Fungsi Penting Baru/Diubah (`Key Functions`): [Daftar fungsi penting & perannya]\n- Fungsi/Route/Shim Deprecated (`Deprecated`): [Daftar fungsi/route deprecated & penggantinya, atau Tidak ada]\n\nLangkah Wajib:\n1. Baca `.agents/skills/sigapp-module-qa/references/docs-sync-guide.md`.\n2. Jika ada file Controller/Service/Repo/Model/View/CSS/JS baru pada modul `[NamaModul]`, pastikan terdaftar di `app/Libraries/ModuleManager/ModuleCatalog.php`, lalu jalankan `php spark module:sync [NamaModul]`.\n3. Perbarui `docs/modules/[NamaModul]/MODULE.md` agar merekam penuh: Status Modul, Contracts Public (HTTP Endpoints & PHP Services + Cross-Module Callers), File Inventory (Routes, Controller, Service, Repo, Model, View, CSS/JS), `## Key Functions` (Fungsi-Fungsi Penting), `## Deprecated & Legacy Shims` (jika ada), dan tambahkan entri terbaru pada `## Change Log`.\n4. Audit & finalisasi `docs/YYYY-MM-DD-<slug-nama-pekerjaan>.md` (pastikan `Status Keseluruhan: COMPLETED`, semua baris tabel fase `DONE`, tambah entri log Fase 4 ber-timestamp, dan sinkronkan `## 4. Ringkasan File Final` dengan `git status --short`; buat dari template standar jika belum ada).\n5. Apakah ini mode REFACTOR modul penuh? [YA/TIDAK] -> Jika YA, perbarui `docs/MIGRATION_PROGRESS.md`.\n6. Apakah ada perubahan notifikasi? [YA/TIDAK] -> Jika YA, perbarui `docs/modul-notifikasi.md`.\n7. Jalankan `git status --short` dan laporkan hasilnya ke Master Orchestrator."
 }
 ```
