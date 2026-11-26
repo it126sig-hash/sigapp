@@ -283,6 +283,51 @@
     color: #163f78;
 }
 
+/* Rencana / Catatan Tipe Manual & Catatan Batch (#modals-slide-in) */
+#modals-slide-in .planning-tipe-manual-box {
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-left: 3px solid #d97706;
+    border-radius: 8px;
+    margin-top: .65rem;
+    padding: .65rem .75rem;
+}
+
+#modals-slide-in .planning-tipe-manual-box .form-label {
+    color: #111827;
+    font-size: .78rem;
+    font-weight: 700;
+    margin-bottom: .35rem;
+}
+
+#modals-slide-in .planning-tipe-manual-help {
+    color: #6b7280;
+    display: block;
+    font-size: .72rem;
+    line-height: 1.35;
+    margin-top: .35rem;
+}
+
+#modals-slide-in .planning-batch-tipe-note {
+    align-items: flex-start;
+    background: #edf4ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    color: #2057a3;
+    display: flex;
+    font-size: .74rem;
+    font-weight: 600;
+    gap: .35rem;
+    line-height: 1.35;
+    margin-top: .5rem;
+    padding: .45rem .6rem;
+}
+
+#modals-slide-in .planning-batch-tipe-note i {
+    flex-shrink: 0;
+    margin-top: .12rem;
+}
+
 /* Lightbox Modal Preview Gambar Tipe (#modal-planning-tipe-image) */
 #modal-planning-tipe-image {
     z-index: 1060;
@@ -428,6 +473,26 @@
     background: rgba(32, 87, 163, .28);
     border-color: #60a5fa;
     color: #ffffff;
+}
+
+.dark-layout #modals-slide-in .planning-tipe-manual-box {
+    background: #161d31;
+    border-color: #3b4253;
+    border-left-color: #f59e0b;
+}
+
+.dark-layout #modals-slide-in .planning-tipe-manual-box .form-label {
+    color: #f3f4f6;
+}
+
+.dark-layout #modals-slide-in .planning-tipe-manual-help {
+    color: #b4b7bd;
+}
+
+.dark-layout #modals-slide-in .planning-batch-tipe-note {
+    background: rgba(32, 87, 163, .22);
+    border-color: rgba(96, 165, 250, .35);
+    color: #93c5fd;
 }
 
 .dark-layout #modal-planning-tipe-image .modal-content,

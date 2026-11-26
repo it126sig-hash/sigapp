@@ -123,6 +123,7 @@ class ModuleCatalog
                     'siteplan/target.js',
                     'siteplan/tiket-overlay.js',
                     'siteplan/target-overlay.js',
+                    'siteplan/untyped-overlay.js',
                 ],
                 'assets_css' => [
                     'siteplan-target.css',

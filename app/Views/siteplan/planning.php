@@ -79,9 +79,21 @@
                             placeholder="31" />
                     </div>
                     <div class="form-group">
-                        <label class="form-label" for="basic-icon-default-post">Tipe</label>
+                        <label class="form-label" for="id_tipe">Tipe <small class="text-muted">(Opsional)</small></label>
                         <select id="id_tipe" name="id_tipe" class="select2 id_tipe custom-select"></select>
                         <div id="planning-tipe-preview" class="planning-tipe-preview" hidden aria-live="polite"></div>
+                        <div id="planning-batch-tipe-note" class="planning-batch-tipe-note" hidden>
+                            <i class="fas fa-info-circle mr-25"></i>
+                            <span>Perubahan tipe atau catatan tipe akan diterapkan ke seluruh kavling terpilih.</span>
+                        </div>
+                        <div id="div_tipe_manual" class="planning-tipe-manual-box">
+                            <label class="form-label" for="tipe_manual">Rencana / Catatan Tipe Dipasarkan</label>
+                            <input type="text" class="form-control" id="tipe_manual" name="tipe_manual" maxlength="255"
+                                placeholder="Contoh: Rencana Tipe 45/90 atau Ruko 2 Lantai" />
+                            <small class="planning-tipe-manual-help">
+                                Hanya digunakan saat master Tipe belum dipilih (otomatis disembunyikan saat Tipe dipilih).
+                            </small>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="basic-icon-default-post">Kategori Kavling</label>

@@ -97,7 +97,7 @@ class PosisiKonsumenRepository
             ->join('hargajual', "mkdt.id_hargajual = hargajual.id")
             ->join('list_bank', 'list_bank.id = mkdt.id_bank', 'left')
             ->join('produksi', "kavling.id_produksi = produksi.id_produksi", 'left')
-            ->join('tipe', "tipe.id_tipe = kavling.id_tipe")
+            ->join('tipe', "tipe.id_tipe = kavling.id_tipe", 'left')
             ->join('konsumen', "konsumen.id_konsumen = mkdt.id_konsumen", 'left')
             ->join('legal', "kavling.id_legal = legal.id_legal", 'left')
             ->join('jalan', "jalan.id_jalan = kavling.id_jalan", 'left')
@@ -170,7 +170,7 @@ class PosisiKonsumenRepository
             ->join('kavling', "kavling.id_kavling = mkdt.id_kavling")
             ->join('hargajual', "mkdt.id_hargajual = hargajual.id", 'left')
             ->join('produksi', "kavling.id_produksi = produksi.id_produksi", 'left')
-            ->join('tipe', "tipe.id_tipe = kavling.id_tipe")
+            ->join('tipe', "tipe.id_tipe = kavling.id_tipe", 'left')
             ->join('konsumen', "konsumen.id_konsumen = mkdt.id_konsumen", 'left')
 
             ->join('jalan', "jalan.id_jalan = kavling.id_jalan", 'left')

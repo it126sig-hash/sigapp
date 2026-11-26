@@ -326,7 +326,6 @@ class SiteplanRepository
                 jalan.nama_jalan,
                 cluster.id_cluster,
                 cluster.nama_cluster,
-                tipe.id_tipe,
                 tipe.tipe_rumah,
                 tipe.no_tipe_rumah,
                 tipe.id_gambar_kerja
@@ -334,7 +333,7 @@ class SiteplanRepository
             ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
             ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
             ->join('proyek', 'proyek.id_proyek = cluster.id_proyek')
-            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe')
+            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe', 'left')
             ->where('kavling.id_kavling', $id)
             ->first();
     }
@@ -352,7 +351,6 @@ class SiteplanRepository
                 jalan.nama_jalan,
                 cluster.id_cluster,
                 cluster.nama_cluster,
-                tipe.id_tipe,
                 tipe.tipe_rumah,
                 tipe.no_tipe_rumah,
                 tipe.id_gambar_kerja
@@ -360,7 +358,7 @@ class SiteplanRepository
             ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
             ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
             ->join('proyek', 'proyek.id_proyek = cluster.id_proyek')
-            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe')
+            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe', 'left')
             ->whereIn('kavling.id_kavling', $normalizedIds)
             ->findAll();
 
@@ -390,8 +388,9 @@ class SiteplanRepository
                 kavling.id_kavling,
                 kavling.harga_akhir,
                 kavling.no_kavling,
+                kavling.id_tipe,
+                kavling.tipe_manual,
                 jalan.nama_jalan,
-                tipe.id_tipe,
                 tipe.tipe_rumah,
                 tgl_harga,
                 row,
@@ -411,7 +410,7 @@ class SiteplanRepository
                 fhj.file_name
             ')
             ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
-            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe')
+            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe', 'left')
             ->join('hargajual', 'hargajual.id = kavling.harga_akhir', 'left')
             ->join('file_hargajual fhj', 'hargajual.id_filehj = fhj.id_filehj', 'left')
             ->where('kavling.id_kavling', $id)
@@ -430,8 +429,9 @@ class SiteplanRepository
                 kavling.id_kavling,
                 kavling.harga_akhir,
                 kavling.no_kavling,
+                kavling.id_tipe,
+                kavling.tipe_manual,
                 jalan.nama_jalan,
-                tipe.id_tipe,
                 tipe.tipe_rumah,
                 tgl_harga,
                 row,
@@ -451,7 +451,7 @@ class SiteplanRepository
                 fhj.file_name
             ')
             ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
-            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe')
+            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe', 'left')
             ->join('hargajual', 'hargajual.id = kavling.harga_akhir', 'left')
             ->join('file_hargajual fhj', 'hargajual.id_filehj = fhj.id_filehj', 'left')
             ->whereIn('kavling.id_kavling', $normalizedIds)
@@ -484,6 +484,8 @@ class SiteplanRepository
                 kavling.id_kavling,
                 kavling.id_jalan,
                 kavling.no_kavling,
+                kavling.id_tipe,
+                kavling.tipe_manual,
                 proyek.id_proyek,
                 cluster.id_cluster,
                 kavling.perintah_bangun,
@@ -492,7 +494,6 @@ class SiteplanRepository
                 kavling.perintah_bangun_file,
                 jalan.nama_jalan,
                 cluster.nama_cluster,
-                tipe.id_tipe,
                 tipe.tipe_rumah,
                 tipe.no_tipe_rumah,
                 username
@@ -500,7 +501,7 @@ class SiteplanRepository
             ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
             ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
             ->join('proyek', 'proyek.id_proyek = cluster.id_proyek')
-            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe')
+            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe', 'left')
             ->join('users', 'users.id = kavling.perintah_bangun_oleh', 'left')
             ->whereIn('kavling.id_kavling', $normalizedIds)
             ->findAll();
@@ -558,6 +559,7 @@ class SiteplanRepository
                 perintah_bangun_file,
                 users.username,
                 kavling.id_tipe,
+                kavling.tipe_manual,
                 pajak.pph42_id_billing,
                 pajak.pph42_ntpn,
                 pajak.pph42_nilai,

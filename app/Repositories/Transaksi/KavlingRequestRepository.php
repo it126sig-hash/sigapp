@@ -538,6 +538,10 @@ class KavlingRequestRepository
             'id_tipe' => $idTipe,
         ];
 
+        if ($this->db->fieldExists('tipe_manual', 'kavling')) {
+            $fields['tipe_manual'] = null;
+        }
+
         if ($this->db->fieldExists('edit_by', 'kavling')) {
             $fields['edit_by'] = $userId > 0 ? (string) $userId : null;
         }

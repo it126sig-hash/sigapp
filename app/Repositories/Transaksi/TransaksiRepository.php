@@ -183,7 +183,7 @@ class TransaksiRepository extends Model
             ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
             ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
             ->join('proyek', 'cluster.id_proyek = proyek.id_proyek')
-            ->join('tipe', 'tipe.id_tipe = kavling.id_tipe')
+            ->join('tipe', 'tipe.id_tipe = kavling.id_tipe', 'left')
             ->join('mkdt', 'mkdt.id_kavling = kavling.id_kavling')
             ->join('konsumen', 'konsumen.id_konsumen = mkdt.id_konsumen', 'left')
             ->join('referrals', 'referrals.id_mkdt_referred = mkdt.id_mkdt', 'left')

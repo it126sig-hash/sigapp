@@ -102,6 +102,7 @@ Date.prototype.toDateInputValue = (function() {
     var siteplan = new Konva.Layer(), //siteplan layer
         masked = new Konva.Layer(), //selection layer
         targetOverlayLayer = new Konva.Layer({ listening: false }), // overlay border luar target layer
+        untypedOverlayLayer = new Konva.Layer({ listening: false }), // overlay kavling belum bertipe layer
         tiketOverlayLayer = new Konva.Layer({ listening: false }), // overlay tiket masalah layer
         // datal = new Konva.Layer(), //kavling shape layer
         group = new Konva.Group({ //group for tooltip
@@ -158,6 +159,7 @@ Date.prototype.toDateInputValue = (function() {
         siteplanLoadSequence = 0;
     let siteplanProblemItems = { kavling: [], others: [] };
     let siteplanTargetItems = [];
+    let siteplanUntypedItems = [];
 
     function targetGapBridgeStorageKey() {
         const proyekId = (typeof dt_proyek !== 'undefined' && dt_proyek && dt_proyek.id_proyek)
@@ -243,6 +245,29 @@ Date.prototype.toDateInputValue = (function() {
             borderWidth: 2.5,
             gapBridge: getTargetGapBridge()
         });
+    }
+
+    function clearSiteplanUntypedOverlay() {
+        if (typeof SiteplanUntypedOverlay !== 'undefined' && typeof SiteplanUntypedOverlay.clearOverlay === 'function') {
+            SiteplanUntypedOverlay.clearOverlay(untypedOverlayLayer);
+        } else if (typeof untypedOverlayLayer !== 'undefined' && untypedOverlayLayer) {
+            untypedOverlayLayer.destroyChildren();
+            untypedOverlayLayer.batchDraw();
+        }
+    }
+
+    function syncSiteplanUntypedOverlay() {
+        if (typeof SiteplanUntypedOverlay === 'undefined' || !untypedOverlayLayer) return;
+        if (siteplanUntypedItems.length === 0) {
+            clearSiteplanUntypedOverlay();
+            return;
+        }
+        const isBaseVisible = function(targetId) {
+            const baseNode = siteplan.findOne('#' + targetId);
+            if (!baseNode) return false;
+            return typeof baseNode.visible === 'function' ? baseNode.visible() : true;
+        };
+        SiteplanUntypedOverlay.buildOverlayShapes(Konva, untypedOverlayLayer, siteplanUntypedItems, isBaseVisible);
     }
 
     function syncSiteplanTiketOverlay() {
@@ -415,7 +440,9 @@ Date.prototype.toDateInputValue = (function() {
         siteplan.find('.siteplan-data-shape').forEach(shape => shape.destroy());
         siteplanProblemItems = { kavling: [], others: [] };
         siteplanTargetItems = [];
+        siteplanUntypedItems = [];
         clearSiteplanTargetOverlay();
+        clearSiteplanUntypedOverlay();
         if (typeof SiteplanTiketOverlay !== 'undefined' && typeof SiteplanTiketOverlay.clearOverlay === 'function') {
             SiteplanTiketOverlay.clearOverlay(tiketOverlayLayer);
         } else if (typeof tiketOverlayLayer !== 'undefined' && tiketOverlayLayer) {
@@ -882,8 +909,8 @@ Date.prototype.toDateInputValue = (function() {
         if ((rawHargaAkhir && String(rawHargaAkhir) !== '0') || (parseFloat(row.hargajual || 0) > 0)) {
             return {
                 hit: {
-                    fill: set_fill2(row.tipe_rumah),
-                    tipe: targetSubsidi
+                    fill: set_fill2(row.tipe_rumah || 'Def'),
+                    tipe: row.tipe_rumah ? targetSubsidi : 'Lain-lain'
                 },
                 preserveDefaultVisual: false,
                 isTargetKavling: isTargetKavling,
@@ -1389,12 +1416,33 @@ Date.prototype.toDateInputValue = (function() {
             return false;
         }
 
+        const data2 = attrs.data2 || {};
+        const luasTanah = (attrs.data.luas_tanah !== null && attrs.data.luas_tanah !== undefined && String(attrs.data.luas_tanah).trim() !== '') ? attrs.data.luas_tanah : '-';
+        const statusTanah = (attrs.data.status_tanah !== null && attrs.data.status_tanah !== undefined && String(attrs.data.status_tanah).trim() !== '') ? attrs.data.status_tanah : '-';
+        const hargaAkhir = (data2.harga_akhir !== null && data2.harga_akhir !== undefined && String(data2.harga_akhir).trim() !== '') ? data2.harga_akhir : '-';
+        const hasMasterTipe = Boolean((data2.id_tipe && Number(data2.id_tipe) > 0) || (data2.tipe_rumah && String(data2.tipe_rumah).trim() !== ''));
+
         const lines = [
-            attrs.data.nama_jalan + ' No. ' + attrs.data.no_kavling,
-            attrs.data2.no_tipe_rumah,
-            attrs.data2.tipe_rumah + ' ( ' + attrs.data.luas_tanah + ' / ' + attrs.data.status_tanah + ')',
-            'HJ: Rp. ' + attrs.data2.harga_akhir
+            attrs.data.nama_jalan + ' No. ' + attrs.data.no_kavling
         ];
+
+        if (!hasMasterTipe) {
+            lines.push('Tipe: Belum ditetapkan');
+            const tipeManual = data2.tipe_manual ? String(data2.tipe_manual).trim() : '';
+            if (tipeManual) {
+                lines.push('Rencana: ' + tipeManual);
+            }
+            lines.push('( ' + luasTanah + ' / ' + statusTanah + ')');
+        } else {
+            const noTipe = data2.no_tipe_rumah ? String(data2.no_tipe_rumah).trim() : '';
+            const tipeRumah = data2.tipe_rumah ? String(data2.tipe_rumah).trim() : '';
+            if (noTipe) {
+                lines.push(noTipe);
+            }
+            lines.push((tipeRumah || '-') + ' ( ' + luasTanah + ' / ' + statusTanah + ')');
+        }
+
+        lines.push('HJ: Rp. ' + hargaAkhir);
 
         if (isTargetFilterActive()) {
             const targetInfo = attrs.data2 ? attrs.data2.target : null;
@@ -1506,6 +1554,7 @@ Date.prototype.toDateInputValue = (function() {
         });
 
         syncSiteplanTargetOverlay();
+        syncSiteplanUntypedOverlay();
         siteplan.batchDraw();
         masked.batchDraw();
     }
@@ -1683,7 +1732,9 @@ Date.prototype.toDateInputValue = (function() {
         siteplan.find('.siteplan-data-shape').forEach(shape => shape.destroy());
         siteplanProblemItems = { kavling: [], others: [] };
         siteplanTargetItems = [];
+        siteplanUntypedItems = [];
         clearSiteplanTargetOverlay();
+        clearSiteplanUntypedOverlay();
         if (typeof SiteplanTiketOverlay !== 'undefined' && typeof SiteplanTiketOverlay.clearOverlay === 'function') {
             SiteplanTiketOverlay.clearOverlay(tiketOverlayLayer);
         } else if (typeof tiketOverlayLayer !== 'undefined' && tiketOverlayLayer) {
@@ -1728,6 +1779,7 @@ Date.prototype.toDateInputValue = (function() {
                     subsidi;
 
                 siteplanTargetItems = [];
+                siteplanUntypedItems = [];
                 targetTipeColorMap = {};
                 filterwarna['Tipe Target'] = null;
                 syncTargetYearDropdown(targetYears);
@@ -1798,10 +1850,10 @@ Date.prototype.toDateInputValue = (function() {
                     if (r[p].harga_akhir) {
                         tp_rumah = r[p].tipe_rumah
                         no_tp_rumah = r[p].no_tipe_rumah
-                        hit = set_fill2(r[p].tipe_rumah)
+                        hit = set_fill2(r[p].tipe_rumah || 'Def')
                         hit = {
                             fill: hit,
-                            tipe: subsidi
+                            tipe: r[p].tipe_rumah ? subsidi : 'Lain-lain'
                         }
                         // if (r[p].is_subsidi == 1)
                         //     hit = set_fill2("Subsidi")
@@ -2030,12 +2082,12 @@ Date.prototype.toDateInputValue = (function() {
                         if (r[p].harga_akhir) {
                         tp_rumah = r[p].tipe_rumah
                         no_tp_rumah = r[p].no_tipe_rumah
-                            hit = set_fill2(r[p].tipe_rumah)
+                            hit = set_fill2(r[p].tipe_rumah || 'Def')
 
                             //ubah var hit ke object
                             hit = {
                                 fill: hit,
-                                tipe: subsidi
+                                tipe: r[p].tipe_rumah ? subsidi : 'Lain-lain'
                             }
 
                         }
@@ -2183,6 +2235,7 @@ Date.prototype.toDateInputValue = (function() {
                         id_hargajual: id_hargajual,
                         status_mkdt: r[p].status_mkdt,
                         id_tipe: r[p].id_tipe,
+                        tipe_manual: r[p].tipe_manual || null,
                         tipe_rumah: tp_rumah,
                         no_tipe_rumah: no_tp_rumah,
                         id_gambar_kerja: r[p].id_gambar_kerja,
@@ -2195,6 +2248,15 @@ Date.prototype.toDateInputValue = (function() {
                     };
 
                     const pointsArr = JSON.parse("[" + r[p].points + "]");
+                    if (!r[p].id_tipe || Number(r[p].id_tipe) <= 0) {
+                        siteplanUntypedItems.push({
+                            id_kavling: r[p].id_kavling,
+                            id_tipe: r[p].id_tipe || null,
+                            points: pointsArr,
+                            hasActiveTiket: Boolean(r[p].active_tiket_id),
+                            tipe_manual: r[p].tipe_manual || null
+                        });
+                    }
                     if (isTargetMode && targetPlan && targetPlan.isTargetKavling) {
                         siteplanTargetItems.push({
                             id_kavling: r[p].id_kavling,
@@ -2255,6 +2317,7 @@ Date.prototype.toDateInputValue = (function() {
                 }
                 siteplanProblemItems.kavling = problemKavlings;
                 syncSiteplanTargetOverlay();
+                syncSiteplanUntypedOverlay();
                 syncSiteplanTiketOverlay();
                 if (window.isTargetSetModeActive() && typeof window.renderTargetStagedCanvasHighlights === 'function') {
                     window.renderTargetStagedCanvasHighlights();
@@ -2929,6 +2992,8 @@ Date.prototype.toDateInputValue = (function() {
         syncTargetMenuVisibility();
         checkMasalahOptions();
         checkPeriodeOptions();
+        siteplanUntypedItems = [];
+        clearSiteplanUntypedOverlay();
         load_kavling();
         renderActiveFilterTags();
     }
@@ -3068,7 +3133,7 @@ Date.prototype.toDateInputValue = (function() {
         window.apply_server_filter();
     }
     // stage.add(siteplan, masked, datal);
-    stage.add(siteplan, targetOverlayLayer, tiketOverlayLayer, masked);
+    stage.add(siteplan, targetOverlayLayer, untypedOverlayLayer, tiketOverlayLayer, masked);
     stage.draw();
     siteplanStageReady = true;
     tryInitSiteplanCanvas();
@@ -4182,7 +4247,14 @@ Date.prototype.toDateInputValue = (function() {
         $("#batal-id_kavling").val(id_kavling);
         $("#batal-id_mkdt").val(sh.data.id_mkdt);
 
-        $(".label_alamat").html(dt_proyek.nama_proyek + "<br/>" + sh.data.nama_jalan + ", No." + sh.data.no_kavling + "<br/>" + sh.data2.no_tipe_rumah + " (" + sh.data2.tipe_rumah + ")<br/>");
+        const batalData2 = sh.data2 || {};
+        const batalNoTipe = batalData2.no_tipe_rumah ? String(batalData2.no_tipe_rumah).trim() : '';
+        const batalTipeRumah = batalData2.tipe_rumah ? String(batalData2.tipe_rumah).trim() : '';
+        const batalTipeManual = batalData2.tipe_manual ? String(batalData2.tipe_manual).trim() : '';
+        const batalTipeLabel = (batalNoTipe || batalTipeRumah)
+            ? ((batalNoTipe || '-') + " (" + (batalTipeRumah || '-') + ")")
+            : ("Tipe: Belum ditetapkan" + (batalTipeManual ? " — Rencana: " + $('<div>').text(batalTipeManual).html() : ""));
+        $(".label_alamat").html(dt_proyek.nama_proyek + "<br/>" + sh.data.nama_jalan + ", No." + sh.data.no_kavling + "<br/>" + batalTipeLabel + "<br/>");
 
         $.ajax({
             url: base_url + 'mkdt/batal_mkdt',
@@ -4964,7 +5036,14 @@ Date.prototype.toDateInputValue = (function() {
         $("#batal-id_kavling").val(id_kavling);
         $("#batal-id_mkdt").val(sh.data.id_mkdt);
 
-        $(".label_alamat").html(dt_proyek.nama_proyek + "<br/>" + sh.data.nama_jalan + ", No." + sh.data.no_kavling + "<br/>" + sh.data2.no_tipe_rumah + " (" + sh.data2.tipe_rumah + ")<br/>");
+        const batalData2 = sh.data2 || {};
+        const batalNoTipe = batalData2.no_tipe_rumah ? String(batalData2.no_tipe_rumah).trim() : '';
+        const batalTipeRumah = batalData2.tipe_rumah ? String(batalData2.tipe_rumah).trim() : '';
+        const batalTipeManual = batalData2.tipe_manual ? String(batalData2.tipe_manual).trim() : '';
+        const batalTipeLabel = (batalNoTipe || batalTipeRumah)
+            ? ((batalNoTipe || '-') + " (" + (batalTipeRumah || '-') + ")")
+            : ("Tipe: Belum ditetapkan" + (batalTipeManual ? " — Rencana: " + $('<div>').text(batalTipeManual).html() : ""));
+        $(".label_alamat").html(dt_proyek.nama_proyek + "<br/>" + sh.data.nama_jalan + ", No." + sh.data.no_kavling + "<br/>" + batalTipeLabel + "<br/>");
 
         $.ajax({
             url: base_url + 'mkdt/batal_mkdt',

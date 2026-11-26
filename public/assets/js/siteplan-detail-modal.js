@@ -436,7 +436,7 @@ function lihat_detail() {
         $("#dt-hp_konsumen").text('-')
         $("#dt-email_konsumen").text('-')
         $("#dt-sales").text('-')
-        loadTipeDetail(null)
+        loadTipeDetail(null, null)
 
         let categories = [
             "rab_dokumen",
@@ -485,7 +485,7 @@ function lihat_detail() {
                 loadSummary(dr)
                 loadPL(r.pricelist)
                 loadKavling(r)
-                loadTipeDetail(r.tipe_detail)
+                loadTipeDetail(r.tipe_detail, r.kavling || null)
                 loadMKDT(r.mkdt)
                 loadLegal(r.legal)
                 loadTagihan(r)
@@ -498,7 +498,8 @@ function lihat_detail() {
 
                 /************************ load bayar produksi  ***************************/
 
-                let lAlamat = setLabelAlamat(siteplanActiveProyekName(), sh.data.nama_jalan, sh.data.no_kavling, sh.data2.no_tipe_rumah, sh.data2.tipe_rumah)
+                const tipeManualVal = r.kavling ? (r.kavling.tipe_manual || null) : (sh.data2.tipe_manual || null);
+                let lAlamat = setLabelAlamat(siteplanActiveProyekName(), sh.data.nama_jalan, sh.data.no_kavling, sh.data2.no_tipe_rumah, sh.data2.tipe_rumah, false, tipeManualVal)
 
                 if (r.pricelist && r.pricelist.hargajual) {
                     sh.data2.harga_akhir = num_format(r.pricelist.hargajual);
@@ -506,6 +507,7 @@ function lihat_detail() {
                 if (r.kavling) {
                     sh.data2.harga_akhir_tgl = r.kavling.harga_akhir_tgl || sh.data2.harga_akhir_tgl;
                     sh.data2.harga_akhir_oleh = r.kavling.harga_akhir_oleh_username || sh.data2.harga_akhir_oleh;
+                    sh.data2.tipe_manual = r.kavling.tipe_manual || null;
                 }
 
                 $(".label_alamat").html(lAlamat);
@@ -1515,12 +1517,19 @@ function lihat_detail() {
         `);
     }
 
-    function loadTipeDetail(tipe) {
+    function loadTipeDetail(tipe, kavling) {
         const data = tipe || {};
-        const tipeLabel = [
+        let tipeLabel = [
             detailTextValue(data.no_tipe_rumah),
             detailTextValue(data.tipe_rumah)
-        ].filter((item) => item !== '-').join(' / ') || '-';
+        ].filter((item) => item !== '-').join(' / ');
+
+        if (!tipe) {
+            const tipeManual = kavling && kavling.tipe_manual ? String(kavling.tipe_manual).trim() : '';
+            tipeLabel = tipeManual ? `Belum ditetapkan (Rencana: ${tipeManual})` : 'Belum ditetapkan';
+        } else if (!tipeLabel) {
+            tipeLabel = '-';
+        }
 
         $("#dt-spesifikasi-tipe").text(tipeLabel);
         $("#dt-spesifikasi-lb").text(data.lb ? `${data.lb} m2` : '-');

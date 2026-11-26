@@ -35,7 +35,7 @@ class PenagihanRepository
             ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
             ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
             ->join('proyek', 'proyek.id_proyek = cluster.id_proyek')
-            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe')
+            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe', 'left')
             ->join('mkdt', 'kavling.id_mkdt = mkdt.id_mkdt')
             ->join('konsumen', 'konsumen.id_konsumen = mkdt.id_konsumen')
             ->where('kavling.id_kavling', $idKavling)

@@ -24,7 +24,8 @@ class KavlingRepository
                         kavling.id_mkdt,
                         kavling.no_kavling, 
                         jalan.nama_jalan, 
-                        tipe.id_tipe,
+                        kavling.id_tipe,
+                        kavling.tipe_manual,
                         tipe.tipe_rumah,
                         tipe.lb,
                         tipe.lt
@@ -32,7 +33,7 @@ class KavlingRepository
             ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
             ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
             ->join('proyek', 'proyek.id_proyek = cluster.id_proyek')
-            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe')
+            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe', 'left')
             ->where('kavling.id_mkdt', $id_mkdt)
             ->get()->getResult();
     }
@@ -67,7 +68,8 @@ class KavlingRepository
                         kavling.id_mkdt,
                         kavling.no_kavling, 
                         jalan.nama_jalan, 
-                        tipe.id_tipe,
+                        kavling.id_tipe,
+                        kavling.tipe_manual,
                         tipe.tipe_rumah,
                         tipe.lb,
                         tipe.lt
@@ -75,7 +77,7 @@ class KavlingRepository
             ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
             ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
             ->join('proyek', 'proyek.id_proyek = cluster.id_proyek')
-            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe')
+            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe', 'left')
             ->where('kavling.id_kavling', $idKavling)
             ->first();
     }
@@ -87,7 +89,8 @@ class KavlingRepository
                         kavling.id_mkdt,
                         kavling.no_kavling, 
                         jalan.nama_jalan, 
-                        tipe.id_tipe,
+                        kavling.id_tipe,
+                        kavling.tipe_manual,
                         tipe.tipe_rumah,
                         tipe.lb,
                         tipe.lt
@@ -95,7 +98,7 @@ class KavlingRepository
             ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
             ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
             ->join('proyek', 'proyek.id_proyek = cluster.id_proyek')
-            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe')
+            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe', 'left')
             ->whereIn('kavling.id_kavling', $idKavlings)
             ->get()
             ->getResult();
@@ -164,6 +167,7 @@ class KavlingRepository
                 jalan.nama_jalan,
                 kavling.no_kavling,
                 kavling.id_tipe,
+                kavling.tipe_manual,
                 tipe.no_tipe_rumah,
                 tipe.tipe_rumah,
                 kavling.id_mkdt,
@@ -240,7 +244,6 @@ class KavlingRepository
                 jalan.nama_jalan,
                 cluster.id_cluster,
                 cluster.nama_cluster,
-                tipe.id_tipe,
                 tipe.tipe_rumah,
                 tipe.no_tipe_rumah,
                 tipe.id_gambar_kerja,
@@ -271,7 +274,7 @@ class KavlingRepository
             ->join('kavling FORCE INDEX (idx_kavling_id_jalan)', 'kavling.id_jalan = jalan.id_jalan', '', false)
             ->join('mkdt', 'mkdt.id_mkdt = kavling.id_mkdt', 'left')
             ->join('proyek', 'proyek.id_proyek = cluster.id_proyek')
-            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe')
+            ->join('tipe', 'kavling.id_tipe = tipe.id_tipe', 'left')
             ->join('hargajual', 'hargajual.id = kavling.harga_akhir', "left")
             ->join('legal', 'legal.id_legal = kavling.id_legal', 'left')
             ->join('pajak', 'pajak.id = kavling.id_pajak', 'left')

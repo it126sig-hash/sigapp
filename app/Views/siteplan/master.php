@@ -1483,6 +1483,7 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
 <script src="<?= base_url() ?>assets/js/siteplan/tiket-overlay.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/tiket-overlay.js') ?>"></script>
 <script src="<?= base_url() ?>assets/js/siteplan/export-helper.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/export-helper.js') ?>"></script>
 <script src="<?= base_url() ?>assets/js/siteplan/target-overlay.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/target-overlay.js') ?>"></script>
+<script src="<?= base_url() ?>assets/js/siteplan/untyped-overlay.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/untyped-overlay.js') ?>"></script>
 <script src="<?= base_url() ?>assets/js/siteplan/master.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/master.js') ?>"></script>
 <script src="<?= base_url() ?>assets/js/siteplan-detail-modal.js?<?= filemtime(FCPATH . 'assets/js/siteplan-detail-modal.js') ?>"></script>
 

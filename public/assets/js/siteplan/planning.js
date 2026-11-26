@@ -291,6 +291,32 @@
         $lightbox.modal("show");
     }
 
+    function syncPlanningTipeManualVisibility() {
+        const $container = $("#div_tipe_manual");
+        if (!$container.length) return;
+
+        const jenisVal = String($("#fm-add_kavling #id_jenis").val() || "").trim();
+        const tipeVal = String($("#fm-add_kavling #id_tipe").val() || "").trim();
+        const isKavlingOrRuko = jenisVal === "kavling" || jenisVal === "ruko";
+
+        if (!isKavlingOrRuko || tipeVal !== "") {
+            $container.attr("hidden", true).hide();
+            $("#fm-add_kavling #tipe_manual").val("");
+        } else {
+            $container.removeAttr("hidden").show();
+        }
+    }
+
+    function syncPlanningBatchTipeNote(isBatchEdit) {
+        const $note = $("#planning-batch-tipe-note");
+        if (!$note.length) return;
+        if (isBatchEdit) {
+            $note.removeAttr("hidden").show();
+        } else {
+            $note.attr("hidden", true).hide();
+        }
+    }
+
     function tambah_kavling(from_pilih_seleksi = false) {
         if (editdtt.length > 0) {
             return swal('error', "Terjadi Kesalahan.", "Lokasi sudah diisi oleh kavling lain")
@@ -327,6 +353,8 @@
         $("#fm-add_kavling #id_tipe").empty()
         $("#fm-add_kavling .select2").val(null).trigger('change')
         renderPlanningTipePreview("")
+        syncPlanningBatchTipeNote(false)
+        syncPlanningTipeManualVisibility()
         $("#rotation").val("");
         $("#ui-rotation").val("");
         $("#rotation-icon").css("transform", "rotate(0deg)");
@@ -547,6 +575,8 @@ function edit_kavling_batch() {
   $("#fm-add_kavling #id_tipe").empty();
   $("#fm-add_kavling .select2").val(null).trigger("change");
   renderPlanningTipePreview("");
+  syncPlanningBatchTipeNote(false);
+  syncPlanningTipeManualVisibility();
   $("#rotation").val("");
   $("#ui-rotation").val("");
   $("#rotation-icon").css("transform", "rotate(0deg)");
@@ -595,7 +625,7 @@ function edit_kavling_batch() {
         .trigger("change");
       const $tipeSelect = $("#fm-add_kavling #id_tipe");
       $tipeSelect.empty();
-      if (tipe === "kavling" && r && r[0] && r[0].id_tipe) {
+      if (tipe === "kavling" && r && r[0] && r[0].id_tipe && Number(r[0].id_tipe) > 0) {
         $tipeSelect
           .append(
             $("<option selected></option>")
@@ -604,8 +634,13 @@ function edit_kavling_batch() {
           )
           .trigger("change");
       } else {
-        $tipeSelect.trigger("change");
+        $tipeSelect.val(null).trigger("change");
+        if (tipe === "kavling" && r && r[0]) {
+          $("#fm-add_kavling #tipe_manual").val(r[0].tipe_manual || "");
+        }
+        syncPlanningTipeManualVisibility();
       }
+      syncPlanningBatchTipeNote(tipe === "kavling" && Array.isArray(r) && r.length > 1);
 
       if (tipe == "kavling") {
         if (r.length > 0) {
@@ -899,7 +934,16 @@ function add_kavling() {
       return;
     }
   }
-  par += `&nama_jalan=${$("#fm-add_kavling #id_jalan").text()}&nama_tipe=${$("#fm-add_kavling #id_tipe option:selected").text()}`;
+  const selectedTipeId = String($("#fm-add_kavling #id_tipe").val() || "").trim();
+  const selectedTipeText = selectedTipeId
+    ? String($("#fm-add_kavling #id_tipe option:selected").text() || "").trim()
+    : "";
+  const tipeManualVal = String($("#fm-add_kavling #tipe_manual").val() || "").trim();
+  const safeNamaTipe = (selectedTipeText && selectedTipeText !== "null")
+    ? selectedTipeText
+    : (tipeManualVal || "Belum ditetapkan");
+  const safeNamaJalan = String($("#fm-add_kavling #id_jalan option:selected").text() || $("#fm-add_kavling #id_jalan").text() || "").trim();
+  par += `&nama_jalan=${encodeURIComponent(safeNamaJalan)}&nama_tipe=${encodeURIComponent(safeNamaTipe)}`;
 
   $.ajax({
     url: base_url + "/siteplan/add_kavling",
@@ -1277,9 +1321,11 @@ $(document).on("click", "#modals-slide-in [data-planning-cancel-edit]", function
         planningTipeMap[String(data.tipeData.id_tipe)] = data.tipeData;
       }
       renderPlanningTipePreview(String($(this).val() || ""));
+      syncPlanningTipeManualVisibility();
     })
     .on("select2:clear change", function () {
       renderPlanningTipePreview(String($(this).val() || ""));
+      syncPlanningTipeManualVisibility();
     });
 
   $planningForm.find("#status_tanah").select2({
@@ -1309,6 +1355,7 @@ $(document).on("click", "#modals-slide-in [data-planning-cancel-edit]", function
       $(".h").hide();
       renderPlanningTipePreview("");
     }
+    syncPlanningTipeManualVisibility();
   });
 
   $(document).on("click", "#planning-tipe-preview .planning-tipe-thumb-btn", function () {

@@ -77,7 +77,7 @@ class StockRepository
     private function baseStockBuilder(): BaseBuilder
     {
         return $this->db->table('kavling')
-            ->join('tipe', 'tipe.id_tipe = kavling.id_tipe')
+            ->join('tipe', 'tipe.id_tipe = kavling.id_tipe', 'left')
             ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
             ->join('cluster', 'jalan.id_cluster = cluster.id_cluster')
             ->join('proyek', 'proyek.id_proyek = cluster.id_proyek')

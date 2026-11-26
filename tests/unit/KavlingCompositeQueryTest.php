@@ -254,6 +254,19 @@ final class KavlingCompositeQueryTest extends CIUnitTestCase
         $this->assertSame(1, substr_count($sql, 'AS `jatuh_tempo_tgl`') + substr_count($sql, 'AS jatuh_tempo_tgl'));
     }
 
+    public function testBaseQueryUsesLeftJoinTipeWithoutShadowingKavlingIdTipe(): void
+    {
+        $repository = new KavlingRepository(Database::connect());
+        $reflection = new ReflectionClass($repository);
+
+        $builder = $reflection->getMethod('baseQuery')->invoke($repository);
+        $sql     = $builder->getCompiledSelect(false);
+
+        $this->assertMatchesRegularExpression('/LEFT\s+JOIN\s+[`"]?(\w+_)?tipe[`"]?\s+ON\s+/i', $sql);
+        $this->assertDoesNotMatchRegularExpression('/INNER\s+JOIN\s+[`"]?(\w+_)?tipe[`"]?\s+ON\s+/i', $sql);
+        $this->assertStringNotContainsString('`tipe`.`id_tipe`', $sql);
+    }
+
     public static function divisiModeProvider(): array
     {
         return [

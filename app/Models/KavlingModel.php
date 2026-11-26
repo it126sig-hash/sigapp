@@ -15,6 +15,7 @@ class KavlingModel extends Model
 	protected $allowedFields = [
 			'id_jalan',
 			'id_tipe',
+			'tipe_manual',
 			'no_kavling',
 			'id_legal',
 			'id_produksi',

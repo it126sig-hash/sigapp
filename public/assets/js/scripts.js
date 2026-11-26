@@ -221,6 +221,18 @@ function removeComma(e) {
   //     return Number(String(x).replace(/[^\d.-]/g, "")) || 0;
   //   return 0;
 }
+function escapeLabelAlamatHtml(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+    return {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;",
+    }[ch];
+  });
+}
+
 function setLabelAlamat(
   nama_proyek,
   nama_jalan,
@@ -228,12 +240,43 @@ function setLabelAlamat(
   no_tipe_rumah,
   tipe_rumah,
   dark = false,
+  tipe_manual = null,
 ) {
-  let text_dark = dark ? "text-dark" : "text-light";
+  let isDark = false;
+  let resolvedManual = tipe_manual;
+  if (typeof dark === "boolean") {
+    isDark = dark;
+  } else if (typeof dark === "string") {
+    resolvedManual = dark;
+    isDark = typeof tipe_manual === "boolean" ? tipe_manual : false;
+  }
+
+  let text_dark = isDark ? "text-dark" : "text-light";
+  const safeProyek = escapeLabelAlamatHtml(nama_proyek || "-");
+  const safeJalan = escapeLabelAlamatHtml(nama_jalan || "-");
+  const safeKavling = escapeLabelAlamatHtml(no_kavling || "-");
+  const noTipe = String(no_tipe_rumah == null ? "" : no_tipe_rumah).trim();
+  const tipeRumah = String(tipe_rumah == null ? "" : tipe_rumah).trim();
+  const tipeManual = String(resolvedManual == null ? "" : resolvedManual).trim();
+
+  let tipeLine = "";
+  if (noTipe || tipeRumah) {
+    if (tipeRumah && noTipe) {
+      tipeLine = `Tipe ${escapeLabelAlamatHtml(tipeRumah)} (${escapeLabelAlamatHtml(noTipe)})`;
+    } else {
+      tipeLine = `Tipe ${escapeLabelAlamatHtml(tipeRumah || noTipe)}`;
+    }
+  } else {
+    tipeLine = "Tipe: Belum ditetapkan";
+    if (tipeManual) {
+      tipeLine += ` — Rencana: ${escapeLabelAlamatHtml(tipeManual)}`;
+    }
+  }
+
   return `
-   <h2 class="${text_dark}"><i class="fa-solid fa-location-pin"></i><b>${nama_proyek}</b></h2>
-   <p class="mb-0"> <i class="fas fa-map-marker-alt"></i> ${nama_jalan}, No.${no_kavling}</p>
-   <p class="mb-0"> <i class="fas fa-home"></i> Tipe ${tipe_rumah} (${no_tipe_rumah})</p>`;
+   <h2 class="${text_dark}"><i class="fa-solid fa-location-pin"></i><b>${safeProyek}</b></h2>
+   <p class="mb-0"> <i class="fas fa-map-marker-alt"></i> ${safeJalan}, No.${safeKavling}</p>
+   <p class="mb-0"> <i class="fas fa-home"></i> ${tipeLine}</p>`;
 }
 
 function nama_bulan(e) {

@@ -318,9 +318,12 @@ class SiteplanService
             }));
         };
 
+        $normalizedTipe = $this->normalizeTipeInput($post);
+
         $fields = [
             'id_jalan'     => $post['id_jalan'] ?? null,
-            'id_tipe'      => $post['id_tipe'] ?? null,
+            'id_tipe'      => $normalizedTipe['id_tipe'],
+            'tipe_manual'  => $normalizedTipe['tipe_manual'],
             'status_tanah' => $post['status_tanah'] ?? null,
             'luas_tanah'   => $post['f_luas'] ?? null,
             'rotation'     => ($post['rotation'] ?? '') !== '' ? $post['rotation'] : null,
@@ -365,7 +368,8 @@ class SiteplanService
             $fields['points']     = $points[$x];
 
             $this->validation->reset()->setRules([
-                'no_kavling' => ['label' => 'No Rumah', 'rules' => 'permit_empty|max_length[255]'],
+                'no_kavling'  => ['label' => 'No Rumah', 'rules' => 'permit_empty|max_length[255]'],
+                'tipe_manual' => ['label' => 'Rencana Tipe', 'rules' => 'permit_empty|max_length[255]'],
             ]);
 
             if (! $this->validation->run($fields)) {
@@ -674,15 +678,45 @@ class SiteplanService
 
     // ─── INTERNAL HELPERS ───
 
+    /**
+     * Normalisasi input `id_tipe` dan `tipe_manual` secara mutually exclusive.
+     *
+     * @return array{id_tipe: ?int, tipe_manual: ?string}
+     */
+    private function normalizeTipeInput(array $post): array
+    {
+        $rawIdTipe = $post['id_tipe'] ?? null;
+        $idTipe    = ($rawIdTipe !== null && $rawIdTipe !== '' && is_numeric($rawIdTipe) && (int) $rawIdTipe > 0)
+            ? (int) $rawIdTipe
+            : null;
+
+        if ($idTipe !== null) {
+            return [
+                'id_tipe'     => $idTipe,
+                'tipe_manual' => null,
+            ];
+        }
+
+        $rawTipeManual = trim((string) ($post['tipe_manual'] ?? ''));
+
+        return [
+            'id_tipe'     => null,
+            'tipe_manual' => $rawTipeManual !== '' ? $rawTipeManual : null,
+        ];
+    }
+
     private function insertKavlingData(array $post, int $userId): array
     {
         $response = [
             'token' => csrf_hash(),
         ];
 
+        $normalizedTipe = $this->normalizeTipeInput($post);
+
         $fields = [
             'id_jalan'     => $post['id_jalan'] ?? null,
-            'id_tipe'      => $post['id_tipe'] ?? null,
+            'id_tipe'      => $normalizedTipe['id_tipe'],
+            'tipe_manual'  => $normalizedTipe['tipe_manual'],
             'no_kavling'   => (string) ($post['no_kavling'] ?? ''),
             'points'       => $post['points'] ?? null,
             'luas_tanah'   => $post['f_luas'] ?? null,
@@ -698,7 +732,8 @@ class SiteplanService
         $pecah        = explode(';', $fields['no_kavling']);
 
         $this->validation->reset()->setRules([
-            'no_kavling' => ['label' => 'No Rumah', 'rules' => 'permit_empty|max_length[255]'],
+            'no_kavling'  => ['label' => 'No Rumah', 'rules' => 'permit_empty|max_length[255]'],
+            'tipe_manual' => ['label' => 'Rencana Tipe', 'rules' => 'permit_empty|max_length[255]'],
         ]);
 
         if (! $this->validation->run($fields)) {
@@ -765,12 +800,29 @@ class SiteplanService
             ]);
         }
 
-        $namaJalan = (string) ($post['nama_jalan'] ?? '');
-        $tpKavling = (string) ($post['tp-kavling'] ?? '');
-        $notif     = 'Menambahkan data kavling ke siteplan: ' . "\n"
+        $namaJalan     = (string) ($post['nama_jalan'] ?? '');
+        $tpKavling     = trim((string) ($post['tp-kavling'] ?? ''));
+        $noKavlingList = array_values(array_filter(
+            array_map(
+                static fn (array $entry): string => trim((string) ($entry['fields']['no_kavling'] ?? '')),
+                $logPayloads
+            ),
+            static fn (string $no): bool => $no !== ''
+        ));
+        $noKavlingText = implode(', ', $noKavlingList);
+
+        if ($normalizedTipe['id_tipe'] === null || $tpKavling === '') {
+            $tipeNotifLabel = $normalizedTipe['tipe_manual'] !== null
+                ? 'Belum ditetapkan (Rencana: ' . $normalizedTipe['tipe_manual'] . ')'
+                : 'Belum ditetapkan';
+        } else {
+            $tipeNotifLabel = $tpKavling;
+        }
+
+        $notif = 'Menambahkan data kavling ke siteplan: ' . "\n"
             . '                Jalan ' . $namaJalan . ' ' . "\n"
-            . '                No. ' . "\n"
-            . '                dengan tipe rumah ' . $tpKavling . ' ' . "\n"
+            . '                No. ' . $noKavlingText . ' ' . "\n"
+            . '                dengan tipe rumah ' . $tipeNotifLabel . ' ' . "\n"
             . '                pada tanggal: ' . date('d-M-Y');
 
         $this->notifikasiService->tambah_notif(

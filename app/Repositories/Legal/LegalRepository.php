@@ -282,7 +282,7 @@ class LegalRepository
         $query->join('users c', 'c.id = legal.add_by', 'left')
             ->join('users d', 'd.id = legal.edit_by', 'left')
             ->join('produksi', 'kavling.id_produksi = produksi.id_produksi', 'left')
-            ->join('tipe', 'tipe.id_tipe = kavling.id_tipe')
+            ->join('tipe', 'tipe.id_tipe = kavling.id_tipe', 'left')
             ->join('hargajual', 'hargajual.id = kavling.harga_akhir', 'left')
             ->join('mkdt', 'mkdt.id_mkdt = kavling.id_mkdt', 'left')
             ->join('konsumen', 'konsumen.id_konsumen = mkdt.id_konsumen', 'left')
