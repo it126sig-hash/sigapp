@@ -1834,16 +1834,12 @@ if (!empty($roles)) {
 
     function registerPoskonMobileBottomNav() {
       registerMobileBottomNav({
-        // ponytail: filter sekarang pakai modal slide-in bersama (#modal-filter-lanjutan),
-        // jadi tombol "Filter" di bawah cukup buka modal itu (lewat #btn_draw), tidak perlu
-        // sheet filter terpisah yang memindahkan node grid keluar dari modal.
+        filter: {
+          onClick: function () {
+            $('#modal-filter-lanjutan').modal('show');
+          }
+        },
         actions: [{
-            label: 'Filter',
-            icon: 'fa fa-filter',
-            className: 'btn btn-outline-primary',
-            sourceSelector: '#btn_draw'
-          },
-          {
             label: 'Tambah',
             icon: 'fa fa-plus',
             className: 'btn btn-primary',
@@ -1862,7 +1858,6 @@ if (!empty($roles)) {
             sourceSelector: '#btn_export_pdf'
           }
         ],
-        showBack: true,
         showMenu: true
       });
     }

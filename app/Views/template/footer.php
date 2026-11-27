@@ -8,7 +8,6 @@
    <div class="sigapp-mobile-sheet-backdrop" data-sigapp-mobile-close></div>
    <div id="sigapp-mobile-filter-sheet" class="sigapp-mobile-sheet" aria-hidden="true">
        <div class="sigapp-mobile-sheet-panel">
-           <div class="sigapp-mobile-sheet-handle"></div>
            <div class="sigapp-mobile-sheet-header">
                <h5 class="sigapp-mobile-sheet-title">Filter</h5>
                <button type="button" class="sigapp-mobile-sheet-close" data-sigapp-mobile-close aria-label="Tutup">
@@ -18,23 +17,24 @@
            <div class="sigapp-mobile-sheet-body" data-sigapp-mobile-filter-body></div>
        </div>
    </div>
-   <div id="sigapp-mobile-action-sheet" class="sigapp-mobile-sheet" aria-hidden="true">
+   <div id="sigapp-mobile-action-sheet" class="sigapp-mobile-sheet" aria-hidden="true" aria-label="Menu Aksi">
        <div class="sigapp-mobile-sheet-panel">
-           <div class="sigapp-mobile-sheet-handle"></div>
-           <div class="sigapp-mobile-sheet-header">
-               <h5 class="sigapp-mobile-sheet-title">Aksi</h5>
-               <button type="button" class="sigapp-mobile-sheet-close" data-sigapp-mobile-close aria-label="Tutup">
-                   <i data-feather="x"></i>
-               </button>
-           </div>
            <div class="sigapp-mobile-sheet-body" data-sigapp-mobile-action-body></div>
        </div>
    </div>
    <nav id="sigapp-mobile-bottom-nav" aria-label="Navigasi mobile">
-       <button type="button" class="sigapp-mobile-bottom-nav-item" data-sigapp-mobile-nav="back">
-           <i data-feather="arrow-left"></i>
-           <span>Back</span>
+       <button type="button" class="sigapp-mobile-bottom-nav-item" data-sigapp-mobile-nav="menu">
+           <i data-feather="menu"></i>
+           <span>Menu</span>
        </button>
+       <a href="<?= base_url('siteplan') ?>" class="sigapp-mobile-bottom-nav-item" data-sigapp-mobile-nav="siteplan">
+           <i data-feather="map"></i>
+           <span>Siteplan</span>
+       </a>
+       <a href="<?= site_url('permohonan') ?>" class="sigapp-mobile-bottom-nav-item" data-sigapp-mobile-nav="permohonan">
+           <i data-feather="file-text"></i>
+           <span>Permohonan</span>
+       </a>
        <button type="button" class="sigapp-mobile-bottom-nav-item" data-sigapp-mobile-nav="filter">
            <i data-feather="sliders"></i>
            <span>Filter</span>
@@ -42,10 +42,6 @@
        <button type="button" class="sigapp-mobile-bottom-nav-item" data-sigapp-mobile-nav="actions">
            <i data-feather="grid"></i>
            <span>Aksi</span>
-       </button>
-       <button type="button" class="sigapp-mobile-bottom-nav-item" data-sigapp-mobile-nav="menu">
-           <i data-feather="menu"></i>
-           <span>Menu</span>
        </button>
    </nav>
 

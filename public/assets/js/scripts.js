@@ -2387,7 +2387,7 @@ window.SIGAPPMobileBottomNavQueue = window.SIGAPPMobileBottomNavQueue || [];
   const state = {
     config: null,
     activeSheet: null,
-    movedSource: null,
+    movedSources: [],
   };
   let sheetCloseTimer = null;
 
@@ -2407,7 +2407,12 @@ window.SIGAPPMobileBottomNavQueue = window.SIGAPPMobileBottomNavQueue || [];
   }
 
   function hasFilter() {
-    return !!(state.config && state.config.filter && state.config.filter.sourceSelector);
+    return !!(
+      state.config &&
+      state.config.filter &&
+      (state.config.filter.sourceSelector ||
+        typeof state.config.filter.onClick === "function")
+    );
   }
 
   function hasActions() {
@@ -2429,30 +2434,30 @@ window.SIGAPPMobileBottomNavQueue = window.SIGAPPMobileBottomNavQueue || [];
     return title || text || fallback || "Aksi";
   }
 
-  function restoreMovedSource() {
-    if (!state.movedSource) return;
+  function restoreMovedSources() {
+    if (!state.movedSources.length) return;
 
-    const moved = state.movedSource;
-    if (moved.placeholder && moved.placeholder.parentNode) {
-      $(moved.placeholder).replaceWith(moved.$source);
+    for (let i = state.movedSources.length - 1; i >= 0; i--) {
+      const moved = state.movedSources[i];
+      if (moved.placeholder && moved.placeholder.parentNode) {
+        $(moved.placeholder).replaceWith(moved.$source);
+      }
     }
 
-    state.movedSource = null;
+    state.movedSources = [];
   }
 
   function moveSourceToSheet(selector, $target) {
-    restoreMovedSource();
-
     const $source = $(selector).first();
     if (!$source.length) return false;
 
     const placeholder = document.createComment("sigapp-mobile-bottom-nav-source");
     $source.before(placeholder);
-    $target.empty().append($source);
-    state.movedSource = {
+    $target.append($source);
+    state.movedSources.push({
       $source: $source,
       placeholder: placeholder,
-    };
+    });
 
     return true;
   }
@@ -2463,7 +2468,7 @@ window.SIGAPPMobileBottomNavQueue = window.SIGAPPMobileBottomNavQueue || [];
       sheetCloseTimer = null;
     }
 
-    restoreMovedSource();
+    restoreMovedSources();
     state.activeSheet = null;
     $(".sigapp-mobile-sheet, .sigapp-mobile-sheet-backdrop").removeClass(
       "is-active is-closing"
@@ -2527,100 +2532,132 @@ window.SIGAPPMobileBottomNavQueue = window.SIGAPPMobileBottomNavQueue || [];
 
   function renderFilterSheet() {
     const $body = $('#sigapp-mobile-filter-sheet [data-sigapp-mobile-filter-body]');
+    restoreMovedSources();
     $body.empty();
 
-    if (!hasFilter() || !moveSourceToSheet(state.config.filter.sourceSelector, $body)) {
+    if (
+      !hasFilter() ||
+      !state.config.filter.sourceSelector ||
+      !moveSourceToSheet(state.config.filter.sourceSelector, $body)
+    ) {
       $body.html('<div class="text-muted text-center py-1">Filter belum tersedia.</div>');
     }
+  }
+
+  function createDescriptorActionButton(action) {
+    const $source = action.sourceSelector ? $(action.sourceSelector).first() : $();
+    const label = action.label || sourceLabel($source, "Aksi");
+    const sourceIcon = $source.find("i").first().attr("class");
+    const btnClass = action.className || "btn btn-outline-primary";
+    const $btn = $(
+      '<button type="button" class="sigapp-mobile-action-btn ' +
+        escapeHtml(btnClass) +
+        '">' +
+        iconHtml(action.icon || sourceIcon) +
+        "<span>" +
+        escapeHtml(label) +
+        "</span></button>",
+    );
+
+    if ($source.length && ($source.prop("disabled") || $source.hasClass("disabled"))) {
+      $btn.prop("disabled", true);
+    }
+
+    $btn.on("click", function (event) {
+      event.preventDefault();
+      closeSheet(false);
+
+      window.setTimeout(function () {
+        if (typeof action.onClick === "function") {
+          action.onClick();
+          return;
+        }
+
+        if (typeof action.onClick === "string" && action.onClick.trim() !== "") {
+          new Function(action.onClick).call(window);
+          return;
+        }
+
+        if ($source.length) {
+          $source.trigger("click");
+        }
+      }, 80);
+    });
+
+    return $btn;
   }
 
   function renderActionSheet() {
     const $body = $('#sigapp-mobile-action-sheet [data-sigapp-mobile-action-body]');
     const actions = state.config && Array.isArray(state.config.actions) ? state.config.actions : [];
 
+    restoreMovedSources();
     $body.empty();
 
-    if (actions.length === 1 && actions[0].sourceSelector && !actions[0].label && !actions[0].onClick) {
-      if (!moveSourceToSheet(actions[0].sourceSelector, $body)) {
-        $body.html(emptyMessage("Aksi belum tersedia."));
+    if (!actions.length) {
+      $body.html(emptyMessage("Aksi belum tersedia."));
+      return;
+    }
+
+    let $currentList = null;
+    function flushActionList() {
+      if ($currentList && $currentList.children().length) {
+        $body.append($currentList);
+      }
+      $currentList = null;
+    }
+
+    actions.forEach(function (action) {
+      if (!action) return;
+
+      if (action.type === "divider") {
+        flushActionList();
+        if (
+          $body.children().length &&
+          !$body.children().last().is("hr.sigapp-mobile-action-divider")
+        ) {
+          $body.append('<hr class="sigapp-mobile-action-divider">');
+        }
         return;
       }
 
-      const $availableActions = $body
-        .find("button, a, .custom-switch")
-        .filter(function () {
-          const $item = $(this);
-          return (
-            !$item.hasClass("mobile-menu-trigger") &&
-            !$item.closest(".hidden, .d-none, [hidden]").length
-          );
-        });
+      const isDomAction =
+        action.type === "dom" ||
+        (action.sourceSelector && !action.label && !action.onClick);
 
-      if (!$availableActions.length) {
-        $body.append(emptyMessage("Aksi belum tersedia."));
-      }
-      return;
-    }
-
-    const $list = $('<div class="sigapp-mobile-action-list"></div>');
-
-    actions.forEach(function (action) {
-      const $source = action.sourceSelector ? $(action.sourceSelector).first() : $();
-      const label = action.label || sourceLabel($source, "Aksi");
-      const sourceIcon = $source.find("i").first().attr("class");
-      const btnClass = action.className || "btn btn-outline-primary";
-      const $btn = $(
-        '<button type="button" class="sigapp-mobile-action-btn ' +
-          escapeHtml(btnClass) +
-          '">' +
-          iconHtml(action.icon || sourceIcon) +
-          "<span>" +
-          escapeHtml(label) +
-          "</span></button>",
-      );
-
-      if ($source.length && ($source.prop("disabled") || $source.hasClass("disabled"))) {
-        $btn.prop("disabled", true);
+      if (isDomAction) {
+        flushActionList();
+        if (action.sourceSelector) {
+          moveSourceToSheet(action.sourceSelector, $body);
+        }
+        return;
       }
 
-      $btn.on("click", function (event) {
-        event.preventDefault();
-        closeSheet(false);
-
-        window.setTimeout(function () {
-          if (typeof action.onClick === "function") {
-            action.onClick();
-            return;
-          }
-
-          if (typeof action.onClick === "string" && action.onClick.trim() !== "") {
-            new Function(action.onClick).call(window);
-            return;
-          }
-
-          if ($source.length) {
-            $source.trigger("click");
-          }
-        }, 80);
-      });
-
-      $list.append($btn);
+      if (!$currentList) {
+        $currentList = $('<div class="sigapp-mobile-action-list"></div>');
+      }
+      $currentList.append(createDescriptorActionButton(action));
     });
 
-    if ($list.children().length) {
-      $body.append($list);
-    } else {
-      $body.html(emptyMessage("Aksi belum tersedia."));
-    }
-  }
+    flushActionList();
 
-  function runBack() {
-    if (window.history.length > 1) {
-      window.history.back();
-      return;
+    while ($body.children().last().is("hr.sigapp-mobile-action-divider")) {
+      $body.children().last().remove();
     }
 
-    window.location.href = window.base_url || "/";
+    const $availableActions = $body
+      .find(".sigapp-mobile-action-btn, button, a, .custom-switch, .custom-control")
+      .filter(function () {
+        const $item = $(this);
+        return (
+          !$item.hasClass("mobile-menu-trigger") &&
+          !$item.closest(".hidden, .d-none, [hidden]").length
+        );
+      });
+
+    if (!$availableActions.length) {
+      $body.append(emptyMessage("Aksi belum tersedia."));
+    }
   }
 
   function openMobileMenu() {
@@ -2654,7 +2691,7 @@ window.SIGAPPMobileBottomNavQueue = window.SIGAPPMobileBottomNavQueue || [];
   }
 
   function refresh() {
-    const ready = !!(state.config && isMobile());
+    const ready = isMobile();
     $("body").toggleClass("sigapp-mobile-bottom-nav-ready", ready);
 
     if (!ready) {
@@ -2662,10 +2699,29 @@ window.SIGAPPMobileBottomNavQueue = window.SIGAPPMobileBottomNavQueue || [];
       return;
     }
 
-    navButton("back").prop("hidden", !(state.config.showBack !== false));
-    navButton("menu").prop("hidden", !(state.config.showMenu !== false));
-    navButton("filter").prop("hidden", !hasFilter());
-    navButton("actions").prop("hidden", !hasActions());
+    const pathname =
+      window.location && window.location.pathname
+        ? window.location.pathname.toLowerCase()
+        : "";
+    navButton("siteplan").toggleClass("is-route-active", pathname.indexOf("/siteplan") !== -1);
+    navButton("permohonan").toggleClass("is-route-active", pathname.indexOf("/permohonan") !== -1);
+
+    const showMenu = !(state.config && state.config.showMenu === false);
+    navButton("menu").prop("hidden", !showMenu);
+
+    const filterEnabled = hasFilter();
+    navButton("filter")
+      .prop("hidden", false)
+      .prop("disabled", !filterEnabled)
+      .toggleClass("is-disabled", !filterEnabled)
+      .attr("aria-disabled", filterEnabled ? "false" : "true");
+
+    const actionsEnabled = hasActions();
+    navButton("actions")
+      .prop("hidden", false)
+      .prop("disabled", !actionsEnabled)
+      .toggleClass("is-disabled", !actionsEnabled)
+      .attr("aria-disabled", actionsEnabled ? "false" : "true");
   }
 
   function register(config) {
@@ -2699,13 +2755,54 @@ window.SIGAPPMobileBottomNavQueue = window.SIGAPPMobileBottomNavQueue || [];
     refresh: refresh,
   };
 
-  $("#sigapp-mobile-bottom-nav").on("click", "[data-sigapp-mobile-nav]", function () {
-    const target = $(this).data("sigapp-mobile-nav");
+  $("#sigapp-mobile-bottom-nav").on("click", "[data-sigapp-mobile-nav]", function (event) {
+    const $btn = $(this);
+    if ($btn.prop("disabled") || $btn.hasClass("is-disabled")) {
+      event.preventDefault();
+      return;
+    }
 
-    if (target === "back") return runBack();
+    const target = $btn.data("sigapp-mobile-nav");
+
     if (target === "menu") return runMenu();
-    if (target === "filter") return openSheet("filter");
-    if (target === "actions") return openSheet("actions");
+    if (target === "siteplan" || target === "permohonan") {
+      closeSheet(false);
+      return;
+    }
+    if (target === "filter") {
+      if (!hasFilter()) return;
+      if (state.config && state.config.filter && typeof state.config.filter.onClick === "function") {
+        closeSheet(false);
+        state.config.filter.onClick();
+        return;
+      }
+      if (state.activeSheet === "filter") {
+        return closeSheet();
+      }
+      return openSheet("filter");
+    }
+    if (target === "actions") {
+      if (!hasActions()) return;
+      if (state.activeSheet === "actions") {
+        return closeSheet();
+      }
+      return openSheet("actions");
+    }
+  });
+
+  $("#sigapp-mobile-action-sheet").on("click", "button, a, .btn", function (event) {
+    const $target = $(event.target);
+    if ($target.closest(".custom-control").length || $target.is("input, select, textarea")) {
+      return;
+    }
+    if ($(this).closest(".sigapp-mobile-action-list").length) {
+      return;
+    }
+    window.setTimeout(function () {
+      if (state.activeSheet === "actions") {
+        closeSheet(false);
+      }
+    }, 60);
   });
 
   $(document).on("click", "[data-sigapp-mobile-close]", closeSheet);
@@ -2713,6 +2810,10 @@ window.SIGAPPMobileBottomNavQueue = window.SIGAPPMobileBottomNavQueue || [];
     if (event.key === "Escape") closeSheet();
   });
   $(window).on("resize orientationchange", refresh);
+
+  $(function () {
+    refresh();
+  });
 
   document.addEventListener(
     "click",
