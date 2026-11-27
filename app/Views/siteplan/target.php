@@ -1,4 +1,4 @@
-<!-- Target Interactive Floating Card (portrait, mounted on canvas when Mode Set Target active) -->
+<!-- Target Interactive Floating Card (portrait, mounted on canvas when Mode Set Target Penjualan active) -->
 <div id="target-interactive-bar" class="target-interactive-bar" hidden aria-live="polite">
     <div id="target-interactive-card" class="target-interactive-card">
         <div class="target-interactive-top">
@@ -6,11 +6,11 @@
                 <span class="target-interactive-icon"><i class="fas fa-bullseye"></i></span>
                 <div class="target-interactive-title-wrap">
                     <div class="target-interactive-title-row">
-                        <span class="target-interactive-title">Mode Set Target</span>
+                        <span class="target-interactive-title">Mode Set Target Penjualan</span>
                         <span id="target-bar-count" class="target-bar-count-badge">0 kavling</span>
                     </div>
                     <div id="target-bar-hint" class="target-bar-hint">
-                        <i class="fas fa-mouse-pointer mr-25"></i>Klik kavling kosong di kanvas untuk pilih, lalu Simpan ke Target
+                        <i class="fas fa-mouse-pointer mr-25"></i>Klik kavling kosong di kanvas untuk pilih, lalu Simpan ke Target Penjualan
                     </div>
                 </div>
             </div>
@@ -26,13 +26,13 @@
 
         <div class="target-interactive-controls">
             <div class="target-control-group target-control-year">
-                <label for="target-bar-year" class="target-control-label">Tahun Target</label>
+                <label for="target-bar-year" class="target-control-label">Tahun Target Penjualan</label>
                 <select id="target-bar-year" class="form-control form-control-sm target-bar-year-select"></select>
             </div>
 
             <div class="target-control-group target-control-source">
-                <span class="target-control-label">Sumber Tipe Target</span>
-                <div class="target-source-toggle" role="radiogroup" aria-label="Sumber Tipe Target">
+                <span class="target-control-label">Sumber Tipe Target Penjualan</span>
+                <div class="target-source-toggle" role="radiogroup" aria-label="Sumber Tipe Target Penjualan">
                     <label class="target-source-option is-active" for="target-source-master">
                         <input type="radio" id="target-source-master" name="target_bar_tipe_source" value="master" checked>
                         <span>Master Tipe Aktif</span>
@@ -74,20 +74,20 @@
                 <div class="target-staged-empty">Klik kavling kosong di kanvas untuk memilih.</div>
             </div>
             <button type="button" id="target-bar-save-staged-btn" class="btn btn-primary btn-sm btn-block target-bar-save-staged-btn" disabled>
-                <i class="fas fa-check-circle mr-25"></i>Simpan ke Target
+                <i class="fas fa-check-circle mr-25"></i>Simpan ke Target Penjualan
             </button>
         </div>
     </div>
 </div>
 
-<!-- Modal Kelola Target & History Versioning -->
+<!-- Modal Kelola Target Penjualan & History Versioning -->
 <div class="modal fade" id="modal-target-siteplan" tabindex="-1" role="dialog" aria-labelledby="modal-target-siteplan-title" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="modal-target-siteplan-title">
                     <span class="target-modal-title-icon"><i class="fas fa-bullseye"></i></span>
-                    <span>Kelola Target Siteplan</span>
+                    <span>Kelola Target Penjualan Siteplan</span>
                     <span id="target-modal-project-badge" class="target-modal-project-pill"></span>
                 </h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Tutup">
@@ -98,7 +98,7 @@
                 <ul class="nav nav-pills target-modal-tabs mb-1" id="target-modal-tablist" role="tablist">
                     <li class="nav-item" role="presentation">
                         <a class="nav-link active" id="tab-target-kavling" data-toggle="pill" href="#panel-target-kavling" role="tab" aria-controls="panel-target-kavling" aria-selected="true">
-                            <i class="fas fa-th-list mr-50"></i>Daftar Kavling Target
+                            <i class="fas fa-th-list mr-50"></i>Daftar Kavling Target Penjualan
                             <span id="target-tab-kavling-count" class="badge target-tab-badge ml-25">0</span>
                         </a>
                     </li>
@@ -117,17 +117,17 @@
                 </ul>
 
                 <div class="tab-content" id="target-modal-tabcontent">
-                    <!-- Tab 1: Daftar Kavling Target -->
+                    <!-- Tab 1: Daftar Kavling Target Penjualan -->
                     <div class="tab-pane fade show active" id="panel-target-kavling" role="tabpanel" aria-labelledby="tab-target-kavling">
                         <div class="card target-modal-card">
                             <div class="card-body py-1">
                                 <div class="d-flex flex-wrap align-items-end justify-content-between" style="gap: .75rem;">
                                     <div class="d-flex flex-wrap align-items-end" style="gap: .75rem;">
                                         <div class="form-group mb-0">
-                                            <label for="target-modal-year-select" class="target-field-label">Tahun Target</label>
+                                            <label for="target-modal-year-select" class="target-field-label">Tahun Target Penjualan</label>
                                             <select id="target-modal-year-select" class="form-control form-control-sm target-year-select"></select>
                                         </div>
-                                        <div id="target-selected-count" class="target-summary-pill">0 kavling target</div>
+                                        <div id="target-selected-count" class="target-summary-pill">0 kavling target penjualan</div>
                                     </div>
                                     <button type="button" id="target-btn-add-from-canvas" class="btn btn-primary btn-sm">
                                         <i class="fas fa-plus mr-25"></i>Tambah dari Kanvas
@@ -137,7 +137,7 @@
                         </div>
 
                         <div class="divider divider-left" id="target-notes-divider">
-                            <div class="divider-text">Catatan Target Tahun <span id="target-modal-year-label">-</span></div>
+                            <div class="divider-text">Catatan Target Penjualan Tahun <span id="target-modal-year-label">-</span></div>
                         </div>
 
                         <div class="card target-modal-card" id="target-notes-card">
@@ -153,8 +153,8 @@
                                             <input type="text" class="form-control form-control-sm" id="target-nama_proyek" readonly>
                                         </div>
                                         <div class="col-md-6 col-12 mb-1 mb-md-0">
-                                            <label for="target-deskripsi" class="target-field-label">Deskripsi / Catatan Target</label>
-                                            <input type="text" class="form-control form-control-sm" id="target-deskripsi" name="deskripsi" placeholder="Catatan target tahunan (opsional)">
+                                            <label for="target-deskripsi" class="target-field-label">Deskripsi / Catatan Target Penjualan</label>
+                                            <input type="text" class="form-control form-control-sm" id="target-deskripsi" name="deskripsi" placeholder="Catatan target penjualan tahunan (opsional)">
                                         </div>
                                         <div class="col-md-2 col-12">
                                             <button type="button" class="btn btn-outline-primary btn-sm btn-block" id="target-save-btn" onclick="save_target_siteplan()">
@@ -167,13 +167,13 @@
                         </div>
 
                         <div class="divider divider-left">
-                            <div class="divider-text">Daftar Kavling Target</div>
+                            <div class="divider-text">Daftar Kavling Target Penjualan</div>
                         </div>
 
                         <div class="card target-modal-card mb-0">
                             <div class="card-header target-table-card-header">
                                 <div class="d-flex flex-wrap align-items-center justify-content-between w-100" style="gap: .5rem;">
-                                    <div class="target-table-meta" id="target-kavling-summary">Memuat data kavling target...</div>
+                                    <div class="target-table-meta" id="target-kavling-summary">Memuat data kavling target penjualan...</div>
                                     <div class="target-search-wrap">
                                         <input type="search" id="target-kavling-search" class="form-control form-control-sm" placeholder="Cari blok, no kavling, atau tipe...">
                                     </div>
@@ -192,7 +192,7 @@
                                         <i class="fas fa-paper-plane mr-25"></i>Request Ubah ke Planning
                                     </button>
                                     <button type="button" id="target-btn-batch-remove" class="btn btn-outline-danger btn-sm" hidden>
-                                        <i class="fas fa-trash-alt mr-25"></i>Hapus dari Target
+                                        <i class="fas fa-trash-alt mr-25"></i>Hapus dari Target Penjualan
                                     </button>
                                     <button type="button" id="target-btn-batch-clear" class="btn btn-outline-secondary btn-sm">
                                         <i class="fas fa-times mr-25"></i>Batal Pilih
@@ -204,19 +204,19 @@
                                     <thead>
                                         <tr>
                                             <th class="text-center" style="width: 38px;">
-                                                <input type="checkbox" id="target-check-all" aria-label="Pilih semua kavling target">
+                                                <input type="checkbox" id="target-check-all" aria-label="Pilih semua kavling target penjualan">
                                             </th>
                                             <th class="text-center" style="width: 48px;">No</th>
                                             <th>Cluster / Jalan &amp; Kavling</th>
                                             <th>Tipe Rumah Saat Ini</th>
-                                            <th style="min-width: 190px;">Tipe Target</th>
+                                            <th style="min-width: 190px;">Tipe Target Penjualan</th>
                                             <th>Status MKDT</th>
                                             <th class="text-center" style="min-width: 175px;">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="target-kavling-tbody">
                                         <tr>
-                                            <td colspan="7" class="text-center text-muted py-2">Memuat daftar kavling target...</td>
+                                            <td colspan="7" class="text-center text-muted py-2">Memuat daftar kavling target penjualan...</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -230,7 +230,7 @@
                             <div class="card-body py-1">
                                 <div class="d-flex flex-wrap align-items-end justify-content-between" style="gap: .75rem;">
                                     <div class="form-group mb-0">
-                                        <label for="target-history-year-select" class="target-field-label">Pilih Target Tahun</label>
+                                        <label for="target-history-year-select" class="target-field-label">Pilih Target Penjualan Tahun</label>
                                         <select id="target-history-year-select" class="form-control form-control-sm target-year-select"></select>
                                     </div>
                                     <button type="button" id="target-history-refresh-btn" class="btn btn-outline-secondary btn-sm">
@@ -246,12 +246,12 @@
 
                         <div id="target-history-here" class="target-history-list">
                             <div class="card target-modal-card mb-0">
-                                <div class="card-body text-center text-muted py-2">Pilih target untuk melihat histori perubahan.</div>
+                                <div class="card-body text-center text-muted py-2">Pilih target penjualan untuk melihat histori perubahan.</div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Tab 3: Request Perubahan Tipe Target -->
+                    <!-- Tab 3: Request Perubahan Tipe Target Penjualan -->
                     <div class="tab-pane fade" id="panel-target-requests" role="tabpanel" aria-labelledby="tab-target-requests">
                         <div class="card target-modal-card">
                             <div class="card-body py-1">
@@ -267,7 +267,7 @@
                                             </select>
                                         </div>
                                         <div class="form-group mb-0">
-                                            <label for="target-requests-year-select" class="target-field-label">Tahun Target</label>
+                                            <label for="target-requests-year-select" class="target-field-label">Tahun Target Penjualan</label>
                                             <select id="target-requests-year-select" class="form-control form-control-sm target-year-select">
                                                 <option value="">Semua Tahun</option>
                                             </select>
@@ -282,7 +282,7 @@
                         </div>
 
                         <div class="divider divider-left">
-                            <div class="divider-text">Daftar Pengajuan Perubahan Tipe Target</div>
+                            <div class="divider-text">Daftar Pengajuan Perubahan Tipe Target Penjualan</div>
                         </div>
 
                         <div class="card target-modal-card mb-0">
@@ -291,7 +291,7 @@
                                     <thead>
                                         <tr>
                                             <th>Tahun &amp; Kavling</th>
-                                            <th>Tipe Target Lama &rarr; Tipe Baru Usulan</th>
+                                            <th>Tipe Target Penjualan Lama &rarr; Tipe Baru Usulan</th>
                                             <th>Pengaju &amp; Catatan Request</th>
                                             <th>Status &amp; Pemeriksa</th>
                                             <th class="text-center" style="width: 148px;">Aksi</th>
@@ -299,7 +299,7 @@
                                     </thead>
                                     <tbody id="target-requests-tbody">
                                         <tr>
-                                            <td colspan="5" class="text-center text-muted py-2">Memuat daftar pengajuan perubahan tipe target...</td>
+                                            <td colspan="5" class="text-center text-muted py-2">Memuat daftar pengajuan perubahan tipe target penjualan...</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -337,14 +337,14 @@
     </div>
 </div>
 
-<!-- Modal Edit Tipe Target (Single & Batch) -->
+<!-- Modal Edit Tipe Target Penjualan (Single & Batch) -->
 <div class="modal fade" id="modal-target-edit-tipe" tabindex="-1" role="dialog" aria-labelledby="modal-target-edit-tipe-title" aria-hidden="true">
     <div class="modal-dialog modal-md modal-dialog-scrollable" role="document">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="modal-target-edit-tipe-title">
                     <span class="target-edit-modal-icon"><i class="fas fa-edit"></i></span>
-                    <span id="target-edit-tipe-modal-heading">Ubah Tipe Target Kavling</span>
+                    <span id="target-edit-tipe-modal-heading">Ubah Tipe Target Penjualan Kavling</span>
                 </h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Tutup">
                     <span aria-hidden="true">&times;</span>
@@ -363,12 +363,12 @@
                 <div class="card target-edit-modal-card mb-0">
                     <div class="card-body">
                         <div class="divider divider-left mt-0">
-                            <div class="divider-text">Pilih Tipe Target Baru</div>
+                            <div class="divider-text">Pilih Tipe Target Penjualan Baru</div>
                         </div>
 
                         <div class="form-group mb-1">
-                            <span class="target-edit-field-label">Sumber Tipe Target</span>
-                            <div class="target-edit-source-toggle" role="radiogroup" aria-label="Sumber Tipe Target">
+                            <span class="target-edit-field-label">Sumber Tipe Target Penjualan</span>
+                            <div class="target-edit-source-toggle" role="radiogroup" aria-label="Sumber Tipe Target Penjualan">
                                 <label class="target-edit-source-option is-active" for="target-edit-source-master">
                                     <input type="radio" id="target-edit-source-master" name="target_edit_tipe_source" value="master" checked>
                                     <span>Master Tipe Aktif</span>

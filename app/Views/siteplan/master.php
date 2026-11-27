@@ -1287,6 +1287,7 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
                             </div>
                         </div>
                         <div class="col-md-3 d-md-block" style="overflow-y:auto" id="filter-side">
+                            <div class="siteplan-filter-top-actions">
                             <?php if ($canAccessRequestKavling): ?>
                                 <div class="mb-2">
                                     <button type="button" id="btn-open-request-kavling" class="btn btn-outline-primary btn-sm btn-block d-flex align-items-center justify-content-center" onclick="openModalRequestKavling()">
@@ -1298,7 +1299,7 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
                             <?php endif; ?>
                             <?php if (in_array($k, [1, 3, 4, 8])): ?>
                                 <div class="mb-2 d-flex" style="gap:.4rem;">
-                                    <button type="button" class="btn btn-primary btn-sm flex-grow-1" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.openListModal()">
+                                    <button type="button" id="btn-open-daftar-nup" class="btn btn-primary btn-sm flex-grow-1" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.openListModal()">
                                         <i class="fa fa-ticket-alt mr-50"></i> Daftar NUP <span class="badge badge-light badge-nup-count ml-25">0</span>
                                     </button>
                                     <button type="button" class="btn btn-success btn-sm" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.openFormModal(0)" title="Input Konsumen NUP Baru">
@@ -1306,6 +1307,7 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
                                     </button>
                                 </div>
                             <?php endif; ?>
+                            </div>
                             <form id="form-filter-kategori">
 
                                 <div class="row mt-1 mb-1">
@@ -1350,13 +1352,13 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
                                     <div class="siteplan-target-header-row">
                                         <div class="custom-control custom-switch siteplan-target-switch-wrap">
                                             <input type="checkbox" class="custom-control-input" id="toggle-tampilkan-target">
-                                            <label class="custom-control-label siteplan-target-switch-label" for="toggle-tampilkan-target">Tampilkan Target</label>
+                                            <label class="custom-control-label siteplan-target-switch-label" for="toggle-tampilkan-target">Tampilkan Target Penjualan</label>
                                         </div>
                                         <button type="button"
                                             id="btn-toggle-target-border-settings"
                                             class="btn btn-sm siteplan-target-settings-btn"
-                                            title="Pengaturan toleransi border target"
-                                            aria-label="Pengaturan toleransi border target"
+                                            title="Pengaturan toleransi border target penjualan"
+                                            aria-label="Pengaturan toleransi border target penjualan"
                                             aria-expanded="false"
                                             aria-controls="target-border-settings-panel">
                                             <i class="fas fa-sliders-h" aria-hidden="true"></i>
@@ -1368,17 +1370,17 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
                                             <span id="target-gap-bridge-value" class="siteplan-target-settings-value">2 px</span>
                                         </div>
                                         <div class="siteplan-target-settings-controls">
-                                            <input type="range" id="input-target-gap-bridge-range" class="custom-range siteplan-target-gap-range" min="0" max="12" step="0.5" value="2" aria-label="Toleransi celah border target">
-                                            <input type="number" id="input-target-gap-bridge" class="form-control form-control-sm siteplan-target-gap-input" min="0" max="12" step="0.5" value="2" inputmode="decimal" aria-label="Nilai toleransi celah dalam piksel">
+                                            <input type="range" id="input-target-gap-bridge-range" class="custom-range siteplan-target-gap-range" min="0" max="12" step="0.5" value="2" aria-label="Toleransi celah border target penjualan">
+                                            <input type="number" id="input-target-gap-bridge" class="form-control form-control-sm siteplan-target-gap-input" min="0" max="12" step="0.5" value="2" inputmode="decimal" aria-label="Nilai toleransi celah border target penjualan dalam piksel">
                                         </div>
                                     </div>
                                     <div id="filter-target-tahun-container" class="siteplan-target-year-box" style="display:none;">
-                                        <label for="filter-tahun-target" class="siteplan-target-year-label">Tahun Target</label>
+                                        <label for="filter-tahun-target" class="siteplan-target-year-label">Tahun Target Penjualan</label>
                                         <select id="filter-tahun-target" name="tahun_target" class="form-control form-control-sm siteplan-target-year-select">
-                                            <option value="">Belum ada target</option>
+                                            <option value="">Belum ada target penjualan</option>
                                         </select>
                                         <div class="siteplan-target-subfilter">
-                                            <label for="filter-target-other-mode" class="siteplan-target-subfilter-label">Selain Target</label>
+                                            <label for="filter-target-other-mode" class="siteplan-target-subfilter-label">Selain Target Penjualan</label>
                                             <select id="filter-target-other-mode" name="target_other_mode" class="form-control form-control-sm siteplan-target-subfilter-select">
                                                 <option value="default">Default (3 Segmen Seperti Saat Buka)</option>
                                                 <option value="split_4">Akad &amp; Booking (Subsidi / Komersil)</option>
@@ -1387,10 +1389,10 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
                                             </select>
                                         </div>
                                         <div class="siteplan-target-subfilter">
-                                            <label for="filter-target-kavling-mode" class="siteplan-target-subfilter-label">Kavling Target</label>
+                                            <label for="filter-target-kavling-mode" class="siteplan-target-subfilter-label">Kavling Target Penjualan</label>
                                             <select id="filter-target-kavling-mode" name="target_kavling_mode" class="form-control form-control-sm siteplan-target-subfilter-select">
                                                 <option value="default">Default (Border Hitam, Warna Keadaan Kavling)</option>
-                                                <option value="single_color">Border Hitam + 1 Warna Target (Kecuali Berkonsumen)</option>
+                                                <option value="single_color">Border Hitam + 1 Warna Target Penjualan (Kecuali Berkonsumen)</option>
                                                 <option value="by_tipe">Border Hitam + Kelompokkan per Tipe (Kecuali Berkonsumen)</option>
                                             </select>
                                         </div>
@@ -1445,11 +1447,10 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
 
 
                             <div id="keterangan-warna-here"></div>
-                            <hr>
-                            <div class="form-group">
+                            <hr class="siteplan-filter-export-divider">
+                            <div class="form-group siteplan-filter-export-wrap">
                                 <!-- <button onclick="renderText()" class="btn btn-outline-warning  col-12" id="btn-renderText"> Tampilkan Keterangan Warna Di Siteplan</button> -->
-                                <button onclick="export_siteplan()" class="btn btn-sm btn-outline-primary  col-12"
-                                    id="btn-export-siteplan"> Export Siteplan</button>
+                                <button type="button" onclick="export_siteplan()" class="btn btn-sm btn-outline-primary col-12" id="btn-export-siteplan"><i class="fas fa-download mr-25"></i><span>Export Siteplan</span></button>
                             </div>
                         </div>
                     </div>

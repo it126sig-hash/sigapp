@@ -1,0 +1,59 @@
+# 2026-11-27 — Log Progres & Debugging: Siteplan Rename Target Penjualan & Fitur Baru Target Kerja
+
+- **Tanggal Mulai:** 2026-11-27
+- **Modul Terkait:** `Siteplan` (terintegrasi dengan `Settings` / `config_shape` & `Notifikasi`)
+- **Mode Tugas:** `FEATURE`
+- **Status Keseluruhan:** `IN_PROGRESS`
+
+---
+
+## 1. Tujuan & Keputusan yang Disetujui User
+1. Perubahan riwayat pencatatan keterangan kavling **di-skip** untuk dikerjakan pada sesi terpisah.
+2. Fitur target penjualan tahunan eksisting di Siteplan direname label UI & menu-nya menjadi **Target Penjualan** secara *Zero-Downtime* (tanpa mengubah nama tabel, endpoint `/api/target/*`, atau key internal `filterwarna`).
+3. Fitur baru diberi nama **Target Kerja** di `app/Views/siteplan/master.php`:
+   - Semua role dengan akses proyek dapat melihat, membuat, mengedit/ubah status, dan berkomentar/menjawab.
+   - Panel overlay muncul tepat di atas area filter (`#filter-side`), tidak auto-hide, hanya tutup lewat tombol Close (`×`) dengan konfirmasi `Swal` bila form tambah/edit dirty.
+   - Tab `Aktif` / `Selesai` / `Batal`, pencarian (nama target, pembuat, tanggal, kavling), filter urgensi & sortir, pilih 0 kavling (Tanpa Kavling) atau >1 kavling (klik kanvas & Select2), tag user via `NotifikasiService` + deep-link `?target_kerja={id}`, serta thread komentar/balasan.
+4. **Warna Border Kanvas & Indikator Urgensi (`config_shape`):**
+   - Warna Target Kerja dibedakan berdasarkan **urgensi** (`Target Kerja Rendah`, `Target Kerja Normal`, `Target Kerja Tinggi`, `Target Kerja Urgent`) dan dapat diatur melalui modul Pengaturan Warna (`/configcolor` — tabel `config_shape`).
+   - Maksimal **3 Target Kerja** aktif ditampilkan bersamaan di kanvas (menggunakan offscreen composite isolation agar tidak saling menghapus); mencoba mengaktifkan target ke-4 memunculkan toast warning.
+5. **Eksekusi Bertahap & Kebijakan Commit:** Pekerjaan dipecah menjadi fase-fase kecil (`Fase A` s/d `Fase F2`), masing-masing diverifikasi dan di-commit segera setelah lulus *exit criteria*.
+
+---
+
+## 2. Pelacak Progres per Fase
+
+| Fase | Lingkup | Agen & Model | Status | Catatan Ringkas |
+|---|---|---|---|---|
+| **Fase A** | Rename UI & Menu "Target" → "Target Penjualan" (Zero-Downtime) | `sigapp-engineer` (`flash`) + `sigapp-frontend` (`flash`) | `DONE` | Menu DB, `SiteplanMenuService`, View & JS diperbarui; `php -l`, `node --check`, `php spark migrate` lulus |
+| **Fase B1** | Migrasi 4 tabel Target Kerja, 4 Model, seed `config_shape` urgensi, & Event Notifikasi | `sigapp-engineer` (`inherit`) | `IN_PROGRESS` | Memulai eksekusi fondasi DB, Model, `config_shape`, & Notifikasi |
+| **Fase B2** | Backend Core Target Kerja (Repo, Service, API Controller, Routes, Unit Test) | `sigapp-engineer` (`inherit`) | `TODO` | - |
+| **Fase C** | Multi-Overlay Canvas Engine (`target-overlay.js`, `master.js`, `planning.js`, Jest) | `sigapp-frontend` (`inherit`) | `TODO` | - |
+| **Fase D** | UI Panel Target Kerja — List, Tab, Search, Toggle Max 3 Kanvas (`config_shape`) | `sigapp-frontend` (`flash`) | `TODO` | - |
+| **Fase E** | Form Tambah/Edit (Kanvas Pick & Tag User) + Detail & Komentar + Deep-Link | `sigapp-frontend` (`inherit`) | `TODO` | - |
+| **Fase F1** | QA Independen (Codegraph, Playwright E2E multi-role, `sigapp-ui-acuan`, Spark) | `sigapp-qa` (`flash`) | `TODO` | - |
+| **Fase F2** | Sinkronisasi `ModuleCatalog`, `MODULE.md`, `modul-notifikasi.md`, & Finalisasi | `sigapp-docs` (`flash_lite`) | `TODO` | - |
+
+---
+
+## 3. Log Progres & Debugging
+
+### [2026-11-27 16:46] Fase 1 — Eksplorasi Codebase, `config_shape`, & Persetujuan Plan (`sigapp-explorer`)
+- **Temuan & Blast Radius:**
+  - `Siteplan` berstatus `REFACTORED (100/100)`. Owner tables Target Penjualan: `target_siteplan*`.
+  - Temuan kritis canvas: `SiteplanTargetOverlay.createOverlayShape()` memakai `destination-out` Pass 2 langsung pada `nativeContext`, sehingga multi-overlay membutuhkan offscreen buffer (`isolateComposite: true`) agar tidak saling menghapus border antar-target.
+  - `config_shape` (owner table `Settings`, UI di `/configcolor`) memiliki PK `config_name` + `fill`, `stroke`, `strokeWidth`, `dashed`, `keterangan`, dan otomatis dimuat ke `siteplan/master.php` via `const conf`. Seed 4 baris `Target Kerja Rendah/Normal/Tinggi/Urgent` langsung kompatibel dengan `/configcolor` tanpa memengaruhi legend warna kavling eksisting.
+  - `NotifikasiService::create(NotificationData, NotificationAudience::forUsers($userIds))` + `NotificationNavigationService::processOpen()` mendukung notifikasi personal & deep-link `siteplan/view?target_kerja={id}` out-of-the-box.
+
+### [2026-11-27 17:58] Fase A — Rename UI & Menu "Target" → "Target Penjualan" (`sigapp-engineer` + `sigapp-frontend`)
+- **Perubahan:**
+  - `app/Services/Settings/SiteplanMenuService.php`: `GROUP_LABELS[11]` diubah dari `'Target'` → `'Target Penjualan'`.
+  - `app/Database/Migrations/2026-11-27-000001_RenameTargetPenjualanMenuLabels.php`: Migrasi idempoten rename `siteplan_menu_items` (`mkdt_set_target` → `'Set Target Penjualan'`, `planning_target_request` → `'Target Penjualan'`, `group_label` → `'Target Penjualan'`).
+  - `app/Views/siteplan/master.php`, `app/Views/siteplan/target.php`, `public/assets/js/siteplan/target.js`, `public/assets/js/siteplan/master.js`: Seluruh label UI user-facing, tooltip, active filter badge, & display label legend diperbarui menjadi `Target Penjualan` tanpa mengubah key internal `filterwarna`, ID DOM, maupun endpoint `/api/target/*`.
+- **Debugging / Temuan:** Subagent A2 sempat mengalami transient network timeout setelah menyelesaikan seluruh edit file; verifikasi ulang `git diff`, `php -l`, `node --check`, dan `git diff --check` mengonfirmasi semua perubahan utuh dan bersih.
+- **Verifikasi:** `php -l` (0 error), `node --check` (0 error), `php spark migrate` (`RenameTargetPenjualanMenuLabels` complete), `php spark db:table siteplan_menu_items` terverifikasi.
+
+---
+
+## 4. Ringkasan File Final
+- *(Diisi & diverifikasi sinkron dengan `git status --short` oleh `sigapp-docs` pada Fase F2)*

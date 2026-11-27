@@ -508,7 +508,7 @@
         $('#target-bar-count').text(count + ' kavling');
         $('#target-tab-kavling-count').text(count);
         $('#target-tab-history-count').text((targetState.history || []).length);
-        $('#target-selected-count').text(count + ' kavling target');
+        $('#target-selected-count').text(count + ' kavling target penjualan');
         $('#target-modal-year-label').text(yearStr);
         $('#target-modal-project-badge').text(currentProyekNama());
 
@@ -965,8 +965,8 @@
                 if (typeof callback === 'function') callback(targetState.targetList);
             },
             error: function(xhr) {
-                const msg = extractTargetErrorMessage(xhr, 'Gagal memuat daftar target proyek.');
-                showTargetToast('error', 'Gagal memuat target', msg);
+                const msg = extractTargetErrorMessage(xhr, 'Gagal memuat daftar target penjualan proyek.');
+                showTargetToast('error', 'Gagal memuat target penjualan', msg);
                 if (typeof callback === 'function') callback([]);
             }
         });
@@ -1036,7 +1036,7 @@
             success: function(res) {
                 updateTargetCsrf(res && res.token);
                 if (!res || !res.success) {
-                    showTargetToast('error', 'Gagal memuat detail target', (res && res.messages) || '');
+                    showTargetToast('error', 'Gagal memuat detail target penjualan', (res && res.messages) || '');
                     if (typeof callback === 'function') callback(null);
                     return;
                 }
@@ -1044,8 +1044,8 @@
                 if (typeof callback === 'function') callback(res.data);
             },
             error: function(xhr) {
-                const msg = extractTargetErrorMessage(xhr, 'Gagal memuat detail target tahun ' + tahunTarget);
-                showTargetToast('error', 'Gagal memuat detail target', msg);
+                const msg = extractTargetErrorMessage(xhr, 'Gagal memuat detail target penjualan tahun ' + tahunTarget);
+                showTargetToast('error', 'Gagal memuat detail target penjualan', msg);
                 if (typeof callback === 'function') callback(null);
             }
         });
@@ -1196,7 +1196,7 @@
             }).join('');
 
             return '<div class="target-inline-editor target-inline-req-box" data-row-id="' + rowId + '">'
-                + '<div class="target-inline-req-title"><i class="fas fa-paper-plane mr-25"></i>Ajukan Perubahan Tipe Target</div>'
+                + '<div class="target-inline-req-title"><i class="fas fa-paper-plane mr-25"></i>Ajukan Perubahan Tipe Target Penjualan</div>'
                 + '<div class="target-inline-mode-row">'
                 + '<select class="form-control form-control-sm target-req-mode" style="width:auto;">'
                 + '<option value="master" selected>Master Aktif</option>'
@@ -1275,12 +1275,12 @@
                 );
             } else {
                 buttons.push(
-                    '<button type="button" class="btn btn-outline-primary btn-sm target-btn-edit-tipe" data-id="' + rowId + '" title="Ubah tipe target">'
+                    '<button type="button" class="btn btn-outline-primary btn-sm target-btn-edit-tipe" data-id="' + rowId + '" title="Ubah tipe target penjualan">'
                     + '<i class="fas fa-edit mr-25"></i>Ubah Tipe</button>'
                 );
             }
             buttons.push(
-                '<button type="button" class="btn btn-outline-danger btn-sm target-btn-remove-kavling" data-id="' + rowId + '" data-label="' + target_escape_html(formatKavlingLocation(row)) + '" title="Hapus dari target">'
+                '<button type="button" class="btn btn-outline-danger btn-sm target-btn-remove-kavling" data-id="' + rowId + '" data-label="' + target_escape_html(formatKavlingLocation(row)) + '" title="Hapus dari target penjualan">'
                 + '<i class="fas fa-trash-alt"></i></button>'
             );
 
@@ -1364,7 +1364,7 @@
         });
 
         $('#target-kavling-summary').text(
-            'Menampilkan ' + rows.length + ' dari ' + allRows.length + ' kavling target tahun ' + targetState.activeYear
+            'Menampilkan ' + rows.length + ' dari ' + allRows.length + ' kavling target penjualan tahun ' + targetState.activeYear
         );
 
         if (allRows.length === 0) {
@@ -1373,7 +1373,7 @@
                 : '';
             $tbody.html(
                 '<tr><td colspan="7" class="text-center text-muted py-3">'
-                + 'Belum ada kavling pada target tahun ' + target_escape_html(targetState.activeYear) + '.' + emptyHint
+                + 'Belum ada kavling pada target penjualan tahun ' + target_escape_html(targetState.activeYear) + '.' + emptyHint
                 + '</td></tr>'
             );
             syncTargetBatchToolbarAndCheckAll([]);
@@ -1448,7 +1448,7 @@
         const kavlings = snapshot && Array.isArray(snapshot.kavlings) ? snapshot.kavlings : [];
         if (kavlings.length === 0) {
             return '<div class="text-muted small py-50">'
-                + (side === 'before' ? 'Belum ada data kavling sebelumnya.' : '0 kavling pada target.')
+                + (side === 'before' ? 'Belum ada data kavling sebelumnya.' : '0 kavling pada target penjualan.')
                 + '</div>';
         }
 
@@ -1487,7 +1487,7 @@
         if (list.length === 0) {
             $container.html(
                 '<div class="card target-modal-card mb-0">'
-                + '<div class="card-body text-center text-muted py-3">Belum ada histori perubahan untuk target tahun ' + target_escape_html(targetState.activeYear) + '.</div>'
+                + '<div class="card-body text-center text-muted py-3">Belum ada histori perubahan untuk target penjualan tahun ' + target_escape_html(targetState.activeYear) + '.</div>'
                 + '</div>'
             );
             return;
@@ -1496,7 +1496,7 @@
         let html = '';
         list.forEach(function(row, idx) {
             const versionLabel = row.version_label || (row.version ? 'v' + row.version : 'v' + (list.length - idx));
-            const actionLabel = row.action_label || row.aksi || row.action || 'Perubahan Target';
+            const actionLabel = row.action_label || row.aksi || row.action || 'Perubahan Target Penjualan';
             const actor = row.add_by_username || row.username || row.actor || '-';
             const diff = row.diff_summary || null;
             const snaps = parseHistorySnapshots(row);
@@ -1712,14 +1712,14 @@
             showTargetToast(
                 'info',
                 removedCount + ' kavling disesuaikan',
-                'Kavling yang sudah terdaftar di Target ' + targetState.activeYear + ' dikeluarkan dari daftar terpilih.'
+                'Kavling yang sudah terdaftar di Target Penjualan ' + targetState.activeYear + ' dikeluarkan dari daftar terpilih.'
             );
         }
     }
 
     function enterTargetSetMode(preferredYear) {
         if (!canManageTarget()) {
-            showTargetToast('warning', 'Akses terbatas', 'Mode Set Target hanya dapat digunakan oleh MKDT atau Admin.');
+            showTargetToast('warning', 'Akses terbatas', 'Mode Set Target Penjualan hanya dapat digunakan oleh MKDT atau Admin.');
             return;
         }
         if (window.SIGAPPMobileBottomNav && typeof window.SIGAPPMobileBottomNav.close === 'function') {
@@ -1853,7 +1853,7 @@
                 open_target_request();
                 return;
             }
-            showTargetToast('warning', 'Akses terbatas', 'Mode Set Target hanya dapat digunakan oleh MKDT atau Admin.');
+            showTargetToast('warning', 'Akses terbatas', 'Mode Set Target Penjualan hanya dapat digunakan oleh MKDT atau Admin.');
             return;
         }
         enterTargetSetMode();
@@ -1892,7 +1892,7 @@
 
     function open_target_request(preferredKavlingId) {
         if (!canRequestTarget() && !canManageTarget()) {
-            showTargetToast('warning', 'Akses terbatas', 'Anda tidak memiliki izin untuk membuka target siteplan.');
+            showTargetToast('warning', 'Akses terbatas', 'Anda tidak memiliki izin untuk membuka target penjualan siteplan.');
             return;
         }
 
@@ -1937,8 +1937,8 @@
                 if (!matchedRow) {
                     showTargetToast(
                         'info',
-                        'Kavling belum ada di Target ' + resolvedYear,
-                        'Pilih tahun target lain atau hubungi MKDT untuk mendaftarkan kavling ini ke target.'
+                        'Kavling belum ada di Target Penjualan ' + resolvedYear,
+                        'Pilih tahun target penjualan lain atau hubungi MKDT untuk mendaftarkan kavling ini ke target penjualan.'
                     );
                     return;
                 }
@@ -1978,7 +1978,7 @@
         if (mode === 'manual') {
             const tipeManual = String($('#target-bar-tipe-manual').val() || '').trim();
             if (!tipeManual) {
-                return { error: 'Isi tipe target manual terlebih dahulu (contoh: 36/72).', focus: '#target-bar-tipe-manual' };
+                return { error: 'Isi tipe target penjualan manual terlebih dahulu (contoh: 36/72).', focus: '#target-bar-tipe-manual' };
             }
             return { tipe_manual: tipeManual };
         }
@@ -2011,7 +2011,7 @@
             showTargetToast(
                 'warning',
                 'Kavling memiliki konsumen aktif',
-                kavlingLabel + ' sudah memiliki konsumen dan tidak dapat dimasukkan ke target.'
+                kavlingLabel + ' sudah memiliki konsumen dan tidak dapat dimasukkan ke target penjualan.'
             );
             return;
         }
@@ -2023,8 +2023,8 @@
         if (alreadyInTarget) {
             showTargetToast(
                 'info',
-                'Sudah ada di Target ' + tahunTarget,
-                kavlingLabel + ' sudah terdaftar pada target tahun aktif.'
+                'Sudah ada di Target Penjualan ' + tahunTarget,
+                kavlingLabel + ' sudah terdaftar pada target penjualan tahun aktif.'
             );
             return;
         }
@@ -2074,14 +2074,14 @@
 
         const tahunTarget = parseInt($('#target-bar-year').val() || targetState.activeYear, 10);
         if (!tahunTarget || tahunTarget < 2000 || tahunTarget > 2100) {
-            showTargetToast('warning', 'Tahun target tidak valid', 'Pilih tahun target antara 2000 hingga 2100.');
+            showTargetToast('warning', 'Tahun target penjualan tidak valid', 'Pilih tahun target penjualan antara 2000 hingga 2100.');
             $('#target-bar-year').focus();
             return;
         }
 
         const tipePayload = getBarSelectedTipePayload();
         if (tipePayload.error) {
-            showTargetToast('warning', 'Tipe target belum dipilih', tipePayload.error);
+            showTargetToast('warning', 'Tipe target penjualan belum dipilih', tipePayload.error);
             if (tipePayload.focus) $(tipePayload.focus).focus();
             return;
         }
@@ -2112,7 +2112,7 @@
             success: function(res) {
                 updateTargetCsrf(res && res.token);
                 if (!res || !res.success) {
-                    showTargetToast('error', 'Gagal menyimpan target', (res && res.messages) || '');
+                    showTargetToast('error', 'Gagal menyimpan target penjualan', (res && res.messages) || '');
                     return;
                 }
 
@@ -2132,7 +2132,7 @@
                 const addedCount = summary && typeof summary.added_count !== 'undefined'
                     ? Number(summary.added_count)
                     : savedItems.length;
-                const toastTitle = addedCount + ' kavling ditambahkan ke Target ' + tahunTarget;
+                const toastTitle = addedCount + ' kavling ditambahkan ke Target Penjualan ' + tahunTarget;
                 const toastSub = (res && res.messages) ? String(res.messages) : '';
 
                 showTargetToast('success', toastTitle, toastSub);
@@ -2142,12 +2142,12 @@
                 }
             },
             error: function(xhr) {
-                const msg = extractTargetErrorMessage(xhr, 'Gagal menyimpan kavling terpilih ke target.');
-                showTargetToast('warning', 'Tidak dapat menyimpan target', msg);
+                const msg = extractTargetErrorMessage(xhr, 'Gagal menyimpan kavling terpilih ke target penjualan.');
+                showTargetToast('warning', 'Tidak dapat menyimpan target penjualan', msg);
             },
             complete: function() {
                 targetState.isSavingStaged = false;
-                $btn.html('<i class="fas fa-check-circle mr-25"></i>Simpan ke Target');
+                $btn.html('<i class="fas fa-check-circle mr-25"></i>Simpan ke Target Penjualan');
                 renderTargetStagedList();
             }
         });
@@ -2159,7 +2159,7 @@
         });
 
         if (ids.length === 0) {
-            showTargetToast('warning', 'Belum ada kavling target', 'Tambahkan minimal 1 kavling target sebelum menyimpan catatan.');
+            showTargetToast('warning', 'Belum ada kavling target penjualan', 'Tambahkan minimal 1 kavling target penjualan sebelum menyimpan catatan.');
             return;
         }
 
@@ -2188,14 +2188,14 @@
                     if (typeof window.scheduleTargetCanvasRefresh === 'function') {
                         window.scheduleTargetCanvasRefresh(250);
                     }
-                    showTargetToast('success', res.messages || 'Target berhasil disimpan');
+                    showTargetToast('success', res.messages || 'Target penjualan berhasil disimpan');
                 } else {
-                    showTargetToast('error', (res && res.messages) || 'Gagal menyimpan catatan target.');
+                    showTargetToast('error', (res && res.messages) || 'Gagal menyimpan catatan target penjualan.');
                 }
             },
             error: function(xhr) {
-                const msg = extractTargetErrorMessage(xhr, 'Gagal menyimpan catatan target.');
-                showTargetToast('error', 'Gagal menyimpan target', msg);
+                const msg = extractTargetErrorMessage(xhr, 'Gagal menyimpan catatan target penjualan.');
+                showTargetToast('error', 'Gagal menyimpan target penjualan', msg);
             },
             complete: function() {
                 $('#target-save-btn').html('<i class="fas fa-save mr-25"></i>Simpan Catatan').removeClass('disabled');
@@ -2243,7 +2243,7 @@
 
     function openTargetEditTipeModal(idTargetKavlings) {
         if (!canManageTarget()) {
-            showTargetToast('warning', 'Akses terbatas', 'Hanya MKDT atau Admin yang dapat mengubah tipe target.');
+            showTargetToast('warning', 'Akses terbatas', 'Hanya MKDT atau Admin yang dapat mengubah tipe target penjualan.');
             return;
         }
 
@@ -2266,8 +2266,8 @@
         const isBatch = rows.length > 1;
         $('#target-edit-tipe-modal-heading').text(
             isBatch
-                ? ('Ubah Tipe Target (' + rows.length + ' Kavling)')
-                : 'Ubah Tipe Target Kavling'
+                ? ('Ubah Tipe Target Penjualan (' + rows.length + ' Kavling)')
+                : 'Ubah Tipe Target Penjualan Kavling'
         );
 
         const $summary = $('#target-edit-tipe-kavling-summary');
@@ -2279,7 +2279,7 @@
                 '<div class="target-edit-single-box">'
                 + '<div class="target-edit-single-title">' + target_escape_html(formatKavlingLocation(row)) + '</div>'
                 + '<div class="target-edit-single-meta">Tipe Rumah Saat Ini: <strong>' + target_escape_html(currentKavTipe) + '</strong></div>'
-                + '<div class="target-edit-single-meta">Tipe Target Sekarang: <strong>' + target_escape_html(currentTargetTipe) + '</strong></div>'
+                + '<div class="target-edit-single-meta">Tipe Target Penjualan Sekarang: <strong>' + target_escape_html(currentTargetTipe) + '</strong></div>'
                 + '</div>'
             );
         } else {
@@ -2289,7 +2289,7 @@
             $summary.html(
                 '<div class="target-edit-batch-head">'
                 + '<span class="target-pill target-pill-primary">' + rows.length + ' kavling dipilih</span>'
-                + '<span class="target-kavling-sub">Tahun Target ' + target_escape_html(targetState.activeYear) + '</span>'
+                + '<span class="target-kavling-sub">Tahun Target Penjualan ' + target_escape_html(targetState.activeYear) + '</span>'
                 + '</div>'
                 + '<div class="target-edit-batch-list">' + chipsHtml + '</div>'
             );
@@ -2359,7 +2359,7 @@
         if (mode === 'manual') {
             const val = String($('#target-edit-tipe-manual').val() || '').trim();
             if (!val) {
-                showTargetToast('warning', 'Tipe manual kosong', 'Masukkan nama/kode tipe target.');
+                showTargetToast('warning', 'Tipe manual kosong', 'Masukkan nama/kode tipe target penjualan.');
                 $('#target-edit-tipe-manual').focus();
                 return;
             }
@@ -2396,10 +2396,10 @@
                 if (typeof window.scheduleTargetCanvasRefresh === 'function') {
                     window.scheduleTargetCanvasRefresh(250);
                 }
-                showTargetToast('success', res.messages || 'Tipe target diperbarui');
+                showTargetToast('success', res.messages || 'Tipe target penjualan diperbarui');
             },
             error: function(xhr) {
-                const msg = extractTargetErrorMessage(xhr, 'Gagal memperbarui tipe target.');
+                const msg = extractTargetErrorMessage(xhr, 'Gagal memperbarui tipe target penjualan.');
                 showTargetToast('error', 'Gagal memperbarui tipe', msg);
             },
             complete: function() {
@@ -2429,17 +2429,17 @@
                     if (typeof window.scheduleTargetCanvasRefresh === 'function') {
                         window.scheduleTargetCanvasRefresh(250);
                     }
-                    showTargetToast('success', res.messages || 'Kavling dihapus dari target');
+                    showTargetToast('success', res.messages || 'Kavling dihapus dari target penjualan');
                 },
                 error: function(xhr) {
-                    const msg = extractTargetErrorMessage(xhr, 'Gagal menghapus kavling dari target.');
+                    const msg = extractTargetErrorMessage(xhr, 'Gagal menghapus kavling dari target penjualan.');
                     showTargetToast('error', 'Gagal menghapus kavling', msg);
                 }
             });
         };
 
         if (typeof Swal === 'undefined') {
-            if (window.confirm('Hapus ' + label + ' dari target tahun ' + targetState.activeYear + '?')) {
+            if (window.confirm('Hapus ' + label + ' dari target penjualan tahun ' + targetState.activeYear + '?')) {
                 executeDelete();
             }
             return;
@@ -2447,8 +2447,8 @@
 
         Swal.fire({
             icon: 'warning',
-            title: 'Hapus kavling dari target?',
-            text: (label || 'Kavling') + ' akan dihapus dari target tahun ' + targetState.activeYear + '.',
+            title: 'Hapus kavling dari target penjualan?',
+            text: (label || 'Kavling') + ' akan dihapus dari target penjualan tahun ' + targetState.activeYear + '.',
             showCancelButton: true,
             confirmButtonText: 'Ya, Hapus',
             cancelButtonText: 'Batal',
@@ -2511,15 +2511,15 @@
                     if (typeof window.scheduleTargetCanvasRefresh === 'function') {
                         window.scheduleTargetCanvasRefresh(250);
                     }
-                    showTargetToast('success', res.messages || (ids.length + ' kavling berhasil dihapus dari target'));
+                    showTargetToast('success', res.messages || (ids.length + ' kavling berhasil dihapus dari target penjualan'));
                 },
                 error: function(xhr) {
-                    const msg = extractTargetErrorMessage(xhr, 'Gagal menghapus kavling dari target.');
+                    const msg = extractTargetErrorMessage(xhr, 'Gagal menghapus kavling dari target penjualan.');
                     showTargetToast('error', 'Gagal menghapus kavling', msg);
                 },
                 complete: function() {
                     targetState.isSubmittingBatchRemove = false;
-                    $batchRemoveBtn.prop('disabled', false).html('<i class="fas fa-trash-alt mr-25"></i>Hapus dari Target');
+                    $batchRemoveBtn.prop('disabled', false).html('<i class="fas fa-trash-alt mr-25"></i>Hapus dari Target Penjualan');
                 }
             });
         };
@@ -2530,7 +2530,7 @@
             }).join('\n')
                 + (validRows.length > 10 ? ('\n+' + (validRows.length - 10) + ' kavling lainnya') : '');
 
-            if (window.confirm('Hapus ' + validRows.length + ' kavling dari target tahun ' + targetState.activeYear + '?\n\n' + previewText)) {
+            if (window.confirm('Hapus ' + validRows.length + ' kavling dari target penjualan tahun ' + targetState.activeYear + '?\n\n' + previewText)) {
                 executeBatchDelete();
             }
             return;
@@ -2553,10 +2553,10 @@
 
         Swal.fire({
             icon: 'warning',
-            title: 'Hapus ' + validRows.length + ' kavling dari target?',
+            title: 'Hapus ' + validRows.length + ' kavling dari target penjualan?',
             html: '<div class="text-left">'
                 + '<p class="small text-muted mb-75">'
-                + target_escape_html(validRows.length + ' kavling berikut akan dihapus dari target tahun ' + targetState.activeYear + ':')
+                + target_escape_html(validRows.length + ' kavling berikut akan dihapus dari target penjualan tahun ' + targetState.activeYear + ':')
                 + '</p>'
                 + '<div class="target-remove-swal-list">' + listHtml + '</div>'
                 + '</div>',
@@ -2609,7 +2609,7 @@
             showTargetToast(
                 'warning',
                 'Tidak ada kavling memenuhi syarat',
-                'Pastikan kavling yang dipilih tidak memiliki konsumen aktif, memiliki perbedaan tipe dengan target, dan belum berstatus pending di Planning.'
+                'Pastikan kavling yang dipilih tidak memiliki konsumen aktif, memiliki perbedaan tipe dengan target penjualan, dan belum berstatus pending di Planning.'
             );
             return;
         }
@@ -2823,13 +2823,13 @@
         if (mode === 'manual') {
             const val = String($editor.find('.target-req-manual-input').val() || '').trim();
             if (!val) {
-                showTargetToast('warning', 'Tipe manual kosong', 'Masukkan tipe target usulan.');
+                showTargetToast('warning', 'Tipe manual kosong', 'Masukkan tipe target penjualan usulan.');
                 $editor.find('.target-req-manual-input').focus();
                 return;
             }
             if (currentRow && !(currentRow.id_tipe && Number(currentRow.id_tipe) > 0)
                 && String(currentRow.tipe_manual || '').trim() === val) {
-                showTargetToast('warning', 'Tipe target sama', 'Tipe target usulan harus berbeda dari tipe target saat ini.');
+                showTargetToast('warning', 'Tipe target penjualan sama', 'Tipe target penjualan usulan harus berbeda dari tipe target penjualan saat ini.');
                 $editor.find('.target-req-manual-input').focus();
                 return;
             }
@@ -2842,7 +2842,7 @@
                 return;
             }
             if (currentRow && Number(currentRow.id_tipe || 0) === idTipe && !currentRow.tipe_manual) {
-                showTargetToast('warning', 'Tipe target sama', 'Tipe target usulan harus berbeda dari tipe target saat ini.');
+                showTargetToast('warning', 'Tipe target penjualan sama', 'Tipe target penjualan usulan harus berbeda dari tipe target penjualan saat ini.');
                 $editor.find('.target-req-master-select').focus();
                 return;
             }
@@ -2873,7 +2873,7 @@
                 updateTargetPendingBadge(data.counts || null);
                 renderTargetKavlingTable();
                 loadTargetRequests();
-                showTargetToast('success', res.messages || 'Pengajuan ubah tipe target berhasil dikirim');
+                showTargetToast('success', res.messages || 'Pengajuan ubah tipe target penjualan berhasil dikirim');
             },
             error: function(xhr) {
                 const msg = extractTargetErrorMessage(xhr, 'Gagal mengirim pengajuan perubahan tipe.');
@@ -2926,7 +2926,7 @@
         if (rows.length === 0) {
             $tbody.html(
                 '<tr><td colspan="5" class="text-center text-muted py-3">'
-                + 'Belum ada pengajuan perubahan tipe target untuk filter yang dipilih.'
+                + 'Belum ada pengajuan perubahan tipe target penjualan untuk filter yang dipilih.'
                 + '</td></tr>'
             );
             return;
@@ -3045,7 +3045,7 @@
                 if (typeof callback === 'function') callback(rows);
             },
             error: function(xhr) {
-                const msg = extractTargetErrorMessage(xhr, 'Gagal memuat daftar pengajuan perubahan tipe target.');
+                const msg = extractTargetErrorMessage(xhr, 'Gagal memuat daftar pengajuan perubahan tipe target penjualan.');
                 showTargetToast('error', 'Gagal memuat request', msg);
                 if (typeof callback === 'function') callback([]);
             }
@@ -3133,11 +3133,11 @@
 
         Swal.fire({
             icon: isApprove ? 'question' : 'warning',
-            title: isApprove ? 'ACC Perubahan Tipe Target?' : 'Tolak Pengajuan Perubahan?',
+            title: isApprove ? 'ACC Perubahan Tipe Target Penjualan?' : 'Tolak Pengajuan Perubahan?',
             html: '<div class="text-left small">'
                 + '<div><strong>Kavling:</strong> ' + target_escape_html(kavLabel) + '</div>'
                 + (tipeSummary ? '<div class="mt-25"><strong>Perubahan:</strong> ' + target_escape_html(tipeSummary) + '</div>' : '')
-                + (isApprove ? '<div class="mt-50 text-muted">Catatan: ACC hanya memperbarui tipe pada target siteplan, tidak mengubah tipe master kavling.</div>' : '')
+                + (isApprove ? '<div class="mt-50 text-muted">Catatan: ACC hanya memperbarui tipe pada target penjualan siteplan, tidak mengubah tipe master kavling.</div>' : '')
                 + '</div>',
             input: 'textarea',
             inputLabel: 'Catatan Approval (opsional)',
@@ -3167,7 +3167,7 @@
             if (val === 'manual') {
                 $('#target-bar-master-wrap').attr('hidden', true);
                 $('#target-bar-manual-wrap').removeAttr('hidden');
-                $('#target-bar-tipe-label').text('Ketik Tipe Target Manual');
+                $('#target-bar-tipe-label').text('Ketik Tipe Target Penjualan Manual');
                 renderTargetBarTipePreview();
                 $('#target-bar-tipe-manual').focus();
             } else {
@@ -3358,7 +3358,7 @@
                     showTargetToast(
                         'warning',
                         'Tidak ada kavling berbeda tipe',
-                        'Pilih kavling yang tipe targetnya berbeda dari tipe kavling saat ini dan belum berstatus pending di Planning.'
+                        'Pilih kavling yang tipe target penjualannya berbeda dari tipe kavling saat ini dan belum berstatus pending di Planning.'
                     );
                 }
                 return;

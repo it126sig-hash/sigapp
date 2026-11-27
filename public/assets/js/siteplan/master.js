@@ -726,7 +726,7 @@ Date.prototype.toDateInputValue = (function() {
         $select.empty();
 
         if (years.length === 0) {
-            $select.append('<option value="">Belum ada target</option>');
+            $select.append('<option value="">Belum ada target penjualan</option>');
             $select.prop('disabled', true);
             return;
         }
@@ -1095,10 +1095,13 @@ Date.prototype.toDateInputValue = (function() {
             filter: {
                 sourceSelector: '#filter-side'
             },
-            actions: [{
-                sourceSelector: '#menu_here'
-            }],
-            showBack: true,
+            actions: [
+                { type: 'dom', sourceSelector: '#btn-export-siteplan' },
+                { type: 'dom', sourceSelector: '#btn-open-request-kavling' },
+                { type: 'dom', sourceSelector: '#btn-open-daftar-nup' },
+                { type: 'divider' },
+                { type: 'dom', sourceSelector: '#menu_here' }
+            ],
             showMenu: true
         });
     }
@@ -1448,7 +1451,7 @@ Date.prototype.toDateInputValue = (function() {
             const targetInfo = attrs.data2 ? attrs.data2.target : null;
             const activeYear = selectedTargetYear();
             const matchesTarget = targetInfo && (!activeYear || String(targetInfo.tahun_target) === activeYear);
-            let targetLine = matchesTarget ? ('Target: Tahun ' + targetInfo.tahun_target) : 'Target: Bukan Target';
+            let targetLine = matchesTarget ? ('Target Penjualan: Tahun ' + targetInfo.tahun_target) : 'Target Penjualan: Bukan Target';
             if (matchesTarget && targetInfo) {
                 const targetTipe = String(targetInfo.target_tipe_rumah || targetInfo.tipe_manual || targetInfo.tipe_label || '').trim();
                 if (targetTipe) {
@@ -1475,9 +1478,13 @@ Date.prototype.toDateInputValue = (function() {
         //filter
         $("#filter-kategori option").remove()
         $("#filter-kategori").append(`<option value="">Semua</option>`);
+        const legendGroupDisplayMap = {
+            'Target': 'Target Penjualan',
+            'Tipe Target': 'Tipe Target Penjualan'
+        };
         $.each(filterwarna, function(i, v) {
             if (v) {
-                const groupLabel = i + (i == 'Subsidi' || i == 'Komersil' ? ' Dipasarkan' : '');
+                const groupLabel = legendGroupDisplayMap[i] || (i + (i == 'Subsidi' || i == 'Komersil' ? ' Dipasarkan' : ''));
                 const $divider = $('<div>', { class: 'divider divider-left' })
                     .append($('<div>', { class: 'divider-text' }).text(groupLabel));
                 $legend.append($divider);
@@ -3075,8 +3082,8 @@ Date.prototype.toDateInputValue = (function() {
                 single_1: 'Selain: Konsumen (1)'
             };
             const targetModeLabels = {
-                single_color: 'Target: 1 Warna',
-                by_tipe: 'Target: Per Tipe'
+                single_color: 'Target Penjualan: 1 Warna',
+                by_tipe: 'Target Penjualan: Per Tipe'
             };
             const modeNotes = [];
             if (otherModeLabels[otherMode]) {
@@ -3085,7 +3092,7 @@ Date.prototype.toDateInputValue = (function() {
             if (targetModeLabels[targetMode]) {
                 modeNotes.push(targetModeLabels[targetMode]);
             }
-            const baseLabel = targetYear ? ('Target: ' + escapeSiteplanHtml(targetYear)) : 'Target: Aktif';
+            const baseLabel = targetYear ? ('Target Penjualan: ' + escapeSiteplanHtml(targetYear)) : 'Target Penjualan: Aktif';
             const targetLabel = modeNotes.length > 0 ? (baseLabel + ' (' + modeNotes.join(', ') + ')') : baseLabel;
             html += `<span class="badge badge-light-primary siteplan-target-active-badge mr-50 mb-50" style="cursor:pointer;" onclick="removeFilterTag('target')">${targetLabel} &times;</span>`;
         }

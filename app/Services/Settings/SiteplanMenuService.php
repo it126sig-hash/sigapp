@@ -14,7 +14,7 @@ class SiteplanMenuService
         8  => 'Sales',
         9  => 'Direksi',
         10 => 'Pajak',
-        11 => 'Target',
+        11 => 'Target Penjualan',
     ];
 
     private const GROUP_CONTAINER_IDS = [
