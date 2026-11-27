@@ -35,8 +35,8 @@
 | **Fase B** | Backend Workflow Subkon (Kontrabon/SPP/Direksi single & batch, Zero Re-typing, Undo 1 langkah, Queue Filter, RBAC, Notif) | `sigapp-engineer` (`inherit`) | `DONE` | 4 API Full JSON baru + RBAC + Queue Filter + Zero Re-typing + Undo; PHPUnit 4 tests / 92 assertions PASS |
 | **Fase C** | Backend Tutup Kontrak (`Void`/`Selesai Sebagian`), Ganti Subkon Atomik, Unlock Kavling, & Filter Hutang/Urgent | `sigapp-engineer` (`inherit`) | `DONE` | 2 API baru (`close`, `replace-subkon`), unlock kavling, proteksi alokasi, filter Siteplan/Urgent; PHPUnit 11 tests / 205 assertions PASS |
 | **Fase D** | Backend Integrasi Cashout V2 (`SubkonSourceAdapter`, Multi-Kavling, Sync Paid/Void di `CashOutService`, `CashoutKavlingRepo`, 0 Double-Counting) | `sigapp-engineer` (`inherit`) | `DONE` | `SubkonSourceAdapter` + sync bayar/void + klasifikasi `/cashout/kavling`; 41 tests / 799 assertions PASS; MySQL ledger `selisih = 0` |
-| **Fase E** | Frontend Redesign `/cashout/subkon` (CSS/JS Eksternal, Action Queue Pills, Progress Stepper, Inline & Batch Aksi) | `sigapp-frontend` (`inherit`) | `IN_PROGRESS` | Memulai eksekusi |
-| **Fase F** | Frontend Modal SPK Dinamis, Tab Riwayat, Switcher Kontrak Historis, & Modal Hentikan/Void/Ganti Subkon | `sigapp-frontend` (`inherit`) | `TODO` | - |
+| **Fase E** | Frontend Redesign `/cashout/subkon` (CSS/JS Eksternal, Action Queue Pills, Progress Stepper, Inline & Batch Aksi) | `sigapp-frontend` (`inherit`) | `DONE` | 3 file (`index.php`, CSS, JS); Action Queue Pills, stepper 5-tahap, batch & undo; `php -l`, `node --check`, `sigapp-ui-acuan` bersih |
+| **Fase F** | Frontend Modal SPK Dinamis, Tab Riwayat, Switcher Kontrak Historis, & Modal Hentikan/Void/Ganti Subkon | `sigapp-frontend` (`inherit`) | `IN_PROGRESS` | Memulai eksekusi |
 | **Fase G** | Frontend Integrasi Multi-Kavling Subkon di Sumber Pembayaran, Cashout V2 Prefill/Picker, Laporan Cashout, & Modal Siteplan | `sigapp-frontend` (`flash`) | `TODO` | - |
 | **Fase H** | QA Independen (`H1`: Playwright E2E, Codegraph, Spark) & Sinkronisasi Docs (`H2`: `MODULE.md`, `ModuleCatalog.php`, Finalisasi Work Doc) | `sigapp-qa` (`flash`) + `sigapp-docs` (`flash_lite`) | `TODO` | - |
 
@@ -86,7 +86,15 @@
   - `CashoutKavlingRepo.php`: memisahkan `cashout_alokasi` bersumber `cashout_subkon_detail` ke kolom `total_subkon` (`departemen='Subkon'`, `source_type='cashout_subkon_v2'`) digabung dengan historis `cashout_subkon_allocation` (0 double-counting dengan `total_cashout_keu`).
   - `tests/database/SumberPembayaranSubkonAndCashoutV2Test.php` (BARU): 5 skenario DB test integrasi end-to-end.
 - **Debugging / Temuan:** Menjaga kompatibilitas MySQL 8 strict mode (tanpa `NULLIF(date_col, '')` pada MySQLi).
-- **Verifikasi:** `php -l` 7/7 file bersih; PHPUnit 7 file suite Cashout/Subkon OK (41 tests, 799 assertions); smoke check MySQL 8 lokal `SubkonSourceAdapter::fetchList()` = 18 termin siap cair & `CashoutReportService::getKavlingVsUmumReport()` `ledger_selisih = 0`.
+- **Verifikasi:** `php -l` 7/7 file bersih; PHPUnit 7 file suite Cashout/Subkon OK (41 tests, 799 assertions); smoke check MySQL 8 lokal `SubkonSourceAdapter::fetchList()` = 18 termin siap cair & `CashoutReportService::getKavlingVsUmumReport()` `ledger_selisih = 0`. Commit `1f4ea7a3`.
+
+### [2026-11-27 14:05] Fase E — Frontend Redesign Halaman `/cashout/subkon` (`sigapp-frontend`, `inherit`) — DONE
+- **Perubahan:**
+  - Membuat `public/assets/css/keuangan-cashout-subkon.css` (ter-scope `.cashout-subkon-page`, `#2057a3`, mobile Action Queue Pills 1 baris, progress stepper 5-tahap, badge status kontrak `0..3` & overdue, dark-mode support).
+  - Membuat `public/assets/js/keuangan-cashout-subkon.js` (server-driven `permissions` & live `queue_counts` dari `GET /api/keuangan/cashout-subkon/meta`, DataTables `?format=raw` Full JSON, Action Queue Pills, expandable child row termin dengan progress stepper 5-step, checkbox + batch toolbar Kontrabon/SPP/Direksi/Cairkan ke Cashout, Zero Re-Typing Direksi, Undo 1 langkah, hook `window.openSubkonCloseReplaceModal` & `window.reloadCashoutSubkonPage`, sinkronisasi CSRF token otomatis).
+  - Memperbarui `app/Views/cashout_subkon/index.php` (menghapus seluruh inline `<style>` & `<script>` panjang, memuat CSS/JS dengan `?v=<?= filemtime(...) ?>`, hanya menyisipkan `window.KEUANGAN_CASHOUT_SUBKON_CONFIG`).
+- **Debugging / Temuan:** Tidak ada kendala; 0 temuan `<style|time\(\)|uploads/`.
+- **Verifikasi:** `php -l`, `node --check`, dan `git diff --check` lulus 0 error.
 
 ---
 
