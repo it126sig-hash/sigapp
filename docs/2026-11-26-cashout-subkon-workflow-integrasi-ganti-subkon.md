@@ -36,8 +36,8 @@
 | **Fase C** | Backend Tutup Kontrak (`Void`/`Selesai Sebagian`), Ganti Subkon Atomik, Unlock Kavling, & Filter Hutang/Urgent | `sigapp-engineer` (`inherit`) | `DONE` | 2 API baru (`close`, `replace-subkon`), unlock kavling, proteksi alokasi, filter Siteplan/Urgent; PHPUnit 11 tests / 205 assertions PASS |
 | **Fase D** | Backend Integrasi Cashout V2 (`SubkonSourceAdapter`, Multi-Kavling, Sync Paid/Void di `CashOutService`, `CashoutKavlingRepo`, 0 Double-Counting) | `sigapp-engineer` (`inherit`) | `DONE` | `SubkonSourceAdapter` + sync bayar/void + klasifikasi `/cashout/kavling`; 41 tests / 799 assertions PASS; MySQL ledger `selisih = 0` |
 | **Fase E** | Frontend Redesign `/cashout/subkon` (CSS/JS Eksternal, Action Queue Pills, Progress Stepper, Inline & Batch Aksi) | `sigapp-frontend` (`inherit`) | `DONE` | 3 file (`index.php`, CSS, JS); Action Queue Pills, stepper 5-tahap, batch & undo; `php -l`, `node --check`, `sigapp-ui-acuan` bersih |
-| **Fase F** | Frontend Modal SPK Dinamis, Tab Riwayat, Switcher Kontrak Historis, & Modal Hentikan/Void/Ganti Subkon | `sigapp-frontend` (`inherit`) | `IN_PROGRESS` | Memulai eksekusi |
-| **Fase G** | Frontend Integrasi Multi-Kavling Subkon di Sumber Pembayaran, Cashout V2 Prefill/Picker, Laporan Cashout, & Modal Siteplan | `sigapp-frontend` (`flash`) | `TODO` | - |
+| **Fase F** | Frontend Modal SPK Dinamis, Tab Riwayat, Switcher Kontrak Historis, & Modal Hentikan/Void/Ganti Subkon | `sigapp-frontend` (`inherit`) | `DONE` | 4 file (`close_replace_modal.php`, `siteplan/cashout_subkon.php`, JS, CSS); termin dinamis, tab riwayat, switcher, modal close/replace; 0 error |
+| **Fase G** | Frontend Integrasi Multi-Kavling Subkon di Sumber Pembayaran, Cashout V2 Prefill/Picker, Laporan Cashout, & Modal Siteplan | `sigapp-frontend` (`flash`) | `IN_PROGRESS` | Memulai eksekusi |
 | **Fase H** | QA Independen (`H1`: Playwright E2E, Codegraph, Spark) & Sinkronisasi Docs (`H2`: `MODULE.md`, `ModuleCatalog.php`, Finalisasi Work Doc) | `sigapp-qa` (`flash`) + `sigapp-docs` (`flash_lite`) | `TODO` | - |
 
 ---
@@ -94,7 +94,15 @@
   - Membuat `public/assets/js/keuangan-cashout-subkon.js` (server-driven `permissions` & live `queue_counts` dari `GET /api/keuangan/cashout-subkon/meta`, DataTables `?format=raw` Full JSON, Action Queue Pills, expandable child row termin dengan progress stepper 5-step, checkbox + batch toolbar Kontrabon/SPP/Direksi/Cairkan ke Cashout, Zero Re-Typing Direksi, Undo 1 langkah, hook `window.openSubkonCloseReplaceModal` & `window.reloadCashoutSubkonPage`, sinkronisasi CSRF token otomatis).
   - Memperbarui `app/Views/cashout_subkon/index.php` (menghapus seluruh inline `<style>` & `<script>` panjang, memuat CSS/JS dengan `?v=<?= filemtime(...) ?>`, hanya menyisipkan `window.KEUANGAN_CASHOUT_SUBKON_CONFIG`).
 - **Debugging / Temuan:** Tidak ada kendala; 0 temuan `<style|time\(\)|uploads/`.
-- **Verifikasi:** `php -l`, `node --check`, dan `git diff --check` lulus 0 error.
+- **Verifikasi:** `php -l`, `node --check`, dan `git diff --check` lulus 0 error. Commit `d7e4ca08`.
+
+### [2026-11-27 14:20] Fase F — Frontend Modal SPK Dinamis, Tab Riwayat, Switcher Kontrak, & Modal Hentikan/Void/Ganti Subkon (`sigapp-frontend`, `inherit`) — DONE
+- **Perubahan:**
+  - Membuat `app/Views/cashout_subkon/partials/close_replace_modal.php` (`#modal-subkon-close-replace` dengan 2 mode: Hentikan/Void Kontrak & Ganti Subkon atomik + ringkasan terbayar/sisa + prediksi status akhir + Select2 subkon baru + tabel termin dinamis + preset 6 termin).
+  - Memperbarui `app/Views/siteplan/cashout_subkon.php` & `public/assets/css/keuangan-cashout-subkon.css`: menghapus seluruh inline `<style>` (~370 baris) ke CSS eksternal (`filemtime`), menambahkan banner status kontrak & switcher kontrak historis (`related_contracts`, `replaced_from`/`replaced_by`), toolbar termin dinamis, dropzone `.bpb-dropzone`, Signed URL `FileAccessService`, dan include modal `close_replace_modal`.
+  - Memperbarui `public/assets/js/siteplan/cashout_subkon.js`: mempertahankan Zero-Downtime `window.openCOSubkon(...)`, memakai `permissions` dari `/api/keuangan/cashout-subkon/meta` (0 hardcode `roleid`), menghubungkan tab *Riwayat Perubahan Status* (`shown.bs.tab`), mengganti tombol legacy "Sudah Cair" menjadi handoff **"Cairkan di Cashout"**, menambahkan form termin dinamis & handler `window.openSubkonCloseReplaceModal()`, serta `window.initModalListener`.
+- **Debugging / Temuan:** Tidak ada kendala; 0 pelanggaran `<style`, `time()`, `uploads/`, maupun `roleid ==`.
+- **Verifikasi:** `php -l` (2/2 View), `node --check`, dan `git diff --check` lulus 0 error.
 
 ---
 

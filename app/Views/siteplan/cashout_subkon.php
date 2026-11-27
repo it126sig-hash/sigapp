@@ -1,386 +1,33 @@
-<style>
-	#modal-cashout-subkon .select2-selection__choice {
-		display: block;
-		margin: 2px 0;
-	}
-
-	#modal-cashout-subkon .select2-container--default .select2-selection--multiple {
-		height: auto;
-	}
-
-	/* SIGAPP UI Acuan - Modal Cashout Subkon (mengikuti modal pembayaran produksi) */
-	#modal-cashout-subkon .modal-dialog {
-		max-width: min(1440px, calc(100vw - 32px));
-		margin: 1rem auto;
-	}
-
-	#modal-cashout-subkon .modal-content {
-		border: 0;
-		border-radius: 10px;
-		box-shadow: 0 18px 45px rgba(15, 23, 42, .18);
-		overflow: hidden;
-	}
-
-	#modal-cashout-subkon .modal-header {
-		align-items: center;
-		background: #fff;
-		border-bottom: 1px solid #e5e7eb;
-		margin-bottom: 0 !important;
-		padding: 1rem 1.25rem;
-	}
-
-	#modal-cashout-subkon .modal-title {
-		color: #111827;
-		font-size: 1.05rem;
-		font-weight: 700;
-	}
-
-	#modal-cashout-subkon .cos-sk-body {
-		background: #f3f5f7 !important;
-		max-height: calc(100vh - 7rem);
-		overflow-y: auto;
-		padding: 1rem;
-	}
-
-	#modal-cashout-subkon .cos-sk-layout {
-		display: flex;
-		flex-wrap: nowrap;
-		gap: 1rem;
-		min-width: 0;
-	}
-
-	#modal-cashout-subkon .cos-sk-sidebar {
-		align-self: flex-start;
-		flex: 0 0 320px;
-		max-height: calc(100vh - 8rem);
-		max-width: 320px;
-		overflow-y: auto;
-		position: sticky;
-		top: 0;
-		z-index: 2;
-	}
-
-	#modal-cashout-subkon .cos-sk-content {
-		flex: 1 1 auto;
-		max-width: calc(100% - 336px);
-		min-width: 0;
-	}
-
-	#modal-cashout-subkon .card {
-		border: 1px solid #e5e7eb;
-		border-radius: 8px;
-		box-shadow: none;
-		margin-bottom: 1rem;
-		overflow: hidden;
-	}
-
-	#modal-cashout-subkon .card-body {
-		padding: 1rem;
-	}
-
-	#modal-cashout-subkon .cos-sk-hero {
-		border: 0;
-	}
-
-	#modal-cashout-subkon .bg-primary {
-		background: linear-gradient(145deg, #2057a3 0%, #1f7a8c 100%) !important;
-	}
-
-	#modal-cashout-subkon .cos-sk-hero-label {
-		font-size: 1rem;
-		font-weight: 700;
-		line-height: 1.35;
-		margin-bottom: 0;
-		overflow-wrap: anywhere;
-	}
-
-	#modal-cashout-subkon .cos-sk-meta-card {
-		background: #fff;
-		border: 1px solid #cfd6e3;
-		border-radius: 8px;
-		box-shadow: 0 8px 18px rgba(15, 23, 42, .05);
-		margin-bottom: 0;
-	}
-
-	#modal-cashout-subkon .cos-sk-meta-card h6,
-	#modal-cashout-subkon .cos-sk-meta-card h5 {
-		color: #374151;
-		line-height: 1.35;
-		margin-bottom: .45rem;
-	}
-
-	#modal-cashout-subkon .cos-sk-meta-card h5:last-child,
-	#modal-cashout-subkon .cos-sk-meta-card h6:last-of-type {
-		margin-bottom: 0;
-	}
-
-	#modal-cashout-subkon .divider {
-		margin: .65rem 0 .85rem;
-	}
-
-	#modal-cashout-subkon .divider-left {
-		border-left-color: #2057a3;
-		margin-bottom: .85rem;
-		padding-left: .75rem;
-	}
-
-	#modal-cashout-subkon .divider .divider-text {
-		color: #111827;
-		font-size: .86rem;
-		font-weight: 700;
-	}
-
-	#modal-cashout-subkon label,
-	#modal-cashout-subkon .form-label {
-		color: #6b7280;
-		font-size: .78rem;
-		font-weight: 700;
-		letter-spacing: 0;
-	}
-
-	#modal-cashout-subkon .form-group {
-		margin-bottom: .8rem;
-	}
-
-	#modal-cashout-subkon .form-control {
-		background-color: #fff;
-		border-color: #d8dde3;
-		border-radius: 6px;
-		min-height: 36px;
-	}
-
-	#modal-cashout-subkon .form-control:disabled,
-	#modal-cashout-subkon .form-control[readonly] {
-		background-color: #eef1f4;
-		color: #6b7280;
-		cursor: not-allowed;
-	}
-
-	#modal-cashout-subkon .select2-container--disabled .select2-selection {
-		background-color: #eef1f4;
-		cursor: not-allowed;
-	}
-
-	#modal-cashout-subkon .btn {
-		border-radius: 6px;
-		font-weight: 700;
-		white-space: normal;
-	}
-
-	#modal-cashout-subkon .btn-primary {
-		background-color: #2057a3 !important;
-		border-color: #2057a3 !important;
-	}
-
-	#modal-cashout-subkon .btn-primary:hover,
-	#modal-cashout-subkon .btn-primary:focus {
-		background-color: #174b8f !important;
-		border-color: #174b8f !important;
-	}
-
-	#modal-cashout-subkon .btn-outline-primary {
-		border-color: #2057a3;
-		color: #2057a3;
-	}
-
-	#modal-cashout-subkon .btn-outline-primary:hover {
-		background-color: #2057a3;
-		border-color: #2057a3;
-	}
-
-	#modal-cashout-subkon .cos-sk-tabs-card {
-		margin-bottom: .75rem;
-	}
-
-	#modal-cashout-subkon .cos-sk-tabs-card .card-body {
-		padding: .65rem 1rem;
-	}
-
-	#modal-cashout-subkon .cos-sk-tabs .nav-link {
-		border-radius: 6px;
-		color: #4b5563;
-		font-size: .84rem;
-		font-weight: 700;
-		padding: .45rem .85rem;
-	}
-
-	#modal-cashout-subkon .cos-sk-tabs .nav-link.active {
-		background: #2057a3;
-		color: #fff;
-	}
-
-	#modal-cashout-subkon #fm-cashout-subkon-termin-table {
-		margin-bottom: 0;
-	}
-
-	#modal-cashout-subkon #fm-cashout-subkon-termin-table thead th {
-		background: #f8fafc;
-		border-bottom: 1px solid #e5e7eb;
-		color: #374151;
-		font-size: .78rem;
-		font-weight: 700;
-		white-space: nowrap;
-	}
-
-	#modal-cashout-subkon #fm-cashout-subkon-termin-table tbody td {
-		font-size: .84rem;
-		vertical-align: middle;
-	}
-
-	#modal-cashout-subkon .termin-nominal {
-		text-align: right;
-	}
-
-	#modal-cashout-subkon .cashout-subkon-urgent-focus {
-		animation: cashoutSubkonUrgentFocus 2.8s ease-out;
-		background: #fff7e6;
-	}
-
-	@keyframes cashoutSubkonUrgentFocus {
-		0% {
-			box-shadow: inset 4px 0 0 #ff9f43;
-		}
-
-		100% {
-			box-shadow: inset 4px 0 0 transparent;
-		}
-	}
-
-	#modal-cashout-subkon .cos-sk-timeline {
-		position: relative;
-		padding-left: 50px;
-	}
-
-	#modal-cashout-subkon .cos-sk-timeline .timeline-item {
-		position: relative;
-	}
-
-	#modal-cashout-subkon .cos-sk-timeline .timeline-item::before {
-		background: #e5e7eb;
-		content: "";
-		height: calc(100% - 30px);
-		left: -32px;
-		position: absolute;
-		top: 40px;
-		width: 2px;
-	}
-
-	#modal-cashout-subkon .cos-sk-timeline .timeline-item:last-child::before {
-		display: none;
-	}
-
-	#modal-cashout-subkon .cos-sk-timeline .timeline-icon {
-		align-items: center;
-		border-radius: 50%;
-		box-shadow: 0 4px 6px rgba(15, 23, 42, .12);
-		color: #fff;
-		display: flex;
-		height: 40px;
-		justify-content: center;
-		left: -50px;
-		position: absolute;
-		width: 40px;
-		z-index: 1;
-	}
-
-	#modal-cashout-subkon .cos-sk-timeline .badge-success-light {
-		background-color: rgba(40, 167, 69, .1);
-	}
-
-	#modal-cashout-subkon .cos-sk-timeline .badge-primary-light {
-		background-color: rgba(32, 87, 163, .12);
-		color: #2057a3;
-	}
-
-	#modal-cashout-subkon .modal-footer {
-		background: #fff;
-		border-top: 1px solid #e5e7eb;
-		padding: .85rem 1.25rem;
-	}
-
-	.dark-layout #modal-cashout-subkon .modal-header,
-	.dark-layout #modal-cashout-subkon .card,
-	.dark-layout #modal-cashout-subkon .cos-sk-meta-card,
-	.dark-layout #modal-cashout-subkon .modal-footer {
-		background: #283046 !important;
-		border-color: rgba(255, 255, 255, .08) !important;
-	}
-
-	.dark-layout #modal-cashout-subkon .modal-title,
-	.dark-layout #modal-cashout-subkon .divider .divider-text {
-		color: #f8fafc;
-	}
-
-	.dark-layout #modal-cashout-subkon .cos-sk-body {
-		background: #1f2937 !important;
-	}
-
-	.dark-layout #modal-cashout-subkon .form-control:disabled,
-	.dark-layout #modal-cashout-subkon .form-control[readonly] {
-		background: #1f2937 !important;
-		color: #9ca3af;
-	}
-
-	.dark-layout #modal-cashout-subkon .select2-container--disabled .select2-selection {
-		background: #1f2937 !important;
-	}
-
-	@media (max-width: 1199.98px) {
-		#modal-cashout-subkon .cos-sk-layout {
-			flex-wrap: wrap;
-		}
-
-		#modal-cashout-subkon .cos-sk-sidebar,
-		#modal-cashout-subkon .cos-sk-content {
-			flex: 0 0 100%;
-			max-width: 100%;
-		}
-
-		#modal-cashout-subkon .cos-sk-sidebar {
-			max-height: none;
-			overflow-y: visible;
-			position: static;
-		}
-	}
-
-	@media (max-width: 767.98px) {
-		#modal-cashout-subkon .modal-dialog {
-			max-width: calc(100vw - 12px);
-			margin: .5rem auto;
-		}
-
-		#modal-cashout-subkon .cos-sk-body {
-			max-height: calc(100vh - 5.5rem);
-			padding: .75rem;
-		}
-
-		#modal-cashout-subkon .card-body {
-			padding: .85rem;
-		}
-
-		#modal-cashout-subkon .cos-sk-tabs,
-		#modal-cashout-subkon .cos-sk-tabs .nav-pills {
-			flex-direction: row !important;
-			flex-wrap: nowrap;
-			overflow-x: auto;
-			padding-bottom: .25rem;
-		}
-
-		#modal-cashout-subkon .cos-sk-tabs .nav-link {
-			white-space: nowrap;
-		}
-	}
-</style>
+<?php
+if (empty($GLOBALS['__sigapp_cos_modal_rendered'])):
+    $GLOBALS['__sigapp_cos_modal_rendered'] = true;
+    $cosCssPath = FCPATH . 'assets/css/keuangan-cashout-subkon.css';
+    $cosCssVersion = is_file($cosCssPath) ? filemtime($cosCssPath) : 1;
+    $cosJsPath = FCPATH . 'assets/js/siteplan/cashout_subkon.js';
+    $cosJsVersion = is_file($cosJsPath) ? filemtime($cosJsPath) : 1;
+?>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/keuangan-cashout-subkon.css') ?>?v=<?= $cosCssVersion ?>">
 
 <div class="modal fade text-left" id="modal-cashout-subkon" tabindex="-1" role="dialog"
 	aria-labelledby="modal-cashout-subkon-label" aria-hidden="true">
 	<div class="modal-dialog modal-dialog-scrollable modal-xl" role="document">
 		<form id="fm-cashout-subkon" class="add-new-record modal-content pt-0" autocomplete="off">
 			<div class="modal-header">
-				<h5 class="modal-title" id="modal-cashout-subkon-label">SPK Sub-Konstruksi</h5>
-				<button type="button" class="close" data-dismiss="modal" aria-label="Close">
-					<span aria-hidden="true">&times;</span>
-				</button>
+				<div class="cos-sk-header-title">
+					<span class="cos-sk-title-icon" aria-hidden="true">
+						<i class="fas fa-file-contract"></i>
+					</span>
+					<div class="min-w-0">
+						<h5 class="modal-title mb-0" id="modal-cashout-subkon-label">SPK Sub-Konstruksi</h5>
+						<small class="cos-sk-title-sub" id="cos-modal-header-subtitle">Kelola dokumen SPK, termin pembayaran, dan riwayat status</small>
+					</div>
+				</div>
+				<div class="cos-sk-header-right">
+					<span id="cos-modal-header-status-badge" class="cos-badge cos-contract-badge--0" hidden>Berjalan</span>
+					<button type="button" class="close" data-dismiss="modal" aria-label="Close">
+						<span aria-hidden="true">&times;</span>
+					</button>
+				</div>
 			</div>
 			<div class="modal-body flex-grow-1 cos-sk-body">
 				<div class="cos-sk-layout">
@@ -392,7 +39,7 @@
 						</div>
 						<div class="card">
 							<div class="card-body">
-								<div class="divider divider-left">
+								<div class="divider divider-left mt-0">
 									<div class="divider-text">Subkontraktor</div>
 								</div>
 								<div class="form-group">
@@ -415,47 +62,80 @@
 						</div>
 						<div class="card mb-0">
 							<div class="card-body">
-								<div class="divider divider-left">
+								<div class="divider divider-left mt-0">
 									<div class="divider-text">Dokumen SPK</div>
 								</div>
-								<div class="dropzone dropzone-lg custom-file" id="dz-spk">
-									<input type="file" class="custom-file-input dz-input fm-input"
-										accept="application/pdf" name="file_surat" id="fm-cashout-subkon-file_surat">
-									<div class="dz-inner">
-										<div class="dz-preview" id="prev_file_surat"></div>
-										<div class="dz-placeholder">
-											<div class="h6 mb-1">Tarik & letakkan file ke sini</div>
-											<div class="text-muted small">atau klik (PDF maks 5 MB)</div>
-										</div>
+								<input type="file" class="d-none fm-input"
+									accept="application/pdf,image/jpeg,image/png,image/webp,.doc,.docx"
+									name="file_surat" id="fm-cashout-subkon-file_surat">
+								<div class="bpb-dropzone cos-spk-dropzone" id="dz-spk" role="button" tabindex="0"
+									aria-label="Unggah dokumen SPK: tarik file ke sini atau klik untuk memilih">
+									<i class="fa fa-cloud-upload-alt" aria-hidden="true"></i>
+									<strong>Tarik &amp; letakkan file SPK</strong>
+									<small>PDF, JPG/PNG/WEBP, DOC/DOCX &middot; maks 10 MB</small>
+								</div>
+								<div id="prev_file_surat" class="cos-spk-file-preview mt-50" hidden></div>
+								<div class="cos-spk-file-actions mt-75" id="cos-spk-existing-file-wrap">
+									<a href="#" id="fm-cashout-subkon-file_surat-here" target="_blank" rel="noopener noreferrer"
+										class="btn btn-outline-primary btn-sm flex-grow-1" hidden>
+										<i class="fas fa-external-link-alt mr-25" aria-hidden="true"></i>Lihat File SPK
+									</a>
+									<a href="#" id="fm-cashout-subkon-file_surat-download" target="_blank" rel="noopener noreferrer"
+										class="btn btn-outline-secondary btn-sm" title="Unduh File SPK" hidden>
+										<i class="fas fa-download" aria-hidden="true"></i>
+									</a>
+									<div id="cos-spk-no-file-note" class="cos-spk-no-file-note w-100">
+										<i class="far fa-file-alt mr-25" aria-hidden="true"></i>Belum ada dokumen SPK tersimpan
 									</div>
 								</div>
-								<a href="" id="fm-cashout-subkon-file_surat-here"
-									onclick="window.open(this.href, '_blank'); return false;"
-									class="btn btn-outline-primary btn-sm w-100 mt-2">Lihat file SPK</a>
 							</div>
 						</div>
 					</aside>
 					<section class="cos-sk-content">
 						<input type="hidden" id="fm-cashout-subkon-id_cashout_subkon" name="id_cashout_subkon">
 
+						<!-- Banner Status Kontrak, Chain Link, & Switcher Kontrak Historis -->
+						<div id="cos-contract-banner" class="card cos-contract-banner" hidden>
+							<div class="card-body">
+								<div class="cos-contract-banner-top">
+									<div class="cos-contract-banner-meta">
+										<span id="cos-banner-status-badge" class="cos-badge cos-contract-badge--0">Berjalan</span>
+										<span id="cos-banner-closed-at" class="cos-banner-closed-at" hidden></span>
+									</div>
+									<div id="cos-contract-chain-links" class="cos-contract-chain-links" hidden></div>
+								</div>
+								<div id="cos-banner-closed-reason" class="cos-banner-closed-reason" hidden></div>
+								<div id="cos-contract-switcher-wrap" class="cos-contract-switcher-wrap" hidden>
+									<div class="cos-contract-switcher-label">
+										<i class="fas fa-history mr-25" aria-hidden="true"></i>Riwayat Kontrak SPK pada Kavling Ini:
+									</div>
+									<div id="cos-contract-switcher-list" class="cos-contract-switcher-list" role="tablist" aria-label="Pilih kontrak historis"></div>
+								</div>
+							</div>
+						</div>
+
 						<div class="card cos-sk-tabs-card">
 							<div class="card-body">
-								<ul class="nav nav-pills cos-sk-tabs flex-column flex-md-row row-gap-2" role="tablist">
+								<ul class="nav nav-pills cos-sk-tabs" id="cos-modal-tabs" role="tablist">
 									<li class="nav-item">
-										<a class="nav-link active" data-toggle="tab" href="#form" role="tab">Form SPK</a>
+										<a class="nav-link active" id="cos-tab-link-form" data-toggle="tab" href="#form" role="tab" aria-controls="form" aria-selected="true">
+											<i class="fas fa-file-alt mr-25" aria-hidden="true"></i>Form SPK
+										</a>
 									</li>
 									<li class="nav-item">
-										<a class="nav-link" data-toggle="tab" href="#fm-cashout-subkon-status" role="tab">Riwayat Perubahan Status</a>
+										<a class="nav-link" id="cos-tab-link-history" data-toggle="tab" href="#fm-cashout-subkon-status" role="tab" aria-controls="fm-cashout-subkon-status" aria-selected="false">
+											<i class="fas fa-history mr-25" aria-hidden="true"></i>Riwayat Perubahan Status
+										</a>
 									</li>
 								</ul>
 							</div>
 						</div>
 
 						<div class="tab-content">
-							<div class="tab-pane fade show active" id="form" role="tabpanel">
+							<div class="tab-pane fade show active" id="form" role="tabpanel" aria-labelledby="cos-tab-link-form">
 								<div class="card">
 									<div class="card-body">
-										<div class="divider divider-left">
+										<div class="divider divider-left mt-0">
 											<div class="divider-text">Detail SPK</div>
 										</div>
 										<div class="row">
@@ -499,33 +179,44 @@
 
 								<div class="card mb-0">
 									<div class="card-body">
-										<div class="divider divider-left">
-											<div class="divider-text">Termin Pembayaran</div>
+										<div class="cos-termin-toolbar">
+											<div class="divider divider-left mb-0 flex-grow-1">
+												<div class="divider-text">Termin Pembayaran</div>
+											</div>
+											<div class="cos-termin-toolbar-actions" id="cos-termin-edit-toolbar" hidden>
+												<button type="button" class="btn btn-sm btn-outline-primary" id="btn-cos-preset-termin">
+													<i class="fas fa-magic mr-25" aria-hidden="true"></i>Preset 6 Termin (20/20/20/20/15/5)
+												</button>
+												<button type="button" class="btn btn-sm btn-primary" id="btn-cos-add-termin">
+													<i class="fas fa-plus mr-25" aria-hidden="true"></i>Tambah Termin
+												</button>
+											</div>
 										</div>
-										<div class="table-responsive">
+										<div class="table-responsive mt-75">
 											<table id="fm-cashout-subkon-termin-table" class="table table-sm compact mb-0">
 												<thead>
 													<tr>
-														<th>Termin</th>
-														<th style="width: 80px;">(%)</th>
-														<th>Nominal</th>
-														<th>Jatuh Tempo</th>
-														<th>Status</th>
-														<th>Keterangan</th>
-														<th></th>
+														<th style="min-width: 170px;">Termin / Berita Acara</th>
+														<th style="width: 96px;">(%)</th>
+														<th style="min-width: 145px;">Nominal</th>
+														<th style="min-width: 130px;">Jatuh Tempo</th>
+														<th style="min-width: 155px;">Status &amp; Referensi</th>
+														<th style="min-width: 145px;">Keterangan</th>
+														<th style="min-width: 150px;" class="text-right">Aksi</th>
 													</tr>
 												</thead>
 												<tbody id="fm-cashout-subkon-termin"></tbody>
 											</table>
 										</div>
+										<div id="cos-termin-validation-bar" class="cos-termin-validation-bar mt-75" aria-live="polite" hidden></div>
 									</div>
 								</div>
 							</div>
 
-							<div class="tab-pane fade" id="fm-cashout-subkon-status" role="tabpanel">
+							<div class="tab-pane fade" id="fm-cashout-subkon-status" role="tabpanel" aria-labelledby="cos-tab-link-history">
 								<div class="card mb-0">
 									<div class="card-body">
-										<div class="divider divider-left">
+										<div class="divider divider-left mt-0">
 											<div class="divider-text">Aktivitas Terbaru</div>
 										</div>
 										<div class="cos-sk-timeline" id="cashout-subkon-history-timeline">
@@ -540,11 +231,25 @@
 					</section>
 				</div>
 			</div>
-			<div class="modal-footer">
-				<button type="button" class="btn btn-primary data-submit mr-1" id="fm-cashout-subkon-submit">Simpan</button>
-				<button type="reset" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>
+			<div class="modal-footer cos-sk-footer">
+				<div id="cos-modal-lifecycle-actions" class="cos-sk-footer-left" hidden>
+					<button type="button" class="btn btn-outline-warning btn-sm" id="btn-modal-replace-subkon">
+						<i class="fas fa-exchange-alt mr-25" aria-hidden="true"></i>Ganti Subkon
+					</button>
+					<button type="button" class="btn btn-outline-danger btn-sm" id="btn-modal-close-subkon">
+						<i class="fas fa-ban mr-25" aria-hidden="true"></i>Hentikan / Void Kontrak
+					</button>
+				</div>
+				<div class="cos-sk-footer-right">
+					<button type="button" class="btn btn-primary data-submit" id="fm-cashout-subkon-submit">Simpan</button>
+					<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Tutup</button>
+				</div>
 			</div>
 		</form>
 	</div>
 </div>
-<script src="<?= base_url() ?>assets/js/siteplan/cashout_subkon.js?v=<?= filemtime(FCPATH.'assets/js/siteplan/cashout_subkon.js') ?>"></script>
+
+<?= $this->include('cashout_subkon/partials/close_replace_modal') ?>
+
+<script src="<?= base_url('assets/js/siteplan/cashout_subkon.js') ?>?v=<?= $cosJsVersion ?>"></script>
+<?php endif; ?>
