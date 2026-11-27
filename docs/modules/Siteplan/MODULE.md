@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-27 19:03:31` @ `6d3a885`  
+**Last Synced:** `2026-11-27 19:44:51` @ `8f4d486`  
 
 ## Purpose
 Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial visual.
@@ -95,12 +95,11 @@ Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial
 | `POST` | `/api/target/request-change` | `Explicit` | `TargetController::requestChange` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/target/requests` | `Explicit` | `TargetController::requests` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/target/review-request` | `Explicit` | `TargetController::reviewRequest` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `GET` | `/api/target-kerja/meta` | `Explicit` | `TargetKerjaController::meta` | 🟢 MIGRATED | `RAW_JSON_READY`; metadata user, kavling, status, & warna urgensi (`config_shape`) |
-| `GET \| POST` | `/api/target-kerja/list` | `Explicit` | `TargetKerjaController::list` | 🟢 MIGRATED | `RAW_JSON_READY`; list & filter target kerja + counter status |
-| `GET` | `/api/target-kerja/detail/(:num)` | `Explicit` | `TargetKerjaController::detail/$1` | 🟢 MIGRATED | `RAW_JSON_READY`; detail target kerja, kavling, PIC, & thread komentar |
-| `POST` | `/api/target-kerja/save` | `Explicit` | `TargetKerjaController::save` | 🟢 MIGRATED | `RAW_JSON_READY`; buat/edit target kerja (0 atau >1 kavling, PIC, notifikasi) |
-| `POST` | `/api/target-kerja/status` | `Explicit` | `TargetKerjaController::status` | 🟢 MIGRATED | `RAW_JSON_READY`; ubah status cepat + auto-komentar log & notifikasi |
-| `POST` | `/api/target-kerja/add-comment` | `Explicit` | `TargetKerjaController::addComment` | 🟢 MIGRATED | `RAW_JSON_READY`; tambah komentar/balasan (`parent_id`) + tag user notifikasi |
+| `GET` | `/api/target-kerja/meta` | `Explicit` | `TargetKerjaController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `GET` | `/api/target-kerja/detail/(:num)` | `Explicit` | `TargetKerjaController::detail/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/target-kerja/save` | `Explicit` | `TargetKerjaController::save` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/target-kerja/status` | `Explicit` | `TargetKerjaController::status` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/target-kerja/add-comment` | `Explicit` | `TargetKerjaController::addComment` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/siteplan/kalendar/events` | `Explicit` | `KalendarController::getEvents` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/siteplan/kalendar/meta` | `Explicit` | `KalendarController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/kalendar/events` | `Explicit` | `KalendarController::getEvents` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
@@ -218,7 +217,7 @@ Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial
 - `app/Views/misc` (1 file: `kalender.php`)
 
 ### JavaScript (11 file)
-- `public/assets/js/siteplan/master.js` (5450 baris)
+- `public/assets/js/siteplan/master.js` (5706 baris)
 - `public/assets/js/siteplan/composite-shape.js` (440 baris)
 - `public/assets/js/siteplan/interaction-highlight.js` (143 baris)
 - `public/assets/js/siteplan/shape-filter.js` (65 baris)
@@ -573,6 +572,15 @@ _Jalankan `php spark module:deadcode Siteplan` untuk mengaudit dead code kandida
     - `public/assets/js/siteplan/request-kavling.js` (`2038` baris — terdaftar di katalog `Transaksi`): Mengimplementasikan `openModalRequestKavling`, `handleContextRequestKavling`, Konva canvas picker (`isRequestKavlingCanvasPickActive`, `handleRequestKavlingCanvasClick`, `renderRequestKavlingCanvasHighlights`, `cancelRequestKavlingCanvasPick`), preview tipe & lightbox, tindak lanjut Planning (`update-status`, `apply-ubah-kavling` + `load_kavling()`), tab Riwayat, serta shim `openModalListRequestKavling`.
     - `public/assets/js/siteplan/master.js` (`5038` baris) & `public/assets/js/siteplan/planning.js` (`1598` baris): Menambahkan metadata shape (`akad`, `akad_tgl`, `akad_indent`, `akad_indent_tgl`, `nama_konsumen`) dan hook minimal Konva canvas picker (`isRequestKavlingCanvasPickActive`, `handleRequestKavlingCanvasClick`, `renderRequestKavlingCanvasHighlights`, `cancelRequestKavlingCanvasPick`).
   - **Deprecations & Verification:** `app/Views/siteplan/modal_list_request_kavling.php` tidak lagi dimuat dari `master.php`; tombol ganda sidebar dikonsolidasikan menjadi `#btn-open-request-kavling` dengan shim `window.openModalListRequestKavling()`. Terverifikasi QA `PASS` (`php spark module:sync Siteplan`, `TargetSiteplanServiceTest` `13 tests, 186 assertions`, `php spark module:deadcode Siteplan` `0` kandidat, & Playwright E2E role MKDT, Planning, Keuangan).
+## Change Log
+- **`2026-11-27` [`FEATURE` / `UI_REPORT`] — Implementasi Admin Siteplan Dock Switcher:**
+  - **Routes & Public Contracts:** Tidak ada perubahan rute atau kontrak PHP backend.
+  - **Controller / Service / Repo / Model:** Tidak ada perubahan backend.
+  - **View / CSS / JS:**
+    - `public/assets/css/siteplan-admin-dock.css` (BARU — CSS ter-scope `#menu_here.siteplan-admin-dock-host`, `#siteplan-admin-dock-switcher`, responsive desktop/collapsed/tablet/mobile, dan dark layout).
+    - `app/Views/siteplan/master.php` (DIUBAH — memuat `siteplan-admin-dock.css` dengan `?v=<?= filemtime(...) ?>` khusus `(int) $k === 1`).
+    - `public/assets/js/siteplan/master.js` (DIUBAH — implementasi `initAdminDockSwitcher()`, `setActiveAdminDock()`, `buildAdminDockOptions()`, `clearActiveDockModes()`, `getSavedAdminDock()`, `saveAdminDock()`, serta koordinasi dengan `load_menu()`, `change_div()`, `syncTargetMenuVisibility()`, dan `reset_server_filter()`).
+  - **Deprecations:** Tidak ada.
 - **`2026-11-18` [`API-BRIDGE`] — Pengayaan Payload `/api/siteplan/kavling` (`tagihan_total_nominal` & `tagihan_sudah_bayar`) via `KavlingRepository`:**
   - **Routes & Public Contracts:** Payload item kavling pada `GET|POST /api/siteplan/kavling` (`SiteplanDataService::getKavlings()` $\rightarrow$ `KavlingRepository::getAll()`) kini menyertakan agregasi `tagihan_total_nominal` dan `tagihan_sudah_bayar` untuk kartu inspector Keuangan di `sigapp-vue`.
   - **Controller / Service / Repo / Model:** Perubahan query repository berada pada modul pemilik `Transaksi` (`app/Repositories/Transaksi/KavlingRepository.php`: `addCompositeFinanceSelect`, `addKeuanganFinanceSelect`, `addTagihanPaymentDerivedJoins`, `selectTagihanAggregates`, & `getAll` cabang `$idDivisi === 3`) beserta unit test `tests/unit/KavlingCompositeQueryTest.php` (*Zero-Downtime* untuk web legacy `sigapp.dev`).

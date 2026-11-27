@@ -4,11 +4,29 @@ class MockNode {
     constructor(attrs) {
         this.attrs = Object.assign({}, attrs);
         this.children = [];
+        this._stage = null;
     }
 
     add(...children) {
         this.children.push(...children);
         return this;
+    }
+
+    getChildren() {
+        return this.children;
+    }
+
+    getAttr(key) {
+        return this.attrs[key];
+    }
+
+    setAttr(key, value) {
+        this.attrs[key] = value;
+        return this;
+    }
+
+    getStage() {
+        return this._stage;
     }
 
     destroy() {
@@ -37,13 +55,41 @@ class MockLayer extends MockNode {
     }
 }
 
+class MockAnimation {
+    constructor(func, layer) {
+        this.func = func;
+        this.layer = layer;
+        this._running = false;
+        this.startCalls = 0;
+        this.stopCalls = 0;
+    }
+
+    start() {
+        this._running = true;
+        this.startCalls += 1;
+        return this;
+    }
+
+    stop() {
+        this._running = false;
+        this.stopCalls += 1;
+        return this;
+    }
+
+    isRunning() {
+        return this._running;
+    }
+}
+
 const Konva = {
     Shape: MockShape,
-    Layer: MockLayer
+    Layer: MockLayer,
+    Animation: MockAnimation
 };
 
 function createRecordingCanvasContext() {
     const operations = [];
+    let currentDash = [];
     const ctx = {
         globalCompositeOperation: 'source-over',
         fillStyle: '',
@@ -51,12 +97,21 @@ function createRecordingCanvasContext() {
         lineWidth: 1,
         lineJoin: 'miter',
         lineCap: 'butt',
+        lineDashOffset: 0,
         save: jest.fn(() => {
             operations.push({ op: 'save' });
         }),
         restore: jest.fn(() => {
             operations.push({ op: 'restore' });
         }),
+        clearRect: jest.fn((x, y, w, h) => {
+            operations.push({ op: 'clearRect', x, y, w, h });
+        }),
+        setLineDash: jest.fn((segments) => {
+            currentDash = Array.isArray(segments) ? segments.slice() : [];
+            operations.push({ op: 'setLineDash', segments: currentDash.slice() });
+        }),
+        getLineDash: jest.fn(() => currentDash.slice()),
         translate: jest.fn((x, y) => {
             operations.push({ op: 'translate', x, y });
         }),
@@ -88,7 +143,9 @@ function createRecordingCanvasContext() {
                 fillStyle: ctx.fillStyle,
                 lineWidth: ctx.lineWidth,
                 lineJoin: ctx.lineJoin,
-                lineCap: ctx.lineCap
+                lineCap: ctx.lineCap,
+                lineDash: currentDash.slice(),
+                lineDashOffset: ctx.lineDashOffset
             });
         }),
         stroke: jest.fn(() => {
@@ -98,7 +155,9 @@ function createRecordingCanvasContext() {
                 strokeStyle: ctx.strokeStyle,
                 lineWidth: ctx.lineWidth,
                 lineJoin: ctx.lineJoin,
-                lineCap: ctx.lineCap
+                lineCap: ctx.lineCap,
+                lineDash: currentDash.slice(),
+                lineDashOffset: ctx.lineDashOffset
             });
         })
     };
@@ -434,7 +493,7 @@ describe('SiteplanTargetOverlay', () => {
     });
 
     describe('resolveTargetKerjaUrgensiStyle', () => {
-        test('mengembalikan warna fallback, configName, strokeWidth default 3, dan priorityOrder sesuai urgensi', () => {
+        test('mengembalikan warna fallback, configName, strokeWidth default 3, dash default [10, 7], dan priorityOrder sesuai urgensi', () => {
             expect(SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('rendah')).toEqual({
                 urgensi: 'rendah',
                 configName: 'Target Kerja Rendah',
@@ -442,6 +501,7 @@ describe('SiteplanTargetOverlay', () => {
                 strokeColor: '#10b981',
                 strokeWidth: 3,
                 borderWidth: 3,
+                dash: [10, 7],
                 priorityOrder: 1
             });
             expect(SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('normal')).toEqual({
@@ -451,6 +511,7 @@ describe('SiteplanTargetOverlay', () => {
                 strokeColor: '#2563eb',
                 strokeWidth: 3,
                 borderWidth: 3,
+                dash: [10, 7],
                 priorityOrder: 2
             });
             expect(SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('  TINGGI  ')).toEqual({
@@ -460,6 +521,7 @@ describe('SiteplanTargetOverlay', () => {
                 strokeColor: '#f97316',
                 strokeWidth: 3,
                 borderWidth: 3,
+                dash: [10, 7],
                 priorityOrder: 3
             });
             expect(SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('Urgent')).toEqual({
@@ -469,6 +531,7 @@ describe('SiteplanTargetOverlay', () => {
                 strokeColor: '#ea5455',
                 strokeWidth: 3,
                 borderWidth: 3,
+                dash: [10, 7],
                 priorityOrder: 4
             });
             // Fallback unknown/null ke normal
@@ -497,6 +560,21 @@ describe('SiteplanTargetOverlay', () => {
             const rendah = SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('rendah', conf);
             expect(rendah.strokeColor).toBe('#047857');
             expect(rendah.strokeWidth).toBe(3); // strokeWidth negatif -> fallback 3
+        });
+
+        test('memparsing custom dashed dari conf (CSV/spasi/array) dan fallback ke [10, 7] jika kosong/invalid', () => {
+            const conf = {
+                'Target Kerja Urgent': { fill: '#ea5455', dashed: '14,6' },
+                'Target Kerja Tinggi': { fill: '#f97316', dashed: '12 8' },
+                'Target Kerja Normal': { fill: '#2563eb', dashed: [8, 4] },
+                'Target Kerja Rendah': { fill: '#10b981', dashed: 'invalid,-3,0' }
+            };
+
+            expect(SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('urgent', conf).dash).toEqual([14, 6]);
+            expect(SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('tinggi', conf).dash).toEqual([12, 8]);
+            expect(SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('normal', conf).dash).toEqual([8, 4]);
+            expect(SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('rendah', conf).dash).toEqual([10, 7]);
+            expect(SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('urgent', { 'Target Kerja Urgent': { dashed: '' } }).dash).toEqual([10, 7]);
         });
     });
 
@@ -706,17 +784,24 @@ describe('SiteplanTargetOverlay', () => {
                 shape.attrs.sceneFunc({ _context: sharedLayerRecorder.ctx });
             });
 
-            // Masing-masing group punya offscreen canvas sendiri, dan layer utama TIDAK pernah menjalankan destination-out
-            expect(offscreenCreated).toHaveLength(3);
-            expect(sharedLayerRecorder.ctx.drawImage).toHaveBeenCalledTimes(3);
+            // Masing-masing group merender 2 lapis offscreen (white halo + dashed color), dan layer utama TIDAK pernah menjalankan destination-out
+            expect(offscreenCreated).toHaveLength(6);
+            expect(sharedLayerRecorder.ctx.drawImage).toHaveBeenCalledTimes(6);
             expect(sharedLayerRecorder.operations.filter((op) => op.globalCompositeOperation === 'destination-out')).toHaveLength(0);
 
-            // Verifikasi warna masing-masing group di offscreen sesuai urutan prioritas rendah -> tinggi -> urgent
-            const colors = offscreenCreated.map((c) => {
+            // Verifikasi lapis 1 (casing putih) dan lapis 2 (garis putus-putus warna urgensi) sesuai urutan prioritas rendah -> tinggi -> urgent
+            const haloColors = [offscreenCreated[0], offscreenCreated[2], offscreenCreated[4]].map((c) => {
                 const fillOp = c._recorder.operations.find((op) => op.op === 'fill' && op.globalCompositeOperation === 'source-over');
                 return fillOp ? fillOp.fillStyle : null;
             });
-            expect(colors).toEqual(['#10b981', '#f97316', '#ea5455']);
+            expect(haloColors).toEqual(['#ffffff', '#ffffff', '#ffffff']);
+
+            const dashedColors = [offscreenCreated[1], offscreenCreated[3], offscreenCreated[5]].map((c) => {
+                const strokeOp = c._recorder.operations.find((op) => op.op === 'stroke' && op.globalCompositeOperation === 'source-over');
+                return strokeOp ? strokeOp.strokeStyle : null;
+            });
+            expect(dashedColors).toEqual(['#10b981', '#f97316', '#ea5455']);
+            expect(layer.children.every((s) => s._tkAnimated === true)).toBe(true);
         });
 
         test('mengembalikan [] dan membersihkan layer saat groups kosong atau Konva/layer null', () => {
@@ -727,6 +812,251 @@ describe('SiteplanTargetOverlay', () => {
             expect(layer.children).toHaveLength(0);
             expect(SiteplanTargetOverlay.buildMultiOverlayShapes(null, layer, [])).toEqual([]);
             expect(SiteplanTargetOverlay.buildMultiOverlayShapes(Konva, null, [])).toEqual([]);
+        });
+    });
+
+    describe('createOverlayShape (Opsi 1: whiteHalo + animated dashed + zoom-adaptive)', () => {
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        function mockOffscreenCanvasFactory() {
+            const created = [];
+            const originalCreateElement = document.createElement.bind(document);
+            jest.spyOn(document, 'createElement').mockImplementation((tagName) => {
+                if (String(tagName).toLowerCase() === 'canvas') {
+                    const recorder = createRecordingCanvasContext();
+                    const mockCanvas = {
+                        width: 0,
+                        height: 0,
+                        getContext: jest.fn((type) => (type === '2d' ? recorder.ctx : null)),
+                        _recorder: recorder
+                    };
+                    created.push(mockCanvas);
+                    return mockCanvas;
+                }
+                return originalCreateElement(tagName);
+            });
+            return created;
+        }
+
+        test('merender 2 lapis offscreen (casing putih + garis putus-putus bergerak), Pass 2 reset dash solid, dan komposit source-over tanpa destination-out di layer utama', () => {
+            const offscreenCreated = mockOffscreenCanvasFactory();
+            const polygons = [
+                [10, 20, 30, 20, 30, 40, 10, 40],
+                [32, 20, 52, 20, 52, 40, 32, 40]
+            ];
+
+            const shape = SiteplanTargetOverlay.createOverlayShape(Konva, polygons, {
+                shapeId: 'tk-opt1',
+                shapeName: 'siteplan-target-kerja-border-shape',
+                strokeColor: '#ea5455',
+                borderWidth: 3,
+                gapBridge: 2,
+                isolateComposite: true,
+                whiteHalo: true,
+                haloWidth: 1.8,
+                dash: [10, 7],
+                animated: true,
+                minScreenBorderWidth: 3.5
+            });
+
+            expect(shape._tkAnimated).toBe(true);
+            shape.setAttr('dashOffset', 12);
+
+            const mainRecorder = createRecordingCanvasContext();
+            shape.attrs.sceneFunc({ _context: mainRecorder.ctx }, shape);
+
+            // 2 offscreen canvas: [0] white halo, [1] dashed color
+            expect(offscreenCreated).toHaveLength(2);
+            const haloCanvas = offscreenCreated[0];
+            const dashCanvas = offscreenCreated[1];
+
+            // Lapis 1: casing putih perimeter luar menyatu
+            const haloPass1Fills = haloCanvas._recorder.operations.filter(
+                (op) => op.op === 'fill' && op.globalCompositeOperation === 'source-over'
+            );
+            const haloPass1Strokes = haloCanvas._recorder.operations.filter(
+                (op) => op.op === 'stroke' && op.globalCompositeOperation === 'source-over'
+            );
+            const haloPass2DestOut = haloCanvas._recorder.operations.filter(
+                (op) => op.globalCompositeOperation === 'destination-out'
+            );
+            expect(haloPass1Fills).toHaveLength(2);
+            expect(haloPass1Strokes).toHaveLength(2);
+            expect(haloPass1Fills[0].fillStyle).toBe('#ffffff');
+            // effectiveBorderWidth = max(3, 3.5/1) = 3.5, effectiveHalo = 1.8, gapBridge = 2 -> 2 * (3.5 + 1.8 + 2) = 14.6
+            expect(haloPass1Strokes[0].lineWidth).toBeCloseTo(14.6, 5);
+            expect(haloPass2DestOut.length).toBeGreaterThan(0);
+
+            // Lapis 2: garis putus-putus warna urgensi (Pass 1 stroke ONLY, Pass 2 reset setLineDash([]))
+            const dashOps = dashCanvas._recorder.operations;
+            const dashPass1Fills = dashOps.filter((op) => op.op === 'fill' && op.globalCompositeOperation === 'source-over');
+            const dashPass1Strokes = dashOps.filter((op) => op.op === 'stroke' && op.globalCompositeOperation === 'source-over');
+            const dashPass2Fills = dashOps.filter((op) => op.op === 'fill' && op.globalCompositeOperation === 'destination-out');
+            const dashPass2Strokes = dashOps.filter((op) => op.op === 'stroke' && op.globalCompositeOperation === 'destination-out');
+
+            expect(dashPass1Fills).toHaveLength(0); // JANGAN ctx.fill() pada Pass 1 dashed!
+            expect(dashPass1Strokes).toHaveLength(2);
+            expect(dashPass1Strokes[0].strokeStyle).toBe('#ea5455');
+            expect(dashPass1Strokes[0].lineCap).toBe('butt');
+            expect(dashPass1Strokes[0].lineDash).toEqual([10, 7]);
+            expect(dashPass1Strokes[0].lineDashOffset).toBe(-12);
+
+            expect(dashPass2Fills).toHaveLength(2);
+            expect(dashPass2Strokes).toHaveLength(2);
+            expect(dashPass2Fills[0].lineDash).toEqual([]); // Pass 2 wajib solid!
+            expect(dashPass2Strokes[0].lineDash).toEqual([]);
+            expect(dashCanvas._recorder.ctx.setLineDash).toHaveBeenCalledWith([10, 7]);
+            expect(dashCanvas._recorder.ctx.setLineDash).toHaveBeenCalledWith([]);
+
+            // Main layer context: drawImage 2x (halo dulu, lalu dash), keduanya source-over, 0 destination-out
+            expect(mainRecorder.operations.filter((op) => op.globalCompositeOperation === 'destination-out')).toHaveLength(0);
+            expect(mainRecorder.ctx.drawImage).toHaveBeenCalledTimes(2);
+            const drawOps = mainRecorder.operations.filter((op) => op.op === 'drawImage');
+            expect(drawOps[0].image).toBe(haloCanvas);
+            expect(drawOps[0].globalCompositeOperation).toBe('source-over');
+            expect(drawOps[1].image).toBe(dashCanvas);
+            expect(drawOps[1].globalCompositeOperation).toBe('source-over');
+
+            // Frame animasi berikutnya: white halo di-cache (tidak createElement baru), dash canvas di-reuse via clearRect + offset baru
+            shape.setAttr('dashOffset', 25);
+            shape.attrs.sceneFunc({ _context: mainRecorder.ctx }, shape);
+            expect(offscreenCreated).toHaveLength(2);
+            expect(dashCanvas._recorder.ctx.clearRect).toHaveBeenCalledTimes(2);
+            const latestDashStroke = dashCanvas._recorder.operations
+                .filter((op) => op.op === 'stroke' && op.globalCompositeOperation === 'source-over')
+                .pop();
+            expect(latestDashStroke.lineDashOffset).toBe(-25);
+        });
+
+        test('menyesuaikan ketebalan border, halo, dan pola dash secara adaptif terhadap skala zoom stage', () => {
+            const offscreenCreated = mockOffscreenCanvasFactory();
+            const shape = SiteplanTargetOverlay.createOverlayShape(
+                Konva,
+                [[0, 0, 40, 0, 40, 40, 0, 40]],
+                {
+                    strokeColor: '#2563eb',
+                    borderWidth: 3,
+                    gapBridge: 2,
+                    whiteHalo: true,
+                    haloWidth: 1.8,
+                    dash: [10, 7],
+                    animated: true,
+                    minScreenBorderWidth: 3.5
+                }
+            );
+
+            // Simulasikan zoom-out 0.5x
+            shape._stage = { scaleX: () => 0.5 };
+            shape.setAttr('dashOffset', 6);
+            const mainRecorder = createRecordingCanvasContext();
+            shape.attrs.sceneFunc({ _context: mainRecorder.ctx }, shape);
+
+            const dashCanvas = offscreenCreated[1];
+            const dashStroke = dashCanvas._recorder.operations.find(
+                (op) => op.op === 'stroke' && op.globalCompositeOperation === 'source-over'
+            );
+            // effectiveBorderWidth = min(10.5, max(3, 3.5/0.5)) = 7 -> outerLineWidth = 2 * (7 + 2) = 18
+            expect(dashStroke.lineWidth).toBeCloseTo(18, 5);
+            // dashScale = 1 / 0.5 = 2 -> dash = [20, 14], lineDashOffset = -(6 * 2) = -12
+            expect(dashStroke.lineDash).toEqual([20, 14]);
+            expect(dashStroke.lineDashOffset).toBe(-12);
+        });
+
+        test('fallback aman tanpa throw ketika offscreen canvas 2d tidak tersedia pada mode whiteHalo + dash', () => {
+            const originalCreateElement = document.createElement.bind(document);
+            jest.spyOn(document, 'createElement').mockImplementation((tagName) => {
+                if (String(tagName).toLowerCase() === 'canvas') {
+                    return { width: 0, height: 0, getContext: jest.fn(() => null) };
+                }
+                return originalCreateElement(tagName);
+            });
+
+            const shape = SiteplanTargetOverlay.createOverlayShape(
+                Konva,
+                [[0, 0, 20, 0, 20, 20, 0, 20]],
+                {
+                    strokeColor: '#f97316',
+                    borderWidth: 3,
+                    gapBridge: 2,
+                    whiteHalo: true,
+                    dash: [10, 7],
+                    animated: true,
+                    minScreenBorderWidth: 3.5
+                }
+            );
+
+            const mainRecorder = createRecordingCanvasContext();
+            expect(() => shape.attrs.sceneFunc({ _context: mainRecorder.ctx }, shape)).not.toThrow();
+            expect(mainRecorder.ctx.drawImage).not.toHaveBeenCalled();
+            expect(mainRecorder.ctx.setLineDash).toHaveBeenCalledWith([10, 7]);
+            expect(mainRecorder.ctx.setLineDash).toHaveBeenCalledWith([]);
+        });
+    });
+
+    describe('createTargetKerjaAnimation', () => {
+        test('mengelola start/stop, throttle 24 FPS, memperbarui dashOffset pada shape animasi, dan auto-stop saat layer kosong', () => {
+            const layer = new MockLayer();
+            const animShape = SiteplanTargetOverlay.createOverlayShape(
+                Konva,
+                [[0, 0, 20, 0, 20, 20, 0, 20]],
+                { strokeColor: '#ea5455', dash: [10, 7], animated: true, whiteHalo: true }
+            );
+            const staticShape = SiteplanTargetOverlay.createOverlayShape(
+                Konva,
+                [[30, 0, 50, 0, 50, 20, 30, 20]],
+                { strokeColor: '#000000', animated: false }
+            );
+            layer.add(animShape, staticShape);
+
+            const controller = SiteplanTargetOverlay.createTargetKerjaAnimation(Konva, layer, {
+                fps: 24,
+                speedPxPerSec: 24
+            });
+
+            expect(controller.isRunning()).toBe(false);
+            controller.start();
+            expect(controller.isRunning()).toBe(true);
+
+            // Frame 1 di t = 1000ms -> offset = 24
+            const res1 = controller._anim.func({ time: 1000 });
+            expect(res1).not.toBe(false);
+            expect(animShape._tkDashOffset).toBeCloseTo(24, 5);
+            expect(animShape.getAttr('dashOffset')).toBeCloseTo(24, 5);
+            expect(staticShape._tkDashOffset).toBeUndefined();
+
+            // Frame terlalu cepat (selisih 10ms < 41.67ms) -> di-throttle (return false)
+            const resThrottled = controller._anim.func({ time: 1010 });
+            expect(resThrottled).toBe(false);
+            expect(animShape._tkDashOffset).toBeCloseTo(24, 5);
+
+            // Frame berikutnya (selisih 50ms >= 41.67ms) -> offset = (1050 / 1000) * 24 = 25.2
+            const res2 = controller._anim.func({ time: 1050 });
+            expect(res2).not.toBe(false);
+            expect(animShape._tkDashOffset).toBeCloseTo(25.2, 5);
+            expect(animShape.getAttr('dashOffset')).toBeCloseTo(25.2, 5);
+
+            // Kosongkan layer -> auto-stop saat frame berikutnya dipanggil (0 CPU idle)
+            layer.destroyChildren();
+            const resEmpty = controller._anim.func({ time: 1100 });
+            expect(resEmpty).toBe(false);
+            expect(controller.isRunning()).toBe(false);
+
+            // stop() manual aman
+            controller.start();
+            expect(controller.isRunning()).toBe(true);
+            controller.stop();
+            expect(controller.isRunning()).toBe(false);
+        });
+
+        test('mengembalikan controller no-op yang aman ketika Konva.Animation atau layer tidak tersedia', () => {
+            const noop1 = SiteplanTargetOverlay.createTargetKerjaAnimation(null, new MockLayer());
+            const noop2 = SiteplanTargetOverlay.createTargetKerjaAnimation(Konva, null);
+            expect(() => noop1.start()).not.toThrow();
+            expect(() => noop1.stop()).not.toThrow();
+            expect(noop1.isRunning()).toBe(false);
+            expect(noop2.isRunning()).toBe(false);
         });
     });
 });

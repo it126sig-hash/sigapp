@@ -1230,6 +1230,9 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
 <?php if ($canAccessRequestKavling): ?>
     <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-request-kavling.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-request-kavling.css') ?>">
 <?php endif; ?>
+<?php if ((int) $k === 1): ?>
+    <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-admin-dock.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-admin-dock.css') ?>">
+<?php endif; ?>
 <!-- END: Vendor CSS-->
 
 <!-- BEGIN: Content-->

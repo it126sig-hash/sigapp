@@ -259,7 +259,23 @@ Date.prototype.toDateInputValue = (function() {
         return Boolean(window.targetKerjaCanvasPickMode);
     };
 
+    let targetKerjaOverlayAnim = null;
+
+    function ensureTargetKerjaOverlayAnim() {
+        if (!targetKerjaOverlayAnim
+            && typeof SiteplanTargetOverlay !== 'undefined'
+            && typeof SiteplanTargetOverlay.createTargetKerjaAnimation === 'function'
+            && typeof targetKerjaOverlayLayer !== 'undefined'
+            && targetKerjaOverlayLayer) {
+            targetKerjaOverlayAnim = SiteplanTargetOverlay.createTargetKerjaAnimation(Konva, targetKerjaOverlayLayer);
+        }
+        return targetKerjaOverlayAnim;
+    }
+
     function clearSiteplanTargetKerjaOverlay() {
+        if (targetKerjaOverlayAnim && typeof targetKerjaOverlayAnim.stop === 'function') {
+            targetKerjaOverlayAnim.stop();
+        }
         if (typeof SiteplanTargetOverlay !== 'undefined' && typeof SiteplanTargetOverlay.clearOverlay === 'function') {
             SiteplanTargetOverlay.clearOverlay(targetKerjaOverlayLayer);
         } else if (typeof targetKerjaOverlayLayer !== 'undefined' && targetKerjaOverlayLayer) {
@@ -312,6 +328,7 @@ Date.prototype.toDateInputValue = (function() {
                 items: hydratedItems,
                 strokeColor: group.strokeColor || (resolvedStyle ? resolvedStyle.strokeColor : undefined),
                 borderWidth: group.borderWidth !== undefined ? group.borderWidth : (resolvedStyle ? resolvedStyle.borderWidth : undefined),
+                dash: group.dash !== undefined ? group.dash : (resolvedStyle ? resolvedStyle.dash : undefined),
                 priorityOrder: group.priorityOrder !== undefined ? group.priorityOrder : (resolvedStyle ? resolvedStyle.priorityOrder : undefined),
                 gapBridge: group.gapBridge !== undefined ? group.gapBridge : defaultGapBridge
             });
@@ -324,6 +341,15 @@ Date.prototype.toDateInputValue = (function() {
             isBaseVisible,
             { gapBridge: defaultGapBridge }
         );
+
+        const anim = ensureTargetKerjaOverlayAnim();
+        if (anim) {
+            if (shapes.length > 0) {
+                anim.start();
+            } else {
+                anim.stop();
+            }
+        }
 
         if (typeof window.onSiteplanTargetKerjaCanvasSynced === 'function') {
             window.onSiteplanTargetKerjaCanvasSynced();
@@ -879,11 +905,273 @@ Date.prototype.toDateInputValue = (function() {
             && !isNaN(new Date(trimmed).getTime());
     }
 
+    const SITEPLAN_ADMIN_DOCK_LABELS = {
+        '6': 'Planning',
+        '4': 'MKDT',
+        '3': 'Keuangan',
+        '7': 'Produksi',
+        '5': 'Legal',
+        '8': 'Sales',
+        '9': 'Direksi',
+        '10': 'Pajak',
+        '11': 'Target Penjualan',
+        '0': 'Others'
+    };
+    const SITEPLAN_ADMIN_DOCK_PRIORITY = ['6', '4', '3', '7', '5', '8', '9', '10', '11', '0'];
+    let siteplanAdminActiveDockRole = null;
+
+    function isSiteplanAdminUser() {
+        return typeof roleid !== 'undefined' && Number(roleid) === 1;
+    }
+
+    function getAdminDockStorageKey() {
+        const uid = typeof siteplanCurrentUserId !== 'undefined' && siteplanCurrentUserId !== null
+            ? String(siteplanCurrentUserId)
+            : '0';
+        return 'sigapp:siteplan:admin_dock:v1:' + uid;
+    }
+
+    function getSavedAdminDock() {
+        const storage = getSiteplanStorage();
+        if (!storage) return null;
+        try {
+            const val = storage.getItem(getAdminDockStorageKey());
+            return val !== null && val !== '' ? String(val) : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function saveAdminDock(roleId) {
+        const storage = getSiteplanStorage();
+        if (!storage) return;
+        try {
+            storage.setItem(getAdminDockStorageKey(), String(roleId));
+        } catch (error) {
+            // Abaikan error penyimpanan
+        }
+    }
+
+    function hasRealAdminDockActions($menu) {
+        if (!$menu || !$menu.length) return false;
+        const $actions = $menu.find('button, a, .btn, .custom-control, input, select').filter(function() {
+            const $el = $(this);
+            if ($el.is('#btn_pilih_seleksi, #btn_batal_seleksi, input.d-none, #produksi_add_jalan_hint, .menu-group-label')) {
+                return false;
+            }
+            if ($el.hasClass('d-none') || $el.hasClass('menu-group-label')) {
+                return false;
+            }
+            if ($el.closest('.menu-group-label, .d-none, #planningCollapse').length) {
+                return false;
+            }
+            return true;
+        });
+        return $actions.length > 0;
+    }
+
+    function buildAdminDockOptions() {
+        const availableByRole = {};
+        $('#menu_here .div_menu[data-siteplan-role]').each(function() {
+            const $menu = $(this);
+            const rId = String($menu.attr('data-siteplan-role') || '').trim();
+            if (rId === '' || !hasRealAdminDockActions($menu)) {
+                return;
+            }
+            if (!availableByRole[rId]) {
+                availableByRole[rId] = {
+                    roleId: rId,
+                    label: SITEPLAN_ADMIN_DOCK_LABELS[rId] || ('Role ' + rId)
+                };
+            }
+        });
+
+        const options = [];
+        const added = {};
+        SITEPLAN_ADMIN_DOCK_PRIORITY.forEach(function(rId) {
+            if (availableByRole[rId]) {
+                options.push(availableByRole[rId]);
+                added[rId] = true;
+            }
+        });
+        Object.keys(availableByRole).forEach(function(rId) {
+            if (!added[rId]) {
+                options.push(availableByRole[rId]);
+            }
+        });
+        return options;
+    }
+
+    function clearActiveDockModes() {
+        const hadPlanningSelectionUi = !$('#btn_pilih_seleksi').hasClass('d-none') || !$('#btn_batal_seleksi').hasClass('d-none');
+        const hadProduksiSelectionUi = $('#produksi_menu').hasClass('produksi-jalan-selecting');
+
+        $('#tambah_jalan').prop('checked', false);
+        $('#produksi_tambah_jalan').prop('checked', false);
+        $('#produksi_menu').removeClass('produksi-jalan-selecting');
+
+        if (hadProduksiSelectionUi) {
+            $('#produksi_menu > button, #produksi_menu > .btn-icon')
+                .not('#produksi_add_jalan_ok, #produksi_add_jalan_undo, #produksi_add_jalan_batal')
+                .removeClass('d-none');
+            $('#produksi_add_jalan_ok, #produksi_add_jalan_undo, #produksi_add_jalan_batal, #produksi_add_jalan_hint').addClass('d-none');
+        }
+
+        if (hadPlanningSelectionUi) {
+            $('#container_tambah_jalan, #planning_undo_manual_selection').addClass('d-none');
+            $('#add_kavling, #edit_kavling_batch, #planning_toggle_btn').show();
+        }
+        $('#btn_pilih_seleksi, #btn_batal_seleksi').addClass('d-none');
+
+        const $planningCollapse = $('#planningCollapse');
+        if ($planningCollapse.length && $planningCollapse.hasClass('show') && typeof $planningCollapse.collapse === 'function') {
+            $planningCollapse.collapse('hide');
+        }
+        if (typeof window.exitTargetSetMode === 'function') {
+            window.exitTargetSetMode();
+        }
+        if (typeof hapus_seleksi === 'function') {
+            hapus_seleksi();
+        }
+    }
+
+    function getValidAdminDockRoles() {
+        const roles = [];
+        $('#siteplan-admin-dock-select option').each(function() {
+            const val = String($(this).val() || '');
+            if (val !== '' && val !== 'none') {
+                roles.push(val);
+            }
+        });
+        return roles;
+    }
+
+    function resolveDefaultAdminDockRole(validRoles) {
+        if (!Array.isArray(validRoles) || validRoles.length === 0) {
+            return 'none';
+        }
+        if (validRoles.includes('6')) {
+            return '6';
+        }
+        return validRoles[0];
+    }
+
+    function setActiveAdminDock(roleId, options) {
+        if (!isSiteplanAdminUser()) return 'none';
+
+        const opts = Object.assign({ persist: true, clearModes: true }, options || {});
+        if (opts.clearModes !== false) {
+            clearActiveDockModes();
+        }
+
+        const $menuHere = $('#menu_here');
+        $menuHere.find('.div_menu').addClass('hidden');
+
+        const $select = $('#siteplan-admin-dock-select');
+        const hasSwitcher = $select.length > 0;
+        const validRoles = hasSwitcher
+            ? getValidAdminDockRoles()
+            : buildAdminDockOptions().map(function(item) { return item.roleId; });
+
+        let resolvedRole = roleId == null ? '' : String(roleId).trim();
+        if (resolvedRole !== 'none') {
+            if (!validRoles.includes(resolvedRole)) {
+                resolvedRole = validRoles.includes('0') ? '0' : resolveDefaultAdminDockRole(validRoles);
+            }
+            if (resolvedRole !== 'none') {
+                $menuHere.find('.div_menu[data-siteplan-role]').filter(function() {
+                    return String($(this).attr('data-siteplan-role')) === resolvedRole;
+                }).removeClass('hidden');
+            }
+        }
+
+        siteplanAdminActiveDockRole = resolvedRole;
+        if (hasSwitcher) {
+            $select.val(resolvedRole);
+            if (opts.persist !== false) {
+                saveAdminDock(resolvedRole);
+            }
+        }
+
+        return resolvedRole;
+    }
+
+    function initAdminDockSwitcher() {
+        const $menuHere = $('#menu_here');
+        if (!$menuHere.length) return;
+
+        if (!isSiteplanAdminUser()) {
+            $menuHere.removeClass('siteplan-admin-dock-host');
+            $menuHere.find('#siteplan-admin-dock-switcher').remove();
+            siteplanAdminActiveDockRole = null;
+            return;
+        }
+
+        $menuHere.addClass('siteplan-admin-dock-host');
+        $menuHere.find('#siteplan-admin-dock-switcher').remove();
+
+        const dockOptions = buildAdminDockOptions();
+        const $switcher = $(
+            '<div id="siteplan-admin-dock-switcher" class="siteplan-admin-dock-switcher">' +
+                '<label for="siteplan-admin-dock-select" class="siteplan-admin-dock-label mb-0">' +
+                    '<i class="fas fa-layer-group" aria-hidden="true"></i>' +
+                    '<span>Dock</span>' +
+                '</label>' +
+                '<select id="siteplan-admin-dock-select" class="siteplan-admin-dock-select" aria-label="Pilih Menu Dock"></select>' +
+            '</div>'
+        );
+
+        const $select = $switcher.find('#siteplan-admin-dock-select');
+        dockOptions.forEach(function(opt) {
+            $('<option></option>').val(opt.roleId).text(opt.label).appendTo($select);
+        });
+        $('<option></option>').val('none').text('Sembunyikan Dock').appendTo($select);
+
+        $menuHere.prepend($switcher);
+
+        const validRoles = dockOptions.map(function(opt) { return opt.roleId; });
+        const validValues = validRoles.concat(['none']);
+        const saved = getSavedAdminDock();
+        const initialRole = (saved && validValues.includes(saved))
+            ? saved
+            : resolveDefaultAdminDockRole(validRoles);
+
+        setActiveAdminDock(initialRole, { persist: false, clearModes: false });
+
+        $select.off('change.adminDock').on('change.adminDock', function() {
+            setActiveAdminDock($(this).val(), { persist: true, clearModes: true });
+        });
+
+        $switcher.off('click.adminDock mousedown.adminDock').on('click.adminDock mousedown.adminDock', function(e) {
+            e.stopPropagation();
+        });
+    }
+
     function syncTargetMenuVisibility() {
-        if (typeof roleid === 'undefined' || Number(roleid) !== 1) return;
+        if (!isSiteplanAdminUser()) return;
+        const $select = $('#siteplan-admin-dock-select');
+        if (!$select.length) return;
+
         const va = String($('#pilih-divisi option:selected').val() || '0');
-        if (va === '0') {
-            $('#target_menu').toggleClass('hidden', !isTargetFilterActive());
+        const validRoles = getValidAdminDockRoles();
+
+        if (isTargetFilterActive()) {
+            if (va === '0' && validRoles.includes('11')) {
+                setActiveAdminDock('11', { persist: false, clearModes: false });
+            }
+            return;
+        }
+
+        const currentDock = siteplanAdminActiveDockRole !== null
+            ? siteplanAdminActiveDockRole
+            : String($select.val() || '');
+        if (currentDock === '11' || !$('#target_menu').hasClass('hidden')) {
+            const saved = getSavedAdminDock();
+            const validWithNone = validRoles.concat(['none']);
+            const targetRole = (saved && saved !== '11' && validWithNone.includes(saved))
+                ? saved
+                : resolveDefaultAdminDockRole(validRoles);
+            setActiveAdminDock(targetRole, { persist: false, clearModes: false });
         }
     }
     window.syncTargetMenuVisibility = syncTargetMenuVisibility;
@@ -1223,26 +1511,19 @@ Date.prototype.toDateInputValue = (function() {
     }
 
     function change_div() {
-        $("#tambah_jalan").prop("checked", 0)
-        $("#produksi_tambah_jalan").prop("checked", 0)
-        if (typeof window.exitTargetSetMode === 'function') {
-            window.exitTargetSetMode();
-        }
-        hapus_seleksi(); //hapus seleksi kavling
+        if (isSiteplanAdminUser()) {
+            const va = String($("#pilih-divisi option:selected").val() || '0');
+            const $matchingMenu = $('#menu_here .div_menu[data-siteplan-role]').filter(function() {
+                return String($(this).attr('data-siteplan-role')) === va;
+            });
 
-        //tampilkan menu sesuai divisi jika login sebagai admin
-        if (roleid == 1) {
-            let va = $("#pilih-divisi option:selected").val();
-            $(".div_menu").addClass("hidden");
-
-            if (va != 0) {
-                const $selectedMenu = $('.div_menu[data-siteplan-role="' + va + '"]');
-                if ($selectedMenu.length) {
-                    $selectedMenu.removeClass("hidden");
-                } else {
-                    $('.div_menu[data-siteplan-role="0"]').removeClass("hidden");
-                }
+            if (va !== '0' && $matchingMenu.length) {
+                setActiveAdminDock(va, { persist: true, clearModes: true });
+            } else {
+                clearActiveDockModes();
             }
+        } else {
+            clearActiveDockModes();
         }
 
         syncTargetMenuVisibility();
@@ -1268,6 +1549,7 @@ Date.prototype.toDateInputValue = (function() {
                 $("#loading").addClass("hidden");
                 const menu = r.menu;
                 $("#menu_here").html(menu);
+                initAdminDockSwitcher();
                 syncTargetMenuVisibility();
                 if (roleid == 7 && has_akses.proyek == false) {
                     $(".btn-prod").hide()
