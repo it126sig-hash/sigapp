@@ -27,8 +27,8 @@
 |---|---|---|---|---|
 | **Fase A** | Rename UI & Menu "Target" → "Target Penjualan" (Zero-Downtime) | `sigapp-engineer` (`flash`) + `sigapp-frontend` (`flash`) | `DONE` | Menu DB, `SiteplanMenuService`, View & JS diperbarui; `php -l`, `node --check`, `php spark migrate` lulus |
 | **Fase B1** | Migrasi 4 tabel Target Kerja, 4 Model, seed `config_shape` urgensi, & Event Notifikasi | `sigapp-engineer` (`inherit`) | `DONE` | 4 tabel `target_kerja*`, 4 warna urgensi di `config_shape`, 4 Model, & 2 event notifikasi lulus migrasi/seeder |
-| **Fase B2** | Backend Core Target Kerja (Repo, Service, API Controller, Routes, Unit Test) | `sigapp-engineer` (`inherit`) | `IN_PROGRESS` | Memulai implementasi Repository, Service, Controller, Routes, & Unit Test |
-| **Fase C** | Multi-Overlay Canvas Engine (`target-overlay.js`, `master.js`, `planning.js`, Jest) | `sigapp-frontend` (`inherit`) | `TODO` | - |
+| **Fase B2** | Backend Core Target Kerja (Repo, Service, API Controller, Routes, Unit Test) | `sigapp-engineer` (`inherit`) | `DONE` | 6 endpoint REST `/api/target-kerja/*` (`RAW_JSON_READY`), PHPUnit 7/7 tests (76 assertions) PASS |
+| **Fase C** | Multi-Overlay Canvas Engine (`target-overlay.js`, `master.js`, `planning.js`, Jest) | `sigapp-frontend` (`inherit`) | `IN_PROGRESS` | Memulai implementasi offscreen composite multi-overlay, `targetKerjaOverlayLayer`, & canvas pick hooks |
 | **Fase D** | UI Panel Target Kerja — List, Tab, Search, Toggle Max 3 Kanvas (`config_shape`) | `sigapp-frontend` (`flash`) | `TODO` | - |
 | **Fase E** | Form Tambah/Edit (Kanvas Pick & Tag User) + Detail & Komentar + Deep-Link | `sigapp-frontend` (`inherit`) | `TODO` | - |
 | **Fase F1** | QA Independen (Codegraph, Playwright E2E multi-role, `sigapp-ui-acuan`, Spark) | `sigapp-qa` (`flash`) | `TODO` | - |
@@ -60,6 +60,15 @@
   - `app/Enums/NotificationEvent.php`, `app/Database/Seeds/NotificationEventTypeSeeder.php`, `app/Support/NotificationTaxonomy.php`: Menambahkan event `target_kerja_assign` & `target_kerja_komentar` serta preservasi query `?target_kerja={id}` pada `spa_route` `/siteplan`.
 - **Debugging / Temuan:** Tidak ada kendala; seluruh kolom & `strokeWidth` kompatibel dengan strict mode MySQL & validasi `PengaturanWarnaService`.
 - **Verifikasi:** `php -l` (8/8 file lulus), `php spark migrate` (complete), `php spark db:seed NotificationEventTypeSeeder` (seeded), verifikasi metadata DB & `NotificationTaxonomy::resolve()` sukses.
+
+### [2026-11-27 18:13] Fase B2 — Backend Core & REST API Target Kerja (`sigapp-engineer`)
+- **Perubahan:**
+  - `app/Repositories/Siteplan/TargetKerjaRepository.php`: Query list/filter/search (`nama_target`, pembuat, tanggal, kavling)/sort, count per status, detail + kavling + PIC + komentar, opsi kavling proyek, user aktif + role (aman MySQL 8 `ONLY_FULL_GROUP_BY`), serta konfigurasi warna urgensi dari `config_shape`.
+  - `app/Services/Siteplan/TargetKerjaService.php`: Validasi 0 atau >1 kavling dalam proyek, DB transaction multi-tabel, auto-log komentar saat ubah status, dan integrasi `NotifikasiService::create` (`NotificationAudience::forUsers`) dengan deep-link `siteplan/view?target_kerja={id}`.
+  - `app/Controllers/Api/Siteplan/TargetKerjaController.php` & `app/Config/Routes.php`: 6 endpoint `RAW_JSON_READY` (`/api/target-kerja/{meta,list,detail/(:num),save,status,add-comment}`) dengan filter `login` & cek akses proyek tanpa pembatasan role.
+  - `tests/unit/TargetKerjaServiceTest.php`: 7 skenario unit test lengkap.
+- **Debugging / Temuan:** Tidak ada error; seluruh kasus 0 kavling, multi kavling, validasi kavling asing, diff notifikasi PIC baru, komentar, dan meta urgensi dari `config_shape` berjalan bersih.
+- **Verifikasi:** `php -l` (5/5 file lulus), `php spark routes` (semua rute `api/target-kerja/*` terdaftar), PHPUnit `TargetKerjaServiceTest` **PASS (7 tests, 76 assertions)**.
 
 ---
 

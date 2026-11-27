@@ -1030,6 +1030,15 @@ $routes->group('api/target', ['namespace' => 'App\Controllers\Api\Siteplan', 'fi
     $routes->post('review-request',      'TargetController::reviewRequest');
 });
 
+$routes->group('api/target-kerja', ['namespace' => 'App\Controllers\Api\Siteplan', 'filter' => 'login'], function ($routes) {
+    $routes->get('meta',                 'TargetKerjaController::meta');
+    $routes->match(['get', 'post'], 'list', 'TargetKerjaController::list');
+    $routes->get('detail/(:num)',        'TargetKerjaController::detail/$1');
+    $routes->post('save',                'TargetKerjaController::save');
+    $routes->post('status',              'TargetKerjaController::status');
+    $routes->post('add-comment',         'TargetKerjaController::addComment');
+});
+
 $routes->group('api/riwayat-perubahan', ['namespace' => 'App\Controllers\Api\AuditTrail', 'filter' => 'login'], function ($routes) {
     $routes->get('meta', 'HistoryController::meta');
     $routes->post('list', 'HistoryController::list');
