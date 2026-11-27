@@ -57,7 +57,7 @@
         list.appendChild(row);
       });
     }).fail(function (xhr) {
-      list.replaceChildren(node('div', 'alert alert-danger mb-0', (xhr.responseJSON && xhr.responseJSON.message) || 'Daftar perangkat gagal dimuat.'));
+      list.replaceChildren(node('div', 'alert alert-danger mb-0', (xhr.responseJSON && (xhr.responseJSON.messages || xhr.responseJSON.message)) || 'Daftar perangkat gagal dimuat.'));
     });
   }
 
@@ -92,7 +92,7 @@
   }
 
   function showRequestError(xhr) {
-    Swal.fire({ icon: 'error', title: 'Tidak dapat mencabut perangkat', text: (xhr.responseJSON && xhr.responseJSON.message) || 'Permintaan gagal.' });
+    Swal.fire({ icon: 'error', title: 'Tidak dapat mencabut perangkat', text: (xhr.responseJSON && (xhr.responseJSON.messages || xhr.responseJSON.message)) || 'Permintaan gagal.' });
   }
 
   document.getElementById('btn-revoke-other-devices').addEventListener('click', function () {

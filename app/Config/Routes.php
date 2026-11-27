@@ -9,9 +9,9 @@ use CodeIgniter\Router\RouteCollection;
 $routes->setAutoRoute(true);
 
 // Override Myth/Auth routes so successful login records a device session.
-$routes->get('login', '\\App\\Controllers\\Web\\DeviceAuthController::login', ['as' => 'login']);
-$routes->post('login', '\\App\\Controllers\\Web\\DeviceAuthController::attemptLogin');
-$routes->get('logout', '\\App\\Controllers\\Web\\DeviceAuthController::logout', ['filter' => []]);
+$routes->get('login', '\\App\\Controllers\\Web\\Auth\\DeviceAuthController::login', ['as' => 'login']);
+$routes->post('login', '\\App\\Controllers\\Web\\Auth\\DeviceAuthController::attemptLogin');
+$routes->get('logout', '\\App\\Controllers\\Web\\Auth\\DeviceAuthController::logout', ['filter' => []]);
 
 $routes->post('api/auth/login', 'Api\Auth\AuthController::login');
 $routes->group('api/auth', ['namespace' => 'App\Controllers\Api\Auth', 'filter' => 'login'], static function ($routes) {
@@ -19,13 +19,13 @@ $routes->group('api/auth', ['namespace' => 'App\Controllers\Api\Auth', 'filter' 
     $routes->post('logout', 'AuthController::logout');
 });
 
-$routes->group('api/auth/devices', ['namespace' => 'App\\Controllers\\Api', 'filter' => 'login'], static function ($routes): void {
+$routes->group('api/auth/devices', ['namespace' => 'App\Controllers\Api\Auth', 'filter' => 'login'], static function ($routes): void {
     $routes->get('', 'AuthDeviceController::index');
-    $routes->post('(:num)/revoke', 'AuthDeviceController::revoke/$1', ['filter' => 'csrf']);
-    $routes->post('revoke-others', 'AuthDeviceController::revokeOthers', ['filter' => 'csrf']);
+    $routes->post('(:num)/revoke', 'AuthDeviceController::revoke/$1');
+    $routes->post('revoke-others', 'AuthDeviceController::revokeOthers');
 });
 
-$routes->group('api/admin/users/(:num)/devices', ['namespace' => 'App\\Controllers\\Api', 'filter' => 'login'], static function ($routes): void {
+$routes->group('api/admin/users/(:num)/devices', ['namespace' => 'App\Controllers\Api\Auth', 'filter' => 'login'], static function ($routes): void {
     $routes->get('', 'AdminAuthDeviceController::index/$1');
     $routes->post('(:num)/revoke', 'AdminAuthDeviceController::revoke/$1/$2', ['filter' => 'csrf']);
     $routes->post('revoke-all', 'AdminAuthDeviceController::revokeAll/$1', ['filter' => 'csrf']);
@@ -39,7 +39,7 @@ $routes->group('', ['namespace' => 'App\Controllers\Web\Legal'], function ($rout
 
 $routes->get('dashboard', 'Home::dashboard');
 $routes->get('/', 'Home::dashboard');
-$routes->get('landing', '\App\Controllers\Web\LandingController::index');
+$routes->get('landing', '\App\Controllers\Web\Auth\LandingController::index');
 
 //poskon
 $routes->get('/list-kavling', '\App\Controllers\Web\Mkdt\PosisiKonsumenController::index');

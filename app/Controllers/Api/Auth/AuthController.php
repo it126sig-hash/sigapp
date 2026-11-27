@@ -3,12 +3,12 @@
 namespace App\Controllers\Api\Auth;
 
 use App\Controllers\Api\BaseApiController;
-use App\Services\DeviceSessionService;
+use App\Repositories\Auth\AuthUserRepository;
+use App\Services\Auth\DeviceSessionService;
 use App\Services\FileAccessService;
 use App\Services\Proyek\ActiveProyekService;
 use App\Services\Settings\MenuAccessService;
 use CodeIgniter\Cookie\Cookie;
-use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\ResponseInterface;
 use Config\App;
 use Myth\Auth\Entities\User;
@@ -16,26 +16,27 @@ use Throwable;
 
 class AuthController extends BaseApiController
 {
-    private const SPA_TOKEN_COOKIE = 'sigapp_spa_token';
+    private const SPA_TOKEN_COOKIE = DeviceSessionService::SPA_TOKEN_COOKIE;
+    private const LEGACY_DEVICE_COOKIE = 'sigapp_device';
 
     private DeviceSessionService $deviceSessions;
     private ActiveProyekService $activeProyekService;
     private MenuAccessService $menuAccessService;
     private FileAccessService $fileAccessService;
-    private BaseConnection $db;
+    private AuthUserRepository $authUsers;
 
     public function __construct(
         ?DeviceSessionService $deviceSessions = null,
         ?ActiveProyekService $activeProyekService = null,
         ?MenuAccessService $menuAccessService = null,
         ?FileAccessService $fileAccessService = null,
-        ?BaseConnection $db = null,
+        ?AuthUserRepository $authUsers = null,
     ) {
         $this->deviceSessions = $deviceSessions ?? new DeviceSessionService();
         $this->activeProyekService = $activeProyekService ?? new ActiveProyekService();
         $this->menuAccessService = $menuAccessService ?? new MenuAccessService();
         $this->fileAccessService = $fileAccessService ?? new FileAccessService();
-        $this->db = $db ?? db_connect();
+        $this->authUsers = $authUsers ?? new AuthUserRepository();
 
         if (! function_exists('logged_in')) {
             helper('auth');
@@ -98,12 +99,7 @@ class AuthController extends BaseApiController
         $clientPlatform = strtolower(trim((string) ($this->request->header('X-Client-Platform')?->getValue() ?? '')));
         $isWebSpa = ($clientPlatform === 'web-spa');
 
-        $userData = $this->db->table('users')
-            ->select('users.id, users.username, users.email, users.name, users.profile_photo, karyawan.nama_karyawan')
-            ->join('karyawan', 'karyawan.id_user = users.id', 'left')
-            ->where('users.id', $userId)
-            ->get()
-            ->getRow();
+        $userData = $this->authUsers->findProfileByUserId($userId);
 
         $fullname = $userData?->nama_karyawan ?: ($userData?->name ?: $userData?->username ?? $user->username);
         $avatarUrl = trim((string) ($userData?->profile_photo ?? '')) !== ''
@@ -138,20 +134,37 @@ class AuthController extends BaseApiController
             $this->deviceSessions->revokeByToken($rawToken, 'user_logout');
         }
 
+        $legacyToken = trim((string) $this->request->getCookie(self::LEGACY_DEVICE_COOKIE));
+        if ($legacyToken !== '' && $legacyToken !== $rawToken) {
+            $this->deviceSessions->revokeByToken($legacyToken, 'user_logout');
+        }
+
+        session()->remove(['logged_in', 'sigapp_device_id']);
         session()->destroy();
-        $this->expireSpaCookie();
+        $this->expireAuthCookies();
 
         return $this->success(null, 'Logout berhasil.');
     }
 
     public function me(): ResponseInterface
     {
-        $userId = (int) (session('logged_in') ?? 0);
-        if ($userId <= 0) {
-            $rawToken = $this->extractRawToken();
-            if ($rawToken !== null && $rawToken !== '') {
-                $device = $this->deviceSessions->resolveActiveByToken($rawToken);
-                $userId = (int) ($device['user_id'] ?? 0);
+        $userId = 0;
+        $rawToken = $this->extractRawToken();
+
+        if ($rawToken !== null && $rawToken !== '') {
+            $device = $this->deviceSessions->resolveActiveByToken($rawToken);
+            if (! $device) {
+                return $this->error('Sesi tidak valid atau telah kadaluarsa.', 401);
+            }
+            $userId = (int) ($device['user_id'] ?? 0);
+        } else {
+            $userId = (int) (session('logged_in') ?? 0);
+            if ($userId <= 0) {
+                $legacyToken = trim((string) $this->request->getCookie(self::LEGACY_DEVICE_COOKIE));
+                if ($legacyToken !== '') {
+                    $device = $this->deviceSessions->resolveActiveByToken($legacyToken);
+                    $userId = (int) ($device['user_id'] ?? 0);
+                }
             }
         }
 
@@ -159,12 +172,7 @@ class AuthController extends BaseApiController
             return $this->error('Sesi tidak valid atau telah kadaluarsa.', 401);
         }
 
-        $userData = $this->db->table('users')
-            ->select('users.id, users.username, users.email, users.name, users.profile_photo, karyawan.nama_karyawan')
-            ->join('karyawan', 'karyawan.id_user = users.id', 'left')
-            ->where('users.id', $userId)
-            ->get()
-            ->getRow();
+        $userData = $this->authUsers->findProfileByUserId($userId);
 
         if (! $userData) {
             return $this->error('Data pengguna tidak ditemukan.', 404);
@@ -175,12 +183,7 @@ class AuthController extends BaseApiController
             ? $this->fileAccessService->thumbnailUrl('profile_photo', $userId)
             : null;
 
-        $roleRows = $this->db->table('auth_groups_users')
-            ->select('auth_groups.id, auth_groups.name, auth_groups.description')
-            ->join('auth_groups', 'auth_groups.id = auth_groups_users.group_id')
-            ->where('auth_groups_users.user_id', $userId)
-            ->get()
-            ->getResultArray();
+        $roleRows = $this->authUsers->getRolesByUserId($userId);
 
         $roles = array_map(static fn (array $r): array => [
             'id'          => (int) $r['id'],
@@ -282,22 +285,26 @@ class AuthController extends BaseApiController
         ));
     }
 
-    private function expireSpaCookie(): void
+    private function expireAuthCookies(): void
     {
         $app = config(App::class);
-        $this->response->setCookie(new Cookie(
-            self::SPA_TOKEN_COOKIE,
-            '',
-            [
-                'expires'  => time() - 3600,
-                'path'     => $app->cookiePath ?: '/',
-                'domain'   => $app->cookieDomain ?? '',
-                'prefix'   => $app->cookiePrefix ?? '',
-                'secure'   => (bool) ($app->cookieSecure || $this->isHttpsRequest()),
-                'httponly' => true,
-                'samesite' => Cookie::SAMESITE_LAX,
-                'raw'      => true,
-            ],
-        ));
+        $secure = (bool) ($app->cookieSecure || $this->isHttpsRequest());
+
+        foreach ([self::SPA_TOKEN_COOKIE, self::LEGACY_DEVICE_COOKIE, 'remember'] as $cookieName) {
+            $this->response->setCookie(new Cookie(
+                $cookieName,
+                '',
+                [
+                    'expires'  => time() - 3600,
+                    'path'     => $app->cookiePath ?: '/',
+                    'domain'   => $app->cookieDomain ?? '',
+                    'prefix'   => $app->cookiePrefix ?? '',
+                    'secure'   => $secure,
+                    'httponly' => true,
+                    'samesite' => Cookie::SAMESITE_LAX,
+                    'raw'      => true,
+                ],
+            ));
+        }
     }
 }
