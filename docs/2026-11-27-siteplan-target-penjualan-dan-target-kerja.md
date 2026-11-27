@@ -112,6 +112,15 @@
   - `docs/2026-11-27-siteplan-target-penjualan-dan-target-kerja.md`: Memperbarui status menjadi `COMPLETED`, seluruh baris fase menjadi `DONE`, dan menyinkronkan `## 4. Ringkasan File Final`.
 - **Verifikasi:** `docs/MIGRATION_PROGRESS.md` tidak diubah (mode `FEATURE`), tidak menjalankan `git commit`.
 
+### [2026-11-27 20:06] Enhancement Visual Overlay Target Kerja — Opsi 1 Casing Putih & Garis Putus-Putus Bergerak
+- **Perubahan:**
+  - `public/assets/js/siteplan/target-overlay.js`: Penambahan `parseDashPattern()`, `createTargetKerjaAnimation()` (24 FPS, `speedPxPerSec = 24`, auto-stop saat idle), perluasan `resolveTargetKerjaUrgensiStyle()` membaca kolom `dashed` dari `config_shape` (default `[10, 7]`), serta perluasan `createOverlayShape()` & `buildMultiOverlayShapes()` dengan Opsi 1 (perimeter luar menyatu + casing putih solid `whiteHalo` adaptif zoom `minScreenBorderWidth: 3.5` + garis putus-putus warna urgensi bergerak di offscreen canvas terisolasi) tanpa mengubah jalur solid Target Penjualan.
+  - `public/assets/js/siteplan/master.js`: Integrasi `ensureTargetKerjaOverlayAnim()` & `clearSiteplanTargetKerjaOverlay()` (auto-start saat ada overlay Target Kerja aktif, auto-stop saat kosong / `clearSiteplanDataShapes()`) serta meneruskan `dash` dari `resolveTargetKerjaUrgensiStyle()`.
+  - `tests/js/siteplan-target-overlay.test.js`: Penambahan cakupan test casing putih, pola dash `config_shape`, adaptif zoom, & animasi (`32/32 tests` `PASS`).
+- **Verifikasi QA (`sigapp-qa`) & Sinkronisasi Docs (`sigapp-docs`):**
+  - Sertifikat QA **`PASS`**: Jest `32/32 PASS`, Playwright visual zoom normal `1.5x` & zoom-out `0.35x`, animasi *marching ants* & *auto-stop* saat idle terverifikasi, dan `0` regresi pada Target Penjualan.
+  - `php spark module:sync Siteplan` (`REFACTORED 100/100`), pembaruan `Key Functions`, `Notes`, & `Change Log` (`[2026-11-27] [UI_REPORT]`) pada `docs/modules/Siteplan/MODULE.md`, serta pembaruan log pekerjaan ini (status tetap `COMPLETED`). `docs/MIGRATION_PROGRESS.md` & `docs/modul-notifikasi.md` tidak diubah.
+
 ---
 
 ## 4. Ringkasan File Final
