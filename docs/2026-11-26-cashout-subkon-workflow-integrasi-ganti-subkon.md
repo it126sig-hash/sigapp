@@ -3,7 +3,7 @@
 - **Tanggal Mulai:** 2026-11-26
 - **Modul Terkait:** `Keuangan` *(sentuhan sinkronisasi lintas modul minimal di `Siteplan` & `Transaksi`)*
 - **Mode Tugas:** `FEATURE` *(Workflow Simplification + Integrasi Cashout V2 + Lifecycle Penggantian Subkon)*
-- **Status Keseluruhan:** `COMPLETED` (`DONE — Lulus QA Independen & Sinkronisasi Docs`)
+- **Status Keseluruhan:** `IN_PROGRESS` *(Lanjutan Bugfix Fase I1–I3: Pengurutan Tetap Per Termin pada Modal Subkon)*
 
 ---
 
@@ -39,6 +39,9 @@
 | **Fase F** | Frontend Modal SPK Dinamis, Tab Riwayat, Switcher Kontrak Historis, & Modal Hentikan/Void/Ganti Subkon | `sigapp-frontend` (`inherit`) | `DONE` | 4 file (`close_replace_modal.php`, `siteplan/cashout_subkon.php`, JS, CSS); termin dinamis, tab riwayat, switcher, modal close/replace; 0 error |
 | **Fase G** | Frontend Integrasi Multi-Kavling Subkon di Sumber Pembayaran, Cashout V2 Prefill/Picker, Laporan Cashout, & Modal Siteplan | `sigapp-frontend` (`flash`) | `DONE` | 5 file (`form_modal.php` + 4 JS); prefill multi-kavling + penerima + item/COA + detail alokasi + guard `#modal-cashout-keu`; 0 error |
 | **Fase H** | QA Independen (`H1`: Playwright E2E, Codegraph, Spark) & Sinkronisasi Docs (`H2`: `MODULE.md`, `ModuleCatalog.php`, Finalisasi Work Doc) | `sigapp-qa` (`flash`) + `sigapp-docs` (`flash_lite`) | `DONE` | Fase H1 PASS (Sertifikat Putaran 2) & Fase H2 Sinkronisasi Dokumen selesai |
+| **Fase I1** | Surgical Backend Fix `ORDER BY` + `sortDetailsByTermin()` & Regression Test | `sigapp-engineer` (`flash`) | `DONE` | `ORDER BY id_cashout_subkon_detail ASC` + `sortDetailsByTermin()` + DB test; 17 tests / 342 assertions PASS |
+| **Fase I2** | QA Independen & Playwright E2E (`$sigapp-local-testing`) urutan termin modal subkon | `sigapp-qa` (`flash`) | `IN_PROGRESS` | Memulai eksekusi |
+| **Fase I3** | Sinkronisasi `MODULE.md` & Finalisasi Work Doc | `sigapp-docs` (`flash_lite`) | `TODO` | - |
 
 ---
 
@@ -152,7 +155,14 @@
   - Memperbarui `docs/modul-notifikasi.md`: memperbarui baris event `cashout_subkon` agar mencerminkan seluruh trigger workflow/lifecycle `CashoutSubkonService` (`saveCashoutSubkon`, `catatKontrabon`/`turunJatuhTempo`, `ajukanSppBatch`/`ajukanSPP`, `ajukanDireksi`/`ajukanPencairan`, `closeContract`, `replaceSubkon`) melalui `NotifikasiService::tambah_notif()` (`NotificationEvent::CASHOUT_SUBKON`) tanpa shim `\App\Controllers\Notif` serta status Cut-off `pembayaran()`.
   - Memfinalisasi `docs/2026-11-26-cashout-subkon-workflow-integrasi-ganti-subkon.md` (`Status Keseluruhan: COMPLETED`, seluruh baris tabel progres `DONE`, dan memulihkan `## 4. Ringkasan File Final` sinkron dengan `git status --short` serta riwayat 8 commit Fase A–3B).
   - Tidak menyentuh `docs/MIGRATION_PROGRESS.md` (mode `FEATURE`) dan tidak mengubah logika bisnis.
-- **Verifikasi Git Status:** `git status --short` diverifikasi bersih untuk target Fase H2; siap di-commit terisolasi oleh Master Orchestrator.
+- **Verifikasi Git Status:** `git status --short` diverifikasi bersih untuk target Fase H2; commit `dec24845`.
+
+### [2026-11-27 23:13] Fase I1 — Surgical Bugfix Pengurutan Tetap Per Termin Modal Subkon (`sigapp-engineer`, `flash`) — DONE
+- **RCA:** `CashoutSubkonRepo::getListItemDetailByIDCashoutsubkon()` (L602–607) dan `getDetailByCashoutSubkonID()` (L731–736) tidak memiliki klausa `ORDER BY`, sehingga urutan baris termin di `#modal-cashout-subkon` bisa bergeser setelah mutasi status/update di MySQL.
+- **Perubahan:**
+  - `app/Repositories/Keuangan/Cashout/CashoutSubkonRepo.php`: menambahkan `sortDetailsByTermin(array $rows): array` (natural numeric sort pada pola `/\btermin\s*(\d+)/i` lalu tie-breaker `id_cashout_subkon_detail ASC` untuk nama termin bebas) serta `->orderBy('...id_cashout_subkon_detail', 'ASC')` + `sortDetailsByTermin()` pada `getListItemDetailByIDCashoutsubkon()`, `getDetailByCashoutSubkonID()`, dan `getDetailsByCashoutSubkonIds()` sehingga `#modal-cashout-subkon` dan child row `/cashout/subkon` selalu 100% terurut tetap per termin.
+  - `tests/database/CashoutSubkonWorkflowTest.php`: menambahkan `testModalAndDetailListKeepDeterministicPerTerminOrder()` (menguji termin `Termin 1, 2, 10` termasuk kasus ID out-of-order & pasca mutasi status, serta nama termin bebas `Pondasi, Struktur, Finishing`).
+- **Verifikasi:** `php -l` 2/2 file bersih; PHPUnit 3 file Subkon OK (`17 tests, 342 assertions`).
 
 ---
 

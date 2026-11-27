@@ -390,6 +390,10 @@ class CashoutSubkonRepo extends Model
             $grouped[$subkonId][] = $row;
         }
 
+        foreach ($grouped as $subkonId => $subkonRows) {
+            $grouped[$subkonId] = $this->sortDetailsByTermin($subkonRows);
+        }
+
         return $grouped;
     }
 
@@ -601,9 +605,13 @@ class CashoutSubkonRepo extends Model
     }
     public function getListItemDetailByIDCashoutsubkon(int $id_cashout_subkon)
     {
-        return $this->db->table('cashout_subkon_detail csd')
+        $rows = $this->db->table('cashout_subkon_detail csd')
             ->where('csd.id_cashout_subkon', $id_cashout_subkon)
-            ->get()->getResult();
+            ->orderBy('csd.id_cashout_subkon_detail', 'ASC')
+            ->get()
+            ->getResult();
+
+        return $this->sortDetailsByTermin($rows);
     }
 
     public function upsertSubkon($id_subkon, array $data)
@@ -730,9 +738,47 @@ class CashoutSubkonRepo extends Model
 
     public function getDetailByCashoutSubkonID(int $id_cashout_subkon): array
     {
-        return $this->cashoutSubkonDetailModel
+        $rows = $this->cashoutSubkonDetailModel
             ->where('id_cashout_subkon', $id_cashout_subkon)
+            ->orderBy('id_cashout_subkon_detail', 'ASC')
             ->findAll();
+
+        return $this->sortDetailsByTermin($rows);
+    }
+
+    /**
+     * Urutkan baris termin secara deterministik per nomor termin natural
+     * (Termin 1, Termin 2, ..., Termin 10) lalu fallback id_cashout_subkon_detail ASC.
+     */
+    public function sortDetailsByTermin(array $rows): array
+    {
+        if (count($rows) <= 1) {
+            return array_values($rows);
+        }
+
+        $extractKey = static function ($row): array {
+            $beritaAcara = is_array($row)
+                ? (string) ($row['berita_acara'] ?? '')
+                : (string) ($row->berita_acara ?? '');
+            $detailId = is_array($row)
+                ? (int) ($row['id_cashout_subkon_detail'] ?? 0)
+                : (int) ($row->id_cashout_subkon_detail ?? 0);
+
+            if (preg_match('/\btermin\s*(\d+)/i', $beritaAcara, $m) === 1) {
+                return [0, (int) $m[1], $detailId];
+            }
+
+            return [1, PHP_INT_MAX, $detailId];
+        };
+
+        usort($rows, static function ($a, $b) use ($extractKey): int {
+            [$aHas, $aNum, $aId] = $extractKey($a);
+            [$bHas, $bNum, $bId] = $extractKey($b);
+
+            return [$aHas, $aNum, $aId] <=> [$bHas, $bNum, $bId];
+        });
+
+        return array_values($rows);
     }
 
     public function syncAutomaticDetailAllocations(int $id_cashout_subkon, array $id_kavlings): bool

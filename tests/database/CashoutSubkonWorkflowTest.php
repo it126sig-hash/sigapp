@@ -75,7 +75,15 @@ final class CashoutSubkonWorkflowTest extends CIUnitTestCase
         $this->testDb->query('CREATE TABLE proyek (id_proyek INTEGER PRIMARY KEY, nama_proyek TEXT, deleted_at TEXT)');
         $this->testDb->query('CREATE TABLE cluster (id_cluster INTEGER PRIMARY KEY, id_proyek INTEGER, nama_cluster TEXT, deleted_at TEXT)');
         $this->testDb->query('CREATE TABLE jalan (id_jalan INTEGER PRIMARY KEY, id_cluster INTEGER, nama_jalan TEXT, deleted_at TEXT)');
-        $this->testDb->query('CREATE TABLE kavling (id_kavling INTEGER PRIMARY KEY, id_jalan INTEGER, no_kavling TEXT)');
+        $this->testDb->query('CREATE TABLE tipe (id_tipe INTEGER PRIMARY KEY, tipe_rumah TEXT, lb REAL, lt REAL)');
+        $this->testDb->query('CREATE TABLE kavling (
+            id_kavling INTEGER PRIMARY KEY,
+            id_jalan INTEGER,
+            no_kavling TEXT,
+            id_mkdt INTEGER,
+            id_tipe INTEGER,
+            tipe_manual TEXT
+        )');
         $this->testDb->query('CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, name TEXT)');
         $this->testDb->query('CREATE TABLE subkon (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -576,5 +584,148 @@ final class CashoutSubkonWorkflowTest extends CIUnitTestCase
         $qClosed = $this->repo->getDataTables(['status' => '2']);
         $this->assertSame(1, $qClosed['recordsFiltered']);
         $this->assertSame(3, (int) $qClosed['rows'][0]->id_cashout_subkon);
+    }
+
+    public function testModalAndDetailListKeepDeterministicPerTerminOrder(): void
+    {
+        $this->testDb->table('subkon')->insert([
+            'id' => 91,
+            'nama_subkon' => 'Subkon Termin Order',
+            'hp1_subkon' => '081999',
+            'alamat_subkon' => 'Jl. Order',
+        ]);
+
+        // 1. Kasus termin bernomor dengan ID out-of-order (Termin 1 ber-ID paling besar) + mutasi status
+        $this->testDb->table('cashout_subkon')->insert([
+            'id_cashout_subkon' => 901,
+            'id_subkon' => 91,
+            'total_nominal' => 9000000,
+            'nomor_surat' => 'SPK-ORD-901',
+            'tanggal_surat' => '2026-11-10',
+            'status' => CashoutSubkonModel::STATUS_BERJALAN,
+            'created_at' => '2026-11-10 08:00:00',
+        ]);
+        $this->testDb->table('cashout_subkon_kavling')->insert([
+            'id_cashout_subkon' => 901,
+            'id_kavling' => 101,
+        ]);
+        $this->testDb->table('cashout_subkon_detail')->insertBatch([
+            [
+                'id_cashout_subkon_detail' => 501,
+                'id_cashout_subkon' => 901,
+                'berita_acara' => 'Termin 2',
+                'persentase' => 30,
+                'nominal' => 2700000,
+                'status' => CashoutSubkonDetailModel::STATUS_TERBIT_SPK,
+                'is_paid' => 0,
+            ],
+            [
+                'id_cashout_subkon_detail' => 502,
+                'id_cashout_subkon' => 901,
+                'berita_acara' => 'Termin 10',
+                'persentase' => 40,
+                'nominal' => 3600000,
+                'status' => CashoutSubkonDetailModel::STATUS_TERBIT_SPK,
+                'is_paid' => 0,
+            ],
+            [
+                'id_cashout_subkon_detail' => 503,
+                'id_cashout_subkon' => 901,
+                'berita_acara' => 'Termin 1',
+                'persentase' => 30,
+                'nominal' => 2700000,
+                'status' => CashoutSubkonDetailModel::STATUS_TERBIT_SPK,
+                'is_paid' => 0,
+            ],
+        ]);
+
+        // Mutasi status pada Termin 2 (501) & Termin 10 (502) agar tidak bergantung urutan update
+        $resKb = $this->service->catatKontrabon([501, 502], '2026-12-01');
+        $this->assertSame('success', $resKb['status']);
+        $resSpp = $this->service->ajukanSppBatch([502], 'SPP/2026/010', '2026-12-02');
+        $this->assertSame('success', $resSpp['status']);
+
+        $modalRes = $this->service->getCashoutSubkon([], 901);
+        $this->assertSame('success', $modalRes['status']);
+        $modalLabels = array_map(
+            static fn ($row): string => (string) ($row->berita_acara ?? ''),
+            $modalRes['cashout_subkon_detail']
+        );
+        $this->assertSame(['Termin 1', 'Termin 2', 'Termin 10'], $modalLabels);
+
+        $detailListRes = $this->service->getDetailList(901);
+        $this->assertSame('success', $detailListRes['status']);
+        $childLabels = array_map(
+            static fn (array $row): string => (string) ($row['berita_acara'] ?? ''),
+            $detailListRes['data']
+        );
+        $this->assertSame(['Termin 1', 'Termin 2', 'Termin 10'], $childLabels);
+
+        $repoLabels = array_map(
+            static fn (array $row): string => (string) ($row['berita_acara'] ?? ''),
+            $this->repo->getDetailByCashoutSubkonID(901)
+        );
+        $this->assertSame(['Termin 1', 'Termin 2', 'Termin 10'], $repoLabels);
+
+        // 2. Kasus termin nama bebas tetap berurut sesuai id_cashout_subkon_detail ASC (bukan alfabetis)
+        $this->testDb->table('cashout_subkon')->insert([
+            'id_cashout_subkon' => 902,
+            'id_subkon' => 91,
+            'total_nominal' => 6000000,
+            'nomor_surat' => 'SPK-ORD-902',
+            'tanggal_surat' => '2026-11-11',
+            'status' => CashoutSubkonModel::STATUS_BERJALAN,
+            'created_at' => '2026-11-11 08:00:00',
+        ]);
+        $this->testDb->table('cashout_subkon_kavling')->insert([
+            'id_cashout_subkon' => 902,
+            'id_kavling' => 102,
+        ]);
+        $this->testDb->table('cashout_subkon_detail')->insertBatch([
+            [
+                'id_cashout_subkon_detail' => 601,
+                'id_cashout_subkon' => 902,
+                'berita_acara' => 'Pondasi',
+                'persentase' => 40,
+                'nominal' => 2400000,
+                'status' => CashoutSubkonDetailModel::STATUS_TERBIT_SPK,
+                'is_paid' => 0,
+            ],
+            [
+                'id_cashout_subkon_detail' => 602,
+                'id_cashout_subkon' => 902,
+                'berita_acara' => 'Struktur',
+                'persentase' => 30,
+                'nominal' => 1800000,
+                'status' => CashoutSubkonDetailModel::STATUS_TERBIT_SPK,
+                'is_paid' => 0,
+            ],
+            [
+                'id_cashout_subkon_detail' => 603,
+                'id_cashout_subkon' => 902,
+                'berita_acara' => 'Finishing',
+                'persentase' => 30,
+                'nominal' => 1800000,
+                'status' => CashoutSubkonDetailModel::STATUS_TERBIT_SPK,
+                'is_paid' => 0,
+            ],
+        ]);
+
+        $resKbFree = $this->service->catatKontrabon([602], '2026-12-05');
+        $this->assertSame('success', $resKbFree['status']);
+
+        $modalFree = $this->service->getCashoutSubkon([], 902);
+        $this->assertSame('success', $modalFree['status']);
+        $this->assertSame(
+            ['Pondasi', 'Struktur', 'Finishing'],
+            array_map(static fn ($row): string => (string) ($row->berita_acara ?? ''), $modalFree['cashout_subkon_detail'])
+        );
+
+        $detailFree = $this->service->getDetailList(902);
+        $this->assertSame('success', $detailFree['status']);
+        $this->assertSame(
+            ['Pondasi', 'Struktur', 'Finishing'],
+            array_map(static fn (array $row): string => (string) ($row['berita_acara'] ?? ''), $detailFree['data'])
+        );
     }
 }
