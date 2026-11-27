@@ -2,7 +2,7 @@
 
 Dokumen ini adalah acuan teknis modul notifikasi SIGAPP. Update file ini setiap ada perubahan alur notifikasi, endpoint, tabel, service, command, konfigurasi delivery, atau side effect.
 
-Terakhir dicek: 2026-11-24 (Infrastruktur Notifikasi Realtime Vue/Capacitor-Ready, Post-Response Immediate Push, BroadcastChannel, Dual-Provider Web Push & FCM, Cutoff Sesi 30 Hari, Taksonomi 2-Dimensi, 6 Event Gap Lintas Modul, & Integrasi Pusat Permohonan `/permohonan`)
+Terakhir dicek: 2026-11-27 (Penambahan 2 Event Personal Target Kerja Siteplan: `target_kerja_assign` & `target_kerja_komentar` beserta deep-link `?target_kerja={id}`, Infrastruktur Notifikasi Realtime, Taksonomi 2-Dimensi, & Pusat Permohonan `/permohonan`)
 
 ## Ringkasan
 
@@ -36,7 +36,7 @@ Modul notifikasi sekarang memakai pola modular berlapis (*Thin Controller → Se
 | Service Calendar | `app/Services/Notifikasi/GoogleCalendarService.php` | `app/Services/GoogleCalendarService.php` | Integrasi Google Calendar API untuk tiket masalah urgent |
 | Repository List | `app/Repositories/Notifikasi/NotificationRepository.php` | `app/Repositories/NotificationRepository.php` | Query list (filter `intent`/`category` + taksonomi), unread count, mark-read, user group ID, department context |
 | Repository Legacy | `app/Repositories/Notifikasi/NotifRepository.php` | `app/Repositories/NotifRepository.php` | Method insert legacy; dipertahankan demi kompatibilitas mundur |
-| DTO & Enum | `app/Data/NotificationData.php`, `app/Data/NotificationAudience.php`, `app/Enums/NotificationEvent.php` | - | Objek transfer data & registri resmi 47 event (`NotificationEvent`) |
+| DTO & Enum | `app/Data/NotificationData.php`, `app/Data/NotificationAudience.php`, `app/Enums/NotificationEvent.php` | - | Objek transfer data & registri resmi 49 event (`NotificationEvent`) |
 | Model Push Sub | `app/Models/PushSubscriptionModel.php` | - | Akses tabel `push_subscriptions` (dual-provider `web_push`/`fcm`, `deleteSubscription()`, & cutoff idle 30 hari) |
 | View Email | `app/Views/emails/email_digest.php` | - | Template HTML email digest berkala |
 | Taksonomi & Formatter | `app/Support/NotificationTaxonomy.php`, `app/Support/NotificationTextFormatter.php` | - | Pemetaan taksonomi 2-dimensi + `spa_route`, normalisasi teks, & prefix jalan/kavling |
@@ -196,6 +196,20 @@ Modul `Transaksi` (`App\Services\Transaksi\KavlingRequestService`) mengirim even
 Catatan implementasi:
 - Pemanggilan notifikasi balik pada `sendStatusFeedbackNotification()` menggunakan `NotificationAudience::forUsers([$createdBy])` bila `kavling_request.created_by > 0` agar notifikasi bersifat personal ke pengaju awal tanpa membocorkan ke seluruh user atau otomatis menambahkan admin/actor lain; bila `created_by` tidak tersedia, audiens dialihkan ke Group `4` (`NotificationAudience::forGroups([4])` — MKDT).
 - Seluruh pemanggilan `NotifikasiService::create()` pada `KavlingRequestService` dibungkus di dalam transaksi DB (`transStart`/`transComplete`), dan `action_url` mendukung pembukaan proyek terkait melalui endpoint `/notif/open/{id}`.
+
+## Event Target Kerja Siteplan (`NotificationEvent::TARGET_KERJA_*`)
+
+Modul `Siteplan` (`App\Services\Siteplan\TargetKerjaService`) mengirimkan 2 event notifikasi personal melalui `NotifikasiService::create()` dengan audiens user eksplisit (`NotificationAudience::forUsers(...)`) dan deep-linking langsung ke detail Target Kerja (`siteplan/view?target_kerja={id}` dan `spa_route`: `/siteplan?target_kerja={id}` via `NotificationTaxonomy`).
+
+| Event | Category & Intent | Method Pemicu | Target Audience | Action URL & SPA Route | Template Pesan & Kebijakan |
+|---|---|---|---|---|---|
+| `target_kerja_assign` (`NotificationEvent::TARGET_KERJA_ASSIGN`) | `siteplan` / `action_required` | `TargetKerjaService::save()` (create: seluruh PIC; edit: hanya PIC baru ditambahkan) | `NotificationAudience::forUsers($picUserIds)` *(aktor pembuat/pengubah dikecualikan via `excludeActor()`)* | `action_url`: `siteplan/view?target_kerja={id}`<br>`spa_route`: `/siteplan?target_kerja={id}` | `'Anda ditugaskan sebagai PIC Target Kerja "{namaTarget}" (Target: {tanggalTarget}, Urgensi: {urgensiLabel}).'` (`default_in_app=1, default_email=1, default_web_push=1, is_mandatory=0, relevant_groups=null`) |
+| `target_kerja_komentar` (`NotificationEvent::TARGET_KERJA_KOMENTAR`) | `siteplan` / `operational_info` | `TargetKerjaService::addComment()` (komentar/balasan & mention) dan `TargetKerjaService::updateStatus()` (ubah status cepat) | `NotificationAudience::forUsers($recipientIds)` *(gabungan `tagged_user_ids` pada komentar + `created_by` + PIC tertaut, dikecualikan aktor)* | `action_url`: `siteplan/view?target_kerja={id}`<br>`spa_route`: `/siteplan?target_kerja={id}` | Komentar: `'Komentar baru pada Target Kerja "{namaTarget}": {excerpt<=120}'`<br>Status: `'Status Target Kerja "{namaTarget}" diubah menjadi {statusLabel} ({catatan}).'` (`default_in_app=1, default_email=1, default_web_push=1, is_mandatory=0, relevant_groups=null`) |
+
+Catatan implementasi:
+- `NotificationTaxonomy::resolve()` memetakan kedua event ke `category = 'siteplan'`, `target_module = 'siteplan'`, `ref_id = {id}` (ekstraksi parameter `target_kerja`), dan `spa_route = ['path' => '/siteplan', 'query' => ['target_kerja' => '{id}']]`.
+- Pengiriman notifikasi dijalankan setelah commit transaksi DB `target_kerja*` berhasil (`try/catch` non-blocking agar kegagalan dispatch notifikasi tidak menggagalkan penyimpanan Target Kerja).
+- Saat pengguna membuka `/notif/open/{id}`, `NotificationNavigationService` menandai notifikasi terbaca, mengganti sesi proyek aktif ke `id_proyek` target kerja jika berbeda, lalu mengarahkan ke `siteplan/view?target_kerja={id}` yang otomatis membuka panel `#target-kerja-panel` langsung pada detail target terkait via `window.openTargetKerjaFromDeepLink()`.
 
 ## Read Path
 
@@ -623,7 +637,8 @@ Notifikasi disisipkan action URL agar saat diklik langsung membuka modal/tab ter
 - **Konsumen & MKDT**: `siteplan/view?id_kavling={id}&tab=konsumen` -> Membuka modal detail kavling langsung pada tab Konsumen.
 - **Keuangan & Tagihan**: `siteplan/view?id_kavling={id}&tab=keuangan` -> Membuka modal detail kavling pada tab Keuangan.
 - **Legal & Pajak**: `siteplan/view?id_kavling={id}&tab=legal` -> Membuka modal detail kavling pada tab Legal.
-- **Tiket Masalah**: `siteplan/view?id_kavling={id}&filter=Masalah&tiket_ref_type={ref_type}` -> Membuka modal detail kavling dengan filter tiket masalah.
+- **Tiket Masalah**: `siteplan/view?id_kavling={id}&filter=Masalah&tiket_ref_type={ref_type}` -> Membuka modal detail kavling dengan filter tiket masalah.
+- **Target Kerja Siteplan**: `siteplan/view?target_kerja={id}` (`spa_route`: `/siteplan?target_kerja={id}`) -> Membuka peta siteplan proyek terkait dan langsung membuka panel `#target-kerja-panel` pada detail Target Kerja `#id`.
 - **Cashout Subkon**: `cashout/subkon?open_kavling={id_kavling}` -> Membuka daftar cashout dan otomatis menampilkan data kavling terkait.
 - **Member Get Member**: `member-get-member?id_referral={id}` -> Membuka halaman referral dan menampilkan detailnya.
 

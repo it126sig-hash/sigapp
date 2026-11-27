@@ -3,7 +3,7 @@
 - **Tanggal Mulai:** 2026-11-27
 - **Modul Terkait:** `Siteplan` (terintegrasi dengan `Settings` / `config_shape` & `Notifikasi`)
 - **Mode Tugas:** `FEATURE`
-- **Status Keseluruhan:** `IN_PROGRESS`
+- **Status Keseluruhan:** `COMPLETED`
 
 ---
 
@@ -31,8 +31,8 @@
 | **Fase C** | Multi-Overlay Canvas Engine (`target-overlay.js`, `master.js`, `planning.js`, Jest) | `sigapp-frontend` (`inherit`) | `DONE` | Offscreen `isolateComposite`, `buildMultiOverlayShapes`, `resolveTargetKerjaUrgensiStyle`, `targetKerjaOverlayLayer`, Jest 26/26 PASS |
 | **Fase D** | UI Panel Target Kerja — List, Tab, Search, Toggle Max 3 Kanvas (`config_shape`) | `sigapp-frontend` (`flash`) | `DONE` | Tombol Target Kerja (semua role), `#target-kerja-panel`, CSS scoped, & List + toggle max 3 kanvas (`php -l`, `node --check` PASS) |
 | **Fase E** | Form Tambah/Edit (Kanvas Pick & Tag User) + Detail & Komentar + Deep-Link | `sigapp-frontend` (`inherit`) | `DONE` | Form create/edit, Select2, Canvas Pick + highlight, dirty-form `Swal` guard, Detail, Status, Komentar, & Deep-Link (`php -l`, `node --check` PASS) |
-| **Fase F1** | QA Independen (Codegraph, Playwright E2E multi-role, `sigapp-ui-acuan`, Spark) | `sigapp-qa` (`flash`) | `IN_PROGRESS` | Memulai audit independen (codegraph, Playwright E2E Planning & Produksi, UI check, CLI spark) |
-| **Fase F2** | Sinkronisasi `ModuleCatalog`, `MODULE.md`, `modul-notifikasi.md`, & Finalisasi | `sigapp-docs` (`flash_lite`) | `TODO` | - |
+| **Fase F1** | QA Independen (Codegraph, Playwright E2E multi-role, `sigapp-ui-acuan`, Spark) | `sigapp-qa` (`flash`) | `DONE` | Sertifikat QA **`PASS`** (0 broken callers, 0 console error, PHPUnit 7/7, Jest 26/26, Playwright E2E multi-role LULUS) |
+| **Fase F2** | Sinkronisasi `ModuleCatalog`, `MODULE.md`, `modul-notifikasi.md`, & Finalisasi | `sigapp-docs` (`flash_lite`) | `DONE` | `ModuleCatalog.php` disinkronkan (`php spark module:sync Siteplan` — `REFACTORED 100/100`), `MODULE.md`, `modul-notifikasi.md`, & work doc difinalisasi |
 
 ---
 
@@ -95,7 +95,79 @@
 - **Debugging / Temuan:** `kavling_ids` & `pic_user_ids` dikirim sebagai JSON string eksplisit (`"[]"` / `"[1,2]"`) agar konsisten untuk kasus 0 kavling (Tanpa Kavling) maupun >1 kavling.
 - **Verifikasi:** `php -l` (`target_kerja.php` lulus), `node --check` (`target-kerja.js` lulus), `git diff --check` bersih.
 
+### [2026-11-27 19:00] Fase F1 — Inspeksi QA Independen (`sigapp-qa`)
+- **Hasil Sertifikat QA:** **`PASS`**
+- **Cakupan Verifikasi:**
+  - **Codegraph & Grep:** 0 broken callers pada `SiteplanMenuService`, `NotificationTaxonomy`, `TargetKerjaController`, `TargetKerjaService`, `TargetKerjaRepository`, & `SiteplanTargetOverlay`.
+  - **Playwright E2E Multi-Role (`purnama` Planning & `citra` MKDT):** Lulus untuk rename label & toggle `Target Penjualan`, panel overlay `#target-kerja-panel` non-auto-hide, dirty-form `Swal` guard saat Close, Canvas Pick + highlight `tk-pick-selection-group`, target 0 kavling (`Tanpa Kavling`) & multi-kavling, multi-overlay 3 warna urgensi `config_shape` (`#10b981`, `#f97316`, `#ea5455`) + toast warning batas maks 3 saat mencoba target ke-4, search/filter/sort, edit target, komentar + balasan (`parent_id`) + tag user lintas role, ubah status cepat + komentar log otomatis, serta notifikasi `/notif/open/{id}` deep-link ke `/siteplan/view?target_kerja=1` (0 console error Siteplan/Target Kerja).
+  - **CLI & Automated Tests:** `php spark routes` (7 route entry `api/target-kerja/*` OK), `php spark module:status` (`Siteplan REFACTORED 100%`), `php spark module:deadcode Siteplan` (`0 kandidat`), PHPUnit `TargetKerjaServiceTest` (**7/7 tests, 76 assertions PASS**), Jest `siteplan-target-overlay.test.js` (**26/26 tests PASS**).
+- **Catatan Observasi Non-Blocking:** Akun lokal `alika` menolak password default sehingga verifikasi lintas-role dijalankan menggunakan akun MKDT `citra`; data dummy QA (`QA Target #1..5` + notifikasi dummy) dibersihkan dari DB lokal pasca-verifikasi.
+
+### [2026-11-27 19:03] Fase F2 — Sinkronisasi Dokumentasi & Finalisasi (sigapp-docs)
+- **Perubahan:**
+  - `app/Libraries/ModuleManager/ModuleCatalog.php`: Mendaftarkan 4 owner tables baru (`target_kerja`, `target_kerja_kavling`, `target_kerja_pic`, `target_kerja_komentar`), `Api/Siteplan/TargetKerjaController.php`, `Siteplan/TargetKerjaService.php`, `Siteplan/TargetKerjaRepository.php`, 4 Model `TargetKerja*Model.php`, `siteplan/target-kerja.js`, dan `siteplan-target-kerja.css` pada modul `Siteplan`.
+  - `php -l app/Libraries/ModuleManager/ModuleCatalog.php` (0 syntax error) dan `php spark module:sync Siteplan` (`[SYNCED] Siteplan -> docs\modules\Siteplan\MODULE.md`, Status `REFACTORED`, Readiness Score `100/100`).
+  - `docs/modules/Siteplan/MODULE.md`: Melengkapi tabel Public HTTP Endpoints `/api/target-kerja/{meta,list,detail/(:num),save,status,add-comment}` (`RAW_JSON_READY`), Public PHP Service `TargetKerjaService`, File Inventory, `Key Functions` (`TargetKerjaController`, `TargetKerjaService`, `TargetKerjaRepository`, `TargetKerja*Model`, `SiteplanTargetOverlay::resolveTargetKerjaUrgensiStyle`, `buildMultiOverlayShapes`, `isolateComposite`, `master.js`, `target-kerja.js`, `target_kerja.php`, `siteplan-target-kerja.css`), `Deprecated & Legacy Shims` (Zero-Downtime rename `Target` → `Target Penjualan`), `Notes` (integrasi `Settings`/`config_shape` & `Notifikasi`), dan `Change Log` `[2026-11-27] [FEATURE]`.
+  - `docs/modul-notifikasi.md`: Menambahkan dokumentasi 2 event personal baru (`target_kerja_assign` & `target_kerja_komentar`), kategori `siteplan`, intent (`action_required` vs `operational_info`), audiens `NotificationAudience::forUsers(...)`, `action_url` (`siteplan/view?target_kerja={id}`), dan `spa_route` (`/siteplan?target_kerja={id}`).
+  - `docs/2026-11-27-siteplan-target-penjualan-dan-target-kerja.md`: Memperbarui status menjadi `COMPLETED`, seluruh baris fase menjadi `DONE`, dan menyinkronkan `## 4. Ringkasan File Final`.
+- **Verifikasi:** `docs/MIGRATION_PROGRESS.md` tidak diubah (mode `FEATURE`), tidak menjalankan `git commit`.
+
 ---
 
 ## 4. Ringkasan File Final
-- *(Diisi & diverifikasi sinkron dengan `git status --short` oleh `sigapp-docs` pada Fase F2)*
+
+### Fase A (`2dbf808e`) — Rename UI & Menu "Target" → "Target Penjualan" (Zero-Downtime)
+- `[BARU]` `app/Database/Migrations/2026-11-27-000001_RenameTargetPenjualanMenuLabels.php`
+- `[DIUBAH]` `app/Services/Settings/SiteplanMenuService.php`
+- `[DIUBAH]` `app/Views/siteplan/master.php`
+- `[DIUBAH]` `app/Views/siteplan/target.php`
+- `[DIUBAH]` `public/assets/js/siteplan/master.js`
+- `[DIUBAH]` `public/assets/js/siteplan/target.js`
+- `[BARU]` `docs/2026-11-27-siteplan-target-penjualan-dan-target-kerja.md`
+
+### Fase B1 (`4cc85f7e`) — Skema DB, Model, `config_shape` Urgensi, & Event Notifikasi
+- `[BARU]` `app/Database/Migrations/2026-11-27-000002_CreateTargetKerjaTables.php`
+- `[BARU]` `app/Models/TargetKerjaModel.php`
+- `[BARU]` `app/Models/TargetKerjaKavlingModel.php`
+- `[BARU]` `app/Models/TargetKerjaPicModel.php`
+- `[BARU]` `app/Models/TargetKerjaKomentarModel.php`
+- `[DIUBAH]` `app/Enums/NotificationEvent.php`
+- `[DIUBAH]` `app/Database/Seeds/NotificationEventTypeSeeder.php`
+- `[DIUBAH]` `app/Support/NotificationTaxonomy.php`
+- `[DIUBAH]` `docs/2026-11-27-siteplan-target-penjualan-dan-target-kerja.md`
+
+### Fase B2 (`d648e8a3`) — Backend REST API, Service, Repository, & Unit Test
+- `[DIUBAH]` `app/Config/Routes.php`
+- `[BARU]` `app/Controllers/Api/Siteplan/TargetKerjaController.php`
+- `[BARU]` `app/Services/Siteplan/TargetKerjaService.php`
+- `[BARU]` `app/Repositories/Siteplan/TargetKerjaRepository.php`
+- `[BARU]` `tests/unit/TargetKerjaServiceTest.php`
+- `[DIUBAH]` `docs/2026-11-27-siteplan-target-penjualan-dan-target-kerja.md`
+
+### Fase C (`b456e55e`) — Multi-Overlay Offscreen Composite & Hooks Kanvas
+- `[DIUBAH]` `public/assets/js/siteplan/target-overlay.js`
+- `[DIUBAH]` `public/assets/js/siteplan/master.js`
+- `[DIUBAH]` `public/assets/js/siteplan/planning.js`
+- `[DIUBAH]` `tests/js/siteplan-target-overlay.test.js`
+- `[DIUBAH]` `docs/2026-11-27-siteplan-target-penjualan-dan-target-kerja.md`
+
+### Fase D (`1b537268`) — UI Panel Overlay Target Kerja, List Filter, & Toggle Max 3 Kanvas
+- `[DIUBAH]` `app/Views/siteplan/master.php`
+- `[BARU]` `app/Views/siteplan/target_kerja.php`
+- `[BARU]` `public/assets/css/siteplan-target-kerja.css`
+- `[BARU]` `public/assets/js/siteplan/target-kerja.js`
+- `[DIUBAH]` `docs/2026-11-27-siteplan-target-penjualan-dan-target-kerja.md`
+
+### Fase E (`6d3a885d`) — Form Tambah/Edit, Canvas Pick, Detail, Komentar, & Deep-Link
+- `[DIUBAH]` `app/Views/siteplan/target_kerja.php`
+- `[DIUBAH]` `public/assets/css/siteplan-target-kerja.css`
+- `[DIUBAH]` `public/assets/js/siteplan/target-kerja.js`
+- `[DIUBAH]` `docs/2026-11-27-siteplan-target-penjualan-dan-target-kerja.md`
+
+### Fase F2 (`Uncommitted` — Sinkronisasi Dokumentasi & Katalog Modul)
+- `[DIUBAH]` `app/Libraries/ModuleManager/ModuleCatalog.php`
+- `[DIUBAH]` `docs/modules/Siteplan/MODULE.md`
+- `[DIUBAH]` `docs/modul-notifikasi.md`
+- `[DIUBAH]` `docs/2026-11-27-siteplan-target-penjualan-dan-target-kerja.md`
+
+*(Catatan `git status --short`: file uncommitted lain di working tree di luar 4 file Fase F2 di atas berasal dari pekerjaan lain sebelum sesi ini — `app/Views/kavling/list-kavling.php`, `app/Views/template/footer.php`, `public/assets/css/style.css`, `public/assets/js/scripts.js`, dan `docs/2026-11-24-redesign-mobile-bottom-nav-filter-aksi.md` — dan tidak disentuh pada tugas ini.)*
