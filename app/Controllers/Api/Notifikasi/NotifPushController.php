@@ -4,7 +4,7 @@ namespace App\Controllers\Api\Notifikasi;
 
 use App\Controllers\Api\BaseApiController;
 use App\Repositories\Notifikasi\NotificationRepository;
-use App\Services\DeviceSessionService;
+use App\Services\Auth\DeviceSessionService;
 use App\Services\Notifikasi\WebPushService;
 use CodeIgniter\HTTP\ResponseInterface;
 

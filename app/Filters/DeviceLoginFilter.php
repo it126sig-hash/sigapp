@@ -2,8 +2,9 @@
 
 namespace App\Filters;
 
-use App\Services\DeviceSessionService;
+use App\Services\Auth\DeviceSessionService;
 use App\Services\FileAccessService;
+use CodeIgniter\Cookie\Cookie;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -14,7 +15,6 @@ use WeakMap;
 class DeviceLoginFilter implements FilterInterface
 {
     private const DEVICE_COOKIE = 'sigapp_device';
-    private const SPA_TOKEN_COOKIE = 'sigapp_spa_token';
 
     private static ?WeakMap $processedRequests = null;
     private DeviceSessionService $deviceSessions;
@@ -70,22 +70,31 @@ class DeviceLoginFilter implements FilterInterface
             ?? $request->getServer('REDIRECT_HTTP_AUTHORIZATION')
             ?? '';
 
-        $spaCookieToken = trim((string) $request->getCookie(self::SPA_TOKEN_COOKIE));
+        $spaCookieToken = trim((string) $request->getCookie(DeviceSessionService::SPA_TOKEN_COOKIE));
 
         $rawBearerToken = null;
+        $isBearerHeader = false;
+        $isSpaCookie = false;
+
         if (preg_match('/^Bearer\s+(\S+)/i', trim((string) $authHeader), $matches)) {
             $rawBearerToken = $matches[1];
+            $isBearerHeader = true;
         } elseif ($spaCookieToken !== '') {
             $rawBearerToken = $spaCookieToken;
-        } elseif (!empty($request->getGet('token'))) {
+            $isSpaCookie = true;
+        } elseif (! empty($request->getGet('token'))) {
             $rawBearerToken = trim((string) $request->getGet('token'));
-        } elseif (!empty($request->getGet('access_token'))) {
+        } elseif (! empty($request->getGet('access_token'))) {
             $rawBearerToken = trim((string) $request->getGet('access_token'));
         }
 
-        if ($rawBearerToken) {
+        if ($rawBearerToken !== null && $rawBearerToken !== '') {
             $device = $this->deviceSessions->resolveActiveByToken($rawBearerToken);
-            if ($device && $this->deviceSessions->verifyDeviceBinding($device, (string) $request->getUserAgent())) {
+            $requiresDeviceBinding = $isBearerHeader || ! $isSpaCookie;
+            $bindingValid = ! $requiresDeviceBinding
+                || ($device !== null && $this->deviceSessions->verifyDeviceBinding($device, (string) $request->getUserAgent()));
+
+            if ($device && $bindingValid) {
                 $userId = (int) ($device['user_id'] ?? 0);
                 if ($userId > 0) {
                     $userModel = model(\App\Models\UserModel::class);
@@ -171,7 +180,7 @@ class DeviceLoginFilter implements FilterInterface
 
         $this->session->remove(['logged_in', 'sigapp_device_id']);
         $this->session->regenerate(true);
-        $this->expireAuthCookies();
+        $this->expireAuthCookies($request);
 
         $path = trim($request->getUri()->getPath(), '/');
         $isApi = str_starts_with($path, 'api/') || str_contains($path, '/api/');
@@ -193,12 +202,31 @@ class DeviceLoginFilter implements FilterInterface
         return $this->response->redirect(site_url(config('Auth')->reservedRoutes['login']));
     }
 
-    private function expireAuthCookies(): void
+    private function expireAuthCookies(RequestInterface $request): void
     {
         $app = config(App::class);
         $this->response->deleteCookie('remember', $app->cookieDomain, $app->cookiePath, $app->cookiePrefix);
         $this->response->deleteCookie(self::DEVICE_COOKIE, $app->cookieDomain, $app->cookiePath, $app->cookiePrefix);
-        $this->response->deleteCookie(self::SPA_TOKEN_COOKIE, $app->cookieDomain, $app->cookiePath, $app->cookiePrefix);
+        $this->response->setCookie(new Cookie(
+            DeviceSessionService::SPA_TOKEN_COOKIE,
+            '',
+            [
+                'expires'  => time() - 3600,
+                'path'     => $app->cookiePath ?: '/',
+                'domain'   => $app->cookieDomain ?? '',
+                'prefix'   => $app->cookiePrefix ?? '',
+                'secure'   => (bool) ($app->cookieSecure || $this->isHttpsRequest($request)),
+                'httponly' => true,
+                'samesite' => Cookie::SAMESITE_LAX,
+                'raw'      => true,
+            ],
+        ));
+    }
+
+    private function isHttpsRequest(RequestInterface $request): bool
+    {
+        return (method_exists($request, 'isSecure') && $request->isSecure())
+            || strtolower(trim((string) $request->getServer('HTTP_X_FORWARDED_PROTO'))) === 'https';
     }
 
     private function rememberSelector(string $rememberCookie): ?string
