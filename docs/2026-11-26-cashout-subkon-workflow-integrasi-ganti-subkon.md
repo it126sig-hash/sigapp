@@ -1,0 +1,66 @@
+# 2026-11-26 — Log Progres & Debugging: Perbaikan Workflow Cashout Subkon, Integrasi Cashout V2, & Fitur Ganti Subkon Tengah Pekerjaan
+
+- **Tanggal Mulai:** 2026-11-26
+- **Modul Terkait:** `Keuangan` *(sentuhan sinkronisasi lintas modul minimal di `Siteplan` & `Transaksi`)*
+- **Mode Tugas:** `FEATURE` *(Workflow Simplification + Integrasi Cashout V2 + Lifecycle Penggantian Subkon)*
+- **Status Keseluruhan:** `IN_PROGRESS`
+
+---
+
+## 1. Tujuan & Keputusan yang Disetujui User
+1. **Konfirmasi Istilah:** Istilah "sub-fund" merujuk ke **Subkon** (`cashout_subkon*`).
+2. **Alur 5 Milestone Bisnis Esensial dengan UX Ringkas:**
+   - `0: SPK Terbit (Menunggu Kontrabon)` (Produksi — form termin dinamis: tambah/edit/hapus baris + preset cepat 6 termin)
+   - `1: Kontrabon / Jatuh Tempo` (Keuangan — catat Tgl Jatuh Tempo kontrabon, satuan/batch)
+   - `2: SPP Diajukan` (Produksi — ajukan No. SPP & Tgl SPP, satuan/batch)
+   - `3: Diajukan ke Direksi / Siap Cair` (Keuangan — ajukan ke Direksi tanpa ketik ulang No./Tgl SPP, satuan/batch; otomatis masuk antrean `/keuangan/sumber-pembayaran` & Tab 3 Laporan Cashout)
+   - `4: Lunas via Cashout V2` (Keuangan — cairkan lewat Cashout V2 dengan prefill multi-kavling, penerima, item `Pembayaran Subkon` & COA default; sinkron balik otomatis saat bayar/void)
+   - Didukung **Action Queue Pills**, aksi langsung & batch di baris termin, dan **Undo 1 langkah** (`1→0`, `2→1`, `3→2`) sebelum terhubung `cashout_source` aktif.
+3. **Pencairan Terpusat di Cashout V2 (Cut-off Opsi A):**
+   - Aksi bayar di UI `/cashout/subkon` diarahkan ke Cashout V2 (**"Cairkan di Cashout"**) dan penulisan langsung `cashout_subkon_allocation` baru ke `finance_ledger` dihentikan agar **0 double-counting**. Data historis lama `is_paid = 1` sebelum cut-off tetap utuh dan dikecualikan dari antrean belum dicashout.
+4. **Klasifikasi Kolom di Rekap `/cashout/kavling`:**
+   - Pembayaran Cashout V2 yang bersumber dari `cashout_subkon_detail` tetap dikelompokkan ke kolom **Cashout Subkon** di `/cashout/kavling` (digabung dengan historis lama, 0 double-counting dengan kolom **Cashout Keuangan**), sedangkan di **Laporan Cashout** semuanya terekonsiliasi (`selisih = Rp 0`).
+5. **Fitur Penghentian Kontrak Lebih Awal (`Void` / `Selesai Sebagian`) & Ganti Subkon Tengah Pekerjaan:**
+   - Status kontrak `cashout_subkon.status`: `0` (Berjalan), `1` (Selesai Penuh), `2` (Selesai Sebagian / Ganti Subkon), `3` (Void / Dibatalkan). Status termin baru `5` (Void / Dibatalkan).
+   - Tutup kontrak otomatis menentukan `Void (3)` jika total terbayar = `0`, atau `Selesai Sebagian (2)` jika total terbayar > `0` (termin parsial ditutup sebesar `nominal_covered`, sisa termin di-void ke `5`, kavling terbuka kembali, hutang & urgent alert kontrak lama hilang). Tersedia transaksi atomik **Ganti Subkon** (`replaced_from_id`).
+6. **Disiplin Eksekusi:** 8 fase kecil (`Fase A`–`Fase H`), setiap fase diverifikasi lulus *exit criteria*, direkam di dokumen ini, lalu langsung di-**`git commit`** secara terisolasi.
+
+---
+
+## 2. Pelacak Progres per Fase
+
+| Fase | Lingkup | Agen (Model) | Status | Catatan Ringkas |
+|---|---|---|---|---|
+| **Fase A** | Inisialisasi Work Doc + Migration DB (`cashout_subkon` lifecycle + seed `list_cashout`) + Models | `Orchestrator` + `sigapp-engineer` (`flash`) | `DONE` | Migration `2026-11-27-000001` (batch 57) + Models lulus `php -l`, migrate/rollback/re-migrate, & SQLite3 smoke test |
+| **Fase B** | Backend Workflow Subkon (Kontrabon/SPP/Direksi single & batch, Zero Re-typing, Undo 1 langkah, Queue Filter, RBAC, Notif) | `sigapp-engineer` (`inherit`) | `IN_PROGRESS` | Memulai eksekusi |
+| **Fase C** | Backend Tutup Kontrak (`Void`/`Selesai Sebagian`), Ganti Subkon Atomik, Unlock Kavling, & Filter Hutang/Urgent | `sigapp-engineer` (`inherit`) | `TODO` | - |
+| **Fase D** | Backend Integrasi Cashout V2 (`SubkonSourceAdapter`, Multi-Kavling, Sync Paid/Void di `CashOutService`, `CashoutKavlingRepo`, 0 Double-Counting) | `sigapp-engineer` (`inherit`) | `TODO` | - |
+| **Fase E** | Frontend Redesign `/cashout/subkon` (CSS/JS Eksternal, Action Queue Pills, Progress Stepper, Inline & Batch Aksi) | `sigapp-frontend` (`inherit`) | `TODO` | - |
+| **Fase F** | Frontend Modal SPK Dinamis, Tab Riwayat, Switcher Kontrak Historis, & Modal Hentikan/Void/Ganti Subkon | `sigapp-frontend` (`inherit`) | `TODO` | - |
+| **Fase G** | Frontend Integrasi Multi-Kavling Subkon di Sumber Pembayaran, Cashout V2 Prefill/Picker, Laporan Cashout, & Modal Siteplan | `sigapp-frontend` (`flash`) | `TODO` | - |
+| **Fase H** | QA Independen (`H1`: Playwright E2E, Codegraph, Spark) & Sinkronisasi Docs (`H2`: `MODULE.md`, `ModuleCatalog.php`, Finalisasi Work Doc) | `sigapp-qa` (`flash`) + `sigapp-docs` (`flash_lite`) | `TODO` | - |
+
+---
+
+## 3. Log Progres & Debugging
+
+### [2026-11-27 13:04] Fase 1 — Eksplorasi Read-Only (`sigapp-explorer` 1A & 1B) & Plan Disetujui
+- **Temuan & Blast Radius:**
+  - `cashout_subkon.status` dan `cashout_subkon_detail.status` bertipe `smallint` (default `0`). `list_cashout` berisi 14 item dan belum memiliki `'Pembayaran Subkon'`.
+  - `FinanceLedgerService::recordExpenseFromCashoutSubkonDetail()` hanya memiliki 1 caller di `CashoutSubkonService::pembayaran()` (`L633`); perlu dihentikan untuk alur baru agar tidak double-count dengan `cashout_alokasi`.
+  - `KavlingRepository::getKavlingList()` (`L107–120`), `SiteplanRepository::getDetailHutangSubkon()` (`L826–844`), dan `SiteplanUrgentRepository::cashoutSubkonBaseBuilder()` (`L379–407`) belum memfilter `cashout_subkon.status = 0` & `csd.status != 5`.
+  - `SumberPembayaranService::__construct()` dipanggil oleh `CashOutService`, `CashoutReportService`, dan `SumberPembayaranController`; mendaftarkan `SubkonSourceAdapter` di sini mengaktifkan Subkon di seluruh ekosistem Cashout V2.
+  - `openCOSubkon()` dipanggil lintas modul dari `siteplan/master.js` (`L4751`) dan `scripts.js` (`L1333`, `L1425`) sehingga signature wajib dipertahankan.
+- **Persetujuan:** `implementation_plan.md` (v2 — 5 milestone esensial dengan UX ringkas + 8 fase kecil dengan per-fase commit) disetujui User. Memulai eksekusi **Fase A**.
+
+### [2026-11-27 13:09] Fase A — Migration DB & Models Cashout Subkon (`sigapp-engineer`, `flash`) — DONE
+- **Perubahan:**
+  - Membuat migration `app/Database/Migrations/2026-11-27-000001_AddCashoutSubkonLifecycleColumnsAndItem.php` (memakai timestamp `2026-11-27-000001` karena `2026-11-26-000003` sudah dipakai file lain di working tree): menambah kolom `closed_reason`, `closed_at`, `closed_by`, `replaced_from_id` + index `idx_cashout_subkon_status` & `idx_cashout_subkon_replaced_from` di `cashout_subkon`, serta seed idempoten `'Pembayaran Subkon'` (`id=16`) di `list_cashout`.
+  - Memperbarui `app/Models/CashoutSubkonModel.php` (konstanta `STATUS_BERJALAN=0`, `STATUS_SELESAI=1`, `STATUS_SELESAI_SEBAGIAN=2`, `STATUS_VOID=3` + `$allowedFields`) dan `app/Models/CashoutSubkonDetailModel.php` (konstanta `STATUS_TERBIT_SPK=0` s/d `STATUS_VOID=5`).
+- **Debugging / Temuan:** Tidak ada kendala. Kompatibel penuh MySQLi & SQLite3.
+- **Verifikasi:** `php -l` 3/3 file bersih; `php spark migrate` (batch 57) → `migrate:rollback -b 56 -f` → `php spark migrate` ulang sukses; metadata kolom, index, item `list_cashout`, & SQLite3 smoke test lulus.
+
+---
+
+## 4. Ringkasan File Final
+- *(Diisi & diverifikasi sinkron dengan `git status --short` oleh `sigapp-docs` pada Fase H2)*

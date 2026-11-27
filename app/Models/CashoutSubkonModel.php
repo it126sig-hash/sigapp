@@ -6,6 +6,11 @@ use CodeIgniter\Model;
 
 class CashoutSubkonModel extends Model
 {
+    public const STATUS_BERJALAN = 0;
+    public const STATUS_SELESAI = 1;
+    public const STATUS_SELESAI_SEBAGIAN = 2;
+    public const STATUS_VOID = 3;
+
     protected $table            = 'cashout_subkon';
     protected $primaryKey       = 'id_cashout_subkon';
     protected $useAutoIncrement = true;
@@ -18,6 +23,10 @@ class CashoutSubkonModel extends Model
         'tanggal_surat',
         'keterangan',
         'status',
+        'closed_reason',
+        'closed_at',
+        'closed_by',
+        'replaced_from_id',
         'keuangan_diperiksa_by',
         'keuangan_diperiksa_at',
         'created_at',
