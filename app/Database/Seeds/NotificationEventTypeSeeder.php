@@ -19,6 +19,8 @@ class NotificationEventTypeSeeder extends Seeder
             ['others_updated', 'siteplan', 'Perubahan Fasum/Lainnya', 'Saat fasilitas umum atau lainnya diubah', 1, 1, 1, 0, '4;5;6;7;9', 4],
             ['turun_pembangunan', 'siteplan', 'Turun Pembangunan', 'Saat kavling dipindah status turun pembangunan', 1, 1, 1, 0, '4;9', 5],
             ['request_kavling', 'siteplan', 'Request Kavling Baru', 'Saat ada pengajuan kavling baru ke tim Planning', 1, 1, 1, 0, '6', 6],
+            [NotificationEvent::TARGET_KERJA_ASSIGN, 'siteplan', 'Penugasan Target Kerja', 'Saat Anda ditugaskan sebagai PIC pada Target Kerja siteplan', 1, 1, 1, 0, null, 7],
+            [NotificationEvent::TARGET_KERJA_KOMENTAR, 'siteplan', 'Komentar / Tag Target Kerja', 'Saat ada komentar baru atau Anda di-mention pada Target Kerja siteplan', 1, 1, 1, 0, null, 8],
 
             // Kategori: Konsumen
             ['booking_baru', 'konsumen', 'Booking Kavling Baru', 'Saat ada booking kavling baru', 1, 1, 1, 0, '3;4;9', 10],

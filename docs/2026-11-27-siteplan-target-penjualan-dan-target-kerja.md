@@ -26,8 +26,8 @@
 | Fase | Lingkup | Agen & Model | Status | Catatan Ringkas |
 |---|---|---|---|---|
 | **Fase A** | Rename UI & Menu "Target" → "Target Penjualan" (Zero-Downtime) | `sigapp-engineer` (`flash`) + `sigapp-frontend` (`flash`) | `DONE` | Menu DB, `SiteplanMenuService`, View & JS diperbarui; `php -l`, `node --check`, `php spark migrate` lulus |
-| **Fase B1** | Migrasi 4 tabel Target Kerja, 4 Model, seed `config_shape` urgensi, & Event Notifikasi | `sigapp-engineer` (`inherit`) | `IN_PROGRESS` | Memulai eksekusi fondasi DB, Model, `config_shape`, & Notifikasi |
-| **Fase B2** | Backend Core Target Kerja (Repo, Service, API Controller, Routes, Unit Test) | `sigapp-engineer` (`inherit`) | `TODO` | - |
+| **Fase B1** | Migrasi 4 tabel Target Kerja, 4 Model, seed `config_shape` urgensi, & Event Notifikasi | `sigapp-engineer` (`inherit`) | `DONE` | 4 tabel `target_kerja*`, 4 warna urgensi di `config_shape`, 4 Model, & 2 event notifikasi lulus migrasi/seeder |
+| **Fase B2** | Backend Core Target Kerja (Repo, Service, API Controller, Routes, Unit Test) | `sigapp-engineer` (`inherit`) | `IN_PROGRESS` | Memulai implementasi Repository, Service, Controller, Routes, & Unit Test |
 | **Fase C** | Multi-Overlay Canvas Engine (`target-overlay.js`, `master.js`, `planning.js`, Jest) | `sigapp-frontend` (`inherit`) | `TODO` | - |
 | **Fase D** | UI Panel Target Kerja — List, Tab, Search, Toggle Max 3 Kanvas (`config_shape`) | `sigapp-frontend` (`flash`) | `TODO` | - |
 | **Fase E** | Form Tambah/Edit (Kanvas Pick & Tag User) + Detail & Komentar + Deep-Link | `sigapp-frontend` (`inherit`) | `TODO` | - |
@@ -52,6 +52,14 @@
   - `app/Views/siteplan/master.php`, `app/Views/siteplan/target.php`, `public/assets/js/siteplan/target.js`, `public/assets/js/siteplan/master.js`: Seluruh label UI user-facing, tooltip, active filter badge, & display label legend diperbarui menjadi `Target Penjualan` tanpa mengubah key internal `filterwarna`, ID DOM, maupun endpoint `/api/target/*`.
 - **Debugging / Temuan:** Subagent A2 sempat mengalami transient network timeout setelah menyelesaikan seluruh edit file; verifikasi ulang `git diff`, `php -l`, `node --check`, dan `git diff --check` mengonfirmasi semua perubahan utuh dan bersih.
 - **Verifikasi:** `php -l` (0 error), `node --check` (0 error), `php spark migrate` (`RenameTargetPenjualanMenuLabels` complete), `php spark db:table siteplan_menu_items` terverifikasi.
+
+### [2026-11-27 18:04] Fase B1 — Fondasi DB, Model, `config_shape` Urgensi, & Event Notifikasi (`sigapp-engineer`)
+- **Perubahan:**
+  - `app/Database/Migrations/2026-11-27-000002_CreateTargetKerjaTables.php`: Membuat 4 tabel baru (`target_kerja`, `target_kerja_kavling`, `target_kerja_pic`, `target_kerja_komentar`) lengkap dengan index & unique key, serta seed idempoten 4 baris warna urgensi di `config_shape` (`Target Kerja Rendah/Normal/Tinggi/Urgent`, `strokeWidth: 3`).
+  - `app/Models/TargetKerjaModel.php`, `TargetKerjaKavlingModel.php`, `TargetKerjaPicModel.php`, `TargetKerjaKomentarModel.php`: 4 Model CI4 standar.
+  - `app/Enums/NotificationEvent.php`, `app/Database/Seeds/NotificationEventTypeSeeder.php`, `app/Support/NotificationTaxonomy.php`: Menambahkan event `target_kerja_assign` & `target_kerja_komentar` serta preservasi query `?target_kerja={id}` pada `spa_route` `/siteplan`.
+- **Debugging / Temuan:** Tidak ada kendala; seluruh kolom & `strokeWidth` kompatibel dengan strict mode MySQL & validasi `PengaturanWarnaService`.
+- **Verifikasi:** `php -l` (8/8 file lulus), `php spark migrate` (complete), `php spark db:seed NotificationEventTypeSeeder` (seeded), verifikasi metadata DB & `NotificationTaxonomy::resolve()` sukses.
 
 ---
 

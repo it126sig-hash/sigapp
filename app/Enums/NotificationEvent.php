@@ -11,6 +11,8 @@ final class NotificationEvent
     const OTHERS_UPDATED       = 'others_updated';
     const TURUN_PEMBANGUNAN    = 'turun_pembangunan';
     const REQUEST_KAVLING      = 'request_kavling';
+    public const TARGET_KERJA_ASSIGN   = 'target_kerja_assign';
+    public const TARGET_KERJA_KOMENTAR = 'target_kerja_komentar';
 
     // ── Konsumen & Transaksi (MKDT) ──
     const BOOKING_BARU         = 'booking_baru';

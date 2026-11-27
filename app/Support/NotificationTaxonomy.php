@@ -39,12 +39,14 @@ final class NotificationTaxonomy
         NotificationEvent::FEE_SALES_PENCAIRAN          => 'Fee Sales',
 
         // Siteplan
-        NotificationEvent::KAVLING_ADDED     => 'siteplan',
-        NotificationEvent::KAVLING_UPDATED   => 'siteplan',
-        NotificationEvent::OTHERS_ADDED      => 'siteplan',
-        NotificationEvent::OTHERS_UPDATED    => 'siteplan',
-        NotificationEvent::TURUN_PEMBANGUNAN => 'siteplan',
-        NotificationEvent::REQUEST_KAVLING   => 'siteplan',
+        NotificationEvent::KAVLING_ADDED         => 'siteplan',
+        NotificationEvent::KAVLING_UPDATED       => 'siteplan',
+        NotificationEvent::OTHERS_ADDED          => 'siteplan',
+        NotificationEvent::OTHERS_UPDATED        => 'siteplan',
+        NotificationEvent::TURUN_PEMBANGUNAN     => 'siteplan',
+        NotificationEvent::REQUEST_KAVLING       => 'siteplan',
+        NotificationEvent::TARGET_KERJA_ASSIGN   => 'siteplan',
+        NotificationEvent::TARGET_KERJA_KOMENTAR => 'siteplan',
 
         // Konsumen
         NotificationEvent::BOOKING_BARU         => 'konsumen',
@@ -269,6 +271,7 @@ final class NotificationTaxonomy
             NotificationEvent::TIKET_MASALAH_ASSIGN,
             NotificationEvent::REKONSILIASI_KEUANGAN,
             NotificationEvent::DAJAM_PENGAJUAN_CREATED,
+            NotificationEvent::TARGET_KERJA_ASSIGN,
         ], true)) {
             return self::INTENT_ACTION_REQUIRED;
         }
@@ -471,7 +474,7 @@ final class NotificationTaxonomy
             case 'legal':
             case 'siteplan':
             default:
-                foreach (['id_kavling', 'id_dajam', 'open', 'id'] as $key) {
+                foreach (['target_kerja', 'id_kavling', 'id_dajam', 'open', 'id'] as $key) {
                     if (isset($queryParams[$key]) && $queryParams[$key] !== '') {
                         return is_numeric($queryParams[$key]) ? (int) $queryParams[$key] : $queryParams[$key];
                     }
@@ -598,6 +601,9 @@ final class NotificationTaxonomy
             case 'siteplan':
             default:
                 $query = [];
+                if (! empty($urlParams['target_kerja'])) {
+                    $query['target_kerja'] = (string) $urlParams['target_kerja'];
+                }
                 $kavling = $urlParams['id_kavling'] ?? ($idKavling !== null ? (string) $idKavling : null);
                 if ($kavling !== null && $kavling !== '') {
                     $query['id_kavling'] = (string) $kavling;
