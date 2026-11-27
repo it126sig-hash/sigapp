@@ -118,6 +118,50 @@ class CashoutSourceRepository
             ->getResultArray();
     }
 
+    public function getByCashoutIdAndSourceType(int $idCashout, string $sourceType): array
+    {
+        $sourceType = trim($sourceType);
+        if ($idCashout <= 0 || $sourceType === '') {
+            return [];
+        }
+
+        return $this->db->table('cashout_source cs')
+            ->select('cs.*')
+            ->where('cs.id_cashout', $idCashout)
+            ->where('cs.source_type', $sourceType)
+            ->orderBy('cs.id', 'ASC')
+            ->get()
+            ->getResultArray();
+    }
+
+    /**
+     * Ambil daftar id_cashout (unik) yang tertaut dengan source_type tertentu.
+     *
+     * @param int[] $cashoutIds
+     * @return int[]
+     */
+    public function getCashoutIdsBySourceType(string $sourceType, array $cashoutIds): array
+    {
+        $sourceType = trim($sourceType);
+        $ids        = array_values(array_unique(array_filter(
+            array_map('intval', $cashoutIds),
+            static fn (int $id): bool => $id > 0
+        )));
+        if ($sourceType === '' || $ids === []) {
+            return [];
+        }
+
+        $rows = $this->db->table('cashout_source')
+            ->select('id_cashout')
+            ->distinct()
+            ->where('source_type', $sourceType)
+            ->whereIn('id_cashout', $ids)
+            ->get()
+            ->getResultArray();
+
+        return array_values(array_map(static fn (array $r): int => (int) ($r['id_cashout'] ?? 0), $rows));
+    }
+
     public function getActiveLinksForSource(string $sourceType, int $sourceId): array
     {
         $sourceType = trim($sourceType);

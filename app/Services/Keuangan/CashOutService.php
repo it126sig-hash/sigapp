@@ -2,11 +2,15 @@
 
 namespace App\Services\Keuangan;
 
+use App\Models\CashoutSubkonDetailModel;
+use App\Models\CashoutSubkonModel;
 use App\Repositories\Keuangan\CashoutAlokasiRepository;
 use App\Repositories\Keuangan\CashOutRepository;
 use App\Repositories\Keuangan\CashoutSourceRepository;
 use App\Repositories\Keuangan\CoaRepository;
 use App\Services\FileAccessService;
+use App\Services\Keuangan\Cashout\CashoutSubkonService;
+use App\Services\Keuangan\SumberPembayaran\SubkonSourceAdapter;
 use App\Services\Keuangan\SumberPembayaran\SumberPembayaranService;
 use App\Services\Mkdt\KonsumenService;
 use App\Services\Notifikasi\NotifikasiService;
@@ -34,6 +38,7 @@ class CashOutService
     protected ?FileAccessService $fileAccessService;
     protected ?ActiveProyekService $activeProyekService;
     protected ?MenuAccessService $menuAccessService = null;
+    protected ?CashoutSubkonService $cashoutSubkonService = null;
     private bool $hasCustomKonsumenService;
 
     public function __construct(
@@ -47,7 +52,8 @@ class CashOutService
         ?FinanceLedgerService $ledgerService = null,
         ?SumberPembayaranService $sumberService = null,
         ?FileAccessService $fileAccessService = null,
-        ?ActiveProyekService $activeProyekService = null
+        ?ActiveProyekService $activeProyekService = null,
+        ?CashoutSubkonService $cashoutSubkonService = null
     ) {
         $this->db                       = $db ?? $repo?->getDb() ?? \Config\Database::connect();
         $this->repo                     = $repo ?? new CashOutRepository($this->db);
@@ -61,6 +67,7 @@ class CashOutService
         $this->sumberService            = $sumberService ?? new SumberPembayaranService([], $this->sourceRepo, $activeProyekService, $this->db);
         $this->fileAccessService        = $fileAccessService;
         $this->activeProyekService      = $activeProyekService;
+        $this->cashoutSubkonService     = $cashoutSubkonService;
     }
 
     /**
@@ -323,6 +330,14 @@ class CashOutService
                 'nama_konsumen'         => $liveDetail['nama_konsumen'] ?? null,
                 'tanggal'               => $liveDetail['tanggal'] ?? null,
                 'keterangan'            => $liveDetail['keterangan'] ?? null,
+                'penerima'              => $liveDetail['penerima'] ?? null,
+                'nomor_surat'           => $liveDetail['nomor_surat'] ?? null,
+                'berita_acara'          => $liveDetail['berita_acara'] ?? null,
+                'is_multi_kavling'      => $liveDetail ? (bool) ($liveDetail['is_multi_kavling'] ?? false) : false,
+                'kavling_count'         => $liveDetail && isset($liveDetail['kavling_count']) ? (int) $liveDetail['kavling_count'] : null,
+                'status_termin'         => $liveDetail && isset($liveDetail['status_termin']) ? (int) $liveDetail['status_termin'] : null,
+                'status_kontrak'        => $liveDetail && isset($liveDetail['status_kontrak']) ? (int) $liveDetail['status_kontrak'] : null,
+                'prefill_url'           => $liveDetail['prefill_url'] ?? null,
                 'created_at'            => $this->nullableString($src['created_at'] ?? null),
             ];
         }
@@ -650,7 +665,7 @@ class CashOutService
         $allocationsToInsert = $targetValidation['allocations'];
 
         // Validasi sumber pembayaran opsional
-        $sourcesValidation = $this->prepareSourceLinks($input, $idProyek, $total);
+        $sourcesValidation = $this->prepareSourceLinks($input, $idProyek, $total, $allocationsToInsert);
         if (! ($sourcesValidation['success'] ?? false)) {
             return $sourcesValidation;
         }
@@ -724,6 +739,19 @@ class CashOutService
             }
 
             $this->ledgerService->recordExpenseFromCashout($idCashout, $actorId);
+
+            if ($linksToInsert !== []) {
+                $cashoutHeaderForSync = array_merge($headerPayload, ['id' => $idCashout]);
+                foreach ($linksToInsert as $link) {
+                    if (($link['source_type'] ?? '') === SubkonSourceAdapter::SOURCE_TYPE) {
+                        $this->getCashoutSubkonService()->syncDetailPaymentFromCashout(
+                            (int) ($link['source_id'] ?? 0),
+                            $cashoutHeaderForSync,
+                            $actorId
+                        );
+                    }
+                }
+            }
 
             if ($this->db->transStatus() === false) {
                 throw new \RuntimeException('Transaksi penyimpanan cashout gagal.');
@@ -918,6 +946,25 @@ class CashOutService
             }
 
             $this->ledgerService->voidByCashout($id, $actorId);
+
+            if ($this->db->tableExists('cashout_source')) {
+                $subkonLinks = $this->sourceRepo->getByCashoutIdAndSourceType($id, SubkonSourceAdapter::SOURCE_TYPE);
+                if ($subkonLinks !== []) {
+                    $cashoutHeaderForSync = [
+                        'id'            => $id,
+                        'no_voucher'    => $existing->no_voucher ?? null,
+                        'tanggal_bayar' => $existing->tanggal_bayar ?? null,
+                    ];
+                    foreach ($subkonLinks as $subkonSrc) {
+                        $this->getCashoutSubkonService()->syncDetailRevertFromVoidCashout(
+                            (int) ($subkonSrc['source_id'] ?? 0),
+                            $cashoutHeaderForSync,
+                            $cleanReason,
+                            $actorId
+                        );
+                    }
+                }
+            }
 
             if ($this->db->transStatus() === false) {
                 throw new \RuntimeException('Transaksi void cashout gagal.');
@@ -1195,7 +1242,7 @@ class CashOutService
         ];
     }
 
-    private function prepareSourceLinks(array $input, int $idProyek, float $total): array
+    private function prepareSourceLinks(array $input, int $idProyek, float $total, array $allocationsToInsert = []): array
     {
         $sourcesDecoded = $this->decodeListInput($input['sources'] ?? null, 'sources');
         if ($sourcesDecoded === null) {
@@ -1208,6 +1255,10 @@ class CashOutService
                 'links'   => [],
             ];
         }
+
+        $isDirectSingleKavling = count($allocationsToInsert) === 1
+            && ($allocationsToInsert[0]['target_type'] ?? '') === 'kavling'
+            && ($allocationsToInsert[0]['allocation_type'] ?? '') === 'direct';
 
         $links        = [];
         $seen         = [];
@@ -1235,6 +1286,31 @@ class CashOutService
             $detail = $this->sumberService->getSourceDetail($sourceType, $sourceId);
             if ($detail === null) {
                 return $this->failResult("Sumber pembayaran {$sourceType} #{$sourceId} tidak ditemukan.");
+            }
+
+            if ($sourceType === SubkonSourceAdapter::SOURCE_TYPE) {
+                $statusKontrak = (int) ($detail['status_kontrak'] ?? -1);
+                if ($statusKontrak !== CashoutSubkonModel::STATUS_BERJALAN) {
+                    return $this->failResult(
+                        "Kontrak SPK Subkon untuk termin #{$sourceId} sudah tidak berstatus Berjalan (Void / Selesai / Ditutup) sehingga tidak dapat dicairkan."
+                    );
+                }
+
+                $statusTermin = (int) ($detail['status_termin'] ?? -1);
+                $isPaid       = (int) ($detail['is_paid'] ?? 0);
+                if ($statusTermin !== CashoutSubkonDetailModel::STATUS_PENGAJUAN_DIREKSI || $isPaid === 1) {
+                    return $this->failResult(
+                        "Termin Subkon #{$sourceId} belum berstatus Diajukan ke Direksi (Siap Cair) atau sudah lunas dibayar."
+                    );
+                }
+
+                $kavlingCount   = (int) ($detail['kavling_count'] ?? 0);
+                $isMultiKavling = ! empty($detail['is_multi_kavling']) || $kavlingCount > 1;
+                if ($isDirectSingleKavling && $isMultiKavling) {
+                    return $this->failResult(
+                        "Termin Subkon #{$sourceId} mencakup {$kavlingCount} kavling (multi-kavling). Pencairan wajib dilakukan melalui menu Cashout V2 (/keuangan/cashout) agar alokasi seluruh kavling tercatat akurat."
+                    );
+                }
             }
 
             if (! empty($detail['id_proyek']) && (int) $detail['id_proyek'] !== $idProyek) {
@@ -1502,5 +1578,20 @@ class CashOutService
         }
 
         return $this->menuAccessService;
+    }
+
+    private function getCashoutSubkonService(): CashoutSubkonService
+    {
+        if ($this->cashoutSubkonService === null) {
+            $this->cashoutSubkonService = new CashoutSubkonService(
+                $this->notif,
+                null,
+                null,
+                $this->db,
+                $this->sourceRepo
+            );
+        }
+
+        return $this->cashoutSubkonService;
     }
 }

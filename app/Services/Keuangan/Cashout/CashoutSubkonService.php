@@ -9,7 +9,6 @@ use App\Repositories\Keuangan\Cashout\CashoutSubkonRepo;
 use App\Repositories\Keuangan\CashoutSourceRepository;
 use App\Repositories\Transaksi\KavlingRepository;
 use App\Services\FileAccessService;
-use App\Services\FinanceLedgerService;
 use App\Services\Notifikasi\NotifikasiService;
 use App\Services\StorageService;
 use CodeIgniter\Database\BaseConnection;
@@ -23,7 +22,6 @@ class CashoutSubkonService
     protected CashoutSourceRepository $cashoutSourceRepo;
     protected $storageService;
     protected $fileAccessService;
-    protected $ledgerService;
     protected NotifikasiService $notifikasiService;
 
     public function __construct(
@@ -39,7 +37,6 @@ class CashoutSubkonService
         $this->kavlingRepo = $kavlingRepo ?? new KavlingRepository($this->db);
         $this->storageService = new StorageService();
         $this->fileAccessService = new FileAccessService();
-        $this->ledgerService = new FinanceLedgerService();
         $this->notifikasiService = $notifikasiService ?? new NotifikasiService();
     }
 
@@ -1099,84 +1096,302 @@ class CashoutSubkonService
         }
     }
 
-    public function pembayaran($id_detail, $cek_no, $cek_tgl)
+    /**
+     * @deprecated Pembayaran langsung termin subkon telah dinonaktifkan (Cut-off Opsi A).
+     * Pencairan wajib dilakukan melalui menu Cashout V2 (/keuangan/cashout) agar tidak terjadi double-posting ledger.
+     */
+    public function pembayaran($id_detail, $cek_no = null, $cek_tgl = null)
     {
-        $validation = $this->validateRequired([
-            'ID Detail tidak ditemukan' => $id_detail,
-            'No Cek harus diisi' => $cek_no,
-            'Tanggal Cek harus diisi' => $cek_tgl,
-        ]);
-        if ($validation['status'] === 'error') {
-            return $validation;
+        if (! function_exists('site_url')) {
+            helper('url');
         }
 
-        try {
-            $this->db->transStart();
+        $detailId    = (int) ($id_detail ?? 0);
+        $redirectUrl = site_url('keuangan/cashout');
 
-            $detail = $this->repo->getDetailByID((int) $id_detail);
-            if (!$detail) {
-                $this->db->transRollback();
-                return $this->errorResponse('Detail cashout subkon tidak ditemukan');
+        if ($detailId > 0) {
+            $idProyek = $this->resolveProyekIdByDetailId($detailId);
+            $redirectUrl .= '?prefill_sources=' . rawurlencode('cashout_subkon_detail:' . $detailId);
+            if ($idProyek !== null && $idProyek > 0) {
+                $redirectUrl .= '&id_proyek=' . $idProyek;
             }
-            if ((int) $detail['status'] < 3) {
-                $this->db->transRollback();
-                return $this->errorResponse('Pembayaran hanya bisa dilakukan setelah pengajuan pencairan');
-            }
+        }
 
-            $this->repo->updateDetail((int) $id_detail, [
-                'cek_no' => $cek_no,
-                'cek_tgl' => $cek_tgl,
-                'cek_add_by' => user_id(),
-                'cek_created_at' => date('Y-m-d H:i:s'),
-                'is_paid' => 1,
-                'paid_by' => user_id(),
-                'paid_at' => date('Y-m-d H:i:s'),
-                'status' => 4,
+        return [
+            'status'       => 'error',
+            'success'      => false,
+            'status_code'  => 422,
+            'message'      => 'Pembayaran langsung termin subkon telah dinonaktifkan. Pencairan termin subkon kini wajib dilakukan melalui menu Cashout V2 (/keuangan/cashout).',
+            'redirect_url' => $redirectUrl,
+            'errors'       => [
+                'redirect_url' => $redirectUrl,
+            ],
+        ];
+    }
+
+    /**
+     * Sinkronisasi balik dari CashOutService::saveCashOutV2() (dijalankan di dalam transaksi CashOutService).
+     * Menghitung ulang coverage aktif dari DB, menandai termin lunas (status=4, is_paid=1) bila lunas,
+     * serta menandai kontrak Selesai (status=1) bila seluruh termin non-void sudah lunas.
+     */
+    public function syncDetailPaymentFromCashout(int $detailId, array $cashoutHeader, ?int $actorId = null): array
+    {
+        if ($detailId <= 0) {
+            return ['synced' => false];
+        }
+
+        $detail = $this->repo->getDetailByID($detailId);
+        if (! $detail) {
+            return ['synced' => false];
+        }
+
+        $contractId       = (int) ($detail['id_cashout_subkon'] ?? 0);
+        $nominal          = round((float) ($detail['nominal'] ?? 0), 2);
+        $coverageMap      = $this->cashoutSourceRepo->getCoveredSummaryBySources('cashout_subkon_detail', [$detailId]);
+        $totalCovered     = round((float) ($coverageMap[$detailId]['total_covered'] ?? 0.0), 2);
+        $noVoucher        = trim((string) ($cashoutHeader['no_voucher'] ?? ''));
+        $tanggalBayar     = trim((string) ($cashoutHeader['tanggal_bayar'] ?? date('Y-m-d')));
+        $idCashout        = (int) ($cashoutHeader['id'] ?? 0);
+        $voucherLabel     = $noVoucher !== '' ? $noVoucher : ('#' . $idCashout);
+        $beritaAcara      = (string) ($detail['berita_acara'] ?: ('#' . $detailId));
+        $now              = date('Y-m-d H:i:s');
+        $effectiveActorId = $actorId ?? $this->currentUserId();
+        $hasHistoryTable  = $this->db->tableExists('history_log');
+
+        if ($totalCovered >= $nominal - 0.005) {
+            $this->repo->updateDetail($detailId, [
+                'status'         => CashoutSubkonDetailModel::STATUS_DIBAYAR,
+                'is_paid'        => 1,
+                'paid_by'        => $effectiveActorId,
+                'paid_at'        => $now,
+                'cek_no'         => $noVoucher !== '' ? $noVoucher : null,
+                'cek_tgl'        => $tanggalBayar !== '' ? $tanggalBayar : null,
+                'cek_add_by'     => $effectiveActorId,
+                'cek_created_at' => $now,
             ]);
-            $this->repo->saveHistory(
-                (int) $detail['id_cashout_subkon'],
-                "Pembayaran: No Cek " . $cek_no . " Pada Tanggal " . date('d F Y', strtotime($cek_tgl)) . " untuk: " . ($detail['berita_acara'] ?? "-"),
-                4
-            );
 
-            if ($this->allTerminPaid((int) $detail['id_cashout_subkon'])) {
-                $this->repo->updateCashoutSubkonStatus((int) $detail['id_cashout_subkon'], 1);
-            }
-            if (empty($this->repo->getAllocationsByDetailID((int) $id_detail))) {
-                $this->repo->syncAutomaticDetailAllocations(
-                    (int) $detail['id_cashout_subkon'],
-                    $this->repo->getKavlingBySubkonId((int) $detail['id_cashout_subkon'])
+            if ($hasHistoryTable) {
+                $this->repo->saveHistory(
+                    $contractId,
+                    'Pembayaran lunas via Cashout V2 ' . $voucherLabel
+                        . ' pada ' . $tanggalBayar
+                        . ' untuk: ' . $beritaAcara
+                        . ' (Total terbayar Rp ' . number_format($totalCovered, 0, ',', '.') . ')',
+                    CashoutSubkonDetailModel::STATUS_DIBAYAR,
+                    'pembayaran_cashout_v2',
+                    [
+                        'id_cashout'      => $idCashout,
+                        'no_voucher'      => $noVoucher !== '' ? $noVoucher : null,
+                        'tanggal_bayar'   => $tanggalBayar !== '' ? $tanggalBayar : null,
+                        'id_detail'       => $detailId,
+                        'total_covered'   => $totalCovered,
+                        'nominal_termin'  => $nominal,
+                        'is_full_payment' => true,
+                    ],
+                    $effectiveActorId
                 );
             }
-            $this->ledgerService->recordExpenseFromCashoutSubkonDetail((int) $id_detail, user_id());
 
-            $this->db->transComplete();
-
-            if ($this->db->transStatus() === false) {
-                return [
-                    'status' => 'error',
-                    'message' => 'Gagal menyimpan data',
-                ];
+            $contractCompleted = false;
+            $contract = $this->repo->getCashoutSubkonByID($contractId);
+            if (
+                $contract
+                && (int) ($contract['status'] ?? 0) === CashoutSubkonModel::STATUS_BERJALAN
+                && $this->allTerminPaid($contractId)
+            ) {
+                $this->repo->updateCashoutSubkonStatus($contractId, CashoutSubkonModel::STATUS_SELESAI);
+                $contractCompleted = true;
             }
 
-            $this->notifyCashoutSubkon(
-                (int) $detail['id_cashout_subkon'],
-                [7],
-                'Pembayaran Cek No ' . $cek_no . ' Cashout Subkon telah disimpan untuk: ' . ($detail['berita_acara'] ?? '-')
-            );
-
             return [
-                'status' => 'success',
-                'message' => 'Pembayaran berhasil disimpan',
-            ];
-        } catch (\Throwable $th) {
-            $this->db->transRollback();
-            return [
-                'status' => 'error',
-                'message' => 'Terjadi kesalahan saat menyimpan data',
-                'error' => $th->getMessage(),
+                'synced'             => true,
+                'is_full_payment'    => true,
+                'total_covered'      => $totalCovered,
+                'contract_completed' => $contractCompleted,
             ];
         }
+
+        if ($totalCovered > 0.005) {
+            if ($hasHistoryTable) {
+                $this->repo->saveHistory(
+                    $contractId,
+                    'Pembayaran parsial via Cashout V2 ' . $voucherLabel
+                        . ' pada ' . $tanggalBayar
+                        . ' untuk: ' . $beritaAcara
+                        . ' (Tercover Rp ' . number_format($totalCovered, 0, ',', '.')
+                        . ' / Rp ' . number_format($nominal, 0, ',', '.') . ')',
+                    CashoutSubkonDetailModel::STATUS_PENGAJUAN_DIREKSI,
+                    'pembayaran_parsial_cashout_v2',
+                    [
+                        'id_cashout'      => $idCashout,
+                        'no_voucher'      => $noVoucher !== '' ? $noVoucher : null,
+                        'tanggal_bayar'   => $tanggalBayar !== '' ? $tanggalBayar : null,
+                        'id_detail'       => $detailId,
+                        'total_covered'   => $totalCovered,
+                        'nominal_termin'  => $nominal,
+                        'is_full_payment' => false,
+                    ],
+                    $effectiveActorId
+                );
+            }
+
+            return [
+                'synced'             => true,
+                'is_full_payment'    => false,
+                'total_covered'      => $totalCovered,
+                'contract_completed' => false,
+            ];
+        }
+
+        return [
+            'synced'             => false,
+            'is_full_payment'    => false,
+            'total_covered'      => $totalCovered,
+            'contract_completed' => false,
+        ];
+    }
+
+    /**
+     * Sinkronisasi balik saat CashOutService::voidCashOut() (dijalankan di dalam transaksi CashOutService).
+     * Mengembalikan status termin & kontrak bila sisa coverage aktif turun di bawah nominal termin.
+     */
+    public function syncDetailRevertFromVoidCashout(
+        int $detailId,
+        array $cashoutHeader,
+        string $reason = '',
+        ?int $actorId = null
+    ): array {
+        if ($detailId <= 0) {
+            return ['reverted' => false];
+        }
+
+        $detail = $this->repo->getDetailByID($detailId);
+        if (! $detail) {
+            return ['reverted' => false];
+        }
+
+        $contractId       = (int) ($detail['id_cashout_subkon'] ?? 0);
+        $nominal          = round((float) ($detail['nominal'] ?? 0), 2);
+        $coverageMap      = $this->cashoutSourceRepo->getCoveredSummaryBySources('cashout_subkon_detail', [$detailId]);
+        $remainingCovered = round((float) ($coverageMap[$detailId]['total_covered'] ?? 0.0), 2);
+        $noVoucher        = trim((string) ($cashoutHeader['no_voucher'] ?? ''));
+        $idCashout        = (int) ($cashoutHeader['id'] ?? 0);
+        $voucherLabel     = $noVoucher !== '' ? $noVoucher : ('#' . $idCashout);
+        $cleanReason      = trim($reason);
+        $beritaAcara      = (string) ($detail['berita_acara'] ?: ('#' . $detailId));
+        $effectiveActorId = $actorId ?? $this->currentUserId();
+        $hasHistoryTable  = $this->db->tableExists('history_log');
+
+        if ($remainingCovered >= $nominal - 0.005) {
+            return [
+                'reverted'          => false,
+                'remaining_covered' => $remainingCovered,
+            ];
+        }
+
+        $currentStatus = (int) ($detail['status'] ?? 0);
+        if ($currentStatus === CashoutSubkonDetailModel::STATUS_VOID) {
+            return [
+                'reverted'          => false,
+                'remaining_covered' => $remainingCovered,
+            ];
+        }
+
+        $revertStatus = $this->determineRevertStatusForDetail($detail);
+
+        $this->repo->updateDetail($detailId, [
+            'status'         => $revertStatus,
+            'is_paid'        => 0,
+            'paid_by'        => null,
+            'paid_at'        => null,
+            'cek_no'         => null,
+            'cek_tgl'        => null,
+            'cek_add_by'     => null,
+            'cek_created_at' => null,
+        ]);
+
+        $contractReopened = false;
+        $contract = $this->repo->getCashoutSubkonByID($contractId);
+        if ($contract && (int) ($contract['status'] ?? 0) === CashoutSubkonModel::STATUS_SELESAI) {
+            $this->repo->updateCashoutSubkonStatus($contractId, CashoutSubkonModel::STATUS_BERJALAN);
+            $contractReopened = true;
+        }
+
+        if ($hasHistoryTable) {
+            $summary = 'Pembatalan/Void Cashout V2 ' . $voucherLabel
+                . ($cleanReason !== '' ? ': ' . $cleanReason : '')
+                . ' untuk: ' . $beritaAcara;
+
+            $this->repo->saveHistory(
+                $contractId,
+                $summary,
+                $revertStatus,
+                'void_cashout_v2',
+                [
+                    'id_cashout'        => $idCashout,
+                    'no_voucher'        => $noVoucher !== '' ? $noVoucher : null,
+                    'reason'            => $cleanReason !== '' ? $cleanReason : null,
+                    'id_detail'         => $detailId,
+                    'remaining_covered' => $remainingCovered,
+                    'reverted_status'   => $revertStatus,
+                    'contract_reopened' => $contractReopened,
+                ],
+                $effectiveActorId
+            );
+        }
+
+        return [
+            'reverted'          => true,
+            'reverted_status'   => $revertStatus,
+            'remaining_covered' => $remainingCovered,
+            'contract_reopened' => $contractReopened,
+        ];
+    }
+
+    private function determineRevertStatusForDetail(array $detail): int
+    {
+        $pengajuanCairTgl = trim((string) ($detail['pengajuan_cair_tgl'] ?? ''));
+        if ($pengajuanCairTgl !== '' && $pengajuanCairTgl !== '0000-00-00') {
+            return CashoutSubkonDetailModel::STATUS_PENGAJUAN_DIREKSI;
+        }
+
+        $sppNo  = trim((string) ($detail['spp_no'] ?? ''));
+        $sppTgl = trim((string) ($detail['spp_tgl'] ?? ''));
+        if ($sppNo !== '' || ($sppTgl !== '' && $sppTgl !== '0000-00-00')) {
+            return CashoutSubkonDetailModel::STATUS_SPP;
+        }
+
+        $jatuhTempo = trim((string) ($detail['tanggal_jatuh_tempo'] ?? ''));
+        if ($jatuhTempo !== '' && $jatuhTempo !== '0000-00-00') {
+            return CashoutSubkonDetailModel::STATUS_KONTRABON;
+        }
+
+        return CashoutSubkonDetailModel::STATUS_TERBIT_SPK;
+    }
+
+    private function resolveProyekIdByDetailId(int $detailId): ?int
+    {
+        if (
+            $detailId <= 0
+            || ! $this->db->tableExists('cashout_subkon_detail')
+            || ! $this->db->tableExists('cashout_subkon_kavling')
+        ) {
+            return null;
+        }
+
+        $row = $this->db->table('cashout_subkon_detail csd')
+            ->select('MIN(cl.id_proyek) AS id_proyek', false)
+            ->join('cashout_subkon_kavling csk', 'csk.id_cashout_subkon = csd.id_cashout_subkon', 'inner')
+            ->join('kavling k', 'k.id_kavling = csk.id_kavling', 'inner')
+            ->join('jalan j', 'j.id_jalan = k.id_jalan', 'inner')
+            ->join('cluster cl', 'cl.id_cluster = j.id_cluster', 'inner')
+            ->where('csd.id_cashout_subkon_detail', $detailId)
+            ->get()
+            ->getRowArray();
+
+        return $row && isset($row['id_proyek']) && $row['id_proyek'] !== null
+            ? (int) $row['id_proyek']
+            : null;
     }
 
     /**

@@ -34,8 +34,8 @@
 | **Fase A** | Inisialisasi Work Doc + Migration DB (`cashout_subkon` lifecycle + seed `list_cashout`) + Models | `Orchestrator` + `sigapp-engineer` (`flash`) | `DONE` | Migration `2026-11-27-000001` (batch 57) + Models lulus `php -l`, migrate/rollback/re-migrate, & SQLite3 smoke test |
 | **Fase B** | Backend Workflow Subkon (Kontrabon/SPP/Direksi single & batch, Zero Re-typing, Undo 1 langkah, Queue Filter, RBAC, Notif) | `sigapp-engineer` (`inherit`) | `DONE` | 4 API Full JSON baru + RBAC + Queue Filter + Zero Re-typing + Undo; PHPUnit 4 tests / 92 assertions PASS |
 | **Fase C** | Backend Tutup Kontrak (`Void`/`Selesai Sebagian`), Ganti Subkon Atomik, Unlock Kavling, & Filter Hutang/Urgent | `sigapp-engineer` (`inherit`) | `DONE` | 2 API baru (`close`, `replace-subkon`), unlock kavling, proteksi alokasi, filter Siteplan/Urgent; PHPUnit 11 tests / 205 assertions PASS |
-| **Fase D** | Backend Integrasi Cashout V2 (`SubkonSourceAdapter`, Multi-Kavling, Sync Paid/Void di `CashOutService`, `CashoutKavlingRepo`, 0 Double-Counting) | `sigapp-engineer` (`inherit`) | `IN_PROGRESS` | Memulai eksekusi |
-| **Fase E** | Frontend Redesign `/cashout/subkon` (CSS/JS Eksternal, Action Queue Pills, Progress Stepper, Inline & Batch Aksi) | `sigapp-frontend` (`inherit`) | `TODO` | - |
+| **Fase D** | Backend Integrasi Cashout V2 (`SubkonSourceAdapter`, Multi-Kavling, Sync Paid/Void di `CashOutService`, `CashoutKavlingRepo`, 0 Double-Counting) | `sigapp-engineer` (`inherit`) | `DONE` | `SubkonSourceAdapter` + sync bayar/void + klasifikasi `/cashout/kavling`; 41 tests / 799 assertions PASS; MySQL ledger `selisih = 0` |
+| **Fase E** | Frontend Redesign `/cashout/subkon` (CSS/JS Eksternal, Action Queue Pills, Progress Stepper, Inline & Batch Aksi) | `sigapp-frontend` (`inherit`) | `IN_PROGRESS` | Memulai eksekusi |
 | **Fase F** | Frontend Modal SPK Dinamis, Tab Riwayat, Switcher Kontrak Historis, & Modal Hentikan/Void/Ganti Subkon | `sigapp-frontend` (`inherit`) | `TODO` | - |
 | **Fase G** | Frontend Integrasi Multi-Kavling Subkon di Sumber Pembayaran, Cashout V2 Prefill/Picker, Laporan Cashout, & Modal Siteplan | `sigapp-frontend` (`flash`) | `TODO` | - |
 | **Fase H** | QA Independen (`H1`: Playwright E2E, Codegraph, Spark) & Sinkronisasi Docs (`H2`: `MODULE.md`, `ModuleCatalog.php`, Finalisasi Work Doc) | `sigapp-qa` (`flash`) + `sigapp-docs` (`flash_lite`) | `TODO` | - |
@@ -77,7 +77,16 @@
   - `SiteplanRepository.php` (`getDetailHutangSubkon`) & `SiteplanUrgentRepository.php` (`cashoutSubkonBaseBuilder`): menambahkan filter `cs.status = 0` & `csd.status != 5` agar hutang/urgent kontrak non-Berjalan hilang.
   - `tests/database/CashoutSubkonLifecycleAndReplaceTest.php`: 7 DB test mencakup void 0-bayar, tutup sebagian, tutup parsial via `cashout_source`, `replaceSubkon` atomik, konflik kavling aktif, filter hutang/urgent Siteplan, dan proteksi alokasi.
 - **Debugging / Temuan:** `CashoutSourceRepository` memakai method kanonis `getCoveredSummaryBySources()` (bukan `getActiveCoverageBySourceIds`); langsung menggunakan method kanonis tersebut tanpa perlu ubah repo.
-- **Verifikasi:** `php -l` 8/8 file bersih; `phpunit CashoutSubkonLifecycleAndReplaceTest.php CashoutSubkonWorkflowTest.php` OK (11 tests, 205 assertions); `php spark routes` valid.
+- **Verifikasi:** `php -l` 8/8 file bersih; `phpunit CashoutSubkonLifecycleAndReplaceTest.php CashoutSubkonWorkflowTest.php` OK (11 tests, 205 assertions); `php spark routes` valid. Commit `362a99a4`.
+
+### [2026-11-27 13:55] Fase D — Backend Integrasi Cashout V2, Sumber Pembayaran, Ledger, & Rekap Kavling (`sigapp-engineer`, `inherit`) — DONE
+- **Perubahan:**
+  - `SubkonSourceAdapter.php` (BARU) & `SumberPembayaranService.php`: mengimplementasikan & mendaftarkan adapter `cashout_subkon_detail` (`subkon` / `Subkon / Kontraktor`) dengan cut-off historis (mengecualikan termin paid lama tanpa `cashout_source`), filter lokasi via `EXISTS` anti-duplikasi multi-kavling, payload `allocations[]`, `is_multi_kavling`, `penerima`, `suggested_item_cashout_id` (`Pembayaran Subkon`), `can_select_single_kavling`, & `prefill_url`.
+  - `CashoutSourceRepository.php`, `CashOutService.php`, & `CashoutSubkonService.php`: menambahkan validasi source subkon di `prepareSourceLinks()` (wajib kontrak `Berjalan` & termin `status=3`, blokir multi-kavling pada direct single-kavling), sinkronisasi atomik dua arah `syncDetailPaymentFromCashout()` (lunas → `status=4, is_paid=1, cek_no=no_voucher`, kontrak `status=1`) & `syncDetailRevertFromVoidCashout()` saat void Cashout V2, serta menghentikan auto-ledger langsung pada legacy `pembayaran()` (mengembalikan HTTP 422 + `redirect_url` prefill Cashout V2).
+  - `CashoutKavlingRepo.php`: memisahkan `cashout_alokasi` bersumber `cashout_subkon_detail` ke kolom `total_subkon` (`departemen='Subkon'`, `source_type='cashout_subkon_v2'`) digabung dengan historis `cashout_subkon_allocation` (0 double-counting dengan `total_cashout_keu`).
+  - `tests/database/SumberPembayaranSubkonAndCashoutV2Test.php` (BARU): 5 skenario DB test integrasi end-to-end.
+- **Debugging / Temuan:** Menjaga kompatibilitas MySQL 8 strict mode (tanpa `NULLIF(date_col, '')` pada MySQLi).
+- **Verifikasi:** `php -l` 7/7 file bersih; PHPUnit 7 file suite Cashout/Subkon OK (41 tests, 799 assertions); smoke check MySQL 8 lokal `SubkonSourceAdapter::fetchList()` = 18 termin siap cair & `CashoutReportService::getKavlingVsUmumReport()` `ledger_selisih = 0`.
 
 ---
 

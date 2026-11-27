@@ -35,7 +35,10 @@ class SumberPembayaranService
         $this->activeProyekService = $activeProyekService;
 
         if ($adapters === []) {
-            $adapters = [new ProduksiSourceAdapter($this->db)];
+            $adapters = [
+                new ProduksiSourceAdapter($this->db),
+                new SubkonSourceAdapter($this->db),
+            ];
         }
 
         foreach ($adapters as $adapter) {
@@ -305,7 +308,40 @@ class SumberPembayaranService
         $row['has_snapshot_mismatch'] = $hasSnapshotMismatch;
         $row['linked_cashouts']       = $linkedCashouts;
 
+        $isMultiKavling = (bool) ($row['is_multi_kavling'] ?? false);
+        $row['is_multi_kavling'] = $isMultiKavling;
+        $row['can_select_single_kavling'] = array_key_exists('can_select_single_kavling', $row)
+            ? (bool) $row['can_select_single_kavling']
+            : ! $isMultiKavling;
+
+        if (! isset($row['prefill_url']) || $row['prefill_url'] === '') {
+            $row['prefill_url'] = $this->buildPrefillUrl(
+                (string) ($row['source_type'] ?? ''),
+                (int) ($row['source_id'] ?? 0),
+                isset($row['id_proyek']) && $row['id_proyek'] !== null ? (int) $row['id_proyek'] : null
+            );
+        }
+
         return $row;
+    }
+
+    private function buildPrefillUrl(string $sourceType, int $sourceId, ?int $idProyek = null): ?string
+    {
+        $sourceType = trim($sourceType);
+        if ($sourceType === '' || $sourceId <= 0) {
+            return null;
+        }
+
+        if (! function_exists('site_url')) {
+            helper('url');
+        }
+
+        $url = site_url('keuangan/cashout') . '?prefill_sources=' . rawurlencode($sourceType . ':' . $sourceId);
+        if ($idProyek !== null && $idProyek > 0) {
+            $url .= '&id_proyek=' . $idProyek;
+        }
+
+        return $url;
     }
 
     private function getActiveProyekService(): ActiveProyekService
