@@ -29,8 +29,8 @@
 | **Fase B1** | Migrasi 4 tabel Target Kerja, 4 Model, seed `config_shape` urgensi, & Event Notifikasi | `sigapp-engineer` (`inherit`) | `DONE` | 4 tabel `target_kerja*`, 4 warna urgensi di `config_shape`, 4 Model, & 2 event notifikasi lulus migrasi/seeder |
 | **Fase B2** | Backend Core Target Kerja (Repo, Service, API Controller, Routes, Unit Test) | `sigapp-engineer` (`inherit`) | `DONE` | 6 endpoint REST `/api/target-kerja/*` (`RAW_JSON_READY`), PHPUnit 7/7 tests (76 assertions) PASS |
 | **Fase C** | Multi-Overlay Canvas Engine (`target-overlay.js`, `master.js`, `planning.js`, Jest) | `sigapp-frontend` (`inherit`) | `DONE` | Offscreen `isolateComposite`, `buildMultiOverlayShapes`, `resolveTargetKerjaUrgensiStyle`, `targetKerjaOverlayLayer`, Jest 26/26 PASS |
-| **Fase D** | UI Panel Target Kerja — List, Tab, Search, Toggle Max 3 Kanvas (`config_shape`) | `sigapp-frontend` (`flash`) | `IN_PROGRESS` | Memulai pembuatan tombol Target Kerja, panel overlay `#target-kerja-panel`, CSS scoped, & List + Toggle max 3 kanvas |
-| **Fase E** | Form Tambah/Edit (Kanvas Pick & Tag User) + Detail & Komentar + Deep-Link | `sigapp-frontend` (`inherit`) | `TODO` | - |
+| **Fase D** | UI Panel Target Kerja — List, Tab, Search, Toggle Max 3 Kanvas (`config_shape`) | `sigapp-frontend` (`flash`) | `DONE` | Tombol Target Kerja (semua role), `#target-kerja-panel`, CSS scoped, & List + toggle max 3 kanvas (`php -l`, `node --check` PASS) |
+| **Fase E** | Form Tambah/Edit (Kanvas Pick & Tag User) + Detail & Komentar + Deep-Link | `sigapp-frontend` (`inherit`) | `IN_PROGRESS` | Memulai implementasi interaksi Form, Canvas Pick + highlight, Detail, Ubah Status, Komentar, & Deep-Link |
 | **Fase F1** | QA Independen (Codegraph, Playwright E2E multi-role, `sigapp-ui-acuan`, Spark) | `sigapp-qa` (`flash`) | `TODO` | - |
 | **Fase F2** | Sinkronisasi `ModuleCatalog`, `MODULE.md`, `modul-notifikasi.md`, & Finalisasi | `sigapp-docs` (`flash_lite`) | `TODO` | - |
 
@@ -78,6 +78,15 @@
   - `tests/js/siteplan-target-overlay.test.js`: Tambahan test untuk resolver warna `config_shape`, offscreen composite isolation, dan `buildMultiOverlayShapes`.
 - **Debugging / Temuan:** Tidak ada kendala; backward compatibility `Target Penjualan` (`targetOverlayLayer`) terjaga 100%.
 - **Verifikasi:** `node --check` (4/4 file lulus), Jest `siteplan-target-overlay.test.js` **PASS (26/26 tests)**, `git diff --check` bersih.
+
+### [2026-11-27 18:28] Fase D — UI Panel Target Kerja (List, Tab, Search, & Toggle Max 3 Kanvas) (`sigapp-frontend`)
+- **Perubahan:**
+  - `app/Views/siteplan/master.php`: Menambahkan tombol `#btn-open-target-kerja` + `#badge-target-kerja-aktif` (semua role), memuat CSS `siteplan-target-kerja.css`, partial `siteplan/target_kerja`, dan JS `siteplan/target-kerja.js` dengan `filemtime`.
+  - `app/Views/siteplan/target_kerja.php`: Markup lengkap panel overlay `#target-kerja-panel` (header sticky non-auto-hide, view List, Form, & Detail).
+  - `public/assets/css/siteplan-target-kerja.css`: CSS 100% scoped (`#filter-side.is-tk-panel-open`, `#target-kerja-panel`), aksen warna urgensi `--tk-urgensi-color` dari `config_shape`, `#2057a3`, `.dark-layout`, & mobile responsive.
+  - `public/assets/js/siteplan/target-kerja.js`: Namespace `window.SIGAPP_TARGET_KERJA`, list card lengkap, tab `Aktif`/`Selesai`/`Batal`, search debounce, filter urgensi & sort, toggle kanvas maks 3 target aktif bersamaan (warning toast saat mencoba ke-4), zoom fokus, serta sinkron counter kavling visible.
+- **Debugging / Temuan:** Tidak ada error; seluruh handler hooks (`registerHandlers`) siap dihubungkan pada Fase E.
+- **Verifikasi:** `php -l` (`master.php`, `target_kerja.php` lulus), `node --check` (`target-kerja.js` lulus), `git diff --check` bersih.
 
 ---
 

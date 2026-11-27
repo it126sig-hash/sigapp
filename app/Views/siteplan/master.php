@@ -1226,6 +1226,7 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
 </style>
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-target.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-target.css') ?>">
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-export.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-export.css') ?>">
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-target-kerja.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-target-kerja.css') ?>">
 <?php if ($canAccessRequestKavling): ?>
     <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-request-kavling.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-request-kavling.css') ?>">
 <?php endif; ?>
@@ -1288,6 +1289,13 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
                         </div>
                         <div class="col-md-3 d-md-block" style="overflow-y:auto" id="filter-side">
                             <div class="siteplan-filter-top-actions">
+                            <div class="mb-2">
+                                <button type="button" id="btn-open-target-kerja" class="btn btn-primary btn-sm btn-block d-flex align-items-center justify-content-center">
+                                    <i class="fas fa-tasks mr-50"></i>
+                                    <span>Target Kerja</span>
+                                    <span id="badge-target-kerja-aktif" class="badge badge-light ml-50" hidden>0</span>
+                                </button>
+                            </div>
                             <?php if ($canAccessRequestKavling): ?>
                                 <div class="mb-2">
                                     <button type="button" id="btn-open-request-kavling" class="btn btn-outline-primary btn-sm btn-block d-flex align-items-center justify-content-center" onclick="openModalRequestKavling()">
@@ -1308,6 +1316,7 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
                                 </div>
                             <?php endif; ?>
                             </div>
+                            <?= view('siteplan/target_kerja') ?>
                             <form id="form-filter-kategori">
 
                                 <div class="row mt-1 mb-1">
@@ -2180,3 +2189,4 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
 <?php endif; ?>
 <?= view('siteplan/modal/nup-modals') ?>
 <script src="<?= base_url() ?>assets/js/siteplan/nup.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/nup.js') ?>"></script>
+<script src="<?= base_url() ?>assets/js/siteplan/target-kerja.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/target-kerja.js') ?>"></script>
