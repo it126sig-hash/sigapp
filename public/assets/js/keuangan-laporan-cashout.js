@@ -387,6 +387,54 @@
         return base + (base.indexOf('?') === -1 ? '?' : '&') + params.join('&');
     }
 
+    function buildKavlingTooltip(row) {
+        var allocs = Array.isArray(row && row.allocations) ? row.allocations : [];
+        if (allocs.length > 0) {
+            return allocs.map(function (a) {
+                var lbl = a.kavling_label || ('Kavling #' + (a.id_kavling || ''));
+                var nom = Number(a.nominal_alokasi || 0);
+                return nom > 0 ? (lbl + ' (' + formatRupiah(nom) + ')') : lbl;
+            }).join(' | ');
+        }
+        return (row && row.kavling_label) ? String(row.kavling_label) : '';
+    }
+
+    function renderMultiKavlingBadge(row) {
+        if (!row) {
+            return '';
+        }
+        var allocs = Array.isArray(row.allocations) ? row.allocations : [];
+        var kavCount = Number(row.kavling_count || allocs.length || 0);
+        var isMulti = Boolean(row.is_multi_kavling) || kavCount > 1;
+        if (!isMulti) {
+            return '';
+        }
+        var unitCount = kavCount > 1 ? kavCount : allocs.length;
+        var tooltip = buildKavlingTooltip(row);
+        var label = 'Multi-Kavling' + (unitCount > 0 ? (' (' + unitCount + ' unit)') : '');
+        return '<span class="klc-badge klc-badge--dept mt-25"' +
+            (tooltip ? (' title="' + escapeHtml(tooltip) + '"') : '') +
+            '><i class="fas fa-layer-group" aria-hidden="true"></i>' + escapeHtml(label) + '</span>';
+    }
+
+    function renderSubkonMetaHtml(row) {
+        if (!row) {
+            return '';
+        }
+        var parts = [];
+        if (row.nomor_surat) {
+            parts.push('SPK: ' + row.nomor_surat);
+        }
+        var subkonName = row.nama_subkon || row.penerima || '';
+        if (subkonName) {
+            parts.push('Subkon: ' + subkonName);
+        }
+        if (parts.length === 0) {
+            return '';
+        }
+        return '<span class="klc-cell-sub">' + escapeHtml(parts.join(' · ')) + '</span>';
+    }
+
     function renderBelumStatusBadge(status, hasMismatch) {
         var cls = 'klc-badge--danger';
         var label = 'Belum Dicashout';
@@ -886,10 +934,12 @@
             html += '<td>';
             html += '<div class="klc-cell-primary">' + escapeHtml(row.nama_proyek || '-') + '</div>';
             html += '<span class="klc-cell-sub">' + escapeHtml(unitInfo) + '</span>';
+            html += renderMultiKavlingBadge(row);
             html += '</td>';
 
             html += '<td>';
             html += '<div class="klc-cell-primary">' + escapeHtml(row.item_label || '-') + '</div>';
+            html += renderSubkonMetaHtml(row);
             if (row.keterangan) {
                 html += '<span class="klc-cell-sub">' + escapeHtml(row.keterangan) + '</span>';
             }
@@ -903,7 +953,7 @@
 
             html += '<td class="text-center">';
             if (sisa > 0 && state.canCreateCashout) {
-                var prefillUrl = buildCashoutPrefillUrl(sourceKey, row.id_proyek);
+                var prefillUrl = row.prefill_url || buildCashoutPrefillUrl(sourceKey, row.id_proyek);
                 html += '<a href="' + escapeHtml(prefillUrl) + '" class="btn btn-primary btn-sm klc-btn-create-cashout">';
                 html += '<i class="fas fa-plus-circle mr-25"></i>Buat Cashout';
                 html += '</a>';

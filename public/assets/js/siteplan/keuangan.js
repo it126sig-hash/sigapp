@@ -2623,12 +2623,64 @@ function renderCashoutSumberList(sumberList) {
       const sisa = cashoutRound2(src.nominal_sisa != null ? src.nominal_sisa : src.nominal || 0);
       const nominalAsli = cashoutRound2(src.nominal || sisa);
       const hasPartial = nominalAsli > sisa + 0.005;
-      const metaParts = [cashoutFormatDate(src.tanggal), src.keterangan].filter(function (v) {
+      const isMultiKavling = src.can_select_single_kavling === false || Boolean(src.is_multi_kavling);
+      const allocs = Array.isArray(src.allocations) ? src.allocations : [];
+      const kavCount = Number(src.kavling_count || allocs.length || 0);
+      const multiTooltip =
+        allocs.length > 0
+          ? allocs
+              .map(function (a) {
+                const lbl = a.kavling_label || "Kavling #" + (a.id_kavling || "");
+                return Number(a.nominal_alokasi || 0) > 0
+                  ? lbl + " (" + cashoutFormatRupiah(a.nominal_alokasi) + ")"
+                  : lbl;
+              })
+              .join(" | ")
+          : src.kavling_label || "";
+      const subkonParts = [];
+      if (src.nomor_surat) {
+        subkonParts.push("SPK: " + src.nomor_surat);
+      }
+      if (src.nama_subkon || src.penerima) {
+        subkonParts.push("Subkon: " + (src.nama_subkon || src.penerima));
+      }
+      const metaParts = [
+        cashoutFormatDate(src.tanggal),
+        subkonParts.join(" · "),
+        src.keterangan,
+      ].filter(function (v) {
         return Boolean(v && String(v).trim() !== "");
       });
+      const prefillUrl =
+        src.prefill_url ||
+        cashoutV2Endpoint(
+          "keuangan/cashout?prefill_sources=" +
+            encodeURIComponent(String(src.source_type || "") + ":" + Number(src.source_id || 0)) +
+            (Number(src.id_proyek || 0) > 0 ? "&id_proyek=" + Number(src.id_proyek) : ""),
+        );
+      const multiBadgeHtml = isMultiKavling
+        ? '<span class="sco-badge sco-badge--multi"' +
+          (multiTooltip ? ' title="' + cashoutEscapeHtml(multiTooltip) + '"' : "") +
+          '><i class="fas fa-layer-group" aria-hidden="true"></i>Multi-Kavling (' +
+          (kavCount > 1 ? kavCount + " unit" : "Multi") +
+          ")</span>"
+        : "";
+      const v2ActionHtml = isMultiKavling
+        ? '<div class="mt-25">' +
+          '<a href="' +
+          cashoutEscapeHtml(prefillUrl) +
+          '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm sco-btn-v2-prefill">' +
+          '<i class="fas fa-external-link-alt mr-25" aria-hidden="true"></i>Cairkan di Cashout V2</a>' +
+          "</div>"
+        : "";
+      const wrapperTag = isMultiKavling ? "div" : "label";
 
       return (
-        '<label class="sco-sumber-item mb-0" data-index="' +
+        "<" +
+        wrapperTag +
+        ' class="sco-sumber-item mb-0' +
+        (isMultiKavling ? " is-multi-disabled" : "") +
+        '" data-index="' +
         idx +
         '">' +
         '<span class="sco-sumber-item-check">' +
@@ -2640,12 +2692,17 @@ function renderCashoutSumberList(sumberList) {
         Number(src.source_id || 0) +
         '" data-sisa="' +
         cashoutToNumericString(sisa) +
-        '">' +
+        '"' +
+        (isMultiKavling
+          ? ' disabled title="Sumber multi-kavling hanya dapat dicairkan melalui Cashout V2"'
+          : "") +
+        ">" +
         "<span>" +
         '<span class="d-flex flex-wrap align-items-center" style="gap:.35rem;">' +
         '<span class="sco-badge sco-badge--primary">' +
         cashoutEscapeHtml(src.departemen_label || src.source_type || "Departemen") +
         "</span>" +
+        multiBadgeHtml +
         '<strong class="text-dark">' +
         cashoutEscapeHtml(src.item_label || "-") +
         "</strong>" +
@@ -2653,6 +2710,9 @@ function renderCashoutSumberList(sumberList) {
         '<span class="d-block sco-sumber-item-meta">' +
         cashoutEscapeHtml(metaParts.join(" · ") || "-") +
         "</span>" +
+        (isMultiKavling
+          ? '<span class="d-block small text-info mt-25">Termin multi-kavling tidak dapat dicentang di modal single-kavling.</span>'
+          : "") +
         "</span>" +
         "</span>" +
         '<span class="sco-sumber-item-amount">' +
@@ -2662,8 +2722,11 @@ function renderCashoutSumberList(sumberList) {
         (hasPartial
           ? '<small class="text-muted">dari ' + cashoutEscapeHtml(cashoutFormatRupiah(nominalAsli)) + "</small>"
           : "") +
+        v2ActionHtml +
         "</span>" +
-        "</label>"
+        "</" +
+        wrapperTag +
+        ">"
       );
     })
     .join("");
@@ -3227,7 +3290,7 @@ function save_cashout() {
   $("#co-sumber-list .co-sumber-checkbox:checked").each(function () {
     const idx = Number($(this).attr("data-index"));
     const src = siteplanCashoutState.sumberTersedia[idx];
-    if (!src) return;
+    if (!src || src.can_select_single_kavling === false || src.is_multi_kavling) return;
     const sisa = cashoutRound2(src.nominal_sisa != null ? src.nominal_sisa : src.nominal || 0);
     if (sisa > 0) {
       totalSumberCovered = cashoutRound2(totalSumberCovered + sisa);

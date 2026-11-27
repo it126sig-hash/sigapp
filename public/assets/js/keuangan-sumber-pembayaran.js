@@ -118,6 +118,89 @@
         return base + (base.indexOf('?') === -1 ? '?' : '&') + params.join('&');
     }
 
+    function buildKavlingTooltip(row) {
+        var allocs = Array.isArray(row && row.allocations) ? row.allocations : [];
+        if (allocs.length > 0) {
+            return allocs.map(function (a) {
+                var lbl = a.kavling_label || ('Kavling #' + (a.id_kavling || ''));
+                var nom = Number(a.nominal_alokasi || 0);
+                return nom > 0 ? (lbl + ' (' + formatRupiah(nom) + ')') : lbl;
+            }).join(' | ');
+        }
+        return (row && row.kavling_label) ? String(row.kavling_label) : '';
+    }
+
+    function renderMultiKavlingBadge(row) {
+        if (!row) {
+            return '';
+        }
+        var allocs = Array.isArray(row.allocations) ? row.allocations : [];
+        var kavCount = Number(row.kavling_count || allocs.length || 0);
+        var isMulti = Boolean(row.is_multi_kavling) || kavCount > 1;
+        if (!isMulti) {
+            return '';
+        }
+        var unitCount = kavCount > 1 ? kavCount : allocs.length;
+        var tooltip = buildKavlingTooltip(row);
+        var label = 'Multi-Kavling' + (unitCount > 0 ? (' (' + unitCount + ' unit)') : '');
+        return '<span class="ksmb-badge ksmb-badge--dept mt-25"' +
+            (tooltip ? (' title="' + escapeHtml(tooltip) + '"') : '') +
+            '><i class="fas fa-layer-group" aria-hidden="true"></i>' + escapeHtml(label) + '</span>';
+    }
+
+    function renderSubkonMetaHtml(row) {
+        if (!row) {
+            return '';
+        }
+        var parts = [];
+        if (row.nomor_surat) {
+            parts.push('SPK: ' + row.nomor_surat);
+        }
+        var subkonName = row.nama_subkon || row.penerima || '';
+        if (subkonName) {
+            parts.push('Subkon: ' + subkonName);
+        }
+        if (parts.length === 0) {
+            return '';
+        }
+        return '<span class="ksmb-cell-sub">' + escapeHtml(parts.join(' · ')) + '</span>';
+    }
+
+    function ensureDetailAllocCard() {
+        var $existing = $('#ksmb-detail-alloc-card');
+        if ($existing.length) {
+            return $existing;
+        }
+        var $linkedCard = $('#ksmb-detail-linked-table').closest('.card');
+        if (!$linkedCard.length) {
+            return $();
+        }
+        var cardHtml =
+            '<div class="card" id="ksmb-detail-alloc-card" hidden>' +
+                '<div class="card-body">' +
+                    '<div class="d-flex flex-wrap align-items-center justify-content-between mb-50" style="gap: .5rem;">' +
+                        '<div class="divider divider-left my-0 flex-grow-1">' +
+                            '<div class="divider-text">Rincian Alokasi Kavling</div>' +
+                        '</div>' +
+                        '<span class="ksmb-badge ksmb-badge--dept" id="ksmb-detail-alloc-badge">0 Unit</span>' +
+                    '</div>' +
+                    '<div class="table-responsive">' +
+                        '<table class="table table-sm table-hover ksmb-linked-table" id="ksmb-detail-alloc-table">' +
+                            '<thead>' +
+                                '<tr>' +
+                                    '<th>Kavling</th>' +
+                                    '<th>Cluster / Jalan</th>' +
+                                    '<th class="text-right">Nominal Alokasi</th>' +
+                                '</tr>' +
+                            '</thead>' +
+                            '<tbody id="ksmb-detail-alloc-body"></tbody>' +
+                        '</table>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        return $(cardHtml).insertBefore($linkedCard);
+    }
+
     function renderStatusBadge(status, hasMismatch) {
         var cls = 'ksmb-badge--belum';
         var label = 'Belum Dicashout';
@@ -446,10 +529,12 @@
             html += '<td>';
             html += '<div class="ksmb-cell-primary">' + escapeHtml(row.nama_proyek || '-') + '</div>';
             html += '<span class="ksmb-cell-sub">' + escapeHtml(unitInfo) + '</span>';
+            html += renderMultiKavlingBadge(row);
             html += '</td>';
 
             html += '<td>';
             html += '<div class="ksmb-cell-primary">' + escapeHtml(row.item_label || '-') + '</div>';
+            html += renderSubkonMetaHtml(row);
             if (row.keterangan) {
                 html += '<span class="ksmb-cell-sub">' + escapeHtml(row.keterangan) + '</span>';
             }
@@ -467,7 +552,7 @@
             html += '<i class="fas fa-eye mr-25"></i>Detail';
             html += '</button>';
             if (state.canCreateCashout && sisa > 0) {
-                var prefillUrl = buildCashoutPrefillUrl([key], row.id_proyek);
+                var prefillUrl = row.prefill_url || buildCashoutPrefillUrl([key], row.id_proyek);
                 html += '<a href="' + escapeHtml(prefillUrl) + '" class="btn btn-primary btn-sm ksmb-btn-action ksmb-btn-create-cashout">';
                 html += '<i class="fas fa-plus-circle mr-25"></i>Buat Cashout';
                 html += '</a>';
@@ -514,6 +599,8 @@
             html += '<div>';
             html += '<div class="ksmb-mobile-card-title">' + escapeHtml(row.item_label || '-') + '</div>';
             html += '<div class="ksmb-mobile-card-meta">' + escapeHtml(formatTanggal(row.tanggal)) + ' · ' + escapeHtml(row.nama_proyek || '-') + ' · ' + escapeHtml(unitInfo) + '</div>';
+            html += renderSubkonMetaHtml(row);
+            html += renderMultiKavlingBadge(row);
             html += '</div>';
             html += '</div>';
             html += '<span class="ksmb-badge ksmb-badge--dept">' + escapeHtml(row.departemen_label || '-') + '</span>';
@@ -534,7 +621,7 @@
             html += '<div class="ksmb-row-actions">';
             html += '<button type="button" class="btn btn-outline-secondary btn-sm ksmb-btn-action ksmb-btn-detail" data-source-type="' + escapeHtml(row.source_type) + '" data-source-id="' + escapeHtml(row.source_id) + '">Detail</button>';
             if (state.canCreateCashout && sisa > 0) {
-                var prefillUrl = buildCashoutPrefillUrl([key], row.id_proyek);
+                var prefillUrl = row.prefill_url || buildCashoutPrefillUrl([key], row.id_proyek);
                 html += '<a href="' + escapeHtml(prefillUrl) + '" class="btn btn-primary btn-sm ksmb-btn-action ksmb-btn-create-cashout">Buat Cashout</a>';
             }
             html += '</div>';
@@ -710,11 +797,16 @@
 
     function openDetailModal(sourceType, sourceId) {
         var $modal = $('#modal-sumber-detail');
+        var $allocCard = ensureDetailAllocCard();
         $('#ksmb-detail-loading').prop('hidden', false);
         $('#ksmb-detail-error').prop('hidden', true).empty();
         $('#ksmb-detail-content').prop('hidden', true);
         $('#ksmb-detail-status-badge').empty();
         $('#ksmb-detail-btn-cashout').prop('hidden', true);
+        if ($allocCard.length) {
+            $allocCard.prop('hidden', true);
+            $('#ksmb-detail-alloc-body').empty();
+        }
 
         $modal.modal('show');
 
@@ -748,8 +840,19 @@
             if (detail.nama_konsumen) {
                 kavlingText += ' (' + detail.nama_konsumen + ')';
             }
-            $('#ksmb-detail-kavling').text(kavlingText);
-            $('#ksmb-detail-item').text(detail.item_label || '-');
+            var multiBadgeHtml = renderMultiKavlingBadge(detail);
+            if (multiBadgeHtml) {
+                $('#ksmb-detail-kavling').html(escapeHtml(kavlingText) + ' <div>' + multiBadgeHtml + '</div>');
+            } else {
+                $('#ksmb-detail-kavling').text(kavlingText);
+            }
+
+            var subkonMetaHtml = renderSubkonMetaHtml(detail);
+            if (subkonMetaHtml) {
+                $('#ksmb-detail-item').html(escapeHtml(detail.item_label || '-') + subkonMetaHtml);
+            } else {
+                $('#ksmb-detail-item').text(detail.item_label || '-');
+            }
             $('#ksmb-detail-creator').text(detail.created_by_name || '-');
             $('#ksmb-detail-keterangan').text(detail.keterangan || '-');
 
@@ -758,6 +861,28 @@
             $('#ksmb-detail-nominal').text(formatRupiah(sourceNominal));
             $('#ksmb-detail-covered').text(formatRupiah(detail.nominal_covered || 0));
             $('#ksmb-detail-sisa').text(formatRupiah(sisa));
+
+            var detailAllocations = Array.isArray(detail.allocations) ? detail.allocations : [];
+            if ($allocCard.length && detail.is_multi_kavling && detailAllocations.length > 0) {
+                var allocHtml = detailAllocations.map(function (al) {
+                    var clusterJalan = [al.nama_cluster || '', al.nama_jalan || ''].filter(Boolean).join(' · ') || '-';
+                    var kavName = al.kavling_label || ('Kavling #' + (al.id_kavling || '-'));
+                    return '<tr>' +
+                        '<td>' +
+                            '<div class="font-weight-bold">' + escapeHtml(kavName) + '</div>' +
+                            (al.nama_konsumen ? '<span class="ksmb-cell-sub">' + escapeHtml(al.nama_konsumen) + '</span>' : '') +
+                        '</td>' +
+                        '<td>' + escapeHtml(clusterJalan) + '</td>' +
+                        '<td class="text-right ksmb-money">' + escapeHtml(formatRupiah(al.nominal_alokasi || 0)) + '</td>' +
+                    '</tr>';
+                }).join('');
+                $('#ksmb-detail-alloc-badge').text(detailAllocations.length + ' Unit');
+                $('#ksmb-detail-alloc-body').html(allocHtml);
+                $allocCard.prop('hidden', false);
+            } else if ($allocCard.length) {
+                $allocCard.prop('hidden', true);
+                $('#ksmb-detail-alloc-body').empty();
+            }
 
             var linked = Array.isArray(detail.linked_cashouts) ? detail.linked_cashouts : [];
             var $linkedBody = $('#ksmb-detail-linked-body');
@@ -792,7 +917,7 @@
             }
 
             if (state.canCreateCashout && sisa > 0) {
-                var prefillUrl = buildCashoutPrefillUrl([sourceKey(detail)], detail.id_proyek);
+                var prefillUrl = detail.prefill_url || buildCashoutPrefillUrl([sourceKey(detail)], detail.id_proyek);
                 $('#ksmb-detail-btn-cashout').attr('href', prefillUrl).prop('hidden', false);
             } else {
                 $('#ksmb-detail-btn-cashout').prop('hidden', true);

@@ -37,8 +37,8 @@
 | **Fase D** | Backend Integrasi Cashout V2 (`SubkonSourceAdapter`, Multi-Kavling, Sync Paid/Void di `CashOutService`, `CashoutKavlingRepo`, 0 Double-Counting) | `sigapp-engineer` (`inherit`) | `DONE` | `SubkonSourceAdapter` + sync bayar/void + klasifikasi `/cashout/kavling`; 41 tests / 799 assertions PASS; MySQL ledger `selisih = 0` |
 | **Fase E** | Frontend Redesign `/cashout/subkon` (CSS/JS Eksternal, Action Queue Pills, Progress Stepper, Inline & Batch Aksi) | `sigapp-frontend` (`inherit`) | `DONE` | 3 file (`index.php`, CSS, JS); Action Queue Pills, stepper 5-tahap, batch & undo; `php -l`, `node --check`, `sigapp-ui-acuan` bersih |
 | **Fase F** | Frontend Modal SPK Dinamis, Tab Riwayat, Switcher Kontrak Historis, & Modal Hentikan/Void/Ganti Subkon | `sigapp-frontend` (`inherit`) | `DONE` | 4 file (`close_replace_modal.php`, `siteplan/cashout_subkon.php`, JS, CSS); termin dinamis, tab riwayat, switcher, modal close/replace; 0 error |
-| **Fase G** | Frontend Integrasi Multi-Kavling Subkon di Sumber Pembayaran, Cashout V2 Prefill/Picker, Laporan Cashout, & Modal Siteplan | `sigapp-frontend` (`flash`) | `IN_PROGRESS` | Memulai eksekusi |
-| **Fase H** | QA Independen (`H1`: Playwright E2E, Codegraph, Spark) & Sinkronisasi Docs (`H2`: `MODULE.md`, `ModuleCatalog.php`, Finalisasi Work Doc) | `sigapp-qa` (`flash`) + `sigapp-docs` (`flash_lite`) | `TODO` | - |
+| **Fase G** | Frontend Integrasi Multi-Kavling Subkon di Sumber Pembayaran, Cashout V2 Prefill/Picker, Laporan Cashout, & Modal Siteplan | `sigapp-frontend` (`flash`) | `DONE` | 5 file (`form_modal.php` + 4 JS); prefill multi-kavling + penerima + item/COA + detail alokasi + guard `#modal-cashout-keu`; 0 error |
+| **Fase H** | QA Independen (`H1`: Playwright E2E, Codegraph, Spark) & Sinkronisasi Docs (`H2`: `MODULE.md`, `ModuleCatalog.php`, Finalisasi Work Doc) | `sigapp-qa` (`flash`) + `sigapp-docs` (`flash_lite`) | `IN_PROGRESS` | Memulai Fase H1 (QA Independen) |
 
 ---
 
@@ -102,7 +102,16 @@
   - Memperbarui `app/Views/siteplan/cashout_subkon.php` & `public/assets/css/keuangan-cashout-subkon.css`: menghapus seluruh inline `<style>` (~370 baris) ke CSS eksternal (`filemtime`), menambahkan banner status kontrak & switcher kontrak historis (`related_contracts`, `replaced_from`/`replaced_by`), toolbar termin dinamis, dropzone `.bpb-dropzone`, Signed URL `FileAccessService`, dan include modal `close_replace_modal`.
   - Memperbarui `public/assets/js/siteplan/cashout_subkon.js`: mempertahankan Zero-Downtime `window.openCOSubkon(...)`, memakai `permissions` dari `/api/keuangan/cashout-subkon/meta` (0 hardcode `roleid`), menghubungkan tab *Riwayat Perubahan Status* (`shown.bs.tab`), mengganti tombol legacy "Sudah Cair" menjadi handoff **"Cairkan di Cashout"**, menambahkan form termin dinamis & handler `window.openSubkonCloseReplaceModal()`, serta `window.initModalListener`.
 - **Debugging / Temuan:** Tidak ada kendala; 0 pelanggaran `<style`, `time()`, `uploads/`, maupun `roleid ==`.
-- **Verifikasi:** `php -l` (2/2 View), `node --check`, dan `git diff --check` lulus 0 error.
+- **Verifikasi:** `php -l` (2/2 View), `node --check`, dan `git diff --check` lulus 0 error. Commit `69921471`.
+
+### [2026-11-27 14:31] Fase G — Frontend Integrasi Multi-Kavling Subkon di Cashout V2, Sumber Pembayaran, Laporan, & Modal Siteplan (`sigapp-frontend`, `flash`) — DONE
+- **Perubahan:**
+  - `app/Views/keuangan/cashout/partials/form_modal.php` & `public/assets/js/keuangan-cashout.js`: menambahkan auto-prefill multi-kavling (`computeSourceKavlingBreakdown`, `applySourcesPrefillMetadataAndAllocations`) pada URL `?prefill_sources=` maupun Source Picker (auto-select kavling, mode `manual` sesuai `allocations[]` dengan selisih Rp 0, auto-isi Penerima, Item `Pembayaran Subkon` + auto-COA default, & keterangan), serta badge `Multi-Kavling` + info SPK/Subkon pada picker, linked sources, & detail modal.
+  - `public/assets/js/keuangan-sumber-pembayaran.js`: menampilkan badge `Subkon / Kontraktor`, info SPK/Subkon, badge `Multi-Kavling`, dan kartu `#ksmb-detail-alloc-card` (tabel **Rincian Alokasi Kavling**) di modal detail.
+  - `public/assets/js/keuangan-laporan-cashout.js`: menambahkan info SPK/Subkon & badge `Multi-Kavling` pada Tab 3 (`Belum Dicashout`) serta tautan `prefill_url`.
+  - `public/assets/js/siteplan/keuangan.js`: menonaktifkan checkbox sumber multi-kavling di `#modal-cashout-keu` + badge `Multi-Kavling` + tautan **"Cairkan di Cashout V2"** (`prefill_url`) & defensive guard di `save_cashout()`.
+- **Debugging / Temuan:** Tidak ada kendala; 0 inline `<style>`, 0 `uploads/`, 0 `time()`.
+- **Verifikasi:** `php -l` (`form_modal.php`), `node --check` (4/4 JS), dan `git diff --check` lulus 0 error.
 
 ---
 

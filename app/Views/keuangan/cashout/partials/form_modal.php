@@ -212,7 +212,7 @@ $todayDate   = (string) ($todayDate ?? date('Y-m-d'));
 
                             <div class="d-flex flex-wrap align-items-center justify-content-between mb-75" style="gap: .5rem;">
                                 <small class="text-muted">
-                                    Hubungkan transaksi Cashout ini ke input pembayaran dari departemen lain (misal Produksi) bila dibayarkan sebagai realisasi kas.
+                                    Hubungkan transaksi Cashout ini ke input pembayaran dari departemen lain (misal Produksi atau Subkon / Kontraktor) bila dibayarkan sebagai realisasi kas.
                                 </small>
                                 <button type="button" class="btn btn-outline-primary btn-sm" id="kco-btn-pick-source">
                                     <i class="fas fa-link mr-25"></i>Pilih dari Pembayaran Departemen
@@ -227,7 +227,7 @@ $todayDate   = (string) ($todayDate ?? date('Y-m-d'));
                                         Sumber Pembayaran Tersedia (Sisa &gt; Rp 0)
                                     </strong>
                                     <div class="d-flex align-items-center" style="gap: .45rem;">
-                                        <input type="text" id="kco-source-picker-search" class="form-control form-control-sm" style="min-width: 220px;" placeholder="Cari item, kavling, keterangan...">
+                                        <input type="text" id="kco-source-picker-search" class="form-control form-control-sm" style="min-width: 220px;" placeholder="Cari item, SPK, subkon, kavling, keterangan...">
                                         <button type="button" class="btn btn-sm btn-outline-secondary" id="kco-btn-close-picker">
                                             <i class="fas fa-times"></i>
                                         </button>

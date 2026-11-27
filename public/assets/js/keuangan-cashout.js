@@ -45,6 +45,7 @@
         sources: [],
         pickerSources: [],
         pickerLoadedProyekId: null,
+        totalAutoFilledFromSources: false,
         selectedFile: null,
         fileObjectUrl: null,
         isSubmitting: false,
@@ -895,6 +896,8 @@
                 var terkiniHtml = src.nominal_terkini != null
                     ? '<div class="small text-muted">Terkini: ' + escapeHtml(formatRupiah(src.nominal_terkini)) + '</div>'
                     : '';
+                var subkonMetaHtml = renderSourceSubkonMetaHtml(src, 'mt-25');
+                var multiBadgeHtml = renderMultiKavlingBadgeHtml(src);
                 return (
                     '<tr>' +
                         '<td>' +
@@ -903,9 +906,14 @@
                         '</td>' +
                         '<td>' +
                             '<div class="font-weight-bold">' + escapeHtml(src.item_label || '-') + '</div>' +
+                            subkonMetaHtml +
                             '<div class="small text-muted">' + escapeHtml(formatTanggal(src.tanggal)) + '</div>' +
                         '</td>' +
-                        '<td>' + escapeHtml(src.kavling_label || '-') + (src.nama_konsumen ? '<div class="small text-muted">' + escapeHtml(src.nama_konsumen) + '</div>' : '') + '</td>' +
+                        '<td>' +
+                            escapeHtml(src.kavling_label || '-') +
+                            (src.nama_konsumen ? '<div class="small text-muted">' + escapeHtml(src.nama_konsumen) + '</div>' : '') +
+                            (multiBadgeHtml ? '<div>' + multiBadgeHtml + '</div>' : '') +
+                        '</td>' +
                         '<td class="text-right kco-money">' + escapeHtml(formatRupiah(src.nominal_covered || 0)) + '</td>' +
                         '<td class="text-right">' +
                             '<div class="kco-money">' + escapeHtml(formatRupiah(src.nominal_snapshot || 0)) + '</div>' +
@@ -1577,6 +1585,242 @@
         return String(src.source_type || '') + ':' + String(src.source_id || '');
     }
 
+    function buildSourceKavlingTooltip(src) {
+        var allocs = Array.isArray(src && src.allocations) ? src.allocations : [];
+        if (allocs.length > 0) {
+            return allocs.map(function (a) {
+                var lbl = a.kavling_label || ('Kavling #' + (a.id_kavling || ''));
+                var nom = Number(a.nominal_alokasi || 0);
+                return nom > 0 ? (lbl + ' (' + formatRupiah(nom) + ')') : lbl;
+            }).join(' | ');
+        }
+        return (src && src.kavling_label) ? String(src.kavling_label) : '';
+    }
+
+    function renderSourceSubkonMetaHtml(src, extraClass) {
+        if (!src) {
+            return '';
+        }
+        var parts = [];
+        if (src.nomor_surat) {
+            parts.push('SPK: ' + src.nomor_surat);
+        }
+        var subkonName = src.nama_subkon || src.penerima || '';
+        if (subkonName) {
+            parts.push('Subkon: ' + subkonName);
+        }
+        if (parts.length === 0) {
+            return '';
+        }
+        var cls = 'small text-muted' + (extraClass ? (' ' + extraClass) : '');
+        return '<div class="' + cls + '">' + escapeHtml(parts.join(' · ')) + '</div>';
+    }
+
+    function renderMultiKavlingBadgeHtml(src) {
+        if (!src) {
+            return '';
+        }
+        var allocs = Array.isArray(src.allocations) ? src.allocations : [];
+        var kavCount = Number(src.kavling_count || allocs.length || 0);
+        var isMulti = Boolean(src.is_multi_kavling) || kavCount > 1;
+        if (!isMulti) {
+            return '';
+        }
+        var unitCount = kavCount > 1 ? kavCount : allocs.length;
+        var tooltip = buildSourceKavlingTooltip(src);
+        var label = 'Multi-Kavling' + (unitCount > 0 ? (' (' + unitCount + ' unit)') : '');
+        return '<span class="kco-badge kco-badge--umum mt-25"' +
+            (tooltip ? (' title="' + escapeHtml(tooltip) + '"') : '') +
+            '><i class="fas fa-layer-group" aria-hidden="true"></i>' + escapeHtml(label) + '</span>';
+    }
+
+    function computeSourceKavlingBreakdown(src) {
+        if (!src) {
+            return [];
+        }
+        var covered = round2(src.nominal_covered != null ? src.nominal_covered : (src.nominal_sisa || 0));
+        var nominalSumber = round2(src.nominal_sumber != null ? src.nominal_sumber : (src.nominal || covered));
+        var rawAllocs = Array.isArray(src.allocations) ? src.allocations : [];
+        var validAllocs = rawAllocs.filter(function (a) {
+            return Number((a && a.id_kavling) || 0) > 0;
+        });
+
+        if (validAllocs.length > 0) {
+            var allocSum = 0;
+            validAllocs.forEach(function (a) {
+                allocSum = round2(allocSum + round2(a.nominal_alokasi || 0));
+            });
+
+            var useExactAlloc = allocSum > 0 &&
+                Math.abs(covered - allocSum) < 0.005 &&
+                Math.abs(covered - nominalSumber) < 0.005;
+
+            var runningSum = 0;
+            var autoFallback = (!useExactAlloc && allocSum <= 0)
+                ? computeAutoEqualAllocations(covered, validAllocs.length)
+                : null;
+
+            return validAllocs.map(function (a, idx) {
+                var kid = Number(a.id_kavling || 0);
+                if (kid > 0 && !formState.kavlingMap[kid]) {
+                    formState.kavlingMap[kid] = {
+                        id_kavling: kid,
+                        kavling_label: a.kavling_label || ('Kavling #' + kid),
+                        nama_cluster: a.nama_cluster || '',
+                        nama_konsumen: a.nama_konsumen || '',
+                        has_konsumen: Boolean(a.nama_konsumen)
+                    };
+                }
+
+                var val = 0;
+                if (useExactAlloc) {
+                    val = round2(a.nominal_alokasi || 0);
+                } else if (autoFallback) {
+                    val = round2(autoFallback[idx] || 0);
+                } else if (idx === validAllocs.length - 1) {
+                    val = round2(Math.max(0, covered - runningSum));
+                } else {
+                    var ratio = round2(a.nominal_alokasi || 0) / allocSum;
+                    val = round2(covered * ratio);
+                    runningSum = round2(runningSum + val);
+                }
+
+                return {
+                    id_kavling: kid,
+                    nominal_alokasi: val
+                };
+            });
+        }
+
+        var scalarKid = Number(src.id_kavling || 0);
+        if (scalarKid > 0) {
+            if (!formState.kavlingMap[scalarKid] && src.kavling_label) {
+                formState.kavlingMap[scalarKid] = {
+                    id_kavling: scalarKid,
+                    kavling_label: src.kavling_label,
+                    nama_cluster: src.nama_cluster || '',
+                    nama_konsumen: src.nama_konsumen || '',
+                    has_konsumen: Boolean(src.nama_konsumen)
+                };
+            }
+            return [{
+                id_kavling: scalarKid,
+                nominal_alokasi: covered
+            }];
+        }
+
+        return [];
+    }
+
+    function applySourcesPrefillMetadataAndAllocations(sources, options) {
+        var opts = options || {};
+        var list = Array.isArray(sources) ? sources : [];
+
+        // 1. Total Nominal Cashout
+        var sumCov = 0;
+        list.forEach(function (s) {
+            sumCov = round2(sumCov + round2(s.nominal_covered != null ? s.nominal_covered : (s.nominal_sisa || 0)));
+        });
+        if (list.length > 0 && (opts.overwriteTotal || getFormTotal() <= 0 || formState.totalAutoFilledFromSources)) {
+            $('#kco-form-total').val(formatInputNumber(sumCov));
+            formState.totalAutoFilledFromSources = true;
+        }
+
+        // 2. Penerima / Vendor
+        if (!$.trim($('#kco-form-penerima').val() || '')) {
+            for (var pIdx = 0; pIdx < list.length; pIdx++) {
+                var pen = $.trim(list[pIdx].penerima || list[pIdx].nama_subkon || '');
+                if (pen) {
+                    $('#kco-form-penerima').val(pen);
+                    break;
+                }
+            }
+        }
+
+        // 3. Suggested Item Pengeluaran & Default COA
+        if (!Number($('#kco-form-item').val() || 0)) {
+            for (var iIdx = 0; iIdx < list.length; iIdx++) {
+                var suggestedItemId = Number(list[iIdx].suggested_item_cashout_id || 0);
+                if (suggestedItemId > 0 && $('#kco-form-item option[value="' + suggestedItemId + '"]').length > 0) {
+                    $('#kco-form-item').val(String(suggestedItemId)).trigger('change.select2');
+                    applyDefaultCoaForSelectedItem();
+                    break;
+                }
+            }
+        }
+
+        // 4. Keterangan ringkas
+        if (!$.trim($('#kco-form-keterangan').val() || '')) {
+            var ket = buildDefaultPrefillKeterangan(list);
+            if (ket) {
+                $('#kco-form-keterangan').val(ket);
+            }
+        }
+
+        // 5. Target Kavling & Breakdown Alokasi Multi-Kavling
+        var kavlingTotals = {};
+        var preselectKids = [];
+        var hasSourceWithoutKavling = false;
+
+        list.forEach(function (src) {
+            var breakdown = computeSourceKavlingBreakdown(src);
+            if (breakdown.length === 0) {
+                hasSourceWithoutKavling = true;
+                return;
+            }
+            breakdown.forEach(function (item) {
+                var kid = Number(item.id_kavling || 0);
+                if (kid <= 0) {
+                    return;
+                }
+                if (!Object.prototype.hasOwnProperty.call(kavlingTotals, kid)) {
+                    kavlingTotals[kid] = 0;
+                    preselectKids.push(kid);
+                }
+                kavlingTotals[kid] = round2(kavlingTotals[kid] + round2(item.nominal_alokasi || 0));
+            });
+        });
+
+        if (opts.replaceKavlings) {
+            formState.selectedKavlingIds = preselectKids;
+        } else {
+            var mergedKids = formState.selectedKavlingIds.slice();
+            preselectKids.forEach(function (kid) {
+                if (mergedKids.indexOf(kid) === -1) {
+                    mergedKids.push(kid);
+                }
+            });
+            formState.selectedKavlingIds = mergedKids;
+        }
+
+        var formTotal = getFormTotal();
+        var sumKav = 0;
+        formState.selectedKavlingIds.forEach(function (kid) {
+            sumKav = round2(sumKav + round2(kavlingTotals[kid] || 0));
+        });
+
+        var allSelectedCoveredBySources = formState.selectedKavlingIds.every(function (kid) {
+            return Object.prototype.hasOwnProperty.call(kavlingTotals, kid);
+        });
+
+        if (
+            formState.selectedKavlingIds.length >= 2 &&
+            !hasSourceWithoutKavling &&
+            allSelectedCoveredBySources &&
+            formTotal > 0 &&
+            Math.abs(sumKav - formTotal) < 0.005
+        ) {
+            formState.allocationMode = 'manual';
+            formState.manualNominals = kavlingTotals;
+        } else if (opts.replaceKavlings) {
+            formState.allocationMode = 'auto_equal';
+            formState.manualNominals = {};
+        }
+
+        renderKavlingSelectOptions();
+        renderTargetAllocationPreview();
+    }
+
     function getSourcesValidationState() {
         var totalCashout = getFormTotal();
         var totalCovered = 0;
@@ -1646,6 +1890,8 @@
             if (src.nama_konsumen) {
                 kavText += ' · ' + src.nama_konsumen;
             }
+            var subkonMetaHtml = renderSourceSubkonMetaHtml(src, '');
+            var multiBadgeHtml = renderMultiKavlingBadgeHtml(src);
             var valFormatted = Number(src.nominal_covered || 0) > 0 ? formatInputNumber(src.nominal_covered) : '';
 
             return (
@@ -1656,9 +1902,13 @@
                     '</td>' +
                     '<td>' +
                         '<div class="font-weight-bold">' + escapeHtml(src.item_label || '-') + '</div>' +
+                        subkonMetaHtml +
                         '<div class="small text-muted">' + escapeHtml(formatTanggal(src.tanggal)) + '</div>' +
                     '</td>' +
-                    '<td class="small">' + escapeHtml(kavText) + '</td>' +
+                    '<td class="small">' +
+                        '<div>' + escapeHtml(kavText) + '</div>' +
+                        (multiBadgeHtml ? '<div>' + multiBadgeHtml + '</div>' : '') +
+                    '</td>' +
                     '<td class="text-right kco-money">' + escapeHtml(formatRupiah(src.nominal_sisa || 0)) + '</td>' +
                     '<td class="text-right">' +
                         '<input type="text" inputmode="decimal" class="form-control form-control-sm kco-source-covered-input" data-key="' + escapeHtml(key) + '" value="' + escapeHtml(valFormatted) + '" placeholder="0">' +
@@ -1696,10 +1946,18 @@
             if (!search) {
                 return true;
             }
+            var allocSearchText = Array.isArray(row.allocations)
+                ? row.allocations.map(function (a) { return (a && a.kavling_label) || ''; }).join(' ')
+                : '';
             var haystack = [
                 row.departemen_label || '',
                 row.item_label || '',
+                row.nomor_surat || '',
+                row.nama_subkon || '',
+                row.penerima || '',
+                row.referensi || '',
                 row.kavling_label || '',
+                allocSearchText,
                 row.nama_konsumen || '',
                 row.keterangan || ''
             ].join(' ').toLowerCase();
@@ -1718,15 +1976,21 @@
         var html = filtered.map(function (row) {
             var key = sourceKey(row);
             var isLinked = Boolean(linkedKeys[key]);
+            var subkonMetaHtml = renderSourceSubkonMetaHtml(row, '');
+            var multiBadgeHtml = renderMultiKavlingBadgeHtml(row);
             return (
                 '<tr data-key="' + escapeHtml(key) + '">' +
                     '<td class="small">' + escapeHtml(formatTanggal(row.tanggal)) + '</td>' +
                     '<td><span class="kco-badge kco-badge--kavling">' + escapeHtml(row.departemen_label || '-') + '</span></td>' +
                     '<td>' +
                         '<div class="font-weight-bold small">' + escapeHtml(row.item_label || '-') + '</div>' +
+                        subkonMetaHtml +
                         (row.keterangan ? '<div class="small text-muted">' + escapeHtml(row.keterangan) + '</div>' : '') +
                     '</td>' +
-                    '<td class="small">' + escapeHtml(row.kavling_label || '-') + '</td>' +
+                    '<td class="small">' +
+                        '<div>' + escapeHtml(row.kavling_label || '-') + '</div>' +
+                        (multiBadgeHtml ? '<div>' + multiBadgeHtml + '</div>' : '') +
+                    '</td>' +
                     '<td class="text-right kco-money small">' + escapeHtml(formatRupiah(row.nominal_sisa || 0)) + '</td>' +
                     '<td class="text-center">' +
                         (isLinked
@@ -1810,16 +2074,10 @@
         });
         formState.sources.push(copy);
 
-        // Jika Total Nominal masih 0, bantu isi otomatis dengan total sumber tercover
-        if (getFormTotal() <= 0) {
-            var sumCov = 0;
-            formState.sources.forEach(function (s) {
-                sumCov = round2(sumCov + Number(s.nominal_covered || 0));
-            });
-            $('#kco-form-total').val(formatInputNumber(sumCov));
-            renderTargetAllocationPreview();
-        }
-
+        applySourcesPrefillMetadataAndAllocations(formState.sources, {
+            overwriteTotal: false,
+            replaceKavlings: false
+        });
         renderLinkedSourcesTable();
     }
 
@@ -1909,6 +2167,7 @@
         formState.sources = [];
         formState.pickerSources = [];
         formState.pickerLoadedProyekId = null;
+        formState.totalAutoFilledFromSources = false;
 
         $('#kco-form-tanggal').val(config.today || new Date().toISOString().slice(0, 10));
         $('#kco-form-item').val('').trigger('change.select2');
@@ -2101,8 +2360,30 @@
         }
         if (sources.length === 1) {
             var s = sources[0];
+            if (s.source_type === 'cashout_subkon_detail' || s.nomor_surat || s.berita_acara) {
+                var subkonRef = [s.nomor_surat || '', s.berita_acara || ''].filter(Boolean).join(' - ');
+                if (subkonRef) {
+                    return 'Pembayaran Subkon ' + subkonRef;
+                }
+                var subkonVendor = s.nama_subkon || s.penerima || '';
+                return 'Pembayaran Subkon' + (subkonVendor ? (' - ' + subkonVendor) : '');
+            }
             var kav = s.kavling_label ? (' (' + s.kavling_label + ')') : '';
             return 'Realisasi ' + (s.departemen_label || 'Departemen') + ': ' + (s.item_label || 'Pembayaran') + kav;
+        }
+        var allSubkon = sources.every(function (s) {
+            return s.source_type === 'cashout_subkon_detail';
+        });
+        if (allSubkon) {
+            var subkonRefs = [];
+            sources.forEach(function (s) {
+                var ref = [s.nomor_surat || '', s.berita_acara || ''].filter(Boolean).join(' - ') || (s.item_label || '');
+                if (ref && subkonRefs.indexOf(ref) === -1) {
+                    subkonRefs.push(ref);
+                }
+            });
+            var summaryRefs = subkonRefs.slice(0, 3).join(', ') + (subkonRefs.length > 3 ? ', dll.' : '');
+            return 'Pembayaran Subkon (' + sources.length + ' termin)' + (summaryRefs ? ': ' + summaryRefs : '');
         }
         var itemNames = [];
         sources.forEach(function (s) {
@@ -2241,52 +2522,11 @@
             resetFormModal(targetProyekId).always(function () {
                 formState.sources = usableSources;
 
-                var totalSisa = 0;
-                var kavlingTotals = {};
-                var preselectKids = [];
-                var hasSourceWithoutKavling = false;
-
-                usableSources.forEach(function (src) {
-                    var sisa = round2(src.nominal_sisa || 0);
-                    totalSisa = round2(totalSisa + sisa);
-
-                    var kid = Number(src.id_kavling || 0);
-                    if (kid > 0) {
-                        if (formState.kavlingMap[kid]) {
-                            if (!kavlingTotals[kid]) {
-                                kavlingTotals[kid] = 0;
-                                preselectKids.push(kid);
-                            }
-                            kavlingTotals[kid] = round2(kavlingTotals[kid] + sisa);
-                        } else {
-                            hasSourceWithoutKavling = true;
-                        }
-                    } else {
-                        hasSourceWithoutKavling = true;
-                    }
+                applySourcesPrefillMetadataAndAllocations(usableSources, {
+                    overwriteTotal: true,
+                    replaceKavlings: true
                 });
 
-                $('#kco-form-total').val(formatInputNumber(totalSisa));
-                $('#kco-form-keterangan').val(buildDefaultPrefillKeterangan(usableSources));
-
-                formState.selectedKavlingIds = preselectKids;
-                if (preselectKids.length >= 2 && !hasSourceWithoutKavling) {
-                    var sumKav = 0;
-                    preselectKids.forEach(function (kid) {
-                        sumKav = round2(sumKav + (kavlingTotals[kid] || 0));
-                    });
-                    if (Math.abs(sumKav - totalSisa) < 0.005) {
-                        formState.allocationMode = 'manual';
-                        formState.manualNominals = kavlingTotals;
-                    } else {
-                        formState.allocationMode = 'auto_equal';
-                    }
-                } else {
-                    formState.allocationMode = 'auto_equal';
-                }
-
-                renderKavlingSelectOptions();
-                renderTargetAllocationPreview();
                 renderLinkedSourcesTable();
                 showFormPrefillInfo(infoMessages);
                 clearPrefillQueryParams();
@@ -2398,6 +2638,7 @@
         });
 
         $('#kco-form-total').on('input', function () {
+            formState.totalAutoFilledFromSources = false;
             renderTargetAllocationPreview();
             updateSourcesSummary();
         });
