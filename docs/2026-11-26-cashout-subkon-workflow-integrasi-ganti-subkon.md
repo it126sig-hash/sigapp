@@ -3,7 +3,7 @@
 - **Tanggal Mulai:** 2026-11-26
 - **Modul Terkait:** `Keuangan` *(sentuhan sinkronisasi lintas modul minimal di `Siteplan` & `Transaksi`)*
 - **Mode Tugas:** `FEATURE` *(Workflow Simplification + Integrasi Cashout V2 + Lifecycle Penggantian Subkon)*
-- **Status Keseluruhan:** `IN_PROGRESS` *(Lanjutan Bugfix Fase I1–I3: Pengurutan Tetap Per Termin pada Modal Subkon)*
+- **Status Keseluruhan:** `COMPLETED` *(DONE — Lulus QA Independen & Sinkronisasi Docs, termasuk Bugfix Fase I1–I3)*
 
 ---
 
@@ -40,8 +40,8 @@
 | **Fase G** | Frontend Integrasi Multi-Kavling Subkon di Sumber Pembayaran, Cashout V2 Prefill/Picker, Laporan Cashout, & Modal Siteplan | `sigapp-frontend` (`flash`) | `DONE` | 5 file (`form_modal.php` + 4 JS); prefill multi-kavling + penerima + item/COA + detail alokasi + guard `#modal-cashout-keu`; 0 error |
 | **Fase H** | QA Independen (`H1`: Playwright E2E, Codegraph, Spark) & Sinkronisasi Docs (`H2`: `MODULE.md`, `ModuleCatalog.php`, Finalisasi Work Doc) | `sigapp-qa` (`flash`) + `sigapp-docs` (`flash_lite`) | `DONE` | Fase H1 PASS (Sertifikat Putaran 2) & Fase H2 Sinkronisasi Dokumen selesai |
 | **Fase I1** | Surgical Backend Fix `ORDER BY` + `sortDetailsByTermin()` & Regression Test | `sigapp-engineer` (`flash`) | `DONE` | `ORDER BY id_cashout_subkon_detail ASC` + `sortDetailsByTermin()` + DB test; 17 tests / 342 assertions PASS |
-| **Fase I2** | QA Independen & Playwright E2E (`$sigapp-local-testing`) urutan termin modal subkon | `sigapp-qa` (`flash`) | `IN_PROGRESS` | Memulai eksekusi |
-| **Fase I3** | Sinkronisasi `MODULE.md` & Finalisasi Work Doc | `sigapp-docs` (`flash_lite`) | `TODO` | - |
+| **Fase I2** | QA Independen & Playwright E2E (`$sigapp-local-testing`) urutan termin modal subkon | `sigapp-qa` (`flash`) | `DONE` | Sertifikat QA `PASS` (11/11 kontrak child row & `#modal-cashout-subkon` urut `Termin 1..6`, 0 error, 17 tests PASS) |
+| **Fase I3** | Sinkronisasi `MODULE.md` & Finalisasi Work Doc | `sigapp-docs` (`flash`) | `DONE` | `php spark module:sync Keuangan` + kurasi `MODULE.md` & finalisasi work doc (`COMPLETED`) |
 
 ---
 
@@ -162,13 +162,27 @@
 - **Perubahan:**
   - `app/Repositories/Keuangan/Cashout/CashoutSubkonRepo.php`: menambahkan `sortDetailsByTermin(array $rows): array` (natural numeric sort pada pola `/\btermin\s*(\d+)/i` lalu tie-breaker `id_cashout_subkon_detail ASC` untuk nama termin bebas) serta `->orderBy('...id_cashout_subkon_detail', 'ASC')` + `sortDetailsByTermin()` pada `getListItemDetailByIDCashoutsubkon()`, `getDetailByCashoutSubkonID()`, dan `getDetailsByCashoutSubkonIds()` sehingga `#modal-cashout-subkon` dan child row `/cashout/subkon` selalu 100% terurut tetap per termin.
   - `tests/database/CashoutSubkonWorkflowTest.php`: menambahkan `testModalAndDetailListKeepDeterministicPerTerminOrder()` (menguji termin `Termin 1, 2, 10` termasuk kasus ID out-of-order & pasca mutasi status, serta nama termin bebas `Pondasi, Struktur, Finishing`).
-- **Verifikasi:** `php -l` 2/2 file bersih; PHPUnit 3 file Subkon OK (`17 tests, 342 assertions`).
+- **Verifikasi:** `php -l` 2/2 file bersih; PHPUnit 3 file Subkon OK (`17 tests, 342 assertions`). Commit `4d98bd68`.
+
+### [2026-11-27 23:29] Fase I2 — QA Independen & Playwright E2E Pengurutan Termin (`sigapp-qa`, `flash`) — PASS
+- **Hasil Sertifikat QA:** **`PASS`** (0 broken callers, 0 console error, 0 failed request).
+- **Verifikasi:**
+  - `codegraph_explore` & grep: 0 broken callers pada `getListItemDetailByIDCashoutsubkon`, `getDetailByCashoutSubkonID`, `getDetailsByCashoutSubkonIds`, dan `sortDetailsByTermin`.
+  - PHPUnit 3 suite Subkon: OK (`17 tests, 342 assertions`).
+  - Playwright E2E (`http://localhost/sigapp.dev`, Keuangan `nisalis`): seluruh **11 kontrak** (termasuk kontrak status campuran `Lunas`, `Cairkan di Cashout`, `Menunggu Produksi`, `Catat Kontrabon`) menampilkan urutan identik & konsisten `Termin 1..6` baik di child row maupun `#modal-cashout-subkon` (`#fm-cashout-subkon-termin`), plus responsif mobile `375x812` & kepatuhan `sigapp-ui-acuan` lulus penuh.
+
+### [2026-11-27 23:31] Fase I3 — Sinkronisasi `MODULE.md` & Finalisasi Work Doc (`sigapp-docs`) — DONE
+- **Perubahan & Sinkronisasi:**
+  - Menjalankan `php spark module:sync Keuangan` (`[SYNCED] Keuangan -> docs\modules\Keuangan\MODULE.md`, `Last Synced: 2026-11-27 23:30:50 @ 4d98bd6`): `CashoutSubkonRepo.php` terdeteksi dengan `1128 baris, 29 public methods` termasuk `sortDetailsByTermin(array $rows)`.
+  - Mengkurasi kembali `docs/modules/Keuangan/MODULE.md` pasca `module:sync`: memulihkan status `🟡 DEPRECATED / SHIM` pada 5 rute legacy `/keuangan/cashout/*` + `/api/keuangan/cashout/meta` dan pada `POST /cashout/subkon/pembayaran` (serta catatan 7 endpoint `/api/keuangan/cashout-subkon/*` & delegator Zero-Downtime), menambahkan peran `sortDetailsByTermin()` di `## Key Functions` (`CashoutSubkonRepo`), serta menambahkan entri teratas `### [2026-11-27] [BUGFIX] — Pengurutan Tetap Per Termin pada Modal Subkon (#modal-cashout-subkon)` di `## Change Log` (merujuk commit `4d98bd68` & hasil QA Fase I2 `PASS`).
+  - Memfinalisasi `docs/2026-11-26-cashout-subkon-workflow-integrasi-ganti-subkon.md` (`Status Keseluruhan: COMPLETED`, `Fase I3` = `DONE`, melengkapi `## 4. Ringkasan File Final` dengan commit `dec24845` & `4d98bd68` serta output aktual `git status --short`).
+  - Tidak mengubah `docs/MIGRATION_PROGRESS.md`, `docs/modul-notifikasi.md` (tidak ada perubahan notifikasi pada Fase I1–I3), maupun file kode aplikasi.
 
 ---
 
 ## 4. Ringkasan File Final
 
-### A. Commit Terisolasi yang Sudah Tercatat (Fase A–3B)
+### A. Commit Terisolasi yang Sudah Tercatat (Fase A–I1)
 1. **`d043d8df` — Fase A (Migration DB & Models):**
    - `app/Database/Migrations/2026-11-27-000001_AddCashoutSubkonLifecycleColumnsAndItem.php` *(NEW)*
    - `app/Models/CashoutSubkonModel.php` *(MODIFIED)*
@@ -215,16 +229,19 @@
    - `public/assets/js/siteplan/keuangan.js` *(MODIFIED)*
 8. **`2767220d` — Fase 3B (Bugfix MySQL 8 Strict Mode pada `CashoutSubkonRepo`):**
    - `app/Repositories/Keuangan/Cashout/CashoutSubkonRepo.php` *(MODIFIED)*
+9. **`dec24845` — Fase H2 (Sinkronisasi Katalog Modul, `MODULE.md`, `modul-notifikasi.md`, & Work Doc):**
+   - `app/Libraries/ModuleManager/ModuleCatalog.php` *(MODIFIED)*
+   - `docs/modules/Keuangan/MODULE.md` *(MODIFIED)*
+   - `docs/modul-notifikasi.md` *(MODIFIED)*
+   - `docs/2026-11-26-cashout-subkon-workflow-integrasi-ganti-subkon.md` *(MODIFIED)*
+10. **`4d98bd68` — Fase I1 (Bugfix Urutan Tetap Per Termin pada `CashoutSubkonRepo` & Regression Test):**
+    - `app/Repositories/Keuangan/Cashout/CashoutSubkonRepo.php` *(MODIFIED)*
+    - `tests/database/CashoutSubkonWorkflowTest.php` *(MODIFIED)*
+    - `docs/2026-11-26-cashout-subkon-workflow-integrasi-ganti-subkon.md` *(MODIFIED)*
 
-### B. Perubahan Uncommitted Fase H2 (Siap Commit Terisolasi Fase H)
-- `app/Libraries/ModuleManager/ModuleCatalog.php` *(MODIFIED — registrasi `SubkonSourceAdapter.php`, `cashout_subkon/partials`, `keuangan-cashout-subkon.js`, `keuangan-cashout-subkon.css`)*
-- `docs/modules/Keuangan/MODULE.md` *(MODIFIED — hasil `module:sync Keuangan` + kurasi contracts, key functions, deprecated shims, & change log)*
-- `docs/modul-notifikasi.md` *(MODIFIED — pembaruan event `cashout_subkon` via `NotifikasiService`)*
-- `docs/2026-11-26-cashout-subkon-workflow-integrasi-ganti-subkon.md` *(MODIFIED — finalisasi `COMPLETED`)*
+### B. Perubahan Uncommitted Fase I3 (Siap Commit Terisolasi)
+- `docs/modules/Keuangan/MODULE.md` *(MODIFIED — hasil `php spark module:sync Keuangan`, kurasi `sortDetailsByTermin()`, restorasi status `🟡 DEPRECATED / SHIM` & catatan rute, serta entri `Change Log` Bugfix `2026-11-27`)*
+- `docs/2026-11-26-cashout-subkon-workflow-integrasi-ganti-subkon.md` *(MODIFIED — finalisasi `COMPLETED` & log Fase I3)*
 
-### C. File Uncommitted Lain di Working Tree (Bukan Bagian Tugas Ini — Jangan Dicampur ke Commit)
-- `app/Database/Migrations/2026-11-26-000003_SplitKeuanganMenuCashInOut.php` *(UNTRACKED — tugas split menu Keuangan Cash-In/Cash-Out)*
-- `docs/2026-11-26-split-menu-keuangan-cash-in-out.md` *(UNTRACKED — work doc tugas lain)*
-- `tests/database/SplitKeuanganMenuMigrationTest.php` *(UNTRACKED — test tugas lain)*
-- `docs/modules/Settings/MODULE.md` *(MODIFIED — terkait tugas lain)*
-- `writable/modules/deadcode_Keuangan.json` *(MODIFIED — artefak runtime `php spark module:deadcode Keuangan` saat QA)*
+### C. File Uncommitted Lain di Working Tree (Bukan Bagian Perubahan Fase I3 — Jangan Dicampur ke Commit)
+- `writable/modules/deadcode_Keuangan.json` *(MODIFIED — artefak runtime `php spark module:deadcode Keuangan` dari QA sebelumnya)*
