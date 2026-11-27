@@ -41,6 +41,8 @@
         items: [],
         itemMap: new Map(),
         activeCanvasTargets: new Map(),
+        hasAppliedInitialCanvasDefaults: false,
+        hasUserModifiedCanvasSelection: false,
         meta: {
             loadedForProyek: 0,
             users: [],
@@ -545,6 +547,7 @@
 
         if (state.activeCanvasTargets.has(key)) {
             state.activeCanvasTargets.delete(key);
+            state.hasUserModifiedCanvasSelection = true;
             syncCanvasOverlays();
             updateCardToggleStates();
             return;
@@ -561,6 +564,7 @@
         }
 
         state.activeCanvasTargets.set(key, item);
+        state.hasUserModifiedCanvasSelection = true;
         syncCanvasOverlays();
         updateCardToggleStates();
     }
@@ -570,6 +574,7 @@
             return;
         }
         state.activeCanvasTargets.clear();
+        state.hasUserModifiedCanvasSelection = true;
         syncCanvasOverlays();
         updateCardToggleStates();
         showToast('info', 'Semua overlay Target Kerja di kanvas dibersihkan.');
@@ -946,10 +951,42 @@
         }
         return ajaxGet(endpoints.list, {
             id_proyek: proyekId,
-            status: 'aktif'
+            status: 'aktif',
+            sort: 'updated_desc'
         }).done(function (res) {
-            if (res && res.success && res.data && res.data.counts) {
+            if (!res || !res.success || !res.data) {
+                return;
+            }
+            if (res.data.counts) {
                 updateTabCounts(res.data.counts);
+            }
+            if (
+                !state.hasAppliedInitialCanvasDefaults &&
+                !state.hasUserModifiedCanvasSelection &&
+                state.activeCanvasTargets.size === 0
+            ) {
+                state.hasAppliedInitialCanvasDefaults = true;
+                const items = Array.isArray(res.data.items) ? res.data.items : [];
+                const maxDefaults = state.maxCanvasOverlays || 3;
+                let addedCount = 0;
+
+                for (let i = 0; i < items.length && addedCount < maxDefaults; i++) {
+                    const item = items[i];
+                    if (!item || !Array.isArray(item.kavlings) || item.kavlings.length === 0) {
+                        continue;
+                    }
+                    const key = String(item.id);
+                    state.activeCanvasTargets.set(key, item);
+                    if (!state.itemMap.has(key)) {
+                        state.itemMap.set(key, item);
+                    }
+                    addedCount++;
+                }
+
+                if (addedCount > 0) {
+                    syncCanvasOverlays();
+                    updateCardToggleStates();
+                }
             }
         });
     }

@@ -121,6 +121,13 @@
   - Sertifikat QA **`PASS`**: Jest `32/32 PASS`, Playwright visual zoom normal `1.5x` & zoom-out `0.35x`, animasi *marching ants* & *auto-stop* saat idle terverifikasi, dan `0` regresi pada Target Penjualan.
   - `php spark module:sync Siteplan` (`REFACTORED 100/100`), pembaruan `Key Functions`, `Notes`, & `Change Log` (`[2026-11-27] [UI_REPORT]`) pada `docs/modules/Siteplan/MODULE.md`, serta pembaruan log pekerjaan ini (status tetap `COMPLETED`). `docs/MIGRATION_PROGRESS.md` & `docs/modul-notifikasi.md` tidak diubah.
 
+### [2026-11-27 20:17] Enhancement Auto-ON 3 Target Kerja Terakhir saat Load
+- **Perubahan:**
+  - `public/assets/js/siteplan/target-kerja.js`: `loadActiveBadgeCount()` memanggil `GET /api/target-kerja/list?status=aktif&sort=updated_desc` dan pada initial load otomatis mengaktifkan hingga 3 Target Kerja aktif terakhir yang memiliki kavling (`hasAppliedInitialCanvasDefaults`, `hasUserModifiedCanvasSelection`) ke `activeCanvasTargets` + `syncCanvasOverlays()` + `updateCardToggleStates()`.
+- **Verifikasi QA (`sigapp-qa`) & Sinkronisasi Docs (`sigapp-docs`):**
+  - Sertifikat QA **`PASS`**: Full reload Siteplan otomatis mengaktifkan 3 Target Kerja aktif terakhir yang berkavling sesuai urutan `updated_desc`, melewati target tanpa kavling, menampilkan pill `3/3 di kanvas`, user tetap bebas menonaktifkan toggle tanpa dipaksa ON ulang, `0` console error.
+  - `php spark module:sync Siteplan` (`REFACTORED 100/100`), pembaruan `Key Functions` (`target-kerja.js`) & `Change Log` (`[2026-11-27] [FEATURE]`) pada `docs/modules/Siteplan/MODULE.md`, serta penambahan entri log ini di `docs/2026-11-27-siteplan-target-penjualan-dan-target-kerja.md` (status tetap `COMPLETED`). `docs/MIGRATION_PROGRESS.md` & `docs/modul-notifikasi.md` tidak diubah.
+
 ---
 
 ## 4. Ringkasan File Final
@@ -173,10 +180,13 @@
 - `[DIUBAH]` `public/assets/js/siteplan/target-kerja.js`
 - `[DIUBAH]` `docs/2026-11-27-siteplan-target-penjualan-dan-target-kerja.md`
 
-### Fase F2 (`Uncommitted` — Sinkronisasi Dokumentasi & Katalog Modul)
+### Fase F2 (`Sinkronisasi Dokumentasi & Katalog Modul`)
 - `[DIUBAH]` `app/Libraries/ModuleManager/ModuleCatalog.php`
 - `[DIUBAH]` `docs/modules/Siteplan/MODULE.md`
 - `[DIUBAH]` `docs/modul-notifikasi.md`
 - `[DIUBAH]` `docs/2026-11-27-siteplan-target-penjualan-dan-target-kerja.md`
 
-*(Catatan `git status --short`: file uncommitted lain di working tree di luar 4 file Fase F2 di atas berasal dari pekerjaan lain sebelum sesi ini — `app/Views/kavling/list-kavling.php`, `app/Views/template/footer.php`, `public/assets/css/style.css`, `public/assets/js/scripts.js`, dan `docs/2026-11-24-redesign-mobile-bottom-nav-filter-aksi.md` — dan tidak disentuh pada tugas ini.)*
+### Enhancement Auto-ON 3 Target Kerja Terakhir saat Load (`Uncommitted`)
+- `[DIUBAH]` `public/assets/js/siteplan/target-kerja.js`
+- `[DIUBAH]` `docs/modules/Siteplan/MODULE.md`
+- `[DIUBAH]` `docs/2026-11-27-siteplan-target-penjualan-dan-target-kerja.md`
