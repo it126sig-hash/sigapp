@@ -616,6 +616,10 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
     $routes->get('cashout-v2/kavling/(:num)', 'Cashout\CashoutV2Controller::kavlingContext/$1');
     $routes->get('cashout-kavling/meta', 'Cashout\CashoutKavlingController::meta');
     $routes->get('cashout-subkon/meta', 'Cashout\CashoutSubkonController::meta');
+    $routes->post('cashout-subkon/kontrabon', 'Cashout\CashoutSubkonController::catatKontrabon');
+    $routes->post('cashout-subkon/ajukan-spp', 'Cashout\CashoutSubkonController::ajukanSppBatch');
+    $routes->post('cashout-subkon/ajukan-direksi', 'Cashout\CashoutSubkonController::ajukanDireksi');
+    $routes->post('cashout-subkon/revert-status', 'Cashout\CashoutSubkonController::revertStatus');
     $routes->get('pajak/meta', 'PajakController::meta');
     $routes->get('direksi/meta', 'DireksiController::meta');
     $routes->get('penagihan/meta', 'PenagihanController::meta');

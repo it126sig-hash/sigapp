@@ -32,8 +32,8 @@
 | Fase | Lingkup | Agen (Model) | Status | Catatan Ringkas |
 |---|---|---|---|---|
 | **Fase A** | Inisialisasi Work Doc + Migration DB (`cashout_subkon` lifecycle + seed `list_cashout`) + Models | `Orchestrator` + `sigapp-engineer` (`flash`) | `DONE` | Migration `2026-11-27-000001` (batch 57) + Models lulus `php -l`, migrate/rollback/re-migrate, & SQLite3 smoke test |
-| **Fase B** | Backend Workflow Subkon (Kontrabon/SPP/Direksi single & batch, Zero Re-typing, Undo 1 langkah, Queue Filter, RBAC, Notif) | `sigapp-engineer` (`inherit`) | `IN_PROGRESS` | Memulai eksekusi |
-| **Fase C** | Backend Tutup Kontrak (`Void`/`Selesai Sebagian`), Ganti Subkon Atomik, Unlock Kavling, & Filter Hutang/Urgent | `sigapp-engineer` (`inherit`) | `TODO` | - |
+| **Fase B** | Backend Workflow Subkon (Kontrabon/SPP/Direksi single & batch, Zero Re-typing, Undo 1 langkah, Queue Filter, RBAC, Notif) | `sigapp-engineer` (`inherit`) | `DONE` | 4 API Full JSON baru + RBAC + Queue Filter + Zero Re-typing + Undo; PHPUnit 4 tests / 92 assertions PASS |
+| **Fase C** | Backend Tutup Kontrak (`Void`/`Selesai Sebagian`), Ganti Subkon Atomik, Unlock Kavling, & Filter Hutang/Urgent | `sigapp-engineer` (`inherit`) | `IN_PROGRESS` | Memulai eksekusi |
 | **Fase D** | Backend Integrasi Cashout V2 (`SubkonSourceAdapter`, Multi-Kavling, Sync Paid/Void di `CashOutService`, `CashoutKavlingRepo`, 0 Double-Counting) | `sigapp-engineer` (`inherit`) | `TODO` | - |
 | **Fase E** | Frontend Redesign `/cashout/subkon` (CSS/JS Eksternal, Action Queue Pills, Progress Stepper, Inline & Batch Aksi) | `sigapp-frontend` (`inherit`) | `TODO` | - |
 | **Fase F** | Frontend Modal SPK Dinamis, Tab Riwayat, Switcher Kontrak Historis, & Modal Hentikan/Void/Ganti Subkon | `sigapp-frontend` (`inherit`) | `TODO` | - |
@@ -58,7 +58,16 @@
   - Membuat migration `app/Database/Migrations/2026-11-27-000001_AddCashoutSubkonLifecycleColumnsAndItem.php` (memakai timestamp `2026-11-27-000001` karena `2026-11-26-000003` sudah dipakai file lain di working tree): menambah kolom `closed_reason`, `closed_at`, `closed_by`, `replaced_from_id` + index `idx_cashout_subkon_status` & `idx_cashout_subkon_replaced_from` di `cashout_subkon`, serta seed idempoten `'Pembayaran Subkon'` (`id=16`) di `list_cashout`.
   - Memperbarui `app/Models/CashoutSubkonModel.php` (konstanta `STATUS_BERJALAN=0`, `STATUS_SELESAI=1`, `STATUS_SELESAI_SEBAGIAN=2`, `STATUS_VOID=3` + `$allowedFields`) dan `app/Models/CashoutSubkonDetailModel.php` (konstanta `STATUS_TERBIT_SPK=0` s/d `STATUS_VOID=5`).
 - **Debugging / Temuan:** Tidak ada kendala. Kompatibel penuh MySQLi & SQLite3.
-- **Verifikasi:** `php -l` 3/3 file bersih; `php spark migrate` (batch 57) → `migrate:rollback -b 56 -f` → `php spark migrate` ulang sukses; metadata kolom, index, item `list_cashout`, & SQLite3 smoke test lulus.
+- **Verifikasi:** `php -l` 3/3 file bersih; `php spark migrate` (batch 57) → `migrate:rollback -b 56 -f` → `php spark migrate` ulang sukses; metadata kolom, index, item `list_cashout`, & SQLite3 smoke test lulus. Commit `d043d8df`.
+
+### [2026-11-27 13:22] Fase B — Backend Workflow Subkon Ringkas & RBAC (`sigapp-engineer`, `inherit`) — DONE
+- **Perubahan:**
+  - `CashoutSubkonRepo.php`: menambahkan `getQueueCounts()`, `getDetailsByIds()`, `hasActiveCashoutLink()`, filter `queue_filter`/`termin_status` (`0|1|2|3|overdue`) via subquery `EXISTS` anti-duplikasi, proyek (`id_proyek`/`nama_proyek`), pengecualian termin `status=5` dari `total_hutang`, serta coverage `cashout_source` & `cashout_vouchers` di `getDetailList()`.
+  - `CashoutSubkonService.php`: menambahkan `catatKontrabon()` (`0→1`), `ajukanSppBatch()` (`1→2`), `ajukanDireksi()` (`2→3` Zero Re-Typing), `revertStatus()` (Undo 1 langkah dengan RBAC per tahap & guard `cashout_source`), `cleanNumeric()`, perluasan `getMetaPayload()`, termin dinamis ≥ 1 pada `saveCashoutSubkon()`, serta migrasi notifikasi ke `NotifikasiService` (hapus legacy `\App\Controllers\Notif`).
+  - `Web/Keuangan/Cashout/CashoutSubkonController.php`, `Api/Keuangan/Cashout/CashoutSubkonController.php`, & `Routes.php`: menambahkan RBAC guard `[1, 3, 7]` + 4 endpoint Full JSON (`RAW_JSON_READY`) di `/api/keuangan/cashout-subkon/{kontrabon,ajukan-spp,ajukan-direksi,revert-status}` sambil mempertahankan Zero-Downtime rute legacy `/cashout/subkon/*`.
+  - `tests/database/CashoutSubkonWorkflowTest.php`: DB test komprehensif workflow single/batch, Zero Re-Typing, Undo & guard `cashout_source`, queue filter & counts.
+- **Debugging / Temuan:** Tidak ada kendala; query kompatibel MySQLi & SQLite3.
+- **Verifikasi:** `php -l` 6/6 file bersih; `phpunit tests/database/CashoutSubkonWorkflowTest.php` OK (4 tests, 92 assertions); `php spark routes` valid.
 
 ---
 
