@@ -2,6 +2,8 @@
 
 namespace App\Repositories\Siteplan;
 
+use App\Models\CashoutSubkonDetailModel;
+use App\Models\CashoutSubkonModel;
 use App\Models\ChecklistSubItemModel;
 use App\Models\ClusterModel;
 use App\Models\ConfigModel;
@@ -836,8 +838,10 @@ class SiteplanRepository
             ->join('cashout_subkon_detail csd', 'csd.id_cashout_subkon_detail = csda.id_cashout_subkon_detail')
             ->join('cashout_subkon cs', 'cs.id_cashout_subkon = csda.id_cashout_subkon')
             ->where('csda.id_kavling', $idKavling)
+            ->where('cs.status', CashoutSubkonModel::STATUS_BERJALAN)
             ->where('csd.status >=', 1)
             ->where('csd.status <=', 3)
+            ->where('csd.status !=', CashoutSubkonDetailModel::STATUS_VOID)
             ->orderBy('csd.tanggal_jatuh_tempo', 'asc')
             ->get()
             ->getResult();

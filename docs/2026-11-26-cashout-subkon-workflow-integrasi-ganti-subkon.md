@@ -33,8 +33,8 @@
 |---|---|---|---|---|
 | **Fase A** | Inisialisasi Work Doc + Migration DB (`cashout_subkon` lifecycle + seed `list_cashout`) + Models | `Orchestrator` + `sigapp-engineer` (`flash`) | `DONE` | Migration `2026-11-27-000001` (batch 57) + Models lulus `php -l`, migrate/rollback/re-migrate, & SQLite3 smoke test |
 | **Fase B** | Backend Workflow Subkon (Kontrabon/SPP/Direksi single & batch, Zero Re-typing, Undo 1 langkah, Queue Filter, RBAC, Notif) | `sigapp-engineer` (`inherit`) | `DONE` | 4 API Full JSON baru + RBAC + Queue Filter + Zero Re-typing + Undo; PHPUnit 4 tests / 92 assertions PASS |
-| **Fase C** | Backend Tutup Kontrak (`Void`/`Selesai Sebagian`), Ganti Subkon Atomik, Unlock Kavling, & Filter Hutang/Urgent | `sigapp-engineer` (`inherit`) | `IN_PROGRESS` | Memulai eksekusi |
-| **Fase D** | Backend Integrasi Cashout V2 (`SubkonSourceAdapter`, Multi-Kavling, Sync Paid/Void di `CashOutService`, `CashoutKavlingRepo`, 0 Double-Counting) | `sigapp-engineer` (`inherit`) | `TODO` | - |
+| **Fase C** | Backend Tutup Kontrak (`Void`/`Selesai Sebagian`), Ganti Subkon Atomik, Unlock Kavling, & Filter Hutang/Urgent | `sigapp-engineer` (`inherit`) | `DONE` | 2 API baru (`close`, `replace-subkon`), unlock kavling, proteksi alokasi, filter Siteplan/Urgent; PHPUnit 11 tests / 205 assertions PASS |
+| **Fase D** | Backend Integrasi Cashout V2 (`SubkonSourceAdapter`, Multi-Kavling, Sync Paid/Void di `CashOutService`, `CashoutKavlingRepo`, 0 Double-Counting) | `sigapp-engineer` (`inherit`) | `IN_PROGRESS` | Memulai eksekusi |
 | **Fase E** | Frontend Redesign `/cashout/subkon` (CSS/JS Eksternal, Action Queue Pills, Progress Stepper, Inline & Batch Aksi) | `sigapp-frontend` (`inherit`) | `TODO` | - |
 | **Fase F** | Frontend Modal SPK Dinamis, Tab Riwayat, Switcher Kontrak Historis, & Modal Hentikan/Void/Ganti Subkon | `sigapp-frontend` (`inherit`) | `TODO` | - |
 | **Fase G** | Frontend Integrasi Multi-Kavling Subkon di Sumber Pembayaran, Cashout V2 Prefill/Picker, Laporan Cashout, & Modal Siteplan | `sigapp-frontend` (`flash`) | `TODO` | - |
@@ -67,7 +67,17 @@
   - `Web/Keuangan/Cashout/CashoutSubkonController.php`, `Api/Keuangan/Cashout/CashoutSubkonController.php`, & `Routes.php`: menambahkan RBAC guard `[1, 3, 7]` + 4 endpoint Full JSON (`RAW_JSON_READY`) di `/api/keuangan/cashout-subkon/{kontrabon,ajukan-spp,ajukan-direksi,revert-status}` sambil mempertahankan Zero-Downtime rute legacy `/cashout/subkon/*`.
   - `tests/database/CashoutSubkonWorkflowTest.php`: DB test komprehensif workflow single/batch, Zero Re-Typing, Undo & guard `cashout_source`, queue filter & counts.
 - **Debugging / Temuan:** Tidak ada kendala; query kompatibel MySQLi & SQLite3.
-- **Verifikasi:** `php -l` 6/6 file bersih; `phpunit tests/database/CashoutSubkonWorkflowTest.php` OK (4 tests, 92 assertions); `php spark routes` valid.
+- **Verifikasi:** `php -l` 6/6 file bersih; `phpunit tests/database/CashoutSubkonWorkflowTest.php` OK (4 tests, 92 assertions); `php spark routes` valid. Commit `994bc77b`.
+
+### [2026-11-27 13:34] Fase C — Backend Tutup Kontrak Awal (`Void`/`Selesai Sebagian`), Ganti Subkon Atomik, Unlock Kavling, & Filter Hutang/Urgent (`sigapp-engineer`, `inherit`) — DONE
+- **Perubahan:**
+  - `Routes.php` & `Api/Keuangan/Cashout/CashoutSubkonController.php`: mendaftarkan 2 endpoint Full JSON baru `POST /api/keuangan/cashout-subkon/close` (`closeContract`) & `POST /api/keuangan/cashout-subkon/replace-subkon` (`replaceSubkon`) dengan RBAC grup `[1, 3, 7]`.
+  - `CashoutSubkonService.php` & `CashoutSubkonRepo.php`: mengimplementasikan `closeContract()` (hitung ulang dari DB via `CashoutSourceRepository::getCoveredSummaryBySources()`, otomatis set `STATUS_VOID=3` jika terbayar 0 atau `STATUS_SELESAI_SEBAGIAN=2` jika terbayar > 0, void sisa termin ke `5`, tutup termin parsial sesuai `nominal_covered` + rebalance alokasi aman), `replaceSubkon()` dalam 1 transaksi atomik (`replaced_from_id`), validasi konflik kavling aktif (`status = 0`), proteksi `syncAutomaticDetailAllocations()` dari orphan ledger/source, serta enrichment `related_contracts`, `replaced_from`, & `replaced_by` pada `getCashoutSubkon()` & `getDataTablesRaw()`.
+  - `KavlingRepository.php`: mengubah `getKavlingList()` (`is_cashout_subkon=1`) memakai subquery agregasi `cs.status = 0` agar kavling kontrak non-Berjalan terbuka kembali tanpa duplikasi baris.
+  - `SiteplanRepository.php` (`getDetailHutangSubkon`) & `SiteplanUrgentRepository.php` (`cashoutSubkonBaseBuilder`): menambahkan filter `cs.status = 0` & `csd.status != 5` agar hutang/urgent kontrak non-Berjalan hilang.
+  - `tests/database/CashoutSubkonLifecycleAndReplaceTest.php`: 7 DB test mencakup void 0-bayar, tutup sebagian, tutup parsial via `cashout_source`, `replaceSubkon` atomik, konflik kavling aktif, filter hutang/urgent Siteplan, dan proteksi alokasi.
+- **Debugging / Temuan:** `CashoutSourceRepository` memakai method kanonis `getCoveredSummaryBySources()` (bukan `getActiveCoverageBySourceIds`); langsung menggunakan method kanonis tersebut tanpa perlu ubah repo.
+- **Verifikasi:** `php -l` 8/8 file bersih; `phpunit CashoutSubkonLifecycleAndReplaceTest.php CashoutSubkonWorkflowTest.php` OK (11 tests, 205 assertions); `php spark routes` valid.
 
 ---
 

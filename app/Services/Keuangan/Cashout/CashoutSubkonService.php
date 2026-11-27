@@ -7,7 +7,7 @@ use App\Models\CashoutSubkonDetailModel;
 use App\Models\CashoutSubkonModel;
 use App\Repositories\Keuangan\Cashout\CashoutSubkonRepo;
 use App\Repositories\Keuangan\CashoutSourceRepository;
-use App\Repositories\KavlingRepository;
+use App\Repositories\Transaksi\KavlingRepository;
 use App\Services\FileAccessService;
 use App\Services\FinanceLedgerService;
 use App\Services\Notifikasi\NotifikasiService;
@@ -36,7 +36,7 @@ class CashoutSubkonService
         $this->db = $db ?? \Config\Database::connect();
         $this->cashoutSourceRepo = $cashoutSourceRepo ?? new CashoutSourceRepository($this->db);
         $this->repo = $repo ?? new CashoutSubkonRepo($this->db, null, $this->cashoutSourceRepo);
-        $this->kavlingRepo = $kavlingRepo ?? new KavlingRepository();
+        $this->kavlingRepo = $kavlingRepo ?? new KavlingRepository($this->db);
         $this->storageService = new StorageService();
         $this->fileAccessService = new FileAccessService();
         $this->ledgerService = new FinanceLedgerService();
@@ -164,6 +164,7 @@ class CashoutSubkonService
         foreach ($result['rows'] as $row) {
             $idKavlings = $this->decodeCsv($row->id_kavlings ?? null);
             $selectedKavlings = $this->decodeKavlings($row->kavling_options ?? null);
+            $contractStatus = isset($row->status) ? (int) $row->status : 0;
 
             $items[] = [
                 'id_cashout_subkon' => (int) $row->id_cashout_subkon,
@@ -182,7 +183,21 @@ class CashoutSubkonService
                 'max_detail_status' => isset($row->max_detail_status) && $row->max_detail_status !== null ? (int) $row->max_detail_status : null,
                 'total_termin_aktif' => (int) ($row->total_termin_aktif ?? 0),
                 'total_termin_lunas' => (int) ($row->total_termin_lunas ?? 0),
-                'status' => isset($row->status) ? (int) $row->status : 0,
+                'status' => $contractStatus,
+                'status_label' => $this->contractStatusLabel($contractStatus),
+                'closed_reason' => $row->closed_reason ?? null,
+                'closed_at' => $row->closed_at ?? null,
+                'replaced_from_id' => !empty($row->replaced_from_id) ? (int) $row->replaced_from_id : null,
+                'replaced_from' => !empty($row->replaced_from_id) ? [
+                    'id_cashout_subkon' => (int) $row->replaced_from_id,
+                    'nomor_surat' => (string) ($row->replaced_from_nomor_surat ?? ''),
+                    'nama_subkon' => (string) ($row->replaced_from_nama_subkon ?? ''),
+                ] : null,
+                'replaced_by' => !empty($row->replaced_by_id) ? [
+                    'id_cashout_subkon' => (int) $row->replaced_by_id,
+                    'nomor_surat' => (string) ($row->replaced_by_nomor_surat ?? ''),
+                    'nama_subkon' => (string) ($row->replaced_by_nama_subkon ?? ''),
+                ] : null,
                 'created_at' => $row->created_at ?? null,
             ];
         }
@@ -237,19 +252,29 @@ class CashoutSubkonService
             return $this->cashoutSubkonResponse($id_cashout_subkon);
         }
 
-        $id_kavlings = array_values(array_filter($id_kavlings));
+        $id_kavlings = $this->normalizeIdList($id_kavlings);
         if (empty($id_kavlings)) {
             return $this->errorResponse('Data tidak ditemukan');
         }
 
-        $id_cashout_subkon = $this->repo->getListCashoutKavling($id_kavlings);
-        if (count($id_cashout_subkon) > 1) {
+        $contracts = $this->repo->getListCashoutKavling($id_kavlings);
+        $activeContracts = array_values(array_filter(
+            $contracts,
+            static fn ($row): bool => (int) ($row->status ?? 0) === CashoutSubkonModel::STATUS_BERJALAN
+        ));
+
+        if (count($activeContracts) > 1) {
             return [
                 'status' => 'error',
-                'message' => 'Tidak bisa memanggil SPK Subkon lebih dari 1 SPK'
+                'message' => 'Tidak bisa memanggil SPK Subkon lebih dari 1 SPK aktif',
             ];
         }
-        if (count($id_cashout_subkon) == 0) {
+
+        if (count($activeContracts) === 1) {
+            return $this->cashoutSubkonResponse((int) $activeContracts[0]->id_cashout_subkon);
+        }
+
+        if (count($contracts) === 0) {
             return [
                 'status' => 'success',
                 'kavling_subkon' => [],
@@ -257,9 +282,14 @@ class CashoutSubkonService
                 'detail_kavling' => [],
                 'cashout_subkon' => [],
                 'subkon' => [],
+                'related_contracts' => [],
+                'replaced_from' => null,
+                'replaced_by' => null,
             ];
         }
-        return $this->cashoutSubkonResponse((int) $id_cashout_subkon[0]->id_cashout_subkon);
+
+        // Tidak ada kontrak aktif: kembalikan kontrak terbaru (sudah diurutkan id_cashout_subkon DESC)
+        return $this->cashoutSubkonResponse((int) $contracts[0]->id_cashout_subkon);
     }
 
     private function cashoutSubkonResponse(int $id_cashout_subkon): array
@@ -270,14 +300,39 @@ class CashoutSubkonService
         }
 
         $kavling_subkon = $this->repo->getKavlingSubkonByID($id_cashout_subkon);
-        $detail_kavling = $this->kavlingRepo->getKavlingByIds($kavling_subkon);
+        $detail_kavling = !empty($kavling_subkon) ? ($this->kavlingRepo->getKavlingByIds($kavling_subkon) ?? []) : [];
         $cashout_subkon_detail = $this->repo->getListItemDetailByIDCashoutsubkon($id_cashout_subkon);
+        $contractStatus = (int) ($cashout_subkon['status'] ?? 0);
+        $cashout_subkon['status'] = $contractStatus;
+        $cashout_subkon['status_label'] = $this->contractStatusLabel($contractStatus);
+
         if (!empty($cashout_subkon['file_surat'])) {
             $idCashoutSubkon = (int) $cashout_subkon['id_cashout_subkon'];
             $cashout_subkon['file_surat_access_url'] = $this->fileAccessService->accessUrl('cashout_subkon', $idCashoutSubkon);
             $cashout_subkon['file_surat_download_url'] = $this->fileAccessService->accessUrl('cashout_subkon', $idCashoutSubkon, true);
         }
         $subkon = !empty($cashout_subkon['id_subkon']) ? $this->repo->getSubkonByID((int) $cashout_subkon['id_subkon']) : [];
+
+        $relatedRaw = $this->repo->getRelatedContractsByKavlings($kavling_subkon);
+        $relatedContracts = array_map(function (array $item): array {
+            $st = (int) ($item['status'] ?? 0);
+
+            return [
+                'id_cashout_subkon' => (int) ($item['id_cashout_subkon'] ?? 0),
+                'nomor_surat' => (string) ($item['nomor_surat'] ?? ''),
+                'nama_subkon' => (string) ($item['nama_subkon'] ?? ''),
+                'status' => $st,
+                'status_label' => $this->contractStatusLabel($st),
+                'total_nominal' => round((float) ($item['total_nominal'] ?? 0), 2),
+                'replaced_from_id' => !empty($item['replaced_from_id']) ? (int) $item['replaced_from_id'] : null,
+                'created_at' => $item['created_at'] ?? null,
+            ];
+        }, $relatedRaw);
+
+        $replacedFromId = !empty($cashout_subkon['replaced_from_id']) ? (int) $cashout_subkon['replaced_from_id'] : null;
+        $chain = $this->repo->getContractChainInfo($id_cashout_subkon, $replacedFromId);
+        $replacedFrom = $this->formatContractChainItem($chain['replaced_from'] ?? null);
+        $replacedBy = $this->formatContractChainItem($chain['replaced_by'] ?? null);
 
         return [
             'status' => 'success',
@@ -286,8 +341,12 @@ class CashoutSubkonService
             'detail_kavling' => $detail_kavling,
             'cashout_subkon' => $cashout_subkon,
             'subkon' => $subkon,
+            'related_contracts' => $relatedContracts,
+            'replaced_from' => $replacedFrom,
+            'replaced_by' => $replacedBy,
         ];
     }
+
     public function saveCashoutSubkon($post, bool $requireFile = true)
     {
         if ($post instanceof IncomingRequest) {
@@ -295,7 +354,9 @@ class CashoutSubkonService
             $file = $post->getFile('file_surat');
         } elseif (is_array($post)) {
             $data = $post;
-            $file = null;
+            $file = ($post['file_surat'] ?? null) instanceof \CodeIgniter\HTTP\Files\UploadedFile
+                ? $post['file_surat']
+                : null;
         } else {
             $data = method_exists($post, 'getPost') ? (array) $post->getPost() : [];
             $file = method_exists($post, 'getFile') ? $post->getFile('file_surat') : null;
@@ -306,6 +367,49 @@ class CashoutSubkonService
             return $validation;
         }
 
+        $isNew = empty($data['id_cashout_subkon']);
+
+        try {
+            $this->db->transStart();
+
+            $saved = $this->executeSaveCashoutSubkon($data, $file, $this->currentUserId());
+            if ($saved['status'] !== 'success') {
+                $this->db->transRollback();
+                return $saved;
+            }
+
+            $this->db->transComplete();
+            if ($this->db->transStatus() === false) {
+                return $this->errorResponse('Gagal menyimpan data');
+            }
+
+            $id_cashout_subkon = (int) $saved['id_cashout_subkon'];
+            $this->notifyCashoutSubkon(
+                $id_cashout_subkon,
+                [3],
+                $isNew ? 'Cashout Subkon baru perlu dicatat kontrabon / jatuh tempo' : 'Cashout Subkon diperbarui dan perlu diperiksa Keuangan'
+            );
+
+            return $saved;
+        } catch (\Throwable $th) {
+            $this->db->transRollback();
+            return [
+                'status' => 'error',
+                'message' => 'Terjadi kesalahan saat menyimpan data',
+                'error' => $th->getMessage(),
+                'file' => $th->getFile(),
+                'line' => $th->getLine(),
+                'trace' => $th->getTraceAsString(),
+            ];
+        }
+    }
+
+    /**
+     * Eksekusi penyimpanan SPK Subkon tanpa membuka transaksi baru (dipakai oleh saveCashoutSubkon & replaceSubkon).
+     */
+    private function executeSaveCashoutSubkon(array $data, $file = null, ?int $actorId = null): array
+    {
+        $effectiveActorId = $actorId ?? $this->currentUserId();
         $id_subkon = !empty($data['id_subkon']) ? (int) $data['id_subkon'] : null;
         $totalNominal = round($this->cleanNumeric($data['total_nominal']), 2);
 
@@ -328,9 +432,16 @@ class CashoutSubkonService
             'status' => CashoutSubkonModel::STATUS_BERJALAN,
         ];
 
+        if (!empty($data['replaced_from_id']) && (int) $data['replaced_from_id'] > 0) {
+            $data_cashout_subkon['replaced_from_id'] = (int) $data['replaced_from_id'];
+        }
+
         if ($isNew) {
             $data_cashout_subkon['created_at'] = date('Y-m-d H:i:s');
-            $data_cashout_subkon['add_by'] = $this->currentUserId();
+            $data_cashout_subkon['add_by'] = $effectiveActorId;
+        } else {
+            $data_cashout_subkon['updated_at'] = date('Y-m-d H:i:s');
+            $data_cashout_subkon['edit_by'] = $effectiveActorId;
         }
 
         $beritaAcaraList = array_values((array) ($data['berita_acara'] ?? []));
@@ -342,106 +453,80 @@ class CashoutSubkonService
             ? array_values($data['nominal'])
             : [];
 
-        $kavlingIds = array_values(array_unique(array_filter(
-            array_map('intval', (array) ($data['id_kavling'] ?? [])),
-            static fn (int $id): bool => $id > 0
-        )));
+        $kavlingIds = $this->normalizeIdList((array) ($data['id_kavling'] ?? []));
 
-        try {
-            $this->db->transStart();
+        if ($file && $file->isValid() && !$file->hasMoved()) {
+            $pathFile = $this->storageService->store($file, 'uploads/cashout/subkon/' . date('Ymd'));
+            $data_cashout_subkon['file_surat'] = $pathFile;
+        } elseif (!empty($data['file_surat']) && is_string($data['file_surat'])) {
+            $data_cashout_subkon['file_surat'] = $data['file_surat'];
+        }
 
-            if ($file && $file->isValid() && !$file->hasMoved()) {
-                $pathFile = $this->storageService->store($file, 'uploads/cashout/subkon/' . date('Ymd'));
-                $data_cashout_subkon['file_surat'] = $pathFile;
-            } elseif (!empty($data['file_surat']) && is_string($data['file_surat'])) {
-                $data_cashout_subkon['file_surat'] = $data['file_surat'];
-            }
+        $id_subkon = $this->repo->upsertSubkon($id_subkon, $data_subkon);
+        $data_cashout_subkon['id_subkon'] = $id_subkon;
 
-            $id_subkon = $this->repo->upsertSubkon($id_subkon, $data_subkon);
-            $data_cashout_subkon['id_subkon'] = $id_subkon;
+        $id_cashout_subkon = (int) $this->repo->saveCashoutSubkon($data_cashout_subkon);
 
-            $id_cashout_subkon = (int) $this->repo->saveCashoutSubkon($data_cashout_subkon);
+        $data_cashout_subkon_detail = [];
+        $terminCount = count($beritaAcaraList);
+        $lastIndex = $terminCount - 1;
+        $accumulatedNominal = 0.0;
+        $hasSubmittedNominal = count($submittedNominalList) === $terminCount;
 
-            $data_cashout_subkon_detail = [];
-            $terminCount = count($beritaAcaraList);
-            $lastIndex = $terminCount - 1;
-            $accumulatedNominal = 0.0;
-            $hasSubmittedNominal = count($submittedNominalList) === $terminCount;
-
-            for ($key = 0; $key < $terminCount; $key++) {
-                $percentage = round($this->cleanNumeric($persentaseList[$key]), 4);
-                if ($hasSubmittedNominal) {
-                    $nominal = round($this->cleanNumeric($submittedNominalList[$key]), 2);
-                } else {
-                    $nominal = round(($totalNominal * $percentage) / 100, 2);
-                    if ($key === $lastIndex) {
-                        $nominal = round($totalNominal - $accumulatedNominal, 2);
-                    }
+        for ($key = 0; $key < $terminCount; $key++) {
+            $percentage = round($this->cleanNumeric($persentaseList[$key]), 4);
+            if ($hasSubmittedNominal) {
+                $nominal = round($this->cleanNumeric($submittedNominalList[$key]), 2);
+            } else {
+                $nominal = round(($totalNominal * $percentage) / 100, 2);
+                if ($key === $lastIndex) {
+                    $nominal = round($totalNominal - $accumulatedNominal, 2);
                 }
-                $accumulatedNominal = round($accumulatedNominal + $nominal, 2);
-
-                $data_cashout_subkon_detail[] = [
-                    'id_cashout_subkon' => $id_cashout_subkon,
-                    'id_cashout_subkon_detail' => $detailIdList[$key] ?? '',
-                    'berita_acara' => trim((string) $beritaAcaraList[$key]),
-                    'persentase' => $percentage,
-                    'nominal' => $nominal,
-                ];
             }
+            $accumulatedNominal = round($accumulatedNominal + $nominal, 2);
 
-            if (abs($accumulatedNominal - $totalNominal) > 0.01) {
-                $this->db->transRollback();
-                return $this->errorResponse('Total nominal termin harus sama dengan total nominal kontrak');
-            }
-
-            $this->repo->saveCashoutSubkonDetail(
-                $data_cashout_subkon_detail,
-                $isNew ? null : $id_cashout_subkon
-            );
-
-            $data_cashout_subkon_kavling = [];
-            foreach ($kavlingIds as $kavlingId) {
-                $data_cashout_subkon_kavling[] = [
-                    'id_kavling' => $kavlingId,
-                    'id_cashout_subkon' => $id_cashout_subkon,
-                ];
-            }
-            $this->repo->saveCashoutSubkonKavling($data_cashout_subkon_kavling);
-            $this->repo->saveHistory(
-                $id_cashout_subkon,
-                $isNew ? 'Terbit SPK' : 'Melakukan Perubahan pada SPK',
-                CashoutSubkonDetailModel::STATUS_TERBIT_SPK
-            );
-            $this->repo->syncAutomaticDetailAllocations($id_cashout_subkon, $kavlingIds);
-
-            $this->db->transComplete();
-            if ($this->db->transStatus() === false) {
-                return $this->errorResponse('Gagal menyimpan data');
-            }
-
-            $this->notifyCashoutSubkon(
-                $id_cashout_subkon,
-                [3],
-                $isNew ? 'Cashout Subkon baru perlu dicatat kontrabon / jatuh tempo' : 'Cashout Subkon diperbarui dan perlu diperiksa Keuangan'
-            );
-
-            return [
-                'status' => 'success',
-                'message' => 'Data berhasil disimpan',
+            $data_cashout_subkon_detail[] = [
                 'id_cashout_subkon' => $id_cashout_subkon,
-                'id_kavling' => $kavlingIds,
-            ];
-        } catch (\Throwable $th) {
-            $this->db->transRollback();
-            return [
-                'status' => 'error',
-                'message' => 'Terjadi kesalahan saat menyimpan data',
-                'error' => $th->getMessage(),
-                'file' => $th->getFile(),
-                'line' => $th->getLine(),
-                'trace' => $th->getTraceAsString(),
+                'id_cashout_subkon_detail' => $detailIdList[$key] ?? '',
+                'berita_acara' => trim((string) $beritaAcaraList[$key]),
+                'persentase' => $percentage,
+                'nominal' => $nominal,
             ];
         }
+
+        if (abs($accumulatedNominal - $totalNominal) > 0.01) {
+            return $this->errorResponse('Total nominal termin harus sama dengan total nominal kontrak');
+        }
+
+        $this->repo->saveCashoutSubkonDetail(
+            $data_cashout_subkon_detail,
+            $isNew ? null : $id_cashout_subkon
+        );
+
+        $data_cashout_subkon_kavling = [];
+        foreach ($kavlingIds as $kavlingId) {
+            $data_cashout_subkon_kavling[] = [
+                'id_kavling' => $kavlingId,
+                'id_cashout_subkon' => $id_cashout_subkon,
+            ];
+        }
+        $this->repo->saveCashoutSubkonKavling($data_cashout_subkon_kavling);
+        $this->repo->saveHistory(
+            $id_cashout_subkon,
+            $isNew ? 'Terbit SPK' : 'Melakukan Perubahan pada SPK',
+            CashoutSubkonDetailModel::STATUS_TERBIT_SPK,
+            null,
+            [],
+            $effectiveActorId
+        );
+        $this->repo->syncAutomaticDetailAllocations($id_cashout_subkon, $kavlingIds);
+
+        return [
+            'status' => 'success',
+            'message' => 'Data berhasil disimpan',
+            'id_cashout_subkon' => $id_cashout_subkon,
+            'id_kavling' => $kavlingIds,
+        ];
     }
 
     /**
@@ -1094,6 +1179,410 @@ class CashoutSubkonService
         }
     }
 
+    /**
+     * Tutup kontrak SPK Subkon lebih awal (Void atau Selesai Sebagian berdasarkan fakta pembayaran DB).
+     */
+    public function closeContract(int $idCashoutSubkon, string $alasan, ?int $actorId = null): array
+    {
+        $alasanTrim = trim($alasan);
+        if ($idCashoutSubkon <= 0) {
+            return $this->errorResponse('ID kontrak cashout subkon tidak valid');
+        }
+        if ($alasanTrim === '') {
+            return $this->errorResponse('Alasan penutupan kontrak wajib diisi');
+        }
+
+        $effectiveActorId = $actorId ?? $this->currentUserId();
+
+        try {
+            $this->db->transStart();
+
+            $result = $this->executeCloseContract($idCashoutSubkon, $alasanTrim, $effectiveActorId);
+            if ($result['status'] !== 'success') {
+                $this->db->transRollback();
+                return $result;
+            }
+
+            $this->db->transComplete();
+            if ($this->db->transStatus() === false) {
+                return $this->errorResponse('Gagal menyimpan penutupan kontrak SPK Subkon');
+            }
+
+            $data = $result['data'];
+            $statusLabel = (string) ($data['status_label'] ?? '');
+            $this->notifyCashoutSubkon(
+                $idCashoutSubkon,
+                [3, 7],
+                'Kontrak SPK Subkon #' . $idCashoutSubkon . ' telah ditutup (' . $statusLabel . '). Alasan: ' . $alasanTrim,
+                $effectiveActorId
+            );
+
+            return $result;
+        } catch (\Throwable $th) {
+            $this->db->transRollback();
+            return [
+                'status' => 'error',
+                'message' => 'Terjadi kesalahan saat menutup kontrak SPK Subkon',
+                'error' => $th->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * Ganti Subkon Atomik dalam 1 DB Transaction:
+     * 1. Tutup kontrak lama (Selesai Sebagian / Void) sehingga kavling terbuka.
+     * 2. Terbitkan SPK Subkon baru dengan replaced_from_id = $idOldContract.
+     */
+    public function replaceSubkon(int $idOldContract, array $post, ?int $actorId = null, $file = null): array
+    {
+        if ($idOldContract <= 0) {
+            return $this->errorResponse('ID kontrak lama tidak valid');
+        }
+
+        $alasanTrim = trim((string) ($post['alasan'] ?? ($post['closed_reason'] ?? '')));
+        if ($alasanTrim === '') {
+            return $this->errorResponse('Alasan penggantian subkon wajib diisi');
+        }
+
+        $oldContract = $this->repo->getCashoutSubkonByID($idOldContract);
+        if (!$oldContract) {
+            return $this->errorResponse('Data kontrak cashout subkon lama tidak ditemukan');
+        }
+
+        if ((int) ($oldContract['status'] ?? 0) !== CashoutSubkonModel::STATUS_BERJALAN) {
+            return $this->errorResponse('Hanya kontrak berstatus Berjalan yang dapat diganti subkonnya');
+        }
+
+        $oldKavlings = $this->normalizeIdList($this->repo->getKavlingBySubkonId($idOldContract));
+        $requestedKavlings = isset($post['id_kavling']) && is_array($post['id_kavling'])
+            ? $this->normalizeIdList($post['id_kavling'])
+            : [];
+        $newKavlings = $requestedKavlings !== [] ? $requestedKavlings : $oldKavlings;
+
+        if ($newKavlings === []) {
+            return $this->errorResponse('Kavling untuk SPK Subkon baru harus diisi');
+        }
+
+        $newSpkData = $post;
+        unset($newSpkData['id_cashout_subkon']);
+        $newSpkData['id_kavling'] = $newKavlings;
+        $newSpkData['replaced_from_id'] = $idOldContract;
+
+        if (empty($newSpkData['nama_subkon']) && !empty($newSpkData['subkon_nama'])) {
+            $newSpkData['nama_subkon'] = $newSpkData['subkon_nama'];
+        }
+
+        if (!empty($newSpkData['id_subkon'])) {
+            $existingSubkon = $this->repo->getSubkonByID((int) $newSpkData['id_subkon']);
+            if ($existingSubkon) {
+                $existingSubkonArr = is_array($existingSubkon) ? $existingSubkon : (array) $existingSubkon;
+                if (empty($newSpkData['nama_subkon'])) {
+                    $newSpkData['nama_subkon'] = (string) ($existingSubkonArr['nama_subkon'] ?? '');
+                }
+                if (empty($newSpkData['hp1_subkon'])) {
+                    $newSpkData['hp1_subkon'] = (string) ($existingSubkonArr['hp1_subkon'] ?? '-');
+                }
+                if (empty($newSpkData['alamat_subkon'])) {
+                    $newSpkData['alamat_subkon'] = (string) ($existingSubkonArr['alamat_subkon'] ?? '-');
+                }
+            }
+        }
+
+        $uploadedFile = $file;
+        if ($uploadedFile === null && ($post['file_surat'] ?? null) instanceof \CodeIgniter\HTTP\Files\UploadedFile) {
+            $uploadedFile = $post['file_surat'];
+        }
+
+        // Pre-validasi kontrak baru dengan mengecualikan $idOldContract yang akan ditutup di transaksi yang sama
+        $validation = $this->validateCashoutSubkonData($newSpkData, $uploadedFile, false, $idOldContract);
+        if ($validation['status'] === 'error') {
+            return $validation;
+        }
+
+        $effectiveActorId = $actorId ?? $this->currentUserId();
+
+        try {
+            $this->db->transStart();
+
+            $closeResult = $this->executeCloseContract($idOldContract, $alasanTrim, $effectiveActorId);
+            if ($closeResult['status'] !== 'success') {
+                $this->db->transRollback();
+                return $closeResult;
+            }
+
+            $createResult = $this->executeSaveCashoutSubkon($newSpkData, $uploadedFile, $effectiveActorId);
+            if ($createResult['status'] !== 'success') {
+                $this->db->transRollback();
+                return $createResult;
+            }
+
+            $newId = (int) $createResult['id_cashout_subkon'];
+            $newContractRow = $this->repo->getCashoutSubkonByID($newId);
+            $oldNomorSurat = (string) ($oldContract['nomor_surat'] ?? ('#' . $idOldContract));
+            $newNomorSurat = (string) ($newContractRow['nomor_surat'] ?? $newSpkData['nomor_surat'] ?? ('#' . $newId));
+
+            $this->repo->saveHistory(
+                $idOldContract,
+                'Digantikan oleh SPK baru #' . $newNomorSurat . ' (ID #' . $newId . ') | Alasan: ' . $alasanTrim,
+                (int) ($closeResult['data']['status'] ?? CashoutSubkonModel::STATUS_SELESAI_SEBAGIAN),
+                'replaced_by_contract',
+                [
+                    'new_contract_id' => $newId,
+                    'new_nomor_surat' => $newNomorSurat,
+                    'alasan' => $alasanTrim,
+                ],
+                $effectiveActorId
+            );
+
+            $this->repo->saveHistory(
+                $newId,
+                'Menggantikan SPK lama #' . $oldNomorSurat . ' (ID #' . $idOldContract . ') | Alasan: ' . $alasanTrim,
+                CashoutSubkonDetailModel::STATUS_TERBIT_SPK,
+                'replaces_contract',
+                [
+                    'replaced_from_id' => $idOldContract,
+                    'old_nomor_surat' => $oldNomorSurat,
+                    'alasan' => $alasanTrim,
+                ],
+                $effectiveActorId
+            );
+
+            $this->db->transComplete();
+            if ($this->db->transStatus() === false) {
+                return $this->errorResponse('Gagal memproses penggantian subkon');
+            }
+
+            $this->notifyCashoutSubkon(
+                $newId,
+                [3, 7],
+                'Penggantian Subkon selesai: SPK lama ' . $oldNomorSurat . ' digantikan oleh SPK baru ' . $newNomorSurat . '. Alasan: ' . $alasanTrim,
+                $effectiveActorId
+            );
+
+            $newStatus = (int) ($newContractRow['status'] ?? CashoutSubkonModel::STATUS_BERJALAN);
+
+            return [
+                'status' => 'success',
+                'message' => 'Subkon berhasil diganti dan SPK baru berhasil dibuat',
+                'data' => [
+                    'old_contract' => $closeResult['data'],
+                    'new_contract' => [
+                        'id_cashout_subkon' => $newId,
+                        'id_subkon' => (int) ($newContractRow['id_subkon'] ?? 0),
+                        'nomor_surat' => $newNomorSurat,
+                        'tanggal_surat' => (string) ($newContractRow['tanggal_surat'] ?? ($newSpkData['tanggal_surat'] ?? '')),
+                        'total_nominal' => round((float) ($newContractRow['total_nominal'] ?? 0), 2),
+                        'status' => $newStatus,
+                        'status_label' => $this->contractStatusLabel($newStatus),
+                        'replaced_from_id' => $idOldContract,
+                        'id_kavling' => $newKavlings,
+                    ],
+                ],
+            ];
+        } catch (\Throwable $th) {
+            $this->db->transRollback();
+            return [
+                'status' => 'error',
+                'message' => 'Terjadi kesalahan saat memproses penggantian subkon',
+                'error' => $th->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * Eksekusi internal penutupan kontrak tanpa membuka transaksi baru (dipakai closeContract & replaceSubkon).
+     */
+    private function executeCloseContract(int $idCashoutSubkon, string $alasanTrim, ?int $actorId = null): array
+    {
+        $contract = $this->repo->getCashoutSubkonByID($idCashoutSubkon);
+        if (!$contract) {
+            return $this->errorResponse('Data kontrak cashout subkon tidak ditemukan');
+        }
+
+        if ((int) ($contract['status'] ?? 0) !== CashoutSubkonModel::STATUS_BERJALAN) {
+            return $this->errorResponse('Hanya kontrak berstatus Berjalan yang dapat ditutup atau di-void');
+        }
+
+        $details = $this->repo->getDetailByCashoutSubkonID($idCashoutSubkon);
+        $detailIds = array_values(array_unique(array_filter(array_map(
+            static fn (array $d): int => (int) ($d['id_cashout_subkon_detail'] ?? 0),
+            $details
+        ))));
+
+        $coverageMap = [];
+        if ($detailIds !== [] && $this->db->tableExists('cashout_source') && $this->db->tableExists('cashout')) {
+            $coverageMap = $this->cashoutSourceRepo->getCoveredSummaryBySources('cashout_subkon_detail', $detailIds);
+        }
+
+        $kavlingIds = $this->normalizeIdList($this->repo->getKavlingBySubkonId($idCashoutSubkon));
+        $now = date('Y-m-d H:i:s');
+
+        $totalKontrakAwal = round((float) ($contract['total_nominal'] ?? 0), 2);
+        $totalTerbayar = 0.0;
+        $totalDibatalkan = 0.0;
+        $jumlahTerminLunas = 0;
+        $jumlahTerminParsial = 0;
+        $jumlahTerminVoid = 0;
+
+        $fullyCoveredUpdates = [];
+        $partialUpdates = [];
+        $voidUpdates = [];
+
+        foreach ($details as $detail) {
+            $detailId = (int) ($detail['id_cashout_subkon_detail'] ?? 0);
+            $nominal = round((float) ($detail['nominal'] ?? 0), 2);
+            $status = (int) ($detail['status'] ?? 0);
+            $isPaid = (int) ($detail['is_paid'] ?? 0);
+            $nominalCovered = round((float) ($coverageMap[$detailId]['total_covered'] ?? 0.0), 2);
+            $existingKet = (string) ($detail['keterangan'] ?? '');
+
+            // 1. Sudah lunas utuh
+            if ($isPaid === 1 || $status === CashoutSubkonDetailModel::STATUS_DIBAYAR) {
+                $totalTerbayar = round($totalTerbayar + $nominal, 2);
+                $jumlahTerminLunas++;
+                continue;
+            }
+
+            // 2. Sudah void sebelumnya
+            if ($status === CashoutSubkonDetailModel::STATUS_VOID) {
+                $totalDibatalkan = round($totalDibatalkan + $nominal, 2);
+                $jumlahTerminVoid++;
+                continue;
+            }
+
+            // 3. Sudah ada coverage Cashout V2 aktif
+            if ($nominalCovered > 0.005) {
+                if ($nominalCovered < $nominal - 0.005) {
+                    $finalNominal = round($nominalCovered, 2);
+                    $cancelledPortion = round(max(0.0, $nominal - $finalNominal), 2);
+                    $note = 'Ditutup parsial dari nominal awal Rp ' . number_format($nominal, 0, ',', '.') . ' saat penutupan kontrak (' . $alasanTrim . ')';
+
+                    $partialUpdates[] = [
+                        'id_detail' => $detailId,
+                        'final_nominal' => $finalNominal,
+                        'keterangan' => $this->appendKeteranganNote($existingKet, $note),
+                    ];
+
+                    $totalTerbayar = round($totalTerbayar + $finalNominal, 2);
+                    $totalDibatalkan = round($totalDibatalkan + $cancelledPortion, 2);
+                    $jumlahTerminParsial++;
+                } else {
+                    $fullyCoveredUpdates[] = [
+                        'id_detail' => $detailId,
+                    ];
+
+                    $totalTerbayar = round($totalTerbayar + $nominal, 2);
+                    $jumlahTerminLunas++;
+                }
+                continue;
+            }
+
+            // 4. Belum dibayar sama sekali -> Void
+            $note = 'Dibatalkan saat penutupan kontrak: ' . $alasanTrim;
+            $voidUpdates[] = [
+                'id_detail' => $detailId,
+                'keterangan' => $this->appendKeteranganNote($existingKet, $note),
+            ];
+            $totalDibatalkan = round($totalDibatalkan + $nominal, 2);
+            $jumlahTerminVoid++;
+        }
+
+        if ($partialUpdates === [] && $voidUpdates === []) {
+            return $this->errorResponse('Seluruh termin kontrak sudah lunas; kontrak tidak perlu dihentikan lebih awal.');
+        }
+
+        $newContractStatus = $totalTerbayar <= 0.005
+            ? CashoutSubkonModel::STATUS_VOID
+            : CashoutSubkonModel::STATUS_SELESAI_SEBAGIAN;
+
+        foreach ($fullyCoveredUpdates as $item) {
+            $this->repo->updateDetail((int) $item['id_detail'], [
+                'status' => CashoutSubkonDetailModel::STATUS_DIBAYAR,
+                'is_paid' => 1,
+                'paid_by' => $actorId,
+                'paid_at' => $now,
+            ]);
+        }
+
+        foreach ($partialUpdates as $item) {
+            $detailId = (int) $item['id_detail'];
+            $finalNominal = (float) $item['final_nominal'];
+
+            $this->repo->updateDetail($detailId, [
+                'nominal' => $finalNominal,
+                'status' => CashoutSubkonDetailModel::STATUS_DIBAYAR,
+                'is_paid' => 1,
+                'paid_by' => $actorId,
+                'paid_at' => $now,
+                'keterangan' => $item['keterangan'],
+            ]);
+
+            $this->repo->rebalanceDetailAllocationsForNominal($detailId, $finalNominal, $kavlingIds, $actorId);
+        }
+
+        foreach ($voidUpdates as $item) {
+            $this->repo->updateDetail((int) $item['id_detail'], [
+                'status' => CashoutSubkonDetailModel::STATUS_VOID,
+                'is_paid' => 0,
+                'keterangan' => $item['keterangan'],
+            ]);
+        }
+
+        $this->repo->updateContract($idCashoutSubkon, [
+            'status' => $newContractStatus,
+            'closed_reason' => $alasanTrim,
+            'closed_at' => $now,
+            'closed_by' => $actorId,
+            'updated_at' => $now,
+            'edit_by' => $actorId,
+        ]);
+
+        $statusLabel = $this->contractStatusLabel($newContractStatus);
+        $summary = 'Penutupan Kontrak (' . $statusLabel . ')'
+            . ' | Terbayar: Rp ' . number_format($totalTerbayar, 0, ',', '.')
+            . ' | Dibatalkan: Rp ' . number_format($totalDibatalkan, 0, ',', '.')
+            . ' | Alasan: ' . $alasanTrim;
+
+        $this->repo->saveHistory(
+            $idCashoutSubkon,
+            $summary,
+            $newContractStatus,
+            $newContractStatus === CashoutSubkonModel::STATUS_VOID ? 'void_contract' : 'close_contract_partial',
+            [
+                'contract_status' => $newContractStatus,
+                'status_label' => $statusLabel,
+                'total_kontrak_awal' => $totalKontrakAwal,
+                'total_terbayar' => $totalTerbayar,
+                'total_dibatalkan' => $totalDibatalkan,
+                'jumlah_termin_lunas' => $jumlahTerminLunas,
+                'jumlah_termin_parsial' => $jumlahTerminParsial,
+                'jumlah_termin_void' => $jumlahTerminVoid,
+                'alasan' => $alasanTrim,
+                'kavling_ids_released' => $kavlingIds,
+            ],
+            $actorId
+        );
+
+        return [
+            'status' => 'success',
+            'message' => $newContractStatus === CashoutSubkonModel::STATUS_VOID
+                ? 'Kontrak SPK Subkon berhasil di-void'
+                : 'Kontrak SPK Subkon berhasil ditutup sebagian',
+            'data' => [
+                'id_cashout_subkon' => $idCashoutSubkon,
+                'status' => $newContractStatus,
+                'status_label' => $statusLabel,
+                'total_kontrak_awal' => $totalKontrakAwal,
+                'total_terbayar' => $totalTerbayar,
+                'total_dibatalkan' => $totalDibatalkan,
+                'jumlah_termin_lunas' => $jumlahTerminLunas,
+                'jumlah_termin_parsial' => $jumlahTerminParsial,
+                'jumlah_termin_void' => $jumlahTerminVoid,
+                'kavling_ids_released' => $kavlingIds,
+            ],
+        ];
+    }
+
     public function getHistory($id_cashout_subkon): array
     {
         if (empty($id_cashout_subkon)) {
@@ -1128,7 +1617,7 @@ class CashoutSubkonService
         return $activeCount > 0;
     }
 
-    private function notifyCashoutSubkon(int $id_cashout_subkon, array $targets, string $message): void
+    private function notifyCashoutSubkon(int $id_cashout_subkon, array $targets, string $message, ?int $actorId = null): void
     {
         try {
             $id_kavlings = $this->repo->getKavlingBySubkonId($id_cashout_subkon);
@@ -1136,12 +1625,12 @@ class CashoutSubkonService
                 return;
             }
 
-            $actorId = $this->currentUserId() ?? 0;
+            $effectiveActorId = $actorId ?? ($this->currentUserId() ?? 0);
             foreach ($id_kavlings as $id_kavling) {
                 $this->notifikasiService->tambah_notif(
                     $targets,
                     $message,
-                    $actorId,
+                    $effectiveActorId,
                     $id_kavling,
                     null,
                     NotificationEvent::CASHOUT_SUBKON,
@@ -1166,13 +1655,22 @@ class CashoutSubkonService
         return false;
     }
 
-    private function validateCashoutSubkonData(array $data, $file, bool $requireFile = true): array
-    {
+    private function validateCashoutSubkonData(
+        array $data,
+        $file,
+        bool $requireFile = true,
+        ?int $excludeConflictContractId = null
+    ): array {
         if (empty($data['nama_subkon']) || empty($data['hp1_subkon']) || empty($data['alamat_subkon'])) {
             return $this->errorResponse('Subkon Harus diisi');
         }
 
         if (empty($data['id_kavling']) || ! is_array($data['id_kavling'])) {
+            return $this->errorResponse('Kavling Harus diisi');
+        }
+
+        $kavlingIds = $this->normalizeIdList($data['id_kavling']);
+        if ($kavlingIds === []) {
             return $this->errorResponse('Kavling Harus diisi');
         }
 
@@ -1190,7 +1688,31 @@ class CashoutSubkonService
         }
 
         $isNew = empty($data['id_cashout_subkon']);
-        if ($isNew && $requireFile && (!$file || !$file->isValid())) {
+        $hasUploadedFile = $file !== null && (!method_exists($file, 'getError') || $file->getError() !== UPLOAD_ERR_NO_FILE);
+
+        if ($hasUploadedFile) {
+            if (!method_exists($file, 'isValid') || !$file->isValid()) {
+                return $this->errorResponse('File SPK tidak valid atau gagal diunggah');
+            }
+            $maxBytes = 10 * 1024 * 1024;
+            if (method_exists($file, 'getSize') && (int) $file->getSize() > $maxBytes) {
+                return $this->errorResponse('Ukuran file SPK maksimal 10 MB');
+            }
+            $allowedMimes = [
+                'application/pdf',
+                'image/jpeg',
+                'image/png',
+                'image/webp',
+                'application/msword',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            ];
+            if (method_exists($file, 'getMimeType')) {
+                $mime = strtolower((string) $file->getMimeType());
+                if ($mime !== '' && !in_array($mime, $allowedMimes, true)) {
+                    return $this->errorResponse('Format file SPK harus berupa PDF, gambar (JPG/PNG/WEBP), atau DOC/DOCX');
+                }
+            }
+        } elseif ($isNew && $requireFile) {
             return $this->errorResponse('Soft file SPK harus diupload');
         }
 
@@ -1205,6 +1727,30 @@ class CashoutSubkonService
             if ($this->hasProgressedTermin((int) $data['id_cashout_subkon'])) {
                 return $this->errorResponse('SPK tidak dapat diubah karena termin sudah berjalan');
             }
+        }
+
+        // Validasi konflik kavling terhadap SPK Subkon lain yang masih berstatus Berjalan (0)
+        $excludeId = ($excludeConflictContractId !== null && $excludeConflictContractId > 0)
+            ? $excludeConflictContractId
+            : (!$isNew ? (int) $data['id_cashout_subkon'] : null);
+        $conflicts = $this->repo->findActiveContractConflictsByKavlings($kavlingIds, $excludeId);
+        if ($conflicts !== []) {
+            $conflictLabels = [];
+            foreach ($conflicts as $c) {
+                $jalan = trim((string) ($c['nama_jalan'] ?? ''));
+                $noKav = trim((string) ($c['no_kavling'] ?? ''));
+                $kavLabel = ($jalan !== '' || $noKav !== '')
+                    ? trim($jalan . ' No ' . $noKav)
+                    : ('Kavling #' . (int) ($c['id_kavling'] ?? 0));
+                $spkNo = trim((string) ($c['nomor_surat'] ?? ('#' . (int) ($c['id_cashout_subkon'] ?? 0))));
+                $conflictLabels[] = $kavLabel . ' (' . $spkNo . ')';
+            }
+
+            return $this->errorResponse(
+                'Kavling berikut masih terikat pada SPK Subkon aktif (Berjalan): '
+                . implode(', ', array_unique($conflictLabels))
+                . '. Tutup kontrak atau gunakan fitur Ganti Subkon terlebih dahulu.'
+            );
         }
 
         $beritaAcara = isset($data['berita_acara']) && is_array($data['berita_acara']) ? array_values($data['berita_acara']) : [];
@@ -1255,6 +1801,51 @@ class CashoutSubkonService
         }
 
         return ['status' => 'success'];
+    }
+
+    private function contractStatusLabel(int $status): string
+    {
+        return match ($status) {
+            CashoutSubkonModel::STATUS_BERJALAN => 'Berjalan',
+            CashoutSubkonModel::STATUS_SELESAI => 'Selesai Penuh',
+            CashoutSubkonModel::STATUS_SELESAI_SEBAGIAN => 'Selesai Sebagian / Ganti Subkon',
+            CashoutSubkonModel::STATUS_VOID => 'Void / Dibatalkan',
+            default => 'Tidak Diketahui',
+        };
+    }
+
+    private function formatContractChainItem(?array $row): ?array
+    {
+        if (!$row) {
+            return null;
+        }
+
+        $st = (int) ($row['status'] ?? 0);
+
+        return [
+            'id_cashout_subkon' => (int) ($row['id_cashout_subkon'] ?? 0),
+            'nomor_surat' => (string) ($row['nomor_surat'] ?? ''),
+            'nama_subkon' => (string) ($row['nama_subkon'] ?? ''),
+            'status' => $st,
+            'status_label' => $this->contractStatusLabel($st),
+            'total_nominal' => round((float) ($row['total_nominal'] ?? 0), 2),
+            'closed_at' => $row['closed_at'] ?? null,
+            'created_at' => $row['created_at'] ?? null,
+        ];
+    }
+
+    private function appendKeteranganNote(string $existing, string $note): string
+    {
+        $existingTrim = trim($existing);
+        $noteTrim = trim($note);
+        if ($existingTrim === '') {
+            return $noteTrim;
+        }
+        if ($noteTrim === '') {
+            return $existingTrim;
+        }
+
+        return $existingTrim . ' | ' . $noteTrim;
     }
 
     private function validateRequired(array $fields): array

@@ -2,6 +2,8 @@
 
 namespace App\Repositories\Siteplan;
 
+use App\Models\CashoutSubkonDetailModel;
+use App\Models\CashoutSubkonModel;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
 use Config\Database;
@@ -391,7 +393,9 @@ class SiteplanUrgentRepository
         }
 
         return $builder
+            ->where('cs.status', CashoutSubkonModel::STATUS_BERJALAN)
             ->where('COALESCE(csd.status, 0) < 4', null, false)
+            ->where('COALESCE(csd.status, 0) !=', CashoutSubkonDetailModel::STATUS_VOID, false)
             ->groupStart()
             ->where('csd.is_paid', 0)
             ->orWhere('csd.is_paid IS NULL', null, false)

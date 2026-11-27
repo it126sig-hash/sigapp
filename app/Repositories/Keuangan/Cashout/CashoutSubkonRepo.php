@@ -133,8 +133,17 @@ class CashoutSubkonRepo extends Model
                 cs.tanggal_surat,
                 cs.total_nominal,
                 cs.status,
+                cs.closed_reason,
+                cs.closed_at,
+                cs.closed_by,
+                cs.replaced_from_id,
                 cs.created_at,
                 s.nama_subkon,
+                cs_prev.nomor_surat AS replaced_from_nomor_surat,
+                s_prev.nama_subkon AS replaced_from_nama_subkon,
+                cs_next.id_cashout_subkon AS replaced_by_id,
+                cs_next.nomor_surat AS replaced_by_nomor_surat,
+                s_next.nama_subkon AS replaced_by_nama_subkon,
                 MIN(p.id_proyek) AS id_proyek,
                 {$namaProyekExpr},
                 {$kavlingListExpr},
@@ -143,12 +152,22 @@ class CashoutSubkonRepo extends Model
                 csds.tanggal_jatuh_tempo_list,
                 csds.tanggal_hutang_list,
                 COALESCE(csds.total_sudah_cair, 0) AS total_sudah_cair,
-                COALESCE(csds.total_hutang, 0) AS total_hutang,
+                CASE WHEN cs.status = 0 THEN COALESCE(csds.total_hutang, 0) ELSE 0 END AS total_hutang,
                 csds.max_detail_status,
                 COALESCE(csds.total_termin_aktif, 0) AS total_termin_aktif,
                 COALESCE(csds.total_termin_lunas, 0) AS total_termin_lunas
             ", false)
             ->join('subkon s', 's.id = cs.id_subkon', 'left')
+            ->join('cashout_subkon cs_prev', 'cs_prev.id_cashout_subkon = cs.replaced_from_id', 'left')
+            ->join('subkon s_prev', 's_prev.id = cs_prev.id_subkon', 'left')
+            ->join(
+                '(SELECT replaced_from_id, MAX(id_cashout_subkon) AS id_cashout_subkon FROM cashout_subkon WHERE replaced_from_id IS NOT NULL GROUP BY replaced_from_id) cs_next_map',
+                'cs_next_map.replaced_from_id = cs.id_cashout_subkon',
+                'left',
+                false
+            )
+            ->join('cashout_subkon cs_next', 'cs_next.id_cashout_subkon = cs_next_map.id_cashout_subkon', 'left')
+            ->join('subkon s_next', 's_next.id = cs_next.id_subkon', 'left')
             ->join('cashout_subkon_kavling csk', 'csk.id_cashout_subkon = cs.id_cashout_subkon', 'left')
             ->join('kavling k', 'k.id_kavling = csk.id_kavling', 'left')
             ->join('jalan j', 'j.id_jalan = k.id_jalan', 'left')
@@ -417,12 +436,148 @@ class CashoutSubkonRepo extends Model
         return strtolower((string) ($this->db->DBDriver ?? '')) === 'sqlite3';
     }
 
-    public  function getListCashoutKavling(array $id_kavlings)
+    public function getListCashoutKavling(array $id_kavlings, ?int $statusFilter = null): array
     {
-        return $this->db->table('cashout_subkon_kavling csk')
-            ->select('distinct(id_cashout_subkon) as id_cashout_subkon')
-            ->whereIn('csk.id_kavling', $id_kavlings)
-            ->get()->getResult();
+        $kavlingIds = array_values(array_unique(array_filter(
+            array_map('intval', $id_kavlings),
+            static fn (int $id): bool => $id > 0
+        )));
+        if ($kavlingIds === []) {
+            return [];
+        }
+
+        $builder = $this->db->table('cashout_subkon_kavling csk')
+            ->select('csk.id_cashout_subkon AS id_cashout_subkon, cs.status AS status', false)
+            ->join('cashout_subkon cs', 'cs.id_cashout_subkon = csk.id_cashout_subkon')
+            ->whereIn('csk.id_kavling', $kavlingIds);
+
+        if ($statusFilter !== null) {
+            $builder->where('cs.status', $statusFilter);
+        }
+
+        return $builder
+            ->groupBy(['csk.id_cashout_subkon', 'cs.status'])
+            ->orderBy('csk.id_cashout_subkon', 'DESC')
+            ->get()
+            ->getResult();
+    }
+
+    public function findActiveContractConflictsByKavlings(array $idKavlings, ?int $excludeContractId = null): array
+    {
+        $kavlingIds = array_values(array_unique(array_filter(
+            array_map('intval', $idKavlings),
+            static fn (int $id): bool => $id > 0
+        )));
+        if ($kavlingIds === []) {
+            return [];
+        }
+
+        $builder = $this->db->table('cashout_subkon_kavling csk')
+            ->select('
+                csk.id_kavling,
+                cs.id_cashout_subkon,
+                cs.nomor_surat,
+                cs.status,
+                k.no_kavling,
+                j.nama_jalan
+            ')
+            ->join('cashout_subkon cs', 'cs.id_cashout_subkon = csk.id_cashout_subkon')
+            ->join('kavling k', 'k.id_kavling = csk.id_kavling', 'left')
+            ->join('jalan j', 'j.id_jalan = k.id_jalan', 'left')
+            ->whereIn('csk.id_kavling', $kavlingIds)
+            ->where('cs.status', CashoutSubkonModel::STATUS_BERJALAN);
+
+        if ($excludeContractId !== null && $excludeContractId > 0) {
+            $builder->where('cs.id_cashout_subkon !=', $excludeContractId);
+        }
+
+        return $builder
+            ->orderBy('csk.id_kavling', 'ASC')
+            ->orderBy('cs.id_cashout_subkon', 'ASC')
+            ->get()
+            ->getResultArray();
+    }
+
+    public function getRelatedContractsByKavlings(array $idKavlings): array
+    {
+        $kavlingIds = array_values(array_unique(array_filter(
+            array_map('intval', $idKavlings),
+            static fn (int $id): bool => $id > 0
+        )));
+        if ($kavlingIds === []) {
+            return [];
+        }
+
+        return $this->db->table('cashout_subkon cs')
+            ->select('
+                cs.id_cashout_subkon,
+                cs.nomor_surat,
+                cs.tanggal_surat,
+                cs.total_nominal,
+                cs.status,
+                cs.replaced_from_id,
+                cs.closed_reason,
+                cs.closed_at,
+                cs.created_at,
+                s.nama_subkon
+            ')
+            ->join('cashout_subkon_kavling csk', 'csk.id_cashout_subkon = cs.id_cashout_subkon')
+            ->join('subkon s', 's.id = cs.id_subkon', 'left')
+            ->whereIn('csk.id_kavling', $kavlingIds)
+            ->groupBy([
+                'cs.id_cashout_subkon',
+                'cs.nomor_surat',
+                'cs.tanggal_surat',
+                'cs.total_nominal',
+                'cs.status',
+                'cs.replaced_from_id',
+                'cs.closed_reason',
+                'cs.closed_at',
+                'cs.created_at',
+                's.nama_subkon',
+            ])
+            ->orderBy('CASE WHEN cs.status = 0 THEN 0 ELSE 1 END', 'ASC', false)
+            ->orderBy('cs.id_cashout_subkon', 'DESC')
+            ->get()
+            ->getResultArray();
+    }
+
+    public function getContractChainInfo(int $idCashoutSubkon, ?int $replacedFromId = null): array
+    {
+        $replacedFrom = null;
+        if ($replacedFromId !== null && $replacedFromId > 0) {
+            $row = $this->db->table('cashout_subkon cs')
+                ->select('cs.id_cashout_subkon, cs.nomor_surat, cs.status, cs.total_nominal, cs.closed_at, cs.created_at, s.nama_subkon')
+                ->join('subkon s', 's.id = cs.id_subkon', 'left')
+                ->where('cs.id_cashout_subkon', $replacedFromId)
+                ->get()
+                ->getRowArray();
+
+            if ($row) {
+                $replacedFrom = $row;
+            }
+        }
+
+        $replacedBy = null;
+        if ($idCashoutSubkon > 0) {
+            $row = $this->db->table('cashout_subkon cs')
+                ->select('cs.id_cashout_subkon, cs.nomor_surat, cs.status, cs.total_nominal, cs.closed_at, cs.created_at, s.nama_subkon')
+                ->join('subkon s', 's.id = cs.id_subkon', 'left')
+                ->where('cs.replaced_from_id', $idCashoutSubkon)
+                ->orderBy('cs.id_cashout_subkon', 'DESC')
+                ->limit(1)
+                ->get()
+                ->getRowArray();
+
+            if ($row) {
+                $replacedBy = $row;
+            }
+        }
+
+        return [
+            'replaced_from' => $replacedFrom,
+            'replaced_by' => $replacedBy,
+        ];
     }
 
     public function getCashoutSubkonByID(int $id_cashout_subkon)
@@ -461,17 +616,26 @@ class CashoutSubkonRepo extends Model
     {
         if (empty($data['id_cashout_subkon'])) {
             unset($data['id_cashout_subkon']);
-            $data['created_at'] = date('Y-m-d H:i:s');
-            $data['add_by'] = $this->currentUserId();
+            $data['created_at'] = $data['created_at'] ?? date('Y-m-d H:i:s');
+            $data['add_by'] = $data['add_by'] ?? $this->currentUserId();
             $this->cashoutSubkonModel->insert($data);
             $id_cashout_subkon = $this->cashoutSubkonModel->getInsertID();
             return $id_cashout_subkon;
         } else {
-            $data['updated_at'] = date('Y-m-d H:i:s');
-            $data['edit_by'] = $this->currentUserId();
+            $data['updated_at'] = $data['updated_at'] ?? date('Y-m-d H:i:s');
+            $data['edit_by'] = $data['edit_by'] ?? $this->currentUserId();
             $this->cashoutSubkonModel->update($data['id_cashout_subkon'], $data);
             return $data['id_cashout_subkon'];
         }
+    }
+
+    public function updateContract(int $id_cashout_subkon, array $data): bool
+    {
+        if ($id_cashout_subkon <= 0 || $data === []) {
+            return false;
+        }
+
+        return (bool) $this->cashoutSubkonModel->update($id_cashout_subkon, $data);
     }
 
     public function saveCashoutSubkonDetail(array $data, ?int $syncContractId = null)
@@ -539,7 +703,8 @@ class CashoutSubkonRepo extends Model
         string $keterangan,
         int $status,
         ?string $action = null,
-        array $extraMetadata = []
+        array $extraMetadata = [],
+        ?int $actorId = null
     ): bool {
         return $this->historyService->log('cashout_subkon', [
             'reference_type' => 'cashout_subkon',
@@ -549,7 +714,7 @@ class CashoutSubkonRepo extends Model
             'metadata' => array_merge([
                 'status' => $status,
             ], $extraMetadata),
-            'add_by' => $this->currentUserId(),
+            'add_by' => $actorId ?? $this->currentUserId(),
             'created_at' => date('Y-m-d H:i:s'),
         ]);
     }
@@ -578,13 +743,93 @@ class CashoutSubkonRepo extends Model
             return true;
         }
 
-        $this->cashoutSubkonDetailAllocationModel
+        $allDetailIds = array_values(array_unique(array_filter(array_map(
+            static fn (array $d): int => (int) ($d['id_cashout_subkon_detail'] ?? 0),
+            $details
+        ))));
+
+        $coverageMap = [];
+        if ($allDetailIds !== [] && $this->db->tableExists('cashout_source') && $this->db->tableExists('cashout')) {
+            $coverageMap = $this->cashoutSourceRepo->getCoveredSummaryBySources('cashout_subkon_detail', $allDetailIds);
+        }
+
+        $ledgerDetailMap = $this->getDetailIdsReferencedInFinanceLedger($id_cashout_subkon);
+
+        $existingRows = $this->db->table('cashout_subkon_detail_allocation')
+            ->select('id_cashout_subkon_detail')
             ->where('id_cashout_subkon', $id_cashout_subkon)
-            ->delete();
+            ->get()
+            ->getResultArray();
+
+        $existingCountByDetail = [];
+        foreach ($existingRows as $er) {
+            $dId = (int) ($er['id_cashout_subkon_detail'] ?? 0);
+            if ($dId > 0) {
+                $existingCountByDetail[$dId] = ($existingCountByDetail[$dId] ?? 0) + 1;
+            }
+        }
+
+        $editableDetailIds = [];
+        $detailsToInsert = [];
+        foreach ($details as $detail) {
+            $detailId = (int) ($detail['id_cashout_subkon_detail'] ?? 0);
+            if ($detailId <= 0) {
+                continue;
+            }
+
+            $status = (int) ($detail['status'] ?? 0);
+            $isPaid = (int) ($detail['is_paid'] ?? 0) === 1;
+            $isLockedStatus = $isPaid
+                || $status === CashoutSubkonDetailModel::STATUS_DIBAYAR
+                || $status === CashoutSubkonDetailModel::STATUS_VOID;
+            $hasActiveCashout = isset($coverageMap[$detailId]) && ((int) ($coverageMap[$detailId]['cashout_count'] ?? 0) > 0);
+            $hasLedgerRef = isset($ledgerDetailMap[$detailId]);
+            $hasExistingAlloc = ($existingCountByDetail[$detailId] ?? 0) > 0;
+
+            if ($hasLedgerRef) {
+                continue;
+            }
+
+            if ($isLockedStatus || $hasActiveCashout) {
+                // Jangan pernah hapus/overwrite alokasi milik termin lunas/void/tertaut cashout aktif.
+                // Hanya backfill bila termin non-void belum memiliki baris alokasi sama sekali (legacy pembayaran).
+                if (!$hasExistingAlloc && $status !== CashoutSubkonDetailModel::STATUS_VOID) {
+                    $detailsToInsert[] = $detail;
+                }
+                continue;
+            }
+
+            $editableDetailIds[] = $detailId;
+            $detailsToInsert[] = $detail;
+        }
+
+        if ($editableDetailIds !== []) {
+            $this->cashoutSubkonDetailAllocationModel
+                ->where('id_cashout_subkon', $id_cashout_subkon)
+                ->whereIn('id_cashout_subkon_detail', $editableDetailIds)
+                ->delete();
+        }
+
+        // Bersihkan alokasi yatim dari termin yang sudah dihapus & tidak direferensikan di finance_ledger
+        $orphanRows = array_diff(array_keys($existingCountByDetail), $allDetailIds);
+        $deletableOrphans = array_values(array_filter(
+            $orphanRows,
+            static fn (int $dId): bool => !isset($ledgerDetailMap[$dId])
+        ));
+        if ($deletableOrphans !== []) {
+            $this->cashoutSubkonDetailAllocationModel
+                ->where('id_cashout_subkon', $id_cashout_subkon)
+                ->whereIn('id_cashout_subkon_detail', $deletableOrphans)
+                ->delete();
+        }
+
+        if (empty($detailsToInsert)) {
+            return true;
+        }
 
         $now = date('Y-m-d H:i:s');
         $rows = [];
-        foreach ($details as $detail) {
+        foreach ($detailsToInsert as $detail) {
             $rows = array_merge($rows, $this->buildEqualAllocationRows($detail, $id_kavlings, $now));
         }
 
@@ -593,6 +838,125 @@ class CashoutSubkonRepo extends Model
         }
 
         return (bool) $this->cashoutSubkonDetailAllocationModel->insertBatch($rows);
+    }
+
+    /**
+     * Sesuaikan nominal alokasi kavling untuk termin yang ditutup parsial.
+     * Aman terhadap finance_ledger: tidak menyentuh alokasi yang sudah direferensikan di finance_ledger.
+     */
+    public function rebalanceDetailAllocationsForNominal(
+        int $idDetail,
+        float $newNominal,
+        array $fallbackKavlingIds = [],
+        ?int $actorId = null
+    ): bool {
+        if ($idDetail <= 0 || !$this->db->tableExists('cashout_subkon_detail_allocation')) {
+            return true;
+        }
+
+        $existing = $this->getAllocationsByDetailID($idDetail);
+        if ($existing !== []) {
+            if ($this->isDetailReferencedInFinanceLedger($idDetail)) {
+                return true;
+            }
+
+            $now = date('Y-m-d H:i:s');
+            $effectiveActor = $actorId ?? $this->currentUserId();
+            $totalOld = 0.0;
+            foreach ($existing as $alloc) {
+                $totalOld = round($totalOld + (float) ($alloc['nominal'] ?? 0), 2);
+            }
+
+            $count = count($existing);
+            $lastIdx = $count - 1;
+            $allocated = 0.0;
+            $targetTotal = round(max(0.0, $newNominal), 2);
+
+            foreach ($existing as $idx => $alloc) {
+                if ($idx === $lastIdx) {
+                    $portion = round($targetTotal - $allocated, 2);
+                } elseif ($totalOld > 0.005) {
+                    $portion = round($targetTotal * ((float) ($alloc['nominal'] ?? 0) / $totalOld), 2);
+                } else {
+                    $portion = round($targetTotal / $count, 2);
+                }
+                $allocated = round($allocated + $portion, 2);
+
+                $this->cashoutSubkonDetailAllocationModel->update(
+                    (int) $alloc['id_cashout_subkon_detail_allocation'],
+                    [
+                        'nominal' => $portion,
+                        'updated_at' => $now,
+                        'edit_by' => $effectiveActor,
+                    ]
+                );
+            }
+
+            return true;
+        }
+
+        $kavlingIds = array_values(array_unique(array_map('intval', array_filter($fallbackKavlingIds))));
+        sort($kavlingIds, SORT_NUMERIC);
+        if ($kavlingIds === []) {
+            return true;
+        }
+
+        $detail = $this->getDetailByID($idDetail);
+        if (!$detail) {
+            return true;
+        }
+        $detail['nominal'] = round(max(0.0, $newNominal), 2);
+
+        $rows = $this->buildEqualAllocationRows($detail, $kavlingIds, date('Y-m-d H:i:s'));
+
+        return $rows === [] ? true : (bool) $this->cashoutSubkonDetailAllocationModel->insertBatch($rows);
+    }
+
+    private function getDetailIdsReferencedInFinanceLedger(int $idCashoutSubkon): array
+    {
+        if ($idCashoutSubkon <= 0 || !$this->db->tableExists('finance_ledger')) {
+            return [];
+        }
+
+        $rows = $this->db->table('cashout_subkon_detail_allocation csda')
+            ->select('csda.id_cashout_subkon_detail')
+            ->join(
+                'finance_ledger fl',
+                "fl.source_type = 'cashout_subkon_allocation' AND fl.source_id = csda.id_cashout_subkon_detail_allocation",
+                'inner',
+                false
+            )
+            ->where('csda.id_cashout_subkon', $idCashoutSubkon)
+            ->groupBy('csda.id_cashout_subkon_detail')
+            ->get()
+            ->getResultArray();
+
+        $map = [];
+        foreach ($rows as $row) {
+            $dId = (int) ($row['id_cashout_subkon_detail'] ?? 0);
+            if ($dId > 0) {
+                $map[$dId] = true;
+            }
+        }
+
+        return $map;
+    }
+
+    private function isDetailReferencedInFinanceLedger(int $idDetail): bool
+    {
+        if ($idDetail <= 0 || !$this->db->tableExists('finance_ledger')) {
+            return false;
+        }
+
+        return $this->db->table('cashout_subkon_detail_allocation csda')
+            ->join(
+                'finance_ledger fl',
+                "fl.source_type = 'cashout_subkon_allocation' AND fl.source_id = csda.id_cashout_subkon_detail_allocation",
+                'inner',
+                false
+            )
+            ->where('csda.id_cashout_subkon_detail', $idDetail)
+            ->countAllResults() > 0;
     }
 
     public function getAllocationsByDetailID(int $id_cashout_subkon_detail): array

@@ -218,6 +218,44 @@ class CashoutSubkonController extends BaseApiController
         return $this->respondFullJson($result, 'Status termin berhasil dikembalikan.');
     }
 
+    public function closeContract(): ResponseInterface
+    {
+        if ($denied = $this->ensureGroupAccess(
+            self::ALLOWED_READ_GROUPS,
+            'Hanya Admin, Keuangan, atau Produksi yang berhak menutup kontrak SPK Subkon.'
+        )) {
+            return $denied;
+        }
+
+        $input = $this->readRequestData();
+        $idCashoutSubkon = (int) ($input['id_cashout_subkon'] ?? 0);
+        $alasan = (string) ($input['alasan'] ?? ($input['closed_reason'] ?? ''));
+        $actorId = function_exists('user_id') && user_id() ? (int) user_id() : null;
+
+        $result = $this->cashoutSubkonService->closeContract($idCashoutSubkon, $alasan, $actorId);
+
+        return $this->respondFullJson($result, 'Kontrak SPK Subkon berhasil ditutup.');
+    }
+
+    public function replaceSubkon(): ResponseInterface
+    {
+        if ($denied = $this->ensureGroupAccess(
+            self::ALLOWED_READ_GROUPS,
+            'Hanya Admin, Keuangan, atau Produksi yang berhak mengganti subkon pada SPK Subkon.'
+        )) {
+            return $denied;
+        }
+
+        $input = $this->readRequestData();
+        $idOldContract = (int) ($input['id_cashout_subkon'] ?? ($input['id_old_contract'] ?? ($input['replaced_from_id'] ?? 0)));
+        $actorId = function_exists('user_id') && user_id() ? (int) user_id() : null;
+        $file = $this->request->getFile('file_surat');
+
+        $result = $this->cashoutSubkonService->replaceSubkon($idOldContract, $input, $actorId, $file);
+
+        return $this->respondFullJson($result, 'Subkon berhasil diganti dan SPK baru berhasil dibuat.');
+    }
+
     public function turunJatuhTempo(): ResponseInterface
     {
         if ($denied = $this->ensureGroupAccess(

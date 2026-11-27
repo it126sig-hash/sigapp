@@ -620,6 +620,8 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
     $routes->post('cashout-subkon/ajukan-spp', 'Cashout\CashoutSubkonController::ajukanSppBatch');
     $routes->post('cashout-subkon/ajukan-direksi', 'Cashout\CashoutSubkonController::ajukanDireksi');
     $routes->post('cashout-subkon/revert-status', 'Cashout\CashoutSubkonController::revertStatus');
+    $routes->post('cashout-subkon/close', 'Cashout\CashoutSubkonController::closeContract');
+    $routes->post('cashout-subkon/replace-subkon', 'Cashout\CashoutSubkonController::replaceSubkon');
     $routes->get('pajak/meta', 'PajakController::meta');
     $routes->get('direksi/meta', 'DireksiController::meta');
     $routes->get('penagihan/meta', 'PenagihanController::meta');

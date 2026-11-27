@@ -14,7 +14,7 @@ class KavlingRepository
     public function __construct(?BaseConnection $db = null)
     {
         $this->db = $db ?? \Config\Database::connect();
-        $this->model = model(KavlingModel::class);
+        $this->model = $db !== null ? new KavlingModel($db) : model(KavlingModel::class);
     }
 
     public function getKavlingByIdMkdt(int $id_mkdt): ?array
@@ -84,6 +84,10 @@ class KavlingRepository
 
     public function getKavlingByIds(array $idKavlings): ?array
     {
+        if (empty($idKavlings)) {
+            return [];
+        }
+
         return $this->model->select('
                         kavling.id_kavling,
                         kavling.id_mkdt,
@@ -109,14 +113,23 @@ class KavlingRepository
         $builder = $this->db->table('kavling');
         $builder->select('kavling.id_kavling, jalan.nama_jalan, kavling.no_kavling');
         if ($is_cashout_subkon == 1) {
-            $builder->select('cashout_subkon_kavling.id_cashout_subkon');
+            $builder->select('active_csk.id_cashout_subkon');
         }
         $builder->join('jalan', 'jalan.id_jalan = kavling.id_jalan');
         $builder->join('cluster', 'cluster.id_cluster = jalan.id_cluster');
         $builder->join('proyek', 'proyek.id_proyek = cluster.id_proyek');
 
         if ($is_cashout_subkon == 1) {
-            $builder->join('cashout_subkon_kavling', 'cashout_subkon_kavling.id_kavling = kavling.id_kavling', 'left');
+            $builder->join(
+                '(SELECT csk.id_kavling, MAX(csk.id_cashout_subkon) AS id_cashout_subkon'
+                . ' FROM cashout_subkon_kavling csk'
+                . ' INNER JOIN cashout_subkon cs ON cs.id_cashout_subkon = csk.id_cashout_subkon'
+                . ' WHERE cs.status = 0'
+                . ' GROUP BY csk.id_kavling) active_csk',
+                'active_csk.id_kavling = kavling.id_kavling',
+                'left',
+                false
+            );
         }
 
         if ($only_available) {
