@@ -111,7 +111,24 @@
   - `public/assets/js/keuangan-laporan-cashout.js`: menambahkan info SPK/Subkon & badge `Multi-Kavling` pada Tab 3 (`Belum Dicashout`) serta tautan `prefill_url`.
   - `public/assets/js/siteplan/keuangan.js`: menonaktifkan checkbox sumber multi-kavling di `#modal-cashout-keu` + badge `Multi-Kavling` + tautan **"Cairkan di Cashout V2"** (`prefill_url`) & defensive guard di `save_cashout()`.
 - **Debugging / Temuan:** Tidak ada kendala; 0 inline `<style>`, 0 `uploads/`, 0 `time()`.
-- **Verifikasi:** `php -l` (`form_modal.php`), `node --check` (4/4 JS), dan `git diff --check` lulus 0 error.
+- **Verifikasi:** `php -l` (`form_modal.php`), `node --check` (4/4 JS), dan `git diff --check` lulus 0 error. Commit `dd37325a`.
+
+### [2026-11-27 14:46] Fase H1 (Putaran 1) — Inspeksi QA Independen (`sigapp-qa`, `flash`) — FAIL (2 Bug MySQL 8 Strict Mode)
+- **Hasil Sertifikat QA Putaran 1:** `FAIL` (domain: **Backend — `sigapp-engineer`**).
+- **Yang Lulus:**
+  - `codegraph` & grep: 0 broken callers.
+  - CLI: `php spark routes` OK, `php spark module:deadcode Keuangan` OK, PHPUnit 7 suite OK (41 tests, 799 assertions).
+  - Playwright E2E (`nisalis`): alur penuh `/keuangan/sumber-pembayaran` (Subkon Multi-Kavling + Detail Alokasi) → `/keuangan/cashout` (prefill multi-kavling, mode manual Selisih Rp 0, auto penerima/item/keterangan, save `CO/2026/11/0013`) → `/keuangan/laporan-cashout` (`Selisih Rp 0`) → `/cashout/kavling` (0 double-counting + guard `#modal-cashout-keu`) → Void cleanup revert lulus penuh (0 console error).
+  - RBAC Negatif (`purnama`): HTTP 403 di `/cashout/subkon` & `/api/keuangan/cashout-subkon/meta` lulus. *(Catatan non-blokir: password lokal akun `alika` berbeda dari daftar uji).*
+- **Temuan Debugging & RCA (Fase 3B):**
+  1. `GET /api/keuangan/cashout-subkon/meta?id_proyek=13` HTTP 500 (`Incorrect DATE value: ''`) akibat perbandingan `tanggal_jatuh_tempo != ''` / `!= '0000-00-00'` di `CashoutSubkonRepo.php` L223–226 & L260–263.
+  2. `POST /cashout/subkon/list?format=raw` HTTP 500 (`ONLY_FULL_GROUP_BY` pada `cs_next.id_cashout_subkon` & kolom non-agregat join lain) di `CashoutSubkonRepo.php` L130–194.
+- **Tindak Lanjut:** Membuat `bugfix_plan.md` dan mendelegasikan perbaikan bedah ke `sigapp-engineer` (Fase 3B).
+
+### [2026-11-27 14:50] Fase 3B — Surgical Bugfix MySQL 8 Strict Mode di `CashoutSubkonRepo` (`sigapp-engineer`, `flash`) — DONE
+- **Perubahan:**
+  - `app/Repositories/Keuangan/Cashout/CashoutSubkonRepo.php`: mengganti perbandingan kolom `DATE` (`tanggal_jatuh_tempo != '' AND != '0000-00-00'`) menjadi `tanggal_jatuh_tempo > '1000-01-01'` di `dataTablesBaseQuery()` & `getQueueCounts()`; membungkus kolom non-agregat join (`s.*`, `cs_prev.*`, `cs_next.*`, `csds.*`) dengan `MAX(...)` dan memperluas `groupBy` ke seluruh kolom `cs.*` agar 100% patuh `ONLY_FULL_GROUP_BY`.
+- **Verifikasi:** `php -l` bersih; PHPUnit 3 file Subkon OK (16 tests, 330 assertions); smoke check langsung MySQL 8 lokal (`sigapp`, strict mode) pada `getQueueCounts(13/null)` & `getDataTables` (`status=0`, `queue_filter=overdue`, `queue_filter=3`) lulus 0 `DatabaseException`. Menunggu Re-QA Putaran 2 (`sigapp-qa`).
 
 ---
 

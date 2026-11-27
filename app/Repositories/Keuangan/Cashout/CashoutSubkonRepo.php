@@ -138,24 +138,24 @@ class CashoutSubkonRepo extends Model
                 cs.closed_by,
                 cs.replaced_from_id,
                 cs.created_at,
-                s.nama_subkon,
-                cs_prev.nomor_surat AS replaced_from_nomor_surat,
-                s_prev.nama_subkon AS replaced_from_nama_subkon,
-                cs_next.id_cashout_subkon AS replaced_by_id,
-                cs_next.nomor_surat AS replaced_by_nomor_surat,
-                s_next.nama_subkon AS replaced_by_nama_subkon,
+                MAX(s.nama_subkon) AS nama_subkon,
+                MAX(cs_prev.nomor_surat) AS replaced_from_nomor_surat,
+                MAX(s_prev.nama_subkon) AS replaced_from_nama_subkon,
+                MAX(cs_next.id_cashout_subkon) AS replaced_by_id,
+                MAX(cs_next.nomor_surat) AS replaced_by_nomor_surat,
+                MAX(s_next.nama_subkon) AS replaced_by_nama_subkon,
                 MIN(p.id_proyek) AS id_proyek,
                 {$namaProyekExpr},
                 {$kavlingListExpr},
                 {$idKavlingsExpr},
                 {$kavlingOptionsExpr},
-                csds.tanggal_jatuh_tempo_list,
-                csds.tanggal_hutang_list,
-                COALESCE(csds.total_sudah_cair, 0) AS total_sudah_cair,
-                CASE WHEN cs.status = 0 THEN COALESCE(csds.total_hutang, 0) ELSE 0 END AS total_hutang,
-                csds.max_detail_status,
-                COALESCE(csds.total_termin_aktif, 0) AS total_termin_aktif,
-                COALESCE(csds.total_termin_lunas, 0) AS total_termin_lunas
+                MAX(csds.tanggal_jatuh_tempo_list) AS tanggal_jatuh_tempo_list,
+                MAX(csds.tanggal_hutang_list) AS tanggal_hutang_list,
+                COALESCE(MAX(csds.total_sudah_cair), 0) AS total_sudah_cair,
+                CASE WHEN cs.status = 0 THEN COALESCE(MAX(csds.total_hutang), 0) ELSE 0 END AS total_hutang,
+                MAX(csds.max_detail_status) AS max_detail_status,
+                COALESCE(MAX(csds.total_termin_aktif), 0) AS total_termin_aktif,
+                COALESCE(MAX(csds.total_termin_lunas), 0) AS total_termin_lunas
             ", false)
             ->join('subkon s', 's.id = cs.id_subkon', 'left')
             ->join('cashout_subkon cs_prev', 'cs_prev.id_cashout_subkon = cs.replaced_from_id', 'left')
@@ -191,7 +191,18 @@ class CashoutSubkonRepo extends Model
                 'left',
                 false
             )
-            ->groupBy('cs.id_cashout_subkon');
+            ->groupBy([
+                'cs.id_cashout_subkon',
+                'cs.nomor_surat',
+                'cs.tanggal_surat',
+                'cs.total_nominal',
+                'cs.status',
+                'cs.closed_reason',
+                'cs.closed_at',
+                'cs.closed_by',
+                'cs.replaced_from_id',
+                'cs.created_at',
+            ]);
 
         if (!empty($idProyek)) {
             $builder->where('p.id_proyek', (int) $idProyek);
@@ -221,8 +232,7 @@ class CashoutSubkonRepo extends Model
                           AND csd_q.status IN (1, 2, 3)
                           AND (csd_q.is_paid IS NULL OR csd_q.is_paid = 0)
                           AND csd_q.tanggal_jatuh_tempo IS NOT NULL
-                          AND csd_q.tanggal_jatuh_tempo != ''
-                          AND csd_q.tanggal_jatuh_tempo != '0000-00-00'
+                          AND csd_q.tanggal_jatuh_tempo > '1000-01-01'
                           AND csd_q.tanggal_jatuh_tempo < {$escapedToday}
                     )",
                     null,
@@ -258,8 +268,7 @@ class CashoutSubkonRepo extends Model
                     WHEN csd.status IN (1, 2, 3)
                      AND (csd.is_paid IS NULL OR csd.is_paid = 0)
                      AND csd.tanggal_jatuh_tempo IS NOT NULL
-                     AND csd.tanggal_jatuh_tempo != ''
-                     AND csd.tanggal_jatuh_tempo != '0000-00-00'
+                     AND csd.tanggal_jatuh_tempo > '1000-01-01'
                      AND csd.tanggal_jatuh_tempo < {$today}
                     THEN 1 ELSE 0 END), 0) AS overdue_kontrabon
             ", false)
