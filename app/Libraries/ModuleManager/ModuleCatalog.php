@@ -312,6 +312,7 @@ class ModuleCatalog
                     'Keuangan/CashoutReportService.php',
                     'Keuangan/SumberPembayaran/SourceAdapterInterface.php',
                     'Keuangan/SumberPembayaran/ProduksiSourceAdapter.php',
+                    'Keuangan/SumberPembayaran/SubkonSourceAdapter.php',
                     'Keuangan/SumberPembayaran/SumberPembayaranService.php',
                 ],
                 'repositories' => [
@@ -414,6 +415,7 @@ class ModuleCatalog
                     'keuangan/laporan_cashout/partials',
                     'cashout_kavling',
                     'cashout_subkon',
+                    'cashout_subkon/partials',
                     'laporan',
                     'pdf',
                 ],
@@ -428,6 +430,7 @@ class ModuleCatalog
                     'keuangan-coa.js',
                     'keuangan-sumber-pembayaran.js',
                     'keuangan-cashout.js',
+                    'keuangan-cashout-subkon.js',
                     'keuangan-laporan-cashout.js',
                     'cashout_kavling/index.js',
                     'laporan-cash-in.js',
@@ -438,6 +441,7 @@ class ModuleCatalog
                     'keuangan-coa.css',
                     'keuangan-sumber-pembayaran.css',
                     'keuangan-cashout.css',
+                    'keuangan-cashout-subkon.css',
                     'keuangan-laporan-cashout.css',
                 ],
                 'owner_tables' => [
