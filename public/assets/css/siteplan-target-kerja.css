@@ -737,7 +737,7 @@
     padding: 0;
 }
 
-/* Form & Detail Subviews (Disiapkan untuk Fase E) */
+/* Form & Detail Subviews */
 #target-kerja-panel .tk-form {
     display: flex;
     flex: 1 1 auto;
@@ -767,6 +767,13 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+#target-kerja-panel #tk-btn-pick-canvas.is-active {
+    background-color: var(--tk-primary);
+    border-color: var(--tk-primary);
+    color: #ffffff;
+    box-shadow: 0 0 0 .18rem rgba(32, 87, 163, .18);
+}
+
 #target-kerja-panel .tk-pick-banner {
     align-items: center;
     background: var(--tk-primary-soft);
@@ -781,6 +788,17 @@
     justify-content: space-between;
     margin-bottom: .6rem;
     padding: .45rem .55rem;
+}
+
+#target-kerja-panel .tk-pick-banner-text {
+    align-items: flex-start;
+    display: flex;
+    flex: 1 1 160px;
+    line-height: 1.35;
+}
+
+#target-kerja-panel .tk-pick-banner-text i {
+    margin-top: .15rem;
 }
 
 #target-kerja-panel .tk-chip-list {
@@ -799,12 +817,133 @@
     font-size: .71rem;
     font-weight: 700;
     gap: .28rem;
+    max-width: 100%;
     padding: .16rem .48rem;
+}
+
+#target-kerja-panel .tk-chip-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#target-kerja-panel .tk-chip-remove {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    color: var(--tk-primary);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: .85rem;
+    font-weight: 700;
+    height: 16px;
+    justify-content: center;
+    line-height: 1;
+    padding: 0;
+    transition: background-color .15s ease, color .15s ease;
+    width: 16px;
+}
+
+#target-kerja-panel .tk-chip-remove:hover {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+#target-kerja-panel .tk-detail-kavling-chip {
+    cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+#target-kerja-panel .tk-detail-kavling-chip:hover,
+#target-kerja-panel .tk-detail-kavling-chip:focus-visible {
+    background: #dbeafe;
+    border-color: var(--tk-primary);
+    color: var(--tk-primary-dark);
+    outline: none;
+}
+
+#target-kerja-panel .tk-detail-kavling-chip.is-hidden-canvas {
+    background: #f9fafb;
+    border-color: #d1d5db;
+    color: var(--tk-muted);
+}
+
+#target-kerja-panel .tk-pic-badge {
+    align-items: center;
+    background: #f3f4f6;
+    border: 1px solid #e5e7eb;
+    border-radius: 999px;
+    color: var(--tk-text-secondary);
+    display: inline-flex;
+    font-size: .71rem;
+    font-weight: 600;
+    gap: .28rem;
+    max-width: 100%;
+    padding: .16rem .5rem;
+}
+
+#target-kerja-panel .tk-pic-role {
+    color: var(--tk-muted);
+    font-size: .66rem;
+    font-weight: 600;
 }
 
 #target-kerja-panel .tk-muted-hint {
     color: var(--tk-muted);
     font-size: .74rem;
+}
+
+/* Select2 Scoped inside #target-kerja-panel */
+#target-kerja-panel .select2-container {
+    width: 100% !important;
+}
+
+#target-kerja-panel .select2-container--default .select2-selection--multiple {
+    background-color: var(--tk-surface);
+    border: 1px solid var(--tk-input-border);
+    border-radius: 6px;
+    min-height: 32px;
+    padding: 2px 6px;
+}
+
+#target-kerja-panel .select2-container--default.select2-container--focus .select2-selection--multiple {
+    border-color: var(--tk-primary);
+    box-shadow: 0 0 0 .15rem rgba(32, 87, 163, .14);
+}
+
+#target-kerja-panel .select2-container--default .select2-selection--multiple .select2-selection__choice {
+    background-color: var(--tk-primary-soft);
+    border: 1px solid #bfdbfe;
+    border-radius: 999px;
+    color: var(--tk-primary);
+    font-size: .71rem;
+    font-weight: 600;
+    margin-top: 3px;
+    padding: 1px 6px;
+}
+
+#target-kerja-panel .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+    color: var(--tk-primary);
+    margin-right: 4px;
+}
+
+#target-kerja-panel .select2-container--default .select2-search--inline .select2-search__field {
+    color: var(--tk-text);
+    font-size: .76rem;
+    margin-top: 4px;
+}
+
+#target-kerja-panel .select2-dropdown {
+    border-color: var(--tk-input-border);
+    border-radius: 6px;
+    font-size: .76rem;
+    z-index: 40;
+}
+
+#target-kerja-panel .select2-container--default .select2-results__option--highlighted[aria-selected] {
+    background-color: var(--tk-primary);
+    color: #ffffff;
 }
 
 #target-kerja-panel .tk-form-footer {
@@ -822,7 +961,7 @@
     align-items: center;
     display: flex;
     flex-wrap: wrap;
-    gap: .4rem;
+    gap: .35rem;
     justify-content: space-between;
     margin-bottom: .65rem;
 }
@@ -840,33 +979,236 @@
     padding: .75rem;
 }
 
+#target-kerja-panel .tk-detail-header {
+    border-bottom: 1px solid #f1f5f9;
+    margin-bottom: .6rem;
+    padding-bottom: .55rem;
+}
+
+#target-kerja-panel .tk-detail-title {
+    color: var(--tk-text);
+    font-size: .92rem;
+    font-weight: 700;
+    line-height: 1.35;
+    margin: 0 0 .4rem;
+    overflow-wrap: anywhere;
+}
+
+#target-kerja-panel .tk-detail-badges {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .32rem;
+}
+
+#target-kerja-panel .tk-status-badge {
+    align-items: center;
+    border-radius: 999px;
+    display: inline-flex;
+    font-size: .68rem;
+    font-weight: 700;
+    gap: .25rem;
+    padding: .12rem .48rem;
+    white-space: nowrap;
+}
+
+#target-kerja-panel .tk-status-badge.is-aktif {
+    background: #edf3ff;
+    border: 1px solid #2057a3;
+    color: #2057a3;
+}
+
+#target-kerja-panel .tk-status-badge.is-selesai {
+    background: #ecfdf3;
+    border: 1px solid #15803d;
+    color: #166534;
+}
+
+#target-kerja-panel .tk-status-badge.is-batal {
+    background: #fef2f2;
+    border: 1px solid #dc2626;
+    color: #991b1b;
+}
+
+#target-kerja-panel .tk-detail-canvas-bar {
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+    margin-bottom: .6rem;
+}
+
+#target-kerja-panel .tk-detail-canvas-row {
+    align-items: center;
+    display: flex;
+    gap: .35rem;
+}
+
+#target-kerja-panel .tk-pre-wrap {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
 #target-kerja-panel .tk-info-row {
     background: #f9fafb;
     border: 1px solid #edf0f2;
     border-radius: 6px;
-    margin-bottom: .4rem;
-    padding: .4rem .55rem;
+    margin-bottom: .45rem;
+    padding: .45rem .55rem;
 }
 
 #target-kerja-panel .tk-info-label {
     color: var(--tk-muted);
     font-size: .7rem;
     font-weight: 700;
-    margin-bottom: .1rem;
+    margin-bottom: .18rem;
 }
 
 #target-kerja-panel .tk-info-value {
     color: var(--tk-text);
-    font-size: .8rem;
+    font-size: .79rem;
     font-weight: 600;
     overflow-wrap: anywhere;
 }
 
+#target-kerja-panel .tk-info-value-normal {
+    color: var(--tk-text-secondary);
+    font-size: .77rem;
+    font-weight: 500;
+    line-height: 1.45;
+}
+
+#target-kerja-panel .tk-detail-meta-list {
+    display: flex;
+    flex-direction: column;
+    gap: .22rem;
+}
+
+#target-kerja-panel .tk-detail-meta-line {
+    color: var(--tk-muted);
+    font-size: .71rem;
+    line-height: 1.35;
+}
+
+#target-kerja-panel .tk-detail-meta-line strong {
+    color: var(--tk-text-secondary);
+    font-weight: 600;
+}
+
+#target-kerja-panel .tk-mono-time {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .67rem;
+}
+
+/* Thread Komentar */
 #target-kerja-panel .tk-detail-comments {
     display: flex;
     flex-direction: column;
     gap: .45rem;
     margin-bottom: .5rem;
+}
+
+#target-kerja-panel .tk-comment-item {
+    background: var(--tk-surface);
+    border: 1px solid var(--tk-border);
+    border-radius: 8px;
+    padding: .55rem .65rem;
+}
+
+#target-kerja-panel .tk-comment-quote {
+    background: #f8fafc;
+    border-left: 3px solid var(--tk-primary);
+    border-radius: 0 5px 5px 0;
+    color: var(--tk-muted);
+    font-size: .7rem;
+    line-height: 1.35;
+    margin-bottom: .38rem;
+    padding: .25rem .45rem;
+}
+
+#target-kerja-panel .tk-comment-quote strong {
+    color: var(--tk-primary);
+    font-weight: 700;
+}
+
+#target-kerja-panel .tk-comment-head {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem .4rem;
+    justify-content: space-between;
+    margin-bottom: .28rem;
+}
+
+#target-kerja-panel .tk-comment-author-wrap {
+    align-items: center;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+}
+
+#target-kerja-panel .tk-comment-author {
+    color: var(--tk-text);
+    font-size: .76rem;
+    font-weight: 700;
+}
+
+#target-kerja-panel .tk-comment-role {
+    background: #f3f4f6;
+    border-radius: 999px;
+    color: var(--tk-muted);
+    font-size: .64rem;
+    font-weight: 700;
+    padding: .05rem .36rem;
+}
+
+#target-kerja-panel .tk-comment-time {
+    color: var(--tk-muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .65rem;
+}
+
+#target-kerja-panel .tk-comment-body {
+    color: var(--tk-text-secondary);
+    font-size: .77rem;
+    line-height: 1.45;
+    margin-bottom: .3rem;
+}
+
+#target-kerja-panel .tk-comment-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .22rem;
+    margin-bottom: .3rem;
+}
+
+#target-kerja-panel .tk-comment-tag-chip {
+    background: var(--tk-primary-soft);
+    border: 1px solid #bfdbfe;
+    border-radius: 999px;
+    color: var(--tk-primary);
+    font-size: .67rem;
+    font-weight: 700;
+    padding: .08rem .38rem;
+}
+
+#target-kerja-panel .tk-comment-footer {
+    display: flex;
+    justify-content: flex-end;
+}
+
+#target-kerja-panel .tk-comment-reply-btn {
+    background: transparent;
+    border: 0;
+    color: var(--tk-primary);
+    cursor: pointer;
+    font-size: .7rem;
+    font-weight: 700;
+    padding: .08rem .25rem;
+}
+
+#target-kerja-panel .tk-comment-reply-btn:hover {
+    color: var(--tk-primary-dark);
+    text-decoration: underline;
 }
 
 #target-kerja-panel .tk-comment-composer {
@@ -955,7 +1297,9 @@
 .dark-layout #target-kerja-panel .tk-tab-btn,
 .dark-layout #target-kerja-panel .tk-urgensi-badge,
 .dark-layout #target-kerja-panel .tk-no-kavling-pill,
-.dark-layout #target-kerja-panel .tk-canvas-toggle-btn {
+.dark-layout #target-kerja-panel .tk-canvas-toggle-btn,
+.dark-layout #target-kerja-panel .tk-pic-badge,
+.dark-layout #target-kerja-panel .tk-comment-role {
     background: #1f273b;
     border-color: rgba(255, 255, 255, .12);
     color: #d1d5db;
@@ -970,15 +1314,22 @@
 }
 
 .dark-layout #target-kerja-panel .tk-card-kavlings,
-.dark-layout #target-kerja-panel .tk-info-row {
+.dark-layout #target-kerja-panel .tk-info-row,
+.dark-layout #target-kerja-panel .tk-comment-quote {
     background: #1f273b;
     border-color: rgba(255, 255, 255, .08);
+}
+
+.dark-layout #target-kerja-panel .tk-detail-header {
+    border-bottom-color: rgba(255, 255, 255, .08);
 }
 
 .dark-layout #target-kerja-panel .tk-focus-btn,
 .dark-layout #target-kerja-panel .tk-search-input,
 .dark-layout #target-kerja-panel .tk-select,
-.dark-layout #target-kerja-panel .tk-comment-input {
+.dark-layout #target-kerja-panel .tk-comment-input,
+.dark-layout #target-kerja-panel .select2-container--default .select2-selection--multiple,
+.dark-layout #target-kerja-panel .select2-dropdown {
     background: #1f273b;
     border-color: rgba(255, 255, 255, .16);
     color: #f3f4f6;

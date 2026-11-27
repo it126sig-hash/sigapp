@@ -1,5 +1,5 @@
 /**
- * Modul Siteplan: Target Kerja (Panel Overlay — List, Filter, Search, & Canvas Toggle Max 3)
+ * Modul Siteplan: Target Kerja (Panel Overlay — List, Form Tambah/Edit, Canvas Pick, Detail, Status, Komentar, & Deep-Link)
  * Namespace: window.SIGAPP_TARGET_KERJA
  */
 (function (window, document, $) {
@@ -18,6 +18,11 @@
         tinggi: 'Tinggi',
         normal: 'Normal',
         rendah: 'Rendah'
+    };
+    const STATUS_LABELS = {
+        aktif: 'Aktif',
+        selesai: 'Selesai',
+        batal: 'Batal'
     };
 
     const state = {
@@ -44,10 +49,33 @@
             status_options: [],
             max_canvas_overlays: 3
         },
+        kavlingMetaMap: new Map(),
+        userMetaMap: new Map(),
+        metaPromise: null,
         isLoadingList: false,
         isLoadingMeta: false,
         searchTimer: null,
-        listRequestSeq: 0
+        listRequestSeq: 0,
+
+        // Form state
+        formMode: 'create',
+        formSnapshot: null,
+        isSubmittingForm: false,
+        isProgrammaticSync: false,
+        pendingFormKavlingIds: null,
+        pendingFormPicIds: null,
+        pickHighlightGroup: null,
+
+        // Detail & comment state
+        currentDetailId: null,
+        currentDetail: null,
+        detailRequestSeq: 0,
+        isUpdatingStatus: false,
+        isSubmittingComment: false,
+        replyParentId: null,
+
+        // Deep-link state
+        deepLinkHandledId: null
     };
 
     const hooks = {
@@ -84,7 +112,9 @@
         sortSelect: $('#tk-sort-select'),
         listContainer: $('#tk-list-container'),
         btnCancelForm: $('#tk-btn-cancel-form'),
+        btnSubmitForm: $('#tk-btn-submit-form'),
         form: $('#tk-form'),
+        formScroll: $('#tk-view-form .tk-view-scroll'),
         formId: $('#tk-form-id'),
         formNama: $('#tk-form-nama'),
         formTanggal: $('#tk-form-tanggal'),
@@ -92,9 +122,24 @@
         formStatusWrap: $('#tk-form-status-wrap'),
         formStatus: $('#tk-form-status'),
         formDeskripsi: $('#tk-form-deskripsi'),
+        btnPickCanvas: $('#tk-btn-pick-canvas'),
+        canvasPickBanner: $('#tk-canvas-pick-banner'),
+        btnFinishPickCanvas: $('#tk-btn-finish-pick-canvas'),
+        formKavlingSelect: $('#tk-form-kavling-select'),
+        formKavlingChips: $('#tk-form-kavling-chips'),
+        formPicSelect: $('#tk-form-pic-select'),
+        detailScroll: $('#tk-view-detail .tk-detail-scroll'),
+        detailBtnEdit: $('#tk-detail-btn-edit'),
+        detailStatusActions: $('#tk-detail-status-actions'),
         detailBody: $('#tk-detail-body'),
         detailComments: $('#tk-detail-comments'),
-        commentForm: $('#tk-comment-form')
+        commentForm: $('#tk-comment-form'),
+        commentReplyBanner: $('#tk-comment-reply-banner'),
+        commentReplyText: $('#tk-comment-reply-text'),
+        commentReplyCancel: $('#tk-comment-reply-cancel'),
+        commentTagSelect: $('#tk-comment-tag-select'),
+        commentInput: $('#tk-comment-input'),
+        commentSubmit: $('#tk-comment-submit')
     };
 
     function apiUrl(path) {
@@ -184,6 +229,23 @@
             .replace(/'/g, '&#39;');
     }
 
+    function hexToRgba(hex, alpha) {
+        const clean = String(hex || '').trim().replace(/^#/, '');
+        let r = 32;
+        let g = 87;
+        let b = 163;
+        if (/^[0-9a-f]{3}$/i.test(clean)) {
+            r = parseInt(clean[0] + clean[0], 16);
+            g = parseInt(clean[1] + clean[1], 16);
+            b = parseInt(clean[2] + clean[2], 16);
+        } else if (/^[0-9a-f]{6}$/i.test(clean)) {
+            r = parseInt(clean.slice(0, 2), 16);
+            g = parseInt(clean.slice(2, 4), 16);
+            b = parseInt(clean.slice(4, 6), 16);
+        }
+        return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + (alpha == null ? 0.26 : alpha) + ')';
+    }
+
     function getShapeConf() {
         return typeof conf !== 'undefined' && conf && typeof conf === 'object' ? conf : null;
     }
@@ -217,6 +279,11 @@
             return String(fromMeta.label);
         }
         return URGENSI_LABELS[key] || 'Normal';
+    }
+
+    function getStatusLabel(status) {
+        const key = String(status || 'aktif').toLowerCase();
+        return STATUS_LABELS[key] || 'Aktif';
     }
 
     function parseLocalDate(dateStr) {
@@ -382,6 +449,16 @@
         updateCanvasPill();
     }
 
+    function updateDetailCanvasToggleState() {
+        const $detailBtn = $('#tk-detail-canvas-toggle');
+        if (!$detailBtn.length || !state.currentDetail) return;
+        const id = String(state.currentDetail.id);
+        const isActive = state.activeCanvasTargets.has(id);
+        $detailBtn.toggleClass('is-active', isActive);
+        $detailBtn.attr('aria-pressed', isActive ? 'true' : 'false');
+        $detailBtn.find('.tk-toggle-label').text(isActive ? 'Tampil di Kanvas' : 'Tampilkan di Kanvas');
+    }
+
     function updateCardToggleStates() {
         $el.listContainer.find('.tk-card').each(function () {
             const $card = $(this);
@@ -394,6 +471,31 @@
                 $btn.attr('aria-pressed', isActive ? 'true' : 'false');
                 $btn.find('.tk-toggle-label').text(isActive ? 'Tampil di Kanvas' : 'Tampilkan di Kanvas');
             }
+        });
+        updateDetailCanvasToggleState();
+    }
+
+    function updateDetailVisibleKavlingIndicator() {
+        if (state.activeView !== 'detail' || !state.currentDetail) return;
+        const visibleSet = getVisibleKavlingIdSet();
+        const stats = computeVisibleKavlingStats(state.currentDetail, visibleSet);
+        const $info = $('#tk-detail-visible-info');
+        if ($info.length) {
+            if (stats.total > 0 && stats.hasHidden) {
+                $info.text(stats.visible + '/' + stats.total + ' kavling tampil di kanvas saat ini');
+                $info.toggleClass('is-none-visible', stats.visible === 0);
+                $info.prop('hidden', false);
+            } else {
+                $info.text('');
+                $info.removeClass('is-none-visible');
+                $info.prop('hidden', true);
+            }
+        }
+        $el.detailBody.find('.tk-detail-kavling-chip').each(function () {
+            const $chip = $(this);
+            const kavId = String($chip.data('kavling-id') || '');
+            const hiddenInCanvas = Boolean(visibleSet && kavId && !visibleSet.has(kavId));
+            $chip.toggleClass('is-hidden-canvas', hiddenInCanvas);
         });
     }
 
@@ -419,11 +521,20 @@
                 $info.prop('hidden', true);
             }
         });
+        updateDetailVisibleKavlingIndicator();
+    }
+
+    function findTargetItem(targetId) {
+        const key = String(targetId || '');
+        if (state.currentDetail && String(state.currentDetail.id) === key) {
+            return state.currentDetail;
+        }
+        return state.itemMap.get(key) || state.activeCanvasTargets.get(key) || null;
     }
 
     function toggleCanvasOverlay(targetId) {
         const key = String(targetId || '');
-        const item = state.itemMap.get(key) || state.activeCanvasTargets.get(key);
+        const item = findTargetItem(key);
         if (!item) return;
 
         const kavlings = Array.isArray(item.kavlings) ? item.kavlings : [];
@@ -464,15 +575,16 @@
         showToast('info', 'Semua overlay Target Kerja di kanvas dibersihkan.');
     }
 
-    function focusTargetKavlings(targetId) {
-        const key = String(targetId || '');
-        const item = state.itemMap.get(key) || state.activeCanvasTargets.get(key);
-        if (!item) return;
+    function focusTargetKavlings(targetId, silent) {
+        const item = findTargetItem(targetId);
+        if (!item) return false;
 
         const kavlings = Array.isArray(item.kavlings) ? item.kavlings : [];
         if (kavlings.length === 0) {
-            showToast('info', 'Target kerja ini belum memiliki kavling.');
-            return;
+            if (!silent) {
+                showToast('info', 'Target kerja ini belum memiliki kavling.');
+            }
+            return false;
         }
 
         const ids = kavlings.map(function (k) {
@@ -480,13 +592,26 @@
         }).filter(Boolean);
 
         if (typeof window.focusSiteplanKavlingIds !== 'function') {
-            return;
+            return false;
         }
 
         const focused = window.focusSiteplanKavlingIds(ids);
-        if (!focused) {
+        if (!focused && !silent) {
             showToast('info', 'Kavling target kerja ini berada di luar filter/cluster yang sedang aktif di kanvas.');
         }
+        return Boolean(focused);
+    }
+
+    function focusSingleKavling(kavlingId) {
+        const cleanId = String(kavlingId || '').trim();
+        if (!cleanId || typeof window.focusSiteplanKavlingIds !== 'function') {
+            return false;
+        }
+        const focused = window.focusSiteplanKavlingIds([cleanId]);
+        if (!focused) {
+            showToast('info', 'Kavling ini sedang berada di luar filter/cluster yang aktif di kanvas.');
+        }
+        return Boolean(focused);
     }
 
     function buildKavlingPreviewHtml(item, visibleSet) {
@@ -632,11 +757,184 @@
             if (!state.activeCanvasTargets.has(key)) {
                 return;
             }
-            state.activeCanvasTargets.set(key, item);
+            if (Array.isArray(item.kavlings) && item.kavlings.length > 0) {
+                state.activeCanvasTargets.set(key, item);
+            } else {
+                state.activeCanvasTargets.delete(key);
+            }
             changed = true;
         });
         if (changed) {
             syncCanvasOverlays();
+            updateCardToggleStates();
+        }
+    }
+
+    /* =========================================================================
+       META & SELECT2 MANAGEMENT
+       ========================================================================= */
+
+    function initSelect2($select, placeholder) {
+        if (!$select || !$select.length || typeof $.fn.select2 !== 'function') {
+            return;
+        }
+        if ($select.hasClass('select2-hidden-accessible')) {
+            return;
+        }
+        $select.select2({
+            dropdownParent: $panel,
+            width: '100%',
+            closeOnSelect: false,
+            placeholder: placeholder || $select.data('placeholder') || 'Pilih...'
+        });
+    }
+
+    function ensureAllSelect2Initialized() {
+        initSelect2($el.formKavlingSelect, 'Pilih satu atau lebih kavling...');
+        initSelect2($el.formPicSelect, 'Tag PIC atau anggota tim...');
+        initSelect2($el.commentTagSelect, 'Tag user di komentar (opsional)...');
+    }
+
+    function normalizeUniqueIds(rawValues) {
+        const list = Array.isArray(rawValues) ? rawValues : (rawValues ? [rawValues] : []);
+        const seen = new Set();
+        const result = [];
+        list.forEach(function (val) {
+            const clean = String(val == null ? '' : val).trim();
+            if (clean && !seen.has(clean)) {
+                seen.add(clean);
+                result.push(clean);
+            }
+        });
+        return result;
+    }
+
+    function getSelectedKavlingIds() {
+        return normalizeUniqueIds($el.formKavlingSelect.val());
+    }
+
+    function getSelectedPicIds() {
+        return normalizeUniqueIds($el.formPicSelect.val());
+    }
+
+    function getSelectedCommentTagIds() {
+        return normalizeUniqueIds($el.commentTagSelect.val());
+    }
+
+    function ensureKavlingOption(kavlingObj) {
+        if (!kavlingObj || !kavlingObj.id_kavling) return;
+        const idStr = String(kavlingObj.id_kavling);
+        if (!state.kavlingMetaMap.has(idStr)) {
+            const noKav = String(kavlingObj.no_kavling || ('#' + idStr));
+            const jalan = String(kavlingObj.nama_jalan || '');
+            const cluster = String(kavlingObj.nama_cluster || '');
+            const baseLabel = (jalan ? jalan + ' - ' : '') + noKav;
+            const label = kavlingObj.label || (cluster ? baseLabel + ' (' + cluster + ')' : baseLabel);
+            state.kavlingMetaMap.set(idStr, {
+                id_kavling: parseInt(idStr, 10) || idStr,
+                no_kavling: noKav,
+                nama_jalan: jalan,
+                nama_cluster: cluster,
+                id_cluster: kavlingObj.id_cluster || 0,
+                label: label
+            });
+        }
+        const meta = state.kavlingMetaMap.get(idStr);
+        if ($el.formKavlingSelect.find('option[value="' + idStr.replace(/"/g, '\\"') + '"]').length === 0) {
+            $el.formKavlingSelect.append(new Option(meta.label, idStr, false, false));
+        }
+    }
+
+    function ensureUserOption($select, userObj) {
+        if (!userObj) return;
+        const rawId = userObj.id !== undefined ? userObj.id : userObj.user_id;
+        if (!rawId) return;
+        const idStr = String(rawId);
+        if (!state.userMetaMap.has(idStr)) {
+            const name = String(userObj.name || userObj.username || ('User #' + idStr));
+            const role = String(userObj.role_name || '');
+            const label = userObj.label || (role ? name + ' (' + role + ')' : name);
+            state.userMetaMap.set(idStr, {
+                id: parseInt(idStr, 10) || idStr,
+                name: name,
+                username: String(userObj.username || ''),
+                role_name: role,
+                label: label
+            });
+        }
+        const meta = state.userMetaMap.get(idStr);
+        if ($select.find('option[value="' + idStr.replace(/"/g, '\\"') + '"]').length === 0) {
+            $select.append(new Option(meta.label, idStr, false, false));
+        }
+    }
+
+    function setSelectValues($select, ids) {
+        const cleanIds = normalizeUniqueIds(ids);
+        state.isProgrammaticSync = true;
+        try {
+            $select.val(cleanIds).trigger('change.select2');
+        } finally {
+            state.isProgrammaticSync = false;
+        }
+    }
+
+    function populateMetaSelects() {
+        ensureAllSelect2Initialized();
+
+        const currentKavIds = state.pendingFormKavlingIds !== null
+            ? state.pendingFormKavlingIds
+            : getSelectedKavlingIds();
+        const currentPicIds = state.pendingFormPicIds !== null
+            ? state.pendingFormPicIds
+            : getSelectedPicIds();
+        const currentCommentTagIds = getSelectedCommentTagIds();
+
+        state.kavlingMetaMap.clear();
+        const kavOptionsHtml = [];
+        (state.meta.kavlings || []).forEach(function (k) {
+            if (!k || !k.id_kavling) return;
+            const idStr = String(k.id_kavling);
+            state.kavlingMetaMap.set(idStr, k);
+            kavOptionsHtml.push('<option value="' + escHtml(idStr) + '">' + escHtml(k.label || k.no_kavling || ('#' + idStr)) + '</option>');
+        });
+        $el.formKavlingSelect.html(kavOptionsHtml.join(''));
+
+        state.userMetaMap.clear();
+        const userOptionsHtml = [];
+        (state.meta.users || []).forEach(function (u) {
+            if (!u || !u.id) return;
+            const idStr = String(u.id);
+            state.userMetaMap.set(idStr, u);
+            userOptionsHtml.push('<option value="' + escHtml(idStr) + '">' + escHtml(u.label || u.name || u.username) + '</option>');
+        });
+        const userHtmlJoined = userOptionsHtml.join('');
+        $el.formPicSelect.html(userHtmlJoined);
+        $el.commentTagSelect.html(userHtmlJoined);
+
+        // Preserve items from active detail if any were outside active list
+        if (state.activeView === 'form' && state.formMode === 'edit' && state.currentDetail) {
+            (state.currentDetail.kavlings || []).forEach(ensureKavlingOption);
+            (state.currentDetail.pics || []).forEach(function (p) {
+                ensureUserOption($el.formPicSelect, p);
+            });
+        }
+
+        setSelectValues($el.formKavlingSelect, currentKavIds);
+        setSelectValues($el.formPicSelect, currentPicIds);
+        setSelectValues($el.commentTagSelect, currentCommentTagIds);
+
+        const hadPending = state.pendingFormKavlingIds !== null || state.pendingFormPicIds !== null;
+        state.pendingFormKavlingIds = null;
+        state.pendingFormPicIds = null;
+
+        if (state.activeView === 'form') {
+            renderFormKavlingChips();
+            if (hadPending) {
+                state.formSnapshot = captureFormSnapshot();
+            }
+            if (window.targetKerjaCanvasPickMode) {
+                window.renderTargetKerjaCanvasHighlights();
+            }
         }
     }
 
@@ -662,14 +960,15 @@
             return $.Deferred().resolve().promise();
         }
         if (!forceReload && state.meta.loadedForProyek === proyekId) {
+            ensureAllSelect2Initialized();
             return $.Deferred().resolve(state.meta).promise();
         }
-        if (state.isLoadingMeta) {
-            return $.Deferred().resolve(state.meta).promise();
+        if (state.isLoadingMeta && state.metaPromise) {
+            return state.metaPromise;
         }
 
         state.isLoadingMeta = true;
-        return ajaxGet(endpoints.meta, { id_proyek: proyekId })
+        state.metaPromise = ajaxGet(endpoints.meta, { id_proyek: proyekId })
             .done(function (res) {
                 if (res && res.success && res.data) {
                     state.meta = {
@@ -682,6 +981,7 @@
                     };
                     state.maxCanvasOverlays = state.meta.max_canvas_overlays;
                     updateCanvasPill();
+                    populateMetaSelects();
                     if (typeof hooks.onMetaLoaded === 'function') {
                         hooks.onMetaLoaded(state.meta);
                     }
@@ -689,7 +989,10 @@
             })
             .always(function () {
                 state.isLoadingMeta = false;
+                state.metaPromise = null;
             });
+
+        return state.metaPromise;
     }
 
     function loadList() {
@@ -748,6 +1051,9 @@
     }
 
     function switchView(viewName, titleText) {
+        if (viewName !== 'form' && window.targetKerjaCanvasPickMode) {
+            stopCanvasPickMode();
+        }
         state.activeView = viewName;
         $el.viewList.prop('hidden', viewName !== 'list');
         $el.viewForm.prop('hidden', viewName !== 'form');
@@ -756,46 +1062,1074 @@
         $el.panelTitle.text(titleText || 'Target Kerja');
     }
 
-    function confirmDiscardIfDirty(onProceed) {
-        if (typeof hooks.isDirty === 'function' && hooks.isDirty()) {
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Perubahan belum disimpan',
-                    text: 'Keluar sekarang akan membatalkan perubahan pada form ini.',
-                    showCancelButton: true,
-                    confirmButtonText: 'Ya, Lanjutkan',
-                    cancelButtonText: 'Batal',
-                    confirmButtonColor: '#2057a3'
-                }).then(function (result) {
-                    if (result.isConfirmed) {
-                        onProceed();
-                    }
-                });
-                return;
+    /* =========================================================================
+       CANVAS PICK MODE & KONVA TEMPORARY HIGHLIGHTS
+       ========================================================================= */
+
+    function extractNodePoints(node) {
+        if (!node) return null;
+        if (typeof node.points === 'function') {
+            const pts = node.points();
+            if (Array.isArray(pts) && pts.length >= 6) {
+                return pts;
             }
         }
-        onProceed();
+        const attrPts = typeof node.getAttr === 'function'
+            ? node.getAttr('points')
+            : (node.attrs ? node.attrs.points : null);
+        if (Array.isArray(attrPts) && attrPts.length >= 6) {
+            return attrPts;
+        }
+        if (typeof attrPts === 'string' && attrPts.trim() !== '') {
+            const parsed = attrPts.split(',').map(Number).filter(function (n) {
+                return !Number.isNaN(n);
+            });
+            if (parsed.length >= 6) {
+                return parsed;
+            }
+        }
+        // Multi-color Konva.Group fallback
+        if (typeof node.getChildren === 'function') {
+            const children = node.getChildren();
+            for (let i = 0; i < children.length; i++) {
+                const childPts = extractNodePoints(children[i]);
+                if (childPts && childPts.length >= 6) {
+                    return childPts;
+                }
+            }
+        }
+        return null;
     }
 
-    function openPanel() {
+    function clearPickCanvasHighlights() {
+        if (state.pickHighlightGroup) {
+            try {
+                state.pickHighlightGroup.destroy();
+            } catch (e) {}
+            state.pickHighlightGroup = null;
+        }
+        if (typeof masked !== 'undefined' && masked) {
+            try {
+                const lingering = masked.find('.tk-pick-selection-group');
+                if (lingering && typeof lingering.forEach === 'function') {
+                    lingering.forEach(function (g) {
+                        g.destroy();
+                    });
+                }
+                if (typeof masked.batchDraw === 'function') {
+                    masked.batchDraw();
+                }
+            } catch (e) {}
+        }
+    }
+
+    window.renderTargetKerjaCanvasHighlights = function () {
+        clearPickCanvasHighlights();
+
+        if (!window.targetKerjaCanvasPickMode || state.activeView !== 'form') {
+            return;
+        }
+        const selectedIds = getSelectedKavlingIds();
+        if (selectedIds.length === 0) {
+            return;
+        }
+        if (typeof Konva === 'undefined' || typeof masked === 'undefined' || !masked || typeof siteplan === 'undefined' || !siteplan) {
+            return;
+        }
+
+        const urgensiStyle = resolveUrgensiStyle($el.formUrgensi.val() || 'normal');
+        const strokeColor = urgensiStyle.strokeColor || urgensiStyle.color || '#2057a3';
+        const fillRgba = hexToRgba(strokeColor, 0.28);
+
+        const group = new Konva.Group({
+            name: 'tk-pick-selection-group',
+            listening: false
+        });
+
+        let hasAny = false;
+        selectedIds.forEach(function (idKav) {
+            const node = siteplan.findOne('#kav' + idKav);
+            if (!node) return;
+            const isVisible = typeof node.visible === 'function' ? node.visible() : true;
+            if (!isVisible) return;
+
+            const points = extractNodePoints(node);
+            if (!points || points.length < 6) return;
+
+            const outer = new Konva.Line({
+                points: points,
+                stroke: '#ffffff',
+                strokeWidth: 6,
+                closed: true,
+                listening: false,
+                strokeScaleEnabled: false,
+                perfectDrawEnabled: false
+            });
+            const inner = new Konva.Line({
+                points: points,
+                stroke: strokeColor,
+                strokeWidth: 3,
+                fill: fillRgba,
+                dash: [6, 3],
+                closed: true,
+                listening: false,
+                strokeScaleEnabled: false,
+                perfectDrawEnabled: false
+            });
+            group.add(outer, inner);
+            hasAny = true;
+        });
+
+        if (!hasAny) {
+            group.destroy();
+            return;
+        }
+
+        masked.add(group);
+        group.moveToTop();
+        masked.batchDraw();
+        state.pickHighlightGroup = group;
+    };
+
+    function startCanvasPickMode() {
+        if (state.activeView !== 'form') {
+            return;
+        }
+        // Matikan mode interaktif kanvas lain agar tidak bentrok
+        if (typeof window.isTargetSetModeActive === 'function' && window.isTargetSetModeActive()) {
+            if (typeof window.exitTargetSetMode === 'function') {
+                window.exitTargetSetMode();
+            } else {
+                window.targetInteractiveMode = false;
+            }
+        }
+        if (typeof window.isRequestKavlingCanvasPickActive === 'function' && window.isRequestKavlingCanvasPickActive()) {
+            if (typeof window.cancelRequestKavlingCanvasPick === 'function') {
+                window.cancelRequestKavlingCanvasPick();
+            }
+        }
+        if (typeof hapus_seleksi === 'function') {
+            try {
+                hapus_seleksi();
+            } catch (e) {}
+        }
+
+        window.targetKerjaCanvasPickMode = true;
+        $el.btnPickCanvas
+            .removeClass('btn-outline-primary')
+            .addClass('btn-primary is-active')
+            .attr('aria-pressed', 'true')
+            .find('span').text('Selesai Pilih Kanvas');
+        $el.canvasPickBanner.prop('hidden', false);
+        window.renderTargetKerjaCanvasHighlights();
+    }
+
+    function stopCanvasPickMode() {
+        window.targetKerjaCanvasPickMode = false;
+        $el.btnPickCanvas
+            .removeClass('btn-primary is-active')
+            .addClass('btn-outline-primary')
+            .attr('aria-pressed', 'false')
+            .find('span').text('Pilih di Kanvas');
+        $el.canvasPickBanner.prop('hidden', true);
+        clearPickCanvasHighlights();
+    }
+
+    window.cancelTargetKerjaCanvasPick = function () {
+        stopCanvasPickMode();
+    };
+
+    window.handleTargetKerjaCanvasClick = function (sh, idKavling) {
+        if (!state.isOpen || state.activeView !== 'form' || !window.targetKerjaCanvasPickMode) {
+            return;
+        }
+
+        const rawAttrId = sh && sh.id ? String(sh.id) : '';
+        if (rawAttrId && rawAttrId.indexOf('kav') !== 0) {
+            showToast('info', 'Hanya shape kavling yang dapat dipilih untuk Target Kerja.');
+            return;
+        }
+        if (sh && sh.data && sh.data.tipe && sh.data.tipe !== 'kavling') {
+            showToast('info', 'Hanya shape kavling yang dapat dipilih untuk Target Kerja.');
+            return;
+        }
+
+        const cleanId = String(idKavling || (rawAttrId.indexOf('kav') === 0 ? rawAttrId.slice(3) : '')).trim();
+        if (!cleanId) return;
+
+        // Pastikan opsi kavling tersedia di meta map & Select2
+        const shapeData = sh && sh.data ? sh.data : {};
+        ensureKavlingOption({
+            id_kavling: cleanId,
+            no_kavling: shapeData.no_kavling || ('#' + cleanId),
+            nama_jalan: shapeData.nama_jalan || '',
+            nama_cluster: shapeData.nama_cluster || '',
+            id_cluster: shapeData.id_cluster || 0
+        });
+
+        const currentIds = getSelectedKavlingIds();
+        const idx = currentIds.indexOf(cleanId);
+        let nextIds;
+        if (idx >= 0) {
+            nextIds = currentIds.filter(function (item) {
+                return item !== cleanId;
+            });
+        } else {
+            nextIds = currentIds.concat([cleanId]);
+        }
+
+        setSelectValues($el.formKavlingSelect, nextIds);
+        renderFormKavlingChips();
+        window.renderTargetKerjaCanvasHighlights();
+    };
+
+    /* =========================================================================
+       FORM TAMBAH / EDIT & DIRTY-FORM TRACKING
+       ========================================================================= */
+
+    function captureFormSnapshot() {
+        return {
+            id: String($el.formId.val() || ''),
+            nama_target: String($el.formNama.val() || '').trim(),
+            tanggal_target: String($el.formTanggal.val() || '').trim(),
+            urgensi: String($el.formUrgensi.val() || 'normal'),
+            status: String($el.formStatus.val() || 'aktif'),
+            deskripsi: String($el.formDeskripsi.val() || '').trim(),
+            kavling_ids: getSelectedKavlingIds().slice().sort(),
+            pic_user_ids: getSelectedPicIds().slice().sort()
+        };
+    }
+
+    function isFormDirty() {
+        if (state.activeView !== 'form') {
+            return false;
+        }
+        if (typeof hooks.isDirty === 'function') {
+            return Boolean(hooks.isDirty());
+        }
+        if (!state.formSnapshot) {
+            return false;
+        }
+        return JSON.stringify(captureFormSnapshot()) !== JSON.stringify(state.formSnapshot);
+    }
+
+    function confirmLeaveForm(reason, onProceed) {
+        if (state.activeView !== 'form') {
+            onProceed();
+            return;
+        }
+
+        const dirty = isFormDirty();
+        const mustConfirm = reason === 'close' ? true : dirty;
+        if (!mustConfirm) {
+            stopCanvasPickMode();
+            onProceed();
+            return;
+        }
+
+        let title = 'Perubahan belum disimpan';
+        let text = reason === 'close'
+            ? 'Perubahan belum disimpan. Yakin ingin menutup panel Target Kerja?'
+            : 'Perubahan belum disimpan. Yakin ingin kembali dan membuang perubahan?';
+        let confirmText = 'Ya, Buang Perubahan';
+
+        if (reason === 'close' && !dirty) {
+            title = 'Tutup Form Target Kerja?';
+            text = 'Anda sedang berada di form Target Kerja. Yakin ingin menutup panel?';
+            confirmText = 'Ya, Tutup';
+        }
+
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'warning',
+                title: title,
+                text: text,
+                showCancelButton: true,
+                confirmButtonText: confirmText,
+                cancelButtonText: 'Tetap di Form',
+                confirmButtonColor: '#2057a3',
+                reverseButtons: true
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    stopCanvasPickMode();
+                    onProceed();
+                }
+            });
+            return;
+        }
+
+        if (window.confirm(text)) {
+            stopCanvasPickMode();
+            onProceed();
+        }
+    }
+
+    function getKavlingDisplayInfo(idKavling) {
+        const idStr = String(idKavling || '');
+        const meta = state.kavlingMetaMap.get(idStr);
+        if (meta) {
+            const shortText = meta.nama_jalan
+                ? (meta.nama_jalan + ' - ' + (meta.no_kavling || ('#' + idStr)))
+                : (meta.no_kavling || ('#' + idStr));
+            return {
+                shortLabel: shortText,
+                fullLabel: meta.label || shortText
+            };
+        }
+        const $opt = $el.formKavlingSelect.find('option[value="' + idStr.replace(/"/g, '\\"') + '"]');
+        const optText = $opt.length ? $opt.text() : ('Kavling #' + idStr);
+        return {
+            shortLabel: optText,
+            fullLabel: optText
+        };
+    }
+
+    function renderFormKavlingChips() {
+        const ids = getSelectedKavlingIds();
+        if (ids.length === 0) {
+            $el.formKavlingChips.html(
+                '<span class="tk-muted-hint">Belum ada kavling dipilih (target tetap dapat disimpan tanpa kavling).</span>'
+            );
+            return;
+        }
+
+        const html = ids.map(function (idStr) {
+            const info = getKavlingDisplayInfo(idStr);
+            return (
+                '<span class="tk-chip" data-kavling-id="' + escHtml(idStr) + '" title="' + escHtml(info.fullLabel) + '">' +
+                    '<span class="tk-chip-label">' + escHtml(info.shortLabel) + '</span>' +
+                    '<button type="button" class="tk-chip-remove" data-kavling-id="' + escHtml(idStr) + '" title="Hapus kavling" aria-label="Hapus kavling ' + escHtml(info.shortLabel) + '">&times;</button>' +
+                '</span>'
+            );
+        }).join('');
+
+        $el.formKavlingChips.html(html);
+    }
+
+    function openCreateForm() {
+        if (typeof hooks.onOpenForm === 'function') {
+            hooks.onOpenForm({ mode: 'create' });
+            return;
+        }
+        stopCanvasPickMode();
+        ensureAllSelect2Initialized();
+
+        state.formMode = 'create';
+        state.pendingFormKavlingIds = [];
+        state.pendingFormPicIds = [];
+
+        if ($el.form.length && $el.form[0]) {
+            $el.form[0].reset();
+        }
+        $el.formId.val('');
+        $el.formNama.val('');
+        $el.formTanggal.val('');
+        $el.formUrgensi.val('normal');
+        $el.formStatus.val('aktif');
+        $el.formStatusWrap.prop('hidden', true);
+        $el.formDeskripsi.val('');
+        setSelectValues($el.formKavlingSelect, []);
+        setSelectValues($el.formPicSelect, []);
+        renderFormKavlingChips();
+
+        $el.btnSubmitForm.find('span').text('Simpan Target');
+        switchView('form', 'Tambah Target Kerja');
+        state.formSnapshot = captureFormSnapshot();
+        $el.formScroll.scrollTop(0);
+
+        loadMeta(false);
+    }
+
+    function openEditForm(targetData) {
+        const detail = targetData || state.currentDetail;
+        if (!detail || !detail.id) {
+            showToast('warning', 'Data target kerja belum tersedia untuk diedit.');
+            return;
+        }
+        if (typeof hooks.onOpenForm === 'function') {
+            hooks.onOpenForm({ mode: 'edit', target: detail });
+            return;
+        }
+
+        stopCanvasPickMode();
+        ensureAllSelect2Initialized();
+
+        state.formMode = 'edit';
+        state.currentDetail = detail;
+        state.currentDetailId = String(detail.id);
+
+        const kavlingIds = (detail.kavlings || []).map(function (k) {
+            ensureKavlingOption(k);
+            return String(k.id_kavling);
+        });
+        const picIds = (detail.pics || []).map(function (p) {
+            ensureUserOption($el.formPicSelect, p);
+            return String(p.user_id || p.id);
+        });
+
+        state.pendingFormKavlingIds = kavlingIds.slice();
+        state.pendingFormPicIds = picIds.slice();
+
+        $el.formId.val(String(detail.id));
+        $el.formNama.val(detail.nama_target || '');
+        $el.formTanggal.val(String(detail.tanggal_target || '').slice(0, 10));
+        $el.formUrgensi.val(detail.urgensi || 'normal');
+        $el.formStatus.val(detail.status || 'aktif');
+        $el.formStatusWrap.prop('hidden', false);
+        $el.formDeskripsi.val(detail.deskripsi || '');
+
+        setSelectValues($el.formKavlingSelect, kavlingIds);
+        setSelectValues($el.formPicSelect, picIds);
+        renderFormKavlingChips();
+
+        $el.btnSubmitForm.find('span').text('Simpan Perubahan');
+        switchView('form', 'Edit Target Kerja');
+        state.formSnapshot = captureFormSnapshot();
+        $el.formScroll.scrollTop(0);
+
+        loadMeta(false).done(function () {
+            if (state.activeView === 'form' && state.formMode === 'edit' && String($el.formId.val()) === String(detail.id)) {
+                (detail.kavlings || []).forEach(ensureKavlingOption);
+                (detail.pics || []).forEach(function (p) {
+                    ensureUserOption($el.formPicSelect, p);
+                });
+                setSelectValues($el.formKavlingSelect, kavlingIds);
+                setSelectValues($el.formPicSelect, picIds);
+                renderFormKavlingChips();
+                state.formSnapshot = captureFormSnapshot();
+            }
+        });
+    }
+
+    function submitForm() {
+        if (state.isSubmittingForm) {
+            return;
+        }
+
+        const proyekId = getProyekId();
+        if (!proyekId) {
+            showToast('warning', 'Proyek aktif belum dipilih.');
+            return;
+        }
+
+        const editId = parseInt($el.formId.val(), 10) || 0;
+        const namaTarget = String($el.formNama.val() || '').trim();
+        const tanggalTarget = String($el.formTanggal.val() || '').trim();
+        const urgensi = String($el.formUrgensi.val() || 'normal').trim().toLowerCase();
+        const statusVal = String($el.formStatus.val() || 'aktif').trim().toLowerCase();
+        const deskripsi = String($el.formDeskripsi.val() || '').trim();
+        const kavlingIds = getSelectedKavlingIds().map(function (id) {
+            return parseInt(id, 10);
+        }).filter(function (n) {
+            return n > 0;
+        });
+        const picUserIds = getSelectedPicIds().map(function (id) {
+            return parseInt(id, 10);
+        }).filter(function (n) {
+            return n > 0;
+        });
+
+        if (!namaTarget) {
+            showToast('warning', 'Nama target kerja wajib diisi.');
+            $el.formNama.trigger('focus');
+            return;
+        }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggalTarget)) {
+            showToast('warning', 'Tanggal target wajib diisi dengan format tanggal yang valid.');
+            $el.formTanggal.trigger('focus');
+            return;
+        }
+
+        const payload = {
+            id_proyek: proyekId,
+            nama_target: namaTarget,
+            deskripsi: deskripsi,
+            tanggal_target: tanggalTarget,
+            urgensi: urgensi,
+            kavling_ids: JSON.stringify(kavlingIds),
+            pic_user_ids: JSON.stringify(picUserIds)
+        };
+        if (editId > 0) {
+            payload.id = editId;
+            payload.status = statusVal;
+        }
+
+        state.isSubmittingForm = true;
+        const originalBtnHtml = $el.btnSubmitForm.html();
+        $el.btnSubmitForm.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-50"></i><span>Menyimpan...</span>');
+
+        ajaxPost(endpoints.save, payload)
+            .done(function (res) {
+                if (!res || !res.success || !res.data) {
+                    showToast('error', (res && res.messages) || 'Gagal menyimpan target kerja.');
+                    return;
+                }
+
+                const saved = res.data;
+                const savedKey = String(saved.id);
+                stopCanvasPickMode();
+                state.formSnapshot = captureFormSnapshot();
+
+                // Sinkronkan overlay kanvas jika target ini sedang tampil di kanvas
+                if (state.activeCanvasTargets.has(savedKey)) {
+                    if (Array.isArray(saved.kavlings) && saved.kavlings.length > 0) {
+                        state.activeCanvasTargets.set(savedKey, saved);
+                    } else {
+                        state.activeCanvasTargets.delete(savedKey);
+                    }
+                    syncCanvasOverlays();
+                }
+
+                state.itemMap.set(savedKey, saved);
+                showToast('success', res.messages || (editId > 0 ? 'Target kerja berhasil diperbarui.' : 'Target kerja berhasil dibuat.'));
+
+                // Buka Detail target terbaru & segarkan list + tab counts di background
+                renderDetailView(saved);
+                switchView('detail', saved.nama_target || 'Detail Target Kerja');
+                $el.detailScroll.scrollTop(0);
+                loadList();
+            })
+            .fail(function (xhr) {
+                showToast('error', extractErrorMessage(xhr, 'Gagal menyimpan target kerja.'));
+            })
+            .always(function () {
+                state.isSubmittingForm = false;
+                $el.btnSubmitForm.prop('disabled', false).html(originalBtnHtml);
+            });
+    }
+
+    /* =========================================================================
+       DETAIL TARGET, UBAH STATUS, & KOMENTAR
+       ========================================================================= */
+
+    function clearCommentReply() {
+        state.replyParentId = null;
+        $el.commentReplyBanner.prop('hidden', true);
+        $el.commentReplyText.text('Membalas komentar...');
+    }
+
+    function setCommentReply(commentId, authorName) {
+        const pid = parseInt(commentId, 10) || 0;
+        if (pid <= 0) return;
+        state.replyParentId = pid;
+        $el.commentReplyText.text('Membalas ' + (authorName || 'komentar'));
+        $el.commentReplyBanner.prop('hidden', false);
+        $el.commentInput.trigger('focus');
+    }
+
+    function updateQuickStatusButtons(status) {
+        const st = String(status || 'aktif').toLowerCase();
+        const $btnSelesai = $el.detailStatusActions.find('[data-next-status="selesai"]');
+        const $btnBatal = $el.detailStatusActions.find('[data-next-status="batal"]');
+        const $btnAktif = $el.detailStatusActions.find('[data-next-status="aktif"]');
+
+        if (st === 'aktif') {
+            $btnSelesai.prop('hidden', false);
+            $btnBatal.prop('hidden', false);
+            $btnAktif.prop('hidden', true);
+        } else {
+            $btnSelesai.prop('hidden', true);
+            $btnBatal.prop('hidden', true);
+            $btnAktif.prop('hidden', false);
+        }
+    }
+
+    function renderComments(comments) {
+        const list = Array.isArray(comments) ? comments : [];
+        if (list.length === 0) {
+            $el.detailComments.html('<div class="tk-muted-hint">Belum ada komentar atau update progres.</div>');
+            return;
+        }
+
+        const commentMap = new Map();
+        list.forEach(function (c) {
+            if (c && c.id !== undefined) {
+                commentMap.set(String(c.id), c);
+            }
+        });
+
+        const html = list.map(function (c) {
+            const authorName = c.author_name || c.author_username || 'User';
+            const authorRole = c.author_role || '';
+            const createdAt = formatDateTimeId(c.created_at);
+
+            let quoteHtml = '';
+            if (c.parent_id) {
+                const parent = commentMap.get(String(c.parent_id));
+                const parentAuthor = parent ? (parent.author_name || parent.author_username || 'User') : 'komentar sebelumnya';
+                const parentSnippetRaw = parent && parent.komentar ? String(parent.komentar).replace(/\s+/g, ' ').trim() : '';
+                const parentSnippet = parentSnippetRaw.length > 85 ? (parentSnippetRaw.slice(0, 82) + '...') : parentSnippetRaw;
+                quoteHtml = (
+                    '<div class="tk-comment-quote">' +
+                        '<i class="fas fa-reply mr-25" aria-hidden="true"></i>' +
+                        'Membalas <strong>' + escHtml(parentAuthor) + '</strong>' +
+                        (parentSnippet ? ': &ldquo;' + escHtml(parentSnippet) + '&rdquo;' : '') +
+                    '</div>'
+                );
+            }
+
+            let tagsHtml = '';
+            if (Array.isArray(c.tagged_users) && c.tagged_users.length > 0) {
+                tagsHtml = (
+                    '<div class="tk-comment-tags">' +
+                        c.tagged_users.map(function (u) {
+                            const tagName = u.name || u.username || 'User';
+                            return '<span class="tk-comment-tag-chip">@' + escHtml(tagName) + '</span>';
+                        }).join('') +
+                    '</div>'
+                );
+            }
+
+            return (
+                '<div class="tk-comment-item" data-comment-id="' + escHtml(c.id) + '">' +
+                    quoteHtml +
+                    '<div class="tk-comment-head">' +
+                        '<span class="tk-comment-author-wrap">' +
+                            '<span class="tk-comment-author">' + escHtml(authorName) + '</span>' +
+                            (authorRole ? '<span class="tk-comment-role">' + escHtml(authorRole) + '</span>' : '') +
+                        '</span>' +
+                        '<span class="tk-comment-time">' + escHtml(createdAt) + '</span>' +
+                    '</div>' +
+                    '<div class="tk-comment-body tk-pre-wrap">' + escHtml(c.komentar || '') + '</div>' +
+                    tagsHtml +
+                    '<div class="tk-comment-footer">' +
+                        '<button type="button" class="tk-comment-reply-btn" data-comment-id="' + escHtml(c.id) + '" data-author="' + escHtml(authorName) + '">' +
+                            '<i class="fas fa-reply mr-25" aria-hidden="true"></i>Balas' +
+                        '</button>' +
+                    '</div>' +
+                '</div>'
+            );
+        }).join('');
+
+        $el.detailComments.html(html);
+    }
+
+    function renderDetailView(detail) {
+        if (!detail || !detail.id) return;
+
+        state.currentDetail = detail;
+        state.currentDetailId = String(detail.id);
+        state.itemMap.set(state.currentDetailId, detail);
+
+        if (state.activeCanvasTargets.has(state.currentDetailId)) {
+            if (Array.isArray(detail.kavlings) && detail.kavlings.length > 0) {
+                state.activeCanvasTargets.set(state.currentDetailId, detail);
+            } else {
+                state.activeCanvasTargets.delete(state.currentDetailId);
+            }
+            syncCanvasOverlays();
+        }
+
+        $el.panelTitle.text(detail.nama_target || 'Detail Target Kerja');
+        updateQuickStatusButtons(detail.status);
+
+        const idStr = String(detail.id);
+        const statusKey = String(detail.status || 'aktif').toLowerCase();
+        const statusLabel = getStatusLabel(statusKey);
+        const urgensiStyle = resolveUrgensiStyle(detail.urgensi);
+        const urgensiLabel = getUrgensiLabel(detail.urgensi);
+        const deadline = getDeadlineMeta(detail.tanggal_target, statusKey);
+        const kavlings = Array.isArray(detail.kavlings) ? detail.kavlings : [];
+        const pics = Array.isArray(detail.pics) ? detail.pics : [];
+        const visibleSet = getVisibleKavlingIdSet();
+        const visibleStats = computeVisibleKavlingStats(detail, visibleSet);
+        const isCanvasActive = state.activeCanvasTargets.has(idStr);
+
+        let canvasBarHtml = '';
+        if (kavlings.length > 0) {
+            const showVisibleInfo = visibleStats.total > 0 && visibleStats.hasHidden;
+            canvasBarHtml = (
+                '<div class="tk-detail-canvas-bar" style="--tk-urgensi-color:' + escHtml(urgensiStyle.color) + ';">' +
+                    '<div class="tk-detail-canvas-row">' +
+                        '<button type="button" id="tk-detail-canvas-toggle" class="tk-canvas-toggle-btn' + (isCanvasActive ? ' is-active' : '') + '" data-id="' + escHtml(idStr) + '" aria-pressed="' + (isCanvasActive ? 'true' : 'false') + '">' +
+                            '<span class="tk-toggle-switch" aria-hidden="true"></span>' +
+                            '<span class="tk-toggle-label">' + (isCanvasActive ? 'Tampil di Kanvas' : 'Tampilkan di Kanvas') + '</span>' +
+                        '</button>' +
+                        '<button type="button" id="tk-detail-focus-all-btn" class="tk-focus-btn" data-id="' + escHtml(idStr) + '" title="Fokus ke semua kavling target ini" aria-label="Fokus ke semua kavling target ini">' +
+                            '<i class="fas fa-crosshairs" aria-hidden="true"></i>' +
+                        '</button>' +
+                    '</div>' +
+                    '<div id="tk-detail-visible-info" class="tk-visible-info' + (visibleStats.visible === 0 ? ' is-none-visible' : '') + '"' + (showVisibleInfo ? '' : ' hidden') + '>' +
+                        (showVisibleInfo ? escHtml(visibleStats.visible + '/' + visibleStats.total + ' kavling tampil di kanvas saat ini') : '') +
+                    '</div>' +
+                '</div>'
+            );
+        }
+
+        let kavlingsHtml = '';
+        if (kavlings.length === 0) {
+            kavlingsHtml = '<span class="tk-no-kavling-pill"><i class="fas fa-layer-group" aria-hidden="true"></i>Tanpa Kavling (Target Umum)</span>';
+        } else {
+            kavlingsHtml = '<div class="tk-chip-list">' + kavlings.map(function (k) {
+                const kid = String(k.id_kavling || '');
+                const labelText = (k.nama_jalan ? (k.nama_jalan + ' - ') : '') + (k.no_kavling || ('#' + kid));
+                const fullTitle = labelText + (k.nama_cluster ? (' (' + k.nama_cluster + ')') : '') + ' — Klik untuk fokus di kanvas';
+                const isHiddenInCanvas = Boolean(visibleSet && kid && !visibleSet.has(kid));
+                return (
+                    '<button type="button" class="tk-chip tk-detail-kavling-chip' + (isHiddenInCanvas ? ' is-hidden-canvas' : '') + '" data-kavling-id="' + escHtml(kid) + '" title="' + escHtml(fullTitle) + '">' +
+                        '<i class="fas fa-crosshairs" aria-hidden="true"></i>' +
+                        '<span class="tk-chip-label">' + escHtml(labelText) + '</span>' +
+                    '</button>'
+                );
+            }).join('') + '</div>';
+        }
+
+        let picsHtml = '';
+        if (pics.length === 0) {
+            picsHtml = '<span class="tk-muted-hint">Belum ada PIC ditugaskan.</span>';
+        } else {
+            picsHtml = '<div class="tk-chip-list">' + pics.map(function (p) {
+                const name = p.name || p.username || 'User';
+                const role = p.role_name || '';
+                return (
+                    '<span class="tk-pic-badge">' +
+                        '<i class="far fa-user" aria-hidden="true"></i>' +
+                        '<span>' + escHtml(name) + '</span>' +
+                        (role ? '<span class="tk-pic-role">(' + escHtml(role) + ')</span>' : '') +
+                    '</span>'
+                );
+            }).join('') + '</div>';
+        }
+
+        const creatorText = (detail.creator_name || 'User') + (detail.creator_role ? ' (' + detail.creator_role + ')' : '');
+        const createdAtText = formatDateTimeId(detail.created_at);
+        const updatedByText = detail.updated_by_name ? detail.updated_by_name : '-';
+        const lastActivityText = formatDateTimeId(detail.last_activity_at || detail.updated_at || detail.created_at);
+
+        $el.detailBody.html(
+            '<div class="tk-detail-header" style="--tk-urgensi-color:' + escHtml(urgensiStyle.color) + ';">' +
+                '<h6 class="tk-detail-title">' + escHtml(detail.nama_target || '-') + '</h6>' +
+                '<div class="tk-detail-badges">' +
+                    '<span class="tk-status-badge is-' + escHtml(statusKey) + '">' + escHtml(statusLabel) + '</span>' +
+                    '<span class="tk-urgensi-badge">' +
+                        '<span class="tk-urgensi-dot" aria-hidden="true"></span>' +
+                        '<span>' + escHtml(urgensiLabel) + '</span>' +
+                    '</span>' +
+                    (statusKey === 'aktif'
+                        ? '<span class="tk-deadline-badge ' + escHtml(deadline.cls) + '">' + escHtml(deadline.text) + '</span>'
+                        : '') +
+                '</div>' +
+            '</div>' +
+            canvasBarHtml +
+            '<div class="tk-info-row">' +
+                '<div class="tk-info-label">Tanggal Target</div>' +
+                '<div class="tk-info-value">' +
+                    '<i class="far fa-calendar-alt mr-25 text-primary" aria-hidden="true"></i>' +
+                    escHtml(formatDateId(detail.tanggal_target)) +
+                '</div>' +
+            '</div>' +
+            '<div class="tk-info-row">' +
+                '<div class="tk-info-label">Deskripsi / Catatan</div>' +
+                '<div class="tk-info-value tk-info-value-normal tk-pre-wrap">' + escHtml(detail.deskripsi || '-') + '</div>' +
+            '</div>' +
+            '<div class="tk-info-row">' +
+                '<div class="tk-info-label">Kavling Target (' + kavlings.length + ')</div>' +
+                '<div class="tk-info-value">' + kavlingsHtml + '</div>' +
+            '</div>' +
+            '<div class="tk-info-row">' +
+                '<div class="tk-info-label">PIC / User yang Di-tag (' + pics.length + ')</div>' +
+                '<div class="tk-info-value">' + picsHtml + '</div>' +
+            '</div>' +
+            '<div class="tk-info-row mb-0">' +
+                '<div class="tk-info-label">Informasi &amp; Aktivitas</div>' +
+                '<div class="tk-detail-meta-list">' +
+                    '<div class="tk-detail-meta-line">Dibuat oleh <strong>' + escHtml(creatorText) + '</strong> &middot; <span class="tk-mono-time">' + escHtml(createdAtText) + '</span></div>' +
+                    '<div class="tk-detail-meta-line">Update terakhir oleh <strong>' + escHtml(updatedByText) + '</strong> &middot; <span class="tk-mono-time">' + escHtml(lastActivityText) + '</span></div>' +
+                '</div>' +
+            '</div>'
+        );
+
+        renderComments(detail.comments || []);
+    }
+
+    function openDetail(targetOrId, options) {
+        const opts = options || {};
+        const targetId = (targetOrId && typeof targetOrId === 'object')
+            ? parseInt(targetOrId.id, 10)
+            : parseInt(targetOrId, 10);
+        if (!targetId || targetId <= 0) {
+            return $.Deferred().reject().promise();
+        }
+
+        if (typeof hooks.onOpenDetail === 'function') {
+            hooks.onOpenDetail(targetOrId);
+            return $.Deferred().resolve().promise();
+        }
+
+        stopCanvasPickMode();
+        ensureAllSelect2Initialized();
+        clearCommentReply();
+        $el.commentInput.val('');
+        setSelectValues($el.commentTagSelect, []);
+
+        state.currentDetailId = String(targetId);
+        const cached = (targetOrId && typeof targetOrId === 'object')
+            ? targetOrId
+            : state.itemMap.get(String(targetId));
+
+        const seq = ++state.detailRequestSeq;
+        switchView('detail', (cached && cached.nama_target) ? cached.nama_target : 'Detail Target Kerja');
+        $el.detailScroll.scrollTop(0);
+        $el.detailBody.html(
+            '<div class="tk-skeleton-card mb-50"></div>' +
+            '<div class="tk-skeleton-card"></div>'
+        );
+        $el.detailComments.html('<div class="tk-muted-hint">Memuat komentar...</div>');
+
+        loadMeta(false);
+
+        const params = {};
+        const proyekId = getProyekId();
+        if (proyekId > 0) {
+            params.id_proyek = proyekId;
+        }
+
+        return ajaxGet(endpoints.detail + '/' + targetId, params)
+            .done(function (res) {
+                if (seq !== state.detailRequestSeq) return;
+                if (!res || !res.success || !res.data) {
+                    const msg = (res && res.messages) || 'Gagal memuat detail Target Kerja.';
+                    $el.detailBody.html(
+                        '<div class="tk-empty-state">' +
+                            '<i class="fas fa-exclamation-triangle tk-empty-icon text-danger" aria-hidden="true"></i>' +
+                            '<p class="tk-empty-title mb-25">Detail tidak dapat dimuat</p>' +
+                            '<p class="tk-empty-desc mb-0">' + escHtml(msg) + '</p>' +
+                        '</div>'
+                    );
+                    $el.detailComments.html('');
+                    return;
+                }
+
+                const detail = res.data;
+                renderDetailView(detail);
+
+                if (opts.focusOnCanvas && Array.isArray(detail.kavlings) && detail.kavlings.length > 0) {
+                    focusTargetKavlings(detail.id, true);
+                }
+            })
+            .fail(function (xhr) {
+                if (seq !== state.detailRequestSeq) return;
+                const msg = extractErrorMessage(xhr, 'Gagal memuat detail Target Kerja.');
+                $el.detailBody.html(
+                    '<div class="tk-empty-state">' +
+                        '<i class="fas fa-exclamation-triangle tk-empty-icon text-danger" aria-hidden="true"></i>' +
+                        '<p class="tk-empty-title mb-25">Gagal memuat detail</p>' +
+                        '<p class="tk-empty-desc mb-0">' + escHtml(msg) + '</p>' +
+                    '</div>'
+                );
+                $el.detailComments.html('');
+                showToast('error', msg);
+            });
+    }
+
+    function promptQuickStatusChange(nextStatus) {
+        if (!state.currentDetail || !state.currentDetail.id || state.isUpdatingStatus) {
+            return;
+        }
+        if (typeof hooks.onQuickStatus === 'function') {
+            hooks.onQuickStatus(state.currentDetail, nextStatus);
+            return;
+        }
+
+        const statusKey = String(nextStatus || '').toLowerCase();
+        const configs = {
+            selesai: {
+                title: 'Tandai Target Selesai?',
+                placeholder: 'Catatan penyelesaian (opsional)...',
+                confirmText: 'Ya, Tandai Selesai',
+                confirmColor: '#15803d',
+                requireNote: false
+            },
+            batal: {
+                title: 'Batalkan Target Kerja?',
+                placeholder: 'Tulis alasan pembatalan...',
+                confirmText: 'Ya, Batalkan Target',
+                confirmColor: '#dc2626',
+                requireNote: true
+            },
+            aktif: {
+                title: 'Aktifkan Kembali Target?',
+                placeholder: 'Catatan pengaktifan kembali (opsional)...',
+                confirmText: 'Ya, Aktifkan Kembali',
+                confirmColor: '#2057a3',
+                requireNote: false
+            }
+        };
+        const cfg = configs[statusKey];
+        if (!cfg) return;
+
+        const executeUpdate = function (catatan) {
+            state.isUpdatingStatus = true;
+            $el.detailStatusActions.find('.tk-status-quick-btn').prop('disabled', true);
+
+            ajaxPost(endpoints.status, {
+                id: state.currentDetail.id,
+                id_proyek: getProyekId(),
+                status: statusKey,
+                catatan: catatan || ''
+            }).done(function (res) {
+                if (!res || !res.success || !res.data) {
+                    showToast('error', (res && res.messages) || 'Gagal memperbarui status target kerja.');
+                    return;
+                }
+                const updated = res.data;
+                renderDetailView(updated);
+                showToast('success', res.messages || 'Status target kerja berhasil diperbarui.');
+                loadList();
+            }).fail(function (xhr) {
+                showToast('error', extractErrorMessage(xhr, 'Gagal memperbarui status target kerja.'));
+            }).always(function () {
+                state.isUpdatingStatus = false;
+                $el.detailStatusActions.find('.tk-status-quick-btn').prop('disabled', false);
+            });
+        };
+
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                title: cfg.title,
+                input: 'textarea',
+                inputPlaceholder: cfg.placeholder,
+                inputAttributes: {
+                    'aria-label': cfg.placeholder
+                },
+                showCancelButton: true,
+                confirmButtonText: cfg.confirmText,
+                cancelButtonText: 'Batal',
+                confirmButtonColor: cfg.confirmColor,
+                reverseButtons: true,
+                inputValidator: function (value) {
+                    if (cfg.requireNote && String(value || '').trim() === '') {
+                        return 'Alasan pembatalan wajib diisi singkat.';
+                    }
+                    return null;
+                }
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    executeUpdate(result.value);
+                }
+            });
+            return;
+        }
+
+        const note = window.prompt(cfg.title + '\n' + cfg.placeholder, '');
+        if (note === null) return;
+        if (cfg.requireNote && note.trim() === '') {
+            showToast('warning', 'Alasan pembatalan wajib diisi singkat.');
+            return;
+        }
+        executeUpdate(note);
+    }
+
+    function submitComment() {
+        if (state.isSubmittingComment || !state.currentDetail || !state.currentDetail.id) {
+            return;
+        }
+
+        const komentar = String($el.commentInput.val() || '').trim();
+        if (!komentar) {
+            showToast('warning', 'Tulis komentar terlebih dahulu.');
+            $el.commentInput.trigger('focus');
+            return;
+        }
+
+        const taggedUserIds = getSelectedCommentTagIds().map(function (id) {
+            return parseInt(id, 10);
+        }).filter(function (n) {
+            return n > 0;
+        });
+
+        const payload = {
+            id_target_kerja: state.currentDetail.id,
+            id_proyek: getProyekId(),
+            komentar: komentar,
+            tagged_user_ids: JSON.stringify(taggedUserIds)
+        };
+        if (state.replyParentId) {
+            payload.parent_id = state.replyParentId;
+        }
+
+        state.isSubmittingComment = true;
+        const originalHtml = $el.commentSubmit.html();
+        $el.commentSubmit.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i>');
+
+        ajaxPost(endpoints.addComment, payload)
+            .done(function (res) {
+                if (!res || !res.success || !res.data) {
+                    showToast('error', (res && res.messages) || 'Gagal menambahkan komentar.');
+                    return;
+                }
+
+                $el.commentInput.val('');
+                setSelectValues($el.commentTagSelect, []);
+                clearCommentReply();
+
+                if (res.data.target) {
+                    const updatedTarget = res.data.target;
+                    renderDetailView(updatedTarget);
+
+                    // Update cache list tanpa hard reload
+                    const idx = state.items.findIndex(function (it) {
+                        return String(it.id) === String(updatedTarget.id);
+                    });
+                    if (idx >= 0) {
+                        state.items[idx] = Object.assign({}, state.items[idx], {
+                            comment_count: updatedTarget.comment_count,
+                            last_comment_at: updatedTarget.last_comment_at,
+                            last_activity_at: updatedTarget.last_activity_at,
+                            updated_at: updatedTarget.updated_at,
+                            updated_by_name: updatedTarget.updated_by_name
+                        });
+                        state.itemMap.set(String(updatedTarget.id), state.items[idx]);
+                        renderList();
+                    }
+
+                    // Auto-scroll ke komentar baru
+                    if ($el.detailScroll.length) {
+                        $el.detailScroll.animate({
+                            scrollTop: $el.detailScroll[0].scrollHeight
+                        }, 220);
+                    }
+                }
+
+                showToast('success', res.messages || 'Komentar berhasil ditambahkan.');
+            })
+            .fail(function (xhr) {
+                showToast('error', extractErrorMessage(xhr, 'Gagal menambahkan komentar.'));
+            })
+            .always(function () {
+                state.isSubmittingComment = false;
+                $el.commentSubmit.prop('disabled', false).html(originalHtml);
+            });
+    }
+
+    /* =========================================================================
+       PANEL LIFECYCLE & DEEP-LINK
+       ========================================================================= */
+
+    function openPanel(skipListSwitch) {
         const proyekId = getProyekId();
         if (!proyekId) {
             showToast('warning', 'Pilih proyek aktif terlebih dahulu.');
-            return;
+            return false;
         }
         state.isOpen = true;
         $filterSide.addClass('is-tk-panel-open');
         $filterSide.scrollTop(0);
         $panel.prop('hidden', false);
-        switchView('list', 'Target Kerja');
+        ensureAllSelect2Initialized();
         updateCanvasPill();
         loadMeta(false);
+        if (!skipListSwitch) {
+            switchView('list', 'Target Kerja');
+        }
         loadList();
+        return true;
     }
 
     function closePanel() {
-        confirmDiscardIfDirty(function () {
+        confirmLeaveForm('close', function () {
+            stopCanvasPickMode();
+            clearCommentReply();
             state.isOpen = false;
             switchView('list', 'Target Kerja');
             $panel.prop('hidden', true);
@@ -806,59 +2140,9 @@
         });
     }
 
-    function openCreateFormStub() {
-        if (typeof hooks.onOpenForm === 'function') {
-            hooks.onOpenForm({ mode: 'create' });
-            return;
-        }
-        if ($el.form.length && $el.form[0]) {
-            $el.form[0].reset();
-        }
-        $el.formId.val('');
-        $el.formStatusWrap.prop('hidden', true);
-        switchView('form', 'Tambah Target Kerja');
-    }
-
-    function openDetailStub(item) {
-        if (typeof hooks.onOpenDetail === 'function') {
-            hooks.onOpenDetail(item);
-            return;
-        }
-        const style = resolveUrgensiStyle(item.urgensi);
-        const kavlingNames = (item.kavlings || []).map(function (k) {
-            return escHtml(k.no_kavling || ('#' + k.id_kavling));
-        }).join(', ') || 'Tanpa Kavling';
-        const picNames = (item.pics || []).map(function (p) {
-            return escHtml(p.name || p.username);
-        }).join(', ') || '-';
-
-        $el.detailBody.html(
-            '<div class="tk-info-row">' +
-                '<div class="tk-info-label">Nama Target</div>' +
-                '<div class="tk-info-value">' + escHtml(item.nama_target) + '</div>' +
-            '</div>' +
-            '<div class="tk-info-row">' +
-                '<div class="tk-info-label">Tanggal Target &amp; Urgensi</div>' +
-                '<div class="tk-info-value">' + escHtml(formatDateId(item.tanggal_target)) + ' &middot; <span style="color:' + escHtml(style.color) + ';font-weight:700;">' + escHtml(getUrgensiLabel(item.urgensi)) + '</span></div>' +
-            '</div>' +
-            '<div class="tk-info-row">' +
-                '<div class="tk-info-label">Kavling (' + (item.kavling_count || (item.kavlings || []).length) + ')</div>' +
-                '<div class="tk-info-value">' + kavlingNames + '</div>' +
-            '</div>' +
-            '<div class="tk-info-row">' +
-                '<div class="tk-info-label">PIC / Tag User</div>' +
-                '<div class="tk-info-value">' + picNames + '</div>' +
-            '</div>' +
-            '<div class="tk-info-row mb-0">' +
-                '<div class="tk-info-label">Deskripsi</div>' +
-                '<div class="tk-info-value">' + escHtml(item.deskripsi || '-') + '</div>' +
-            '</div>'
-        );
-        switchView('detail', item.nama_target || 'Detail Target Kerja');
-    }
-
     function handleBackToList() {
-        confirmDiscardIfDirty(function () {
+        confirmLeaveForm('back', function () {
+            clearCommentReply();
             if (typeof hooks.onBackToList === 'function') {
                 hooks.onBackToList();
             }
@@ -866,9 +2150,74 @@
         });
     }
 
+    function handleCancelForm() {
+        confirmLeaveForm('back', function () {
+            if (state.formMode === 'edit' && state.currentDetail && state.currentDetail.id) {
+                renderDetailView(state.currentDetail);
+                switchView('detail', state.currentDetail.nama_target || 'Detail Target Kerja');
+                return;
+            }
+            if (typeof hooks.onBackToList === 'function') {
+                hooks.onBackToList();
+            }
+            switchView('list', 'Target Kerja');
+        });
+    }
+
+    window.openTargetKerjaFromDeepLink = function (targetKerjaId) {
+        const id = parseInt(targetKerjaId, 10) || 0;
+        if (id <= 0) {
+            return;
+        }
+        if (state.deepLinkHandledId === id && state.isOpen && state.activeView === 'detail' && String(state.currentDetailId) === String(id)) {
+            return;
+        }
+        state.deepLinkHandledId = id;
+
+        state.isOpen = true;
+        $filterSide.addClass('is-tk-panel-open');
+        $filterSide.scrollTop(0);
+        $panel.prop('hidden', false);
+        ensureAllSelect2Initialized();
+        updateCanvasPill();
+
+        if (getProyekId() > 0) {
+            loadMeta(false);
+            loadList();
+        }
+        openDetail(id, { focusOnCanvas: true });
+    };
+
+    function checkFallbackDeepLinkOnInit() {
+        try {
+            const params = new URLSearchParams(window.location.search);
+            const targetId = parseInt(params.get('target_kerja'), 10) || 0;
+            if (targetId <= 0) {
+                return;
+            }
+            setTimeout(function () {
+                if (state.deepLinkHandledId === targetId) {
+                    return;
+                }
+                if (typeof window.handlePendingTargetKerjaDeepLink === 'function') {
+                    window.handlePendingTargetKerjaDeepLink();
+                }
+                setTimeout(function () {
+                    if (state.deepLinkHandledId !== targetId) {
+                        window.openTargetKerjaFromDeepLink(targetId);
+                    }
+                }, 400);
+            }, 600);
+        } catch (e) {}
+    }
+
+    /* =========================================================================
+       EVENT BINDINGS
+       ========================================================================= */
+
     function bindEvents() {
         $btnOpen.on('click', function () {
-            openPanel();
+            openPanel(false);
         });
 
         $el.btnClose.on('click', function () {
@@ -880,11 +2229,11 @@
         });
 
         $el.btnCancelForm.on('click', function () {
-            handleBackToList();
+            handleCancelForm();
         });
 
         $el.btnAdd.on('click', function () {
-            openCreateFormStub();
+            openCreateForm();
         });
 
         $el.btnRefresh.on('click', function () {
@@ -955,9 +2304,7 @@
             }
             const id = String($(this).data('id') || '');
             const item = state.itemMap.get(id);
-            if (item) {
-                openDetailStub(item);
-            }
+            openDetail(item || id);
         });
 
         $el.listContainer.on('keydown', '.tk-card', function (e) {
@@ -966,9 +2313,47 @@
                 e.preventDefault();
                 const id = String($(this).data('id') || '');
                 const item = state.itemMap.get(id);
-                if (item) {
-                    openDetailStub(item);
-                }
+                openDetail(item || id);
+            }
+        });
+
+        // Form events: Canvas pick, Select2 kavling sync, Chip remove, Urgensi color highlight
+        $el.btnPickCanvas.on('click', function () {
+            if (window.targetKerjaCanvasPickMode) {
+                stopCanvasPickMode();
+            } else {
+                startCanvasPickMode();
+            }
+        });
+
+        $el.btnFinishPickCanvas.on('click', function () {
+            stopCanvasPickMode();
+        });
+
+        $el.formKavlingSelect.on('change', function () {
+            if (state.isProgrammaticSync) return;
+            renderFormKavlingChips();
+            if (window.targetKerjaCanvasPickMode) {
+                window.renderTargetKerjaCanvasHighlights();
+            }
+        });
+
+        $el.formUrgensi.on('change', function () {
+            if (window.targetKerjaCanvasPickMode) {
+                window.renderTargetKerjaCanvasHighlights();
+            }
+        });
+
+        $el.formKavlingChips.on('click', '.tk-chip-remove', function () {
+            const removeId = String($(this).data('kavling-id') || '');
+            if (!removeId) return;
+            const nextIds = getSelectedKavlingIds().filter(function (id) {
+                return id !== removeId;
+            });
+            setSelectValues($el.formKavlingSelect, nextIds);
+            renderFormKavlingChips();
+            if (window.targetKerjaCanvasPickMode) {
+                window.renderTargetKerjaCanvasHighlights();
             }
         });
 
@@ -977,8 +2362,41 @@
             if (typeof hooks.onFormSubmit === 'function') {
                 hooks.onFormSubmit(e);
             } else {
-                showToast('info', 'Penyimpanan Target Kerja akan aktif setelah wiring penuh Fase E.');
+                submitForm();
             }
+        });
+
+        // Detail events: Edit, Quick Status, Canvas Toggle, Focus All, Focus Single Kavling
+        $el.detailBtnEdit.on('click', function () {
+            openEditForm(state.currentDetail);
+        });
+
+        $el.detailStatusActions.on('click', '.tk-status-quick-btn', function () {
+            const nextStatus = String($(this).data('next-status') || '');
+            if (nextStatus) {
+                promptQuickStatusChange(nextStatus);
+            }
+        });
+
+        $el.detailBody.on('click', '#tk-detail-canvas-toggle', function () {
+            toggleCanvasOverlay($(this).data('id'));
+        });
+
+        $el.detailBody.on('click', '#tk-detail-focus-all-btn', function () {
+            focusTargetKavlings($(this).data('id'));
+        });
+
+        $el.detailBody.on('click', '.tk-detail-kavling-chip', function () {
+            focusSingleKavling($(this).data('kavling-id'));
+        });
+
+        // Comment events: Reply, Cancel Reply, Submit
+        $el.detailComments.on('click', '.tk-comment-reply-btn', function () {
+            setCommentReply($(this).data('comment-id'), $(this).data('author'));
+        });
+
+        $el.commentReplyCancel.on('click', function () {
+            clearCommentReply();
         });
 
         $el.commentForm.on('submit', function (e) {
@@ -986,7 +2404,7 @@
             if (typeof hooks.onCommentSubmit === 'function') {
                 hooks.onCommentSubmit(e);
             } else {
-                showToast('info', 'Pengiriman komentar akan aktif setelah wiring penuh Fase E.');
+                submitComment();
             }
         });
     }
@@ -1017,6 +2435,7 @@
             getShapeConf: getShapeConf,
             resolveUrgensiStyle: resolveUrgensiStyle,
             getUrgensiLabel: getUrgensiLabel,
+            getStatusLabel: getStatusLabel,
             escHtml: escHtml,
             formatDateId: formatDateId,
             formatDateTimeId: formatDateTimeId,
@@ -1038,12 +2457,24 @@
             syncCanvasOverlays: syncCanvasOverlays,
             updateCardToggleStates: updateCardToggleStates,
             updateVisibleKavlingIndicators: updateVisibleKavlingIndicators,
-            focusTargetKavlings: focusTargetKavlings
+            focusTargetKavlings: focusTargetKavlings,
+            focusSingleKavling: focusSingleKavling,
+            openCreateForm: openCreateForm,
+            openEditForm: openEditForm,
+            openDetail: openDetail,
+            startCanvasPickMode: startCanvasPickMode,
+            stopCanvasPickMode: stopCanvasPickMode,
+            isFormDirty: isFormDirty,
+            submitForm: submitForm,
+            submitComment: submitComment,
+            promptQuickStatusChange: promptQuickStatusChange
         }
     };
 
     $(function () {
+        ensureAllSelect2Initialized();
         bindEvents();
         loadActiveBadgeCount();
+        checkFallbackDeepLinkOnInit();
     });
 })(window, document, window.jQuery);

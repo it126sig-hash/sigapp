@@ -30,8 +30,8 @@
 | **Fase B2** | Backend Core Target Kerja (Repo, Service, API Controller, Routes, Unit Test) | `sigapp-engineer` (`inherit`) | `DONE` | 6 endpoint REST `/api/target-kerja/*` (`RAW_JSON_READY`), PHPUnit 7/7 tests (76 assertions) PASS |
 | **Fase C** | Multi-Overlay Canvas Engine (`target-overlay.js`, `master.js`, `planning.js`, Jest) | `sigapp-frontend` (`inherit`) | `DONE` | Offscreen `isolateComposite`, `buildMultiOverlayShapes`, `resolveTargetKerjaUrgensiStyle`, `targetKerjaOverlayLayer`, Jest 26/26 PASS |
 | **Fase D** | UI Panel Target Kerja — List, Tab, Search, Toggle Max 3 Kanvas (`config_shape`) | `sigapp-frontend` (`flash`) | `DONE` | Tombol Target Kerja (semua role), `#target-kerja-panel`, CSS scoped, & List + toggle max 3 kanvas (`php -l`, `node --check` PASS) |
-| **Fase E** | Form Tambah/Edit (Kanvas Pick & Tag User) + Detail & Komentar + Deep-Link | `sigapp-frontend` (`inherit`) | `IN_PROGRESS` | Memulai implementasi interaksi Form, Canvas Pick + highlight, Detail, Ubah Status, Komentar, & Deep-Link |
-| **Fase F1** | QA Independen (Codegraph, Playwright E2E multi-role, `sigapp-ui-acuan`, Spark) | `sigapp-qa` (`flash`) | `TODO` | - |
+| **Fase E** | Form Tambah/Edit (Kanvas Pick & Tag User) + Detail & Komentar + Deep-Link | `sigapp-frontend` (`inherit`) | `DONE` | Form create/edit, Select2, Canvas Pick + highlight, dirty-form `Swal` guard, Detail, Status, Komentar, & Deep-Link (`php -l`, `node --check` PASS) |
+| **Fase F1** | QA Independen (Codegraph, Playwright E2E multi-role, `sigapp-ui-acuan`, Spark) | `sigapp-qa` (`flash`) | `IN_PROGRESS` | Memulai audit independen (codegraph, Playwright E2E Planning & Produksi, UI check, CLI spark) |
 | **Fase F2** | Sinkronisasi `ModuleCatalog`, `MODULE.md`, `modul-notifikasi.md`, & Finalisasi | `sigapp-docs` (`flash_lite`) | `TODO` | - |
 
 ---
@@ -87,6 +87,13 @@
   - `public/assets/js/siteplan/target-kerja.js`: Namespace `window.SIGAPP_TARGET_KERJA`, list card lengkap, tab `Aktif`/`Selesai`/`Batal`, search debounce, filter urgensi & sort, toggle kanvas maks 3 target aktif bersamaan (warning toast saat mencoba ke-4), zoom fokus, serta sinkron counter kavling visible.
 - **Debugging / Temuan:** Tidak ada error; seluruh handler hooks (`registerHandlers`) siap dihubungkan pada Fase E.
 - **Verifikasi:** `php -l` (`master.php`, `target_kerja.php` lulus), `node --check` (`target-kerja.js` lulus), `git diff --check` bersih.
+
+### [2026-11-27 18:38] Fase E — Form Tambah/Edit, Canvas Pick, Detail, Komentar & Deep-Link (`sigapp-frontend`)
+- **Perubahan:**
+  - `public/assets/js/siteplan/target-kerja.js`: Implementasi penuh `openCreateForm`, `openEditForm`, Select2 kavling & tag user PIC, `startCanvasPickMode`/`stopCanvasPickMode` + Konva highlight (`tk-pick-selection-group` di layer `masked`), konfirmasi `Swal.fire` saat Close di Form dan saat Back bila dirty, `openDetail` + chip kavling klik-zoom, ubah status cepat (`Tandai Selesai`/`Batalkan`/`Aktifkan Kembali`) dengan modal catatan, thread komentar/balas + tag user notifikasi, serta `window.openTargetKerjaFromDeepLink()` untuk `?target_kerja={id}`.
+  - `app/Views/siteplan/target_kerja.php` & `public/assets/css/siteplan-target-kerja.css`: Penyesuaian `maxlength="255"`, label tombol status cepat, serta styling ter-scope Select2, state aktif canvas-pick, detail, & thread komentar (light + `.dark-layout`).
+- **Debugging / Temuan:** `kavling_ids` & `pic_user_ids` dikirim sebagai JSON string eksplisit (`"[]"` / `"[1,2]"`) agar konsisten untuk kasus 0 kavling (Tanpa Kavling) maupun >1 kavling.
+- **Verifikasi:** `php -l` (`target_kerja.php` lulus), `node --check` (`target-kerja.js` lulus), `git diff --check` bersih.
 
 ---
 

@@ -88,7 +88,7 @@
         </div>
     </div>
 
-    <!-- VIEW 2: FORM TAMBAH / EDIT TARGET KERJA (SIAP UNTUK FASE E) -->
+    <!-- VIEW 2: FORM TAMBAH / EDIT TARGET KERJA -->
     <div id="tk-view-form" class="tk-view tk-view-form" hidden>
         <form id="tk-form" class="tk-form" novalidate>
             <input type="hidden" id="tk-form-id" name="id" value="">
@@ -99,7 +99,7 @@
                         <label for="tk-form-nama" class="tk-field-label">
                             Nama Target <span class="text-danger">*</span>
                         </label>
-                        <input type="text" id="tk-form-nama" name="nama_target" class="form-control form-control-sm" maxlength="160" placeholder="Contoh: Finishing Blok A1-A5" required>
+                        <input type="text" id="tk-form-nama" name="nama_target" class="form-control form-control-sm" maxlength="255" placeholder="Contoh: Finishing Blok A1-A5" required>
                     </div>
 
                     <div class="tk-form-grid-2">
@@ -192,7 +192,7 @@
         </form>
     </div>
 
-    <!-- VIEW 3: DETAIL & KOMENTAR TARGET KERJA (SIAP UNTUK FASE E) -->
+    <!-- VIEW 3: DETAIL & KOMENTAR TARGET KERJA -->
     <div id="tk-view-detail" class="tk-view tk-view-detail" hidden>
         <div class="tk-view-scroll tk-detail-scroll">
             <div class="tk-detail-actionbar">
@@ -200,14 +200,14 @@
                     <i class="fas fa-edit mr-25"></i>Edit
                 </button>
                 <div id="tk-detail-status-actions" class="tk-detail-status-actions">
-                    <button type="button" class="btn btn-outline-success btn-sm tk-status-quick-btn" data-next-status="selesai">
-                        <i class="fas fa-check mr-25"></i>Selesai
+                    <button type="button" class="btn btn-outline-success btn-sm tk-status-quick-btn" data-next-status="selesai" title="Tandai Target Selesai">
+                        <i class="fas fa-check mr-25"></i>Tandai Selesai
                     </button>
-                    <button type="button" class="btn btn-outline-danger btn-sm tk-status-quick-btn" data-next-status="batal">
-                        <i class="fas fa-ban mr-25"></i>Batal
+                    <button type="button" class="btn btn-outline-danger btn-sm tk-status-quick-btn" data-next-status="batal" title="Batalkan Target Kerja">
+                        <i class="fas fa-ban mr-25"></i>Batalkan
                     </button>
-                    <button type="button" class="btn btn-outline-primary btn-sm tk-status-quick-btn" data-next-status="aktif" hidden>
-                        <i class="fas fa-redo mr-25"></i>Aktifkan
+                    <button type="button" class="btn btn-outline-primary btn-sm tk-status-quick-btn" data-next-status="aktif" title="Aktifkan Kembali Target Kerja" hidden>
+                        <i class="fas fa-redo mr-25"></i>Aktifkan Kembali
                     </button>
                 </div>
             </div>
