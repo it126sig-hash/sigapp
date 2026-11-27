@@ -2286,6 +2286,13 @@ select,
         padding: 0;
     }
 
+    body.sigapp-mobile-bottom-nav-ready #sigapp-mobile-filter-sheet .sigapp-mobile-sheet-body #filter-side.is-tk-panel-open {
+        height: calc(100vh - 92px) !important;
+        height: calc(100dvh - 92px) !important;
+        min-height: 360px !important;
+        overflow: hidden !important;
+    }
+
     #sigapp-mobile-filter-sheet #filter-side .siteplan-filter-top-actions,
     #sigapp-mobile-filter-sheet #filter-side .siteplan-filter-export-wrap,
     #sigapp-mobile-filter-sheet #filter-side .siteplan-filter-export-divider {

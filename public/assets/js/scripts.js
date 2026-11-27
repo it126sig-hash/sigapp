@@ -2493,6 +2493,7 @@ window.SIGAPPMobileBottomNavQueue = window.SIGAPPMobileBottomNavQueue || [];
       window.clearTimeout(sheetCloseTimer);
     }
 
+    state.activeSheet = null;
     $sheet.removeClass("is-active").addClass("is-closing").attr("aria-hidden", "true");
     $(".sigapp-mobile-sheet-backdrop")
       .removeClass("is-active")

@@ -1,6 +1,6 @@
 {
-    "scanned_at": "2026-11-22T11:14:25+07:00",
-    "total_modules": 17,
+    "scanned_at": "2026-11-27T20:45:05+07:00",
+    "total_modules": 19,
     "modules": {
         "Proyek": {
             "name": "Proyek",
@@ -146,7 +146,7 @@
                 {
                     "relative_path": "app/Services/Proyek/ProyekService.php",
                     "filename": "ProyekService.php",
-                    "line_count": 700,
+                    "line_count": 701,
                     "public_methods": [
                         "getDropdownList()",
                         "getAll(array $params = [])",
@@ -348,7 +348,7 @@
                 {
                     "path": "public/assets/js/siteplan/planning.js",
                     "filename": "planning.js",
-                    "line_count": 1599
+                    "line_count": 1648
                 },
                 {
                     "path": "public/assets/js/active-proyek.js",
@@ -603,7 +603,11 @@
                 "target_siteplan",
                 "target_siteplan_kavling",
                 "target_siteplan_history",
-                "target_siteplan_request"
+                "target_siteplan_request",
+                "target_kerja",
+                "target_kerja_kavling",
+                "target_kerja_pic",
+                "target_kerja_komentar"
             ],
             "shared_tables": [
                 "kavling",
@@ -691,6 +695,20 @@
                     "violations": []
                 },
                 {
+                    "relative_path": "app/Controllers/Api/Siteplan/TargetKerjaController.php",
+                    "filename": "TargetKerjaController.php",
+                    "line_count": 283,
+                    "public_methods": [
+                        "meta()",
+                        "list()",
+                        "detail($id = null)",
+                        "save()",
+                        "status()",
+                        "addComment()"
+                    ],
+                    "violations": []
+                },
+                {
                     "relative_path": "app/Controllers/Api/Siteplan/KalendarController.php",
                     "filename": "KalendarController.php",
                     "line_count": 132,
@@ -705,7 +723,7 @@
                 {
                     "relative_path": "app/Services/Siteplan/SiteplanService.php",
                     "filename": "SiteplanService.php",
-                    "line_count": 956,
+                    "line_count": 1006,
                     "public_methods": [
                         "getIndexState(int $userId)",
                         "getViewSiteplanData(?int $requestedProyekId, int $userId)",
@@ -728,7 +746,7 @@
                 {
                     "relative_path": "app/Services/Siteplan/SiteplanDetailService.php",
                     "filename": "SiteplanDetailService.php",
-                    "line_count": 540,
+                    "line_count": 613,
                     "public_methods": [
                         "getDetail(int $idKavling, ?int $idMkdt = null, ?int $idHargaJual = null, ?int $idLegal = null, ?int $userId = null)"
                     ]
@@ -791,6 +809,20 @@
                     ]
                 },
                 {
+                    "relative_path": "app/Services/Siteplan/TargetKerjaService.php",
+                    "filename": "TargetKerjaService.php",
+                    "line_count": 633,
+                    "public_methods": [
+                        "getMeta(int $idProyek)",
+                        "list(int $idProyek, array $filters = [])",
+                        "detail(int $id, int $idProyek)",
+                        "resolveProjectId(int $id)",
+                        "save(array $payload, int $actorUserId)",
+                        "updateStatus(int $id, int $idProyek, string $newStatus, ?string $catatan, int $actorUserId)",
+                        "addComment(int $idTargetKerja, int $idProyek, array $payload, int $actorUserId)"
+                    ]
+                },
+                {
                     "relative_path": "app/Services/Siteplan/KalendarService.php",
                     "filename": "KalendarService.php",
                     "line_count": 210,
@@ -807,7 +839,7 @@
                 {
                     "relative_path": "app/Repositories/Siteplan/SiteplanRepository.php",
                     "filename": "SiteplanRepository.php",
-                    "line_count": 946,
+                    "line_count": 952,
                     "public_methods": [
                         "getProfilePerusahaan()",
                         "getPphList()",
@@ -863,7 +895,7 @@
                 {
                     "relative_path": "app/Repositories/Siteplan/SiteplanUrgentRepository.php",
                     "filename": "SiteplanUrgentRepository.php",
-                    "line_count": 453,
+                    "line_count": 457,
                     "public_methods": [
                         "getUserGroupId(int $userId)",
                         "countTagihanOverdue(int $idProyek, string $today)",
@@ -913,6 +945,30 @@
                         "updateRequest(int $idRequest, array $data)",
                         "getRequests(int $idProyek, ?int $idTarget = null, ?int $tahunTarget = null, ?string $status = null)",
                         "getRequestCounts(int $idProyek, ?int $idTarget = null, ?int $tahunTarget = null)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Repositories/Siteplan/TargetKerjaRepository.php",
+                    "filename": "TargetKerjaRepository.php",
+                    "line_count": 968,
+                    "public_methods": [
+                        "listByProyek(int $idProyek, array $filters = [])",
+                        "countByStatus(int $idProyek)",
+                        "findById(int $id)",
+                        "findDetail(int $id)",
+                        "getProjectKavlingOptions(int $idProyek)",
+                        "validateKavlingIdsInProyek(int $idProyek, array $kavlingIds)",
+                        "getActiveUsersWithRoles()",
+                        "getValidActiveUserIds(array $userIds)",
+                        "getPicUserIds(int $idTargetKerja)",
+                        "createTarget(array $data)",
+                        "updateTarget(int $id, array $data)",
+                        "syncKavlings(int $idTargetKerja, array $kavlingIds)",
+                        "syncPics(int $idTargetKerja, array $userIds)",
+                        "insertComment(int $idTargetKerja, int $userId, string $komentar, ?int $parentId = null, array $taggedUserIds = [])",
+                        "findCommentById(int $commentId)",
+                        "touchTargetUpdated(int $idTargetKerja, int $actorUserId, ?string $timestamp = null)",
+                        "getUrgensiColorConfigs()"
                     ]
                 },
                 {
@@ -973,6 +1029,30 @@
                     "filename": "TargetSiteplanRequestModel.php",
                     "line_count": 30,
                     "public_methods": []
+                },
+                {
+                    "relative_path": "app/Models/TargetKerjaModel.php",
+                    "filename": "TargetKerjaModel.php",
+                    "line_count": 34,
+                    "public_methods": []
+                },
+                {
+                    "relative_path": "app/Models/TargetKerjaKavlingModel.php",
+                    "filename": "TargetKerjaKavlingModel.php",
+                    "line_count": 25,
+                    "public_methods": []
+                },
+                {
+                    "relative_path": "app/Models/TargetKerjaPicModel.php",
+                    "filename": "TargetKerjaPicModel.php",
+                    "line_count": 25,
+                    "public_methods": []
+                },
+                {
+                    "relative_path": "app/Models/TargetKerjaKomentarModel.php",
+                    "filename": "TargetKerjaKomentarModel.php",
+                    "line_count": 31,
+                    "public_methods": []
                 }
             ],
             "shims": [
@@ -993,7 +1073,7 @@
             "views": [
                 {
                     "folder": "app/Views/siteplan",
-                    "file_count": 16,
+                    "file_count": 17,
                     "files": [
                         "cashout_subkon.php",
                         "direksi.php",
@@ -1010,6 +1090,7 @@
                         "request_kavling_modal.php",
                         "sales.php",
                         "target.php",
+                        "target_kerja.php",
                         "test.php"
                     ]
                 },
@@ -1025,7 +1106,7 @@
                 {
                     "path": "public/assets/js/siteplan/master.js",
                     "filename": "master.js",
-                    "line_count": 5184
+                    "line_count": 5732
                 },
                 {
                     "path": "public/assets/js/siteplan/composite-shape.js",
@@ -1050,12 +1131,17 @@
                 {
                     "path": "public/assets/js/siteplan-detail-modal.js",
                     "filename": "siteplan-detail-modal.js",
-                    "line_count": 2431
+                    "line_count": 2596
                 },
                 {
                     "path": "public/assets/js/siteplan/target.js",
                     "filename": "target.js",
                     "line_count": 3545
+                },
+                {
+                    "path": "public/assets/js/siteplan/target-kerja.js",
+                    "filename": "target-kerja.js",
+                    "line_count": 2518
                 },
                 {
                     "path": "public/assets/js/siteplan/tiket-overlay.js",
@@ -1065,7 +1151,12 @@
                 {
                     "path": "public/assets/js/siteplan/target-overlay.js",
                     "filename": "target-overlay.js",
-                    "line_count": 363
+                    "line_count": 1122
+                },
+                {
+                    "path": "public/assets/js/siteplan/untyped-overlay.js",
+                    "filename": "untyped-overlay.js",
+                    "line_count": 374
                 }
             ],
             "routes": [
@@ -1503,6 +1594,46 @@
                 },
                 {
                     "http_method": "GET",
+                    "uri": "/api/target-kerja/meta",
+                    "type": "Explicit",
+                    "handler": "TargetKerjaController::meta",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/target-kerja/detail/(:num)",
+                    "type": "Explicit",
+                    "handler": "TargetKerjaController::detail/$1",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/target-kerja/save",
+                    "type": "Explicit",
+                    "handler": "TargetKerjaController::save",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/target-kerja/status",
+                    "type": "Explicit",
+                    "handler": "TargetKerjaController::status",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/target-kerja/add-comment",
+                    "type": "Explicit",
+                    "handler": "TargetKerjaController::addComment",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
                     "uri": "/api/siteplan/kalendar/events",
                     "type": "Explicit",
                     "handler": "KalendarController::getEvents",
@@ -1593,6 +1724,15 @@
                     "listRequests(int $idProyek, ?int $idTarget = null, ?int $tahunTarget = null, ?string $status = null)",
                     "reviewRequest(int $idRequest, string $decision, ?string $catatanApproval, int $approverId)"
                 ],
+                "TargetKerjaService.php": [
+                    "getMeta(int $idProyek)",
+                    "list(int $idProyek, array $filters = [])",
+                    "detail(int $id, int $idProyek)",
+                    "resolveProjectId(int $id)",
+                    "save(array $payload, int $actorUserId)",
+                    "updateStatus(int $id, int $idProyek, string $newStatus, ?string $catatan, int $actorUserId)",
+                    "addComment(int $idTargetKerja, int $idProyek, array $payload, int $actorUserId)"
+                ],
                 "KalendarService.php": [
                     "divisiKeyFromName(string $name)",
                     "getCalendarViewData(int $userId = 0)",
@@ -1644,13 +1784,14 @@
                 {
                     "relative_path": "app/Controllers/Api/Mkdt/PosisiKonsumenController.php",
                     "filename": "PosisiKonsumenController.php",
-                    "line_count": 145,
+                    "line_count": 176,
                     "public_methods": [
                         "meta()",
                         "getDataTables($status = null)",
                         "getDataTablesAkad()",
                         "getDataTablesBatal()",
                         "exportPoskon($tipe = 'xlsx', $status = 'aktif')",
+                        "exportProgress(string $token = '')",
                         "getRiwayatExport($status = 'Aktif')"
                     ],
                     "violations": []
@@ -1796,13 +1937,16 @@
                 {
                     "relative_path": "app/Services/Mkdt/PosisiKonsumenService.php",
                     "filename": "PosisiKonsumenService.php",
-                    "line_count": 843,
+                    "line_count": 991,
                     "public_methods": [
                         "getIndexData(?string $status, int $userId, array $userGroups)",
                         "userHasProjectAccess(?object $proyek, int $userId)",
                         "getRawDataTables(array $params, ?string $status = null)",
                         "getRawDataTablesBatal(array $params)",
                         "exportPoskon(string $tipe, string $status, array $filters, int $userId)",
+                        "sanitizeExportToken(string $token)",
+                        "getExportProgress(string $token)",
+                        "writeExportProgress(?string $token, int $percent, string $stage, string $message, bool $done = false)",
                         "getDataTable($request, $status = null)",
                         "getDataTablesBatal($request)",
                         "getRiwayatExport($id_proyek, $status)",
@@ -1814,7 +1958,7 @@
                 {
                     "relative_path": "app/Services/Mkdt/KonsumenService.php",
                     "filename": "KonsumenService.php",
-                    "line_count": 49,
+                    "line_count": 62,
                     "public_methods": [
                         "upsert(?int $idKonsumen, array $data)",
                         "getKonsumenTransaksi($id_mkdt, $select = [])",
@@ -1913,7 +2057,7 @@
                 {
                     "relative_path": "app/Repositories/Mkdt/PosisiKonsumenRepository.php",
                     "filename": "PosisiKonsumenRepository.php",
-                    "line_count": 650,
+                    "line_count": 662,
                     "public_methods": [
                         "updateHargaNetAjb(int $idMkdt, float $hargaNetAjb)",
                         "getBaseQuery($status = \"Booking\")",
@@ -1930,7 +2074,9 @@
                         "normalizeStatusKavling(?string $statusKavling)",
                         "applyStatusKavlingFilter(BaseBuilder $builder, string $statusKavling)",
                         "getRawDataTables(array $params, ?string $status = null)",
-                        "getRawDataTablesBatal(array $params)"
+                        "getRawDataTablesBatal(array $params)",
+                        "applyBaseFilters(BaseBuilder $builder, array $params, bool $applyDefaultStatusKavling = true)",
+                        "applyBaseSearch(BaseBuilder $builder, string $search)"
                     ]
                 },
                 {
@@ -2094,7 +2240,7 @@
                 {
                     "path": "public/assets/js/siteplan/mkdt.js",
                     "filename": "mkdt.js",
-                    "line_count": 3396
+                    "line_count": 3408
                 },
                 {
                     "path": "public/assets/js/laporan-booking-akad.js",
@@ -2164,6 +2310,14 @@
                     "uri": "/api/mkdt/posisi-konsumen/export/(:segment)/(:segment)",
                     "type": "Explicit",
                     "handler": "PosisiKonsumenController::exportPoskon/$1/$2",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/mkdt/posisi-konsumen/export/progress/(:segment)",
+                    "type": "Explicit",
+                    "handler": "PosisiKonsumenController::exportProgress/$1",
                     "status": "\ud83d\udfe2 MIGRATED",
                     "notes": "Endpoint terstruktur di Api/Web"
                 },
@@ -2374,6 +2528,9 @@
                     "getRawDataTables(array $params, ?string $status = null)",
                     "getRawDataTablesBatal(array $params)",
                     "exportPoskon(string $tipe, string $status, array $filters, int $userId)",
+                    "sanitizeExportToken(string $token)",
+                    "getExportProgress(string $token)",
+                    "writeExportProgress(?string $token, int $percent, string $stage, string $message, bool $done = false)",
                     "getDataTable($request, $status = null)",
                     "getDataTablesBatal($request)",
                     "getRiwayatExport($id_proyek, $status)",
@@ -2515,7 +2672,7 @@
                 {
                     "relative_path": "app/Controllers/Api/Transaksi/KavlingRequestController.php",
                     "filename": "KavlingRequestController.php",
-                    "line_count": 424,
+                    "line_count": 425,
                     "public_methods": [
                         "submit()",
                         "kavlingList()",
@@ -2625,7 +2782,7 @@
                 {
                     "relative_path": "app/Repositories/Transaksi/KavlingRepository.php",
                     "filename": "KavlingRepository.php",
-                    "line_count": 851,
+                    "line_count": 883,
                     "public_methods": [
                         "getKavlingByIdMkdt(int $id_mkdt)",
                         "getIdProyekByIdMkdt(int $id_mkdt)",
@@ -2645,7 +2802,7 @@
                 {
                     "relative_path": "app/Repositories/Transaksi/KavlingRequestRepository.php",
                     "filename": "KavlingRequestRepository.php",
-                    "line_count": 910,
+                    "line_count": 914,
                     "public_methods": [
                         "insertJalans(int $idRequest, array $idJalans)",
                         "insertKavlings(int $idRequest, array $kavlingRows)",
@@ -2672,7 +2829,7 @@
                 {
                     "relative_path": "app/Models/KavlingModel.php",
                     "filename": "KavlingModel.php",
-                    "line_count": 65,
+                    "line_count": 66,
                     "public_methods": []
                 },
                 {
@@ -3276,6 +3433,10 @@
                 "bank_kpr_disbursement",
                 "list_bank",
                 "cashout",
+                "cashout_alokasi",
+                "cashout_source",
+                "coa",
+                "coa_item_default",
                 "cashout_subkon",
                 "cashout_subkon_detail",
                 "cashout_subkon_detail_allocation",
@@ -3446,7 +3607,7 @@
                 {
                     "relative_path": "app/Controllers/Api/Keuangan/CashOutController.php",
                     "filename": "CashOutController.php",
-                    "line_count": 159,
+                    "line_count": 221,
                     "public_methods": [
                         "initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)",
                         "meta()",
@@ -3482,7 +3643,7 @@
                 {
                     "relative_path": "app/Controllers/Web/Keuangan/Cashout/CashoutSubkonController.php",
                     "filename": "CashoutSubkonController.php",
-                    "line_count": 36,
+                    "line_count": 69,
                     "public_methods": [
                         "initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)",
                         "index()"
@@ -3492,7 +3653,7 @@
                 {
                     "relative_path": "app/Controllers/Api/Keuangan/Cashout/CashoutSubkonController.php",
                     "filename": "CashoutSubkonController.php",
-                    "line_count": 177,
+                    "line_count": 441,
                     "public_methods": [
                         "initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)",
                         "meta()",
@@ -3500,6 +3661,12 @@
                         "getDetailList()",
                         "get()",
                         "save()",
+                        "catatKontrabon()",
+                        "ajukanSppBatch()",
+                        "ajukanDireksi()",
+                        "revertStatus()",
+                        "closeContract()",
+                        "replaceSubkon()",
                         "turunJatuhTempo()",
                         "ajukanSPP()",
                         "ajukanPencairan()",
@@ -3639,6 +3806,98 @@
                         "hapus_kopsurat()"
                     ],
                     "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Web/Keuangan/CoaController.php",
+                    "filename": "CoaController.php",
+                    "line_count": 48,
+                    "public_methods": [
+                        "index()"
+                    ],
+                    "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Api/Keuangan/CoaController.php",
+                    "filename": "CoaController.php",
+                    "line_count": 236,
+                    "public_methods": [
+                        "meta()",
+                        "list()",
+                        "save()",
+                        "toggleActive()",
+                        "importPreview()",
+                        "importCommit()",
+                        "saveItemDefault()"
+                    ],
+                    "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Web/Keuangan/SumberPembayaranController.php",
+                    "filename": "SumberPembayaranController.php",
+                    "line_count": 48,
+                    "public_methods": [
+                        "index()"
+                    ],
+                    "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Api/Keuangan/SumberPembayaranController.php",
+                    "filename": "SumberPembayaranController.php",
+                    "line_count": 123,
+                    "public_methods": [
+                        "meta()",
+                        "list()",
+                        "detail()"
+                    ],
+                    "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Web/Keuangan/Cashout/CashoutController.php",
+                    "filename": "CashoutController.php",
+                    "line_count": 51,
+                    "public_methods": [
+                        "index()"
+                    ],
+                    "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Api/Keuangan/Cashout/CashoutV2Controller.php",
+                    "filename": "CashoutV2Controller.php",
+                    "line_count": 302,
+                    "public_methods": [
+                        "initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)",
+                        "meta()",
+                        "list()",
+                        "detail($id = null)",
+                        "save()",
+                        "void($id = null)",
+                        "kavlingOptions()",
+                        "kavlingContext($idKavling = null)"
+                    ],
+                    "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Web/Keuangan/CashoutReportController.php",
+                    "filename": "CashoutReportController.php",
+                    "line_count": 51,
+                    "public_methods": [
+                        "index()"
+                    ],
+                    "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Api/Keuangan/CashoutReportController.php",
+                    "filename": "CashoutReportController.php",
+                    "line_count": 210,
+                    "public_methods": [
+                        "initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)",
+                        "meta()",
+                        "perCoa()",
+                        "kavlingVsUmum()",
+                        "belumDicashout()",
+                        "transaksi()"
+                    ],
+                    "violations": []
                 }
             ],
             "services": [
@@ -3718,7 +3977,7 @@
                 {
                     "relative_path": "app/Services/Keuangan/FinanceLedgerService.php",
                     "filename": "FinanceLedgerService.php",
-                    "line_count": 596,
+                    "line_count": 698,
                     "public_methods": [
                         "recordIncomeFromLogPembayaran(int $idPembayaran, ?int $actorId = null)",
                         "voidByLogPembayaran(int $idPembayaran, ?int $actorId = null)",
@@ -3731,8 +3990,11 @@
                         "recordExpenseFromCashoutSubkonDetail(int $idCashoutSubkonDetail, ?int $actorId = null)",
                         "recordExpenseFromBayarProduksi(int $idBayarProduksi, ?int $actorId = null)",
                         "voidByBayarProduksi(int $idBayarProduksi, ?int $actorId = null)",
+                        "recordExpenseFromCashout(int $idCashout, ?int $actorId = null)",
+                        "voidByCashout(int $idCashout, ?int $actorId = null)",
                         "syncExpensesFromPajak(int $idPajak, ?int $actorId = null)",
                         "getTotalIncome(array $filters = [])",
+                        "getTotalExpense(array $filters = [])",
                         "getTotalIncomeByMkdt(int $idMkdt)",
                         "getTotalIncomeByKavling(int $idKavling)",
                         "getTotalIncomeByDateRange(string $dateFrom, string $dateTo)"
@@ -3826,51 +4088,63 @@
                 {
                     "relative_path": "app/Services/Keuangan/CashOutService.php",
                     "filename": "CashOutService.php",
-                    "line_count": 274,
+                    "line_count": 1598,
                     "public_methods": [
                         "getListItem(string $search = '')",
                         "getListItemSelect2(string $search = '')",
                         "getMetaPayload()",
+                        "getMetaV2(?int $idProyek = null)",
+                        "getListV2(array $filters = [], ?int $actorId = null)",
+                        "getDetailV2(int $id, ?int $actorId = null)",
+                        "getKavlingOptions(int $idProyek, array $filters = [])",
+                        "getKavlingContext(int $idKavling, ?int $actorId = null, ?bool $canAccessLampiran = null)",
                         "getByIDKavling(int $idKavling)",
                         "konsumenExistsForKavling(int|string $idKavling)",
                         "formatBiayaMkdt(?object $mkdt)",
+                        "saveCashOutV2(array $input, ?UploadedFile $lampiranFile = null, ?int $userId = null)",
                         "saveCashOut(array $input, ?int $userId = null)",
-                        "deleteCashOut(int $id)",
-                        "insert($data)",
-                        "delete($id)",
-                        "format_tgl($tgl)",
-                        "is_active($id, $texts, $textf)"
+                        "voidCashOut(int $id, string $reason, ?int $userId = null)",
+                        "deleteCashOut(int $id, ?int $userId = null, string $reason = 'Dihapus melalui modal Cashout')"
                     ]
                 },
                 {
                     "relative_path": "app/Services/Keuangan/Cashout/CashoutKavlingService.php",
                     "filename": "CashoutKavlingService.php",
-                    "line_count": 294,
+                    "line_count": 361,
                     "public_methods": [
                         "getIndexData(?int $idProyek)",
                         "getMetaPayload(?int $idProyek)",
                         "getDataTables(array $var)",
                         "getDataTablesRaw(array $var)",
-                        "getDetailList(int $idKavling)"
+                        "getDetailList(int $idKavling, ?int $actorId = null, ?bool $canAccessLampiran = null)"
                     ]
                 },
                 {
                     "relative_path": "app/Services/Keuangan/Cashout/CashoutSubkonService.php",
                     "filename": "CashoutSubkonService.php",
-                    "line_count": 919,
+                    "line_count": 2293,
                     "public_methods": [
                         "getIndexData()",
-                        "getMetaPayload()",
+                        "getMetaPayload(?int $idProyek = null)",
                         "getDataTables(array $var)",
                         "getDataTablesRaw(array $var)",
                         "getDetailList(int $id_cashout_subkon)",
                         "getCashoutSubkon(array $id_kavlings, ?int $id_cashout_subkon = null)",
-                        "saveCashoutSubkon($post)",
-                        "turunJatuhTempo($id_detail, $tanggal_jatuh_tempo, $berita_acara)",
-                        "ajukanSPP($id_detail, $spp_no, $spp_tgl)",
-                        "ajukanPencairan($id_detail, $spp_no, $spp_tgl, $pencairan_tgl)",
-                        "pembayaran($id_detail, $cek_no, $cek_tgl)",
+                        "saveCashoutSubkon($post, bool $requireFile = true)",
+                        "catatKontrabon(array $detailIds, ?string $tanggalJatuhTempo, ?string $beritaAcara = null, ?string $keterangan = null)",
+                        "turunJatuhTempo($id_detail, $tanggal_jatuh_tempo, $berita_acara = null)",
+                        "ajukanSppBatch(array $detailIds, ?string $sppNo, ?string $sppTgl = null)",
+                        "ajukanSPP($id_detail, $spp_no, $spp_tgl = null)",
+                        "ajukanDireksi(array $detailIds, ?string $pengajuanCairTgl = null, ?string $tglRencanaCair = null, ?string $sppNo = null, ?string $sppTgl = null)",
+                        "ajukanPencairan($id_detail, $spp_no = null, $spp_tgl = null, $pencairan_tgl = null, $tgl_rencana_cair = null)",
+                        "revertStatus(array $detailIds, ?string $alasan = null, ?array $userGroupIds = null)",
+                        "pembayaran($id_detail, $cek_no = null, $cek_tgl = null)",
+                        "syncDetailPaymentFromCashout(int $detailId, array $cashoutHeader, ?int $actorId = null)",
+                        "syncDetailRevertFromVoidCashout(int $detailId, array $cashoutHeader, string $reason = '', ?int $actorId = null)",
+                        "closeContract(int $idCashoutSubkon, string $alasan, ?int $actorId = null)",
+                        "replaceSubkon(int $idOldContract, array $post, ?int $actorId = null, $file = null)",
                         "getHistory($id_cashout_subkon)",
+                        "cleanNumeric(mixed $value)",
                         "num($number)"
                     ]
                 },
@@ -3898,21 +4172,21 @@
                 {
                     "relative_path": "app/Services/Keuangan/PrintService.php",
                     "filename": "PrintService.php",
-                    "line_count": 720,
+                    "line_count": 831,
                     "public_methods": [
                         "printSpptb(int $idKavling, int $idMkdt, int $idProyek)",
                         "printKuitansi($var)",
                         "printKuitansiUm($var)",
                         "printTagihan(string $noInv, int $actorId)",
-                        "exportPBataloskonPdf($id_proyek, $id_cluster, $id_jalan)",
-                        "exportPoskonPdf($id_proyek, $id_cluster, $id_jalan, $status)",
-                        "exportPoskonXlsx($id_proyek, $id_cluster, $id_jalan, $status)"
+                        "exportPBataloskonPdf($id_proyek, $id_cluster, $id_jalan, ?string $progressToken = null)",
+                        "exportPoskonPdf($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)",
+                        "exportPoskonXlsx($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)"
                     ]
                 },
                 {
                     "relative_path": "app/Services/Keuangan/DanaJaminanService.php",
                     "filename": "DanaJaminanService.php",
-                    "line_count": 739,
+                    "line_count": 776,
                     "public_methods": [
                         "getData(int $idMkdt, int $idKavling)",
                         "saveDanaAkad($request, int $actorId)",
@@ -3930,7 +4204,7 @@
                 {
                     "relative_path": "app/Services/Keuangan/DireksiService.php",
                     "filename": "DireksiService.php",
-                    "line_count": 372,
+                    "line_count": 393,
                     "public_methods": [
                         "getMetaPayload(?int $activeProjectId = null)",
                         "getDiskresiData(int $idKavling, ?int $actorId = null)",
@@ -3946,7 +4220,7 @@
                 {
                     "relative_path": "app/Services/Keuangan/PenagihanService.php",
                     "filename": "PenagihanService.php",
-                    "line_count": 940,
+                    "line_count": 1019,
                     "public_methods": [
                         "getMetaPayload(?int $activeProjectId = null)",
                         "isiTagihan($request, ?int $actorId)",
@@ -3962,6 +4236,83 @@
                         "hapusKopsurat(int $id)",
                         "streamDownloadPenagihan(string $noInv)",
                         "streamDoPrintPdf(array $input, int $actorId)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Keuangan/CoaService.php",
+                    "filename": "CoaService.php",
+                    "line_count": 744,
+                    "public_methods": [
+                        "getMetaPayload(?int $idProyek = null)",
+                        "listCoa(int $idProyek, array $filters = [])",
+                        "saveCoa(array $input, int $actorId)",
+                        "toggleActive(int $id, int $actorId)",
+                        "saveItemDefault(int $idProyek, int $idItemCashout, ?int $idCoa)",
+                        "parseExcelFile(string $filePath)",
+                        "commitImport(int $idProyek, string $filePath, int $actorId)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Keuangan/CashoutReportService.php",
+                    "filename": "CashoutReportService.php",
+                    "line_count": 375,
+                    "public_methods": [
+                        "getMetaPayload(?int $idProyek = null)",
+                        "getPerCoaReport(array $filters = [])",
+                        "getKavlingVsUmumReport(array $filters = [])",
+                        "getBelumDicashoutReport(array $filters = [])",
+                        "getTransaksiListPaginated(array $filters = [], int $page = 1, int $perPage = 10, ?int $actorId = null)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Keuangan/SumberPembayaran/SourceAdapterInterface.php",
+                    "filename": "SourceAdapterInterface.php",
+                    "line_count": 19,
+                    "public_methods": [
+                        "getSourceType()",
+                        "getDepartmentCode()",
+                        "getDepartmentLabel()",
+                        "fetchList(array $filters = [])",
+                        "findOne(int $sourceId)",
+                        "findMany(array $sourceIds)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Keuangan/SumberPembayaran/ProduksiSourceAdapter.php",
+                    "filename": "ProduksiSourceAdapter.php",
+                    "line_count": 205,
+                    "public_methods": [
+                        "getSourceType()",
+                        "getDepartmentCode()",
+                        "getDepartmentLabel()",
+                        "fetchList(array $filters = [])",
+                        "findOne(int $sourceId)",
+                        "findMany(array $sourceIds)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Keuangan/SumberPembayaran/SubkonSourceAdapter.php",
+                    "filename": "SubkonSourceAdapter.php",
+                    "line_count": 720,
+                    "public_methods": [
+                        "getSourceType()",
+                        "getDepartmentCode()",
+                        "getDepartmentLabel()",
+                        "fetchList(array $filters = [])",
+                        "findOne(int $sourceId)",
+                        "findMany(array $sourceIds)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Keuangan/SumberPembayaran/SumberPembayaranService.php",
+                    "filename": "SumberPembayaranService.php",
+                    "line_count": 365,
+                    "public_methods": [
+                        "getAdapter(string $sourceType)",
+                        "getMetaPayload(?int $idProyek = null)",
+                        "listSources(array $filters = [])",
+                        "getSourceDetail(string $sourceType, int $sourceId)",
+                        "hasActiveCashoutLink(string $sourceType, int $sourceId)"
                     ]
                 }
             ],
@@ -4017,12 +4368,14 @@
                 {
                     "relative_path": "app/Repositories/Keuangan/FinanceLedgerRepository.php",
                     "filename": "FinanceLedgerRepository.php",
-                    "line_count": 77,
+                    "line_count": 137,
                     "public_methods": [
                         "findBySource(string $sourceType, int $sourceId)",
                         "upsertBySource(array $payload)",
                         "voidBySource(string $sourceType, int $sourceId, ?int $actorId = null)",
-                        "sumIncome(array $filters = [])"
+                        "voidBySourceDetail(string $sourceType, int $sourceDetailId, ?int $actorId = null)",
+                        "sumIncome(array $filters = [])",
+                        "sumExpense(array $filters = [])"
                     ]
                 },
                 {
@@ -4074,19 +4427,31 @@
                 {
                     "relative_path": "app/Repositories/Keuangan/CashOutRepository.php",
                     "filename": "CashOutRepository.php",
-                    "line_count": 88,
+                    "line_count": 839,
                     "public_methods": [
+                        "getDb()",
                         "getListItem(string $search = '')",
                         "getListItemSelect2(string $search = '')",
                         "getKavlingDetail(int $idKavling)",
+                        "hasKonsumenForKavling(int $idKavling)",
                         "getRiwayatBayarCashOutByIDKavling(int $id_kavling)",
-                        "softDelete($id)"
+                        "insertHeader(array $payload)",
+                        "findRawById(int $id)",
+                        "markVoid(int $id, array $payload)",
+                        "getListV2(array $filters = [])",
+                        "findHeaderDetail(int $id)",
+                        "getSourcesSummaryByCashoutIds(array $idCashouts)",
+                        "getKavlingOptions(int $idProyek, array $filters = [])",
+                        "getClusterJalanOptions(int $idProyek)",
+                        "generateNextVoucherNumber(string $tanggalBayar)",
+                        "resolveProjectIdByKavling(int $idKavling)",
+                        "resolveProjectIdsByKavlings(array $idKavlings)"
                     ]
                 },
                 {
                     "relative_path": "app/Repositories/Keuangan/Cashout/CashoutKavlingRepo.php",
                     "filename": "CashoutKavlingRepo.php",
-                    "line_count": 228,
+                    "line_count": 435,
                     "public_methods": [
                         "getDataTables(array $var)",
                         "getDetailList(int $idKavling)",
@@ -4096,24 +4461,32 @@
                 {
                     "relative_path": "app/Repositories/Keuangan/Cashout/CashoutSubkonRepo.php",
                     "filename": "CashoutSubkonRepo.php",
-                    "line_count": 455,
+                    "line_count": 1082,
                     "public_methods": [
                         "getSubkonByID(int $id_subkon)",
                         "getDataTables(array $var)",
+                        "getQueueCounts(?int $idProyek = null)",
                         "getDetailsByCashoutSubkonIds(array $ids)",
-                        "getListCashoutKavling(array $id_kavlings)",
+                        "getDetailsByIds(array $detailIds)",
+                        "hasActiveCashoutLink(int $idDetail)",
+                        "getListCashoutKavling(array $id_kavlings, ?int $statusFilter = null)",
+                        "findActiveContractConflictsByKavlings(array $idKavlings, ?int $excludeContractId = null)",
+                        "getRelatedContractsByKavlings(array $idKavlings)",
+                        "getContractChainInfo(int $idCashoutSubkon, ?int $replacedFromId = null)",
                         "getCashoutSubkonByID(int $id_cashout_subkon)",
                         "getKavlingSubkonByID(int $id_cashout_subkon)",
                         "getListItemDetailByIDCashoutsubkon(int $id_cashout_subkon)",
                         "upsertSubkon($id_subkon, array $data)",
                         "saveCashoutSubkon(array $data)",
-                        "saveCashoutSubkonDetail(array $data)",
+                        "updateContract(int $id_cashout_subkon, array $data)",
+                        "saveCashoutSubkonDetail(array $data, ?int $syncContractId = null)",
                         "getKavlingBySubkonId(int $id_cashout_subkon)",
                         "getDetailByID(int $id_detail)",
                         "updateDetail(int $id_detail, array $data)",
-                        "saveHistory(int $id_cashout_subkon, string $keterangan, int $status)",
+                        "saveHistory(int $id_cashout_subkon, string $keterangan, int $status, ?string $action = null, array $extraMetadata = [], ?int $actorId = null)",
                         "getDetailByCashoutSubkonID(int $id_cashout_subkon)",
                         "syncAutomaticDetailAllocations(int $id_cashout_subkon, array $id_kavlings)",
+                        "rebalanceDetailAllocationsForNominal(int $idDetail, float $newNominal, array $fallbackKavlingIds = [], ?int $actorId = null)",
                         "getAllocationsByDetailID(int $id_cashout_subkon_detail)",
                         "updateCashoutSubkonStatus(int $id_cashout_subkon, int $status)",
                         "saveCashoutSubkonKavling(array $data)",
@@ -4218,6 +4591,70 @@
                         "deleteKopsurat(int $id)",
                         "countInvoicesUsingKopsurat(int $idKopsurat)"
                     ]
+                },
+                {
+                    "relative_path": "app/Repositories/Keuangan/CoaRepository.php",
+                    "filename": "CoaRepository.php",
+                    "line_count": 265,
+                    "public_methods": [
+                        "getDb()",
+                        "getByProject(int $idProyek, array $filters = [])",
+                        "getActiveLeafOptions(int $idProyek)",
+                        "findById(int $id)",
+                        "findByProjectAndNoAkun(int $idProyek, string $noAkun)",
+                        "hasActiveChildren(int $id)",
+                        "hasChildren(int $id)",
+                        "countCashoutUsage(int $idCoa)",
+                        "getItemDefaults(int $idProyek)",
+                        "upsertItemDefault(int $idProyek, int $idItemCashout, ?int $idCoa)",
+                        "getDefaultCoaForItem(int $idProyek, int $idItemCashout)",
+                        "getProyekList()",
+                        "itemCashoutExists(int $idItemCashout)",
+                        "proyekExists(int $idProyek)",
+                        "insertCoa(array $data)",
+                        "updateCoa(int $id, array $data)",
+                        "getChildrenByParent(int $parentId)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Repositories/Keuangan/CashoutSourceRepository.php",
+                    "filename": "CashoutSourceRepository.php",
+                    "line_count": 263,
+                    "public_methods": [
+                        "getDb()",
+                        "getCoveredSummaryBySources(string $sourceType, array $sourceIds)",
+                        "getByCashoutId(int $idCashout)",
+                        "getByCashoutIdAndSourceType(int $idCashout, string $sourceType)",
+                        "getCashoutIdsBySourceType(string $sourceType, array $cashoutIds)",
+                        "getActiveLinksForSource(string $sourceType, int $sourceId)",
+                        "hasActiveLinks(string $sourceType, int $sourceId)",
+                        "insertLinks(int $idCashout, array $links, ?int $actorId = null)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Repositories/Keuangan/CashoutAlokasiRepository.php",
+                    "filename": "CashoutAlokasiRepository.php",
+                    "line_count": 212,
+                    "public_methods": [
+                        "getDb()",
+                        "insertAllocations(int $idCashout, array $allocations)",
+                        "getByCashoutId(int $idCashout)",
+                        "getByCashoutIds(array $idCashouts)",
+                        "getAllocationIdsByCashoutId(int $idCashout)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Repositories/Keuangan/CashoutReportRepository.php",
+                    "filename": "CashoutReportRepository.php",
+                    "line_count": 755,
+                    "public_methods": [
+                        "getDb()",
+                        "getSummaryPerCoa(array $filters = [])",
+                        "getKavlingRecap(array $filters = [])",
+                        "getUmumList(array $filters = [])",
+                        "getLedgerCashoutTotal(array $filters = [])",
+                        "getTransaksiListPaginated(array $filters = [], int $page = 1, int $perPage = 10)"
+                    ]
                 }
             ],
             "models": [
@@ -4236,7 +4673,7 @@
                 {
                     "relative_path": "app/Models/FinanceLedgerModel.php",
                     "filename": "FinanceLedgerModel.php",
-                    "line_count": 37,
+                    "line_count": 38,
                     "public_methods": []
                 },
                 {
@@ -4263,19 +4700,19 @@
                 {
                     "relative_path": "app/Models/CashoutModel.php",
                     "filename": "CashoutModel.php",
-                    "line_count": 35,
+                    "line_count": 49,
                     "public_methods": []
                 },
                 {
                     "relative_path": "app/Models/CashoutSubkonModel.php",
                     "filename": "CashoutSubkonModel.php",
-                    "line_count": 33,
+                    "line_count": 42,
                     "public_methods": []
                 },
                 {
                     "relative_path": "app/Models/CashoutSubkonDetailModel.php",
                     "filename": "CashoutSubkonDetailModel.php",
-                    "line_count": 38,
+                    "line_count": 45,
                     "public_methods": []
                 },
                 {
@@ -4324,6 +4761,30 @@
                     "relative_path": "app/Models/DanaJaminanHistoryModel.php",
                     "filename": "DanaJaminanHistoryModel.php",
                     "line_count": 25,
+                    "public_methods": []
+                },
+                {
+                    "relative_path": "app/Models/CoaModel.php",
+                    "filename": "CoaModel.php",
+                    "line_count": 35,
+                    "public_methods": []
+                },
+                {
+                    "relative_path": "app/Models/CoaItemDefaultModel.php",
+                    "filename": "CoaItemDefaultModel.php",
+                    "line_count": 27,
+                    "public_methods": []
+                },
+                {
+                    "relative_path": "app/Models/CashoutAlokasiModel.php",
+                    "filename": "CashoutAlokasiModel.php",
+                    "line_count": 29,
+                    "public_methods": []
+                },
+                {
+                    "relative_path": "app/Models/CashoutSourceModel.php",
+                    "filename": "CashoutSourceModel.php",
+                    "line_count": 30,
                     "public_methods": []
                 }
             ],
@@ -4385,6 +4846,49 @@
                     ]
                 },
                 {
+                    "folder": "app/Views/keuangan/coa",
+                    "file_count": 1,
+                    "files": [
+                        "index.php"
+                    ]
+                },
+                {
+                    "folder": "app/Views/keuangan/sumber_pembayaran",
+                    "file_count": 1,
+                    "files": [
+                        "index.php"
+                    ]
+                },
+                {
+                    "folder": "app/Views/keuangan/cashout",
+                    "file_count": 1,
+                    "files": [
+                        "index.php"
+                    ]
+                },
+                {
+                    "folder": "app/Views/keuangan/cashout/partials",
+                    "file_count": 2,
+                    "files": [
+                        "detail_modal.php",
+                        "form_modal.php"
+                    ]
+                },
+                {
+                    "folder": "app/Views/keuangan/laporan_cashout",
+                    "file_count": 1,
+                    "files": [
+                        "index.php"
+                    ]
+                },
+                {
+                    "folder": "app/Views/keuangan/laporan_cashout/partials",
+                    "file_count": 1,
+                    "files": [
+                        "transaksi_modal.php"
+                    ]
+                },
+                {
                     "folder": "app/Views/cashout_kavling",
                     "file_count": 1,
                     "files": [
@@ -4396,6 +4900,13 @@
                     "file_count": 1,
                     "files": [
                         "index.php"
+                    ]
+                },
+                {
+                    "folder": "app/Views/cashout_subkon/partials",
+                    "file_count": 1,
+                    "files": [
+                        "close_replace_modal.php"
                     ]
                 },
                 {
@@ -4435,22 +4946,22 @@
                 {
                     "path": "public/assets/js/siteplan/keuangan.js",
                     "filename": "keuangan.js",
-                    "line_count": 2194
+                    "line_count": 3559
                 },
                 {
                     "path": "public/assets/js/siteplan/pajak.js",
                     "filename": "pajak.js",
-                    "line_count": 240
+                    "line_count": 257
                 },
                 {
                     "path": "public/assets/js/siteplan/cashout_subkon.js",
                     "filename": "cashout_subkon.js",
-                    "line_count": 1062
+                    "line_count": 2771
                 },
                 {
                     "path": "public/assets/js/tagihan-bayar-modal.js",
                     "filename": "tagihan-bayar-modal.js",
-                    "line_count": 1595
+                    "line_count": 1627
                 },
                 {
                     "path": "public/assets/js/pencairan-akad-modal.js",
@@ -4468,9 +4979,34 @@
                     "line_count": 410
                 },
                 {
+                    "path": "public/assets/js/keuangan-coa.js",
+                    "filename": "keuangan-coa.js",
+                    "line_count": 1163
+                },
+                {
+                    "path": "public/assets/js/keuangan-sumber-pembayaran.js",
+                    "filename": "keuangan-sumber-pembayaran.js",
+                    "line_count": 1016
+                },
+                {
+                    "path": "public/assets/js/keuangan-cashout.js",
+                    "filename": "keuangan-cashout.js",
+                    "line_count": 2868
+                },
+                {
+                    "path": "public/assets/js/keuangan-cashout-subkon.js",
+                    "filename": "keuangan-cashout-subkon.js",
+                    "line_count": 1804
+                },
+                {
+                    "path": "public/assets/js/keuangan-laporan-cashout.js",
+                    "filename": "keuangan-laporan-cashout.js",
+                    "line_count": 1524
+                },
+                {
                     "path": "public/assets/js/cashout_kavling/index.js",
                     "filename": "index.js",
-                    "line_count": 128
+                    "line_count": 273
                 },
                 {
                     "path": "public/assets/js/laporan-cash-in.js",
@@ -5166,6 +5702,54 @@
                 },
                 {
                     "http_method": "POST",
+                    "uri": "/api/keuangan/cashout-subkon/kontrabon",
+                    "type": "Explicit",
+                    "handler": "Cashout\\CashoutSubkonController::catatKontrabon",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/cashout-subkon/ajukan-spp",
+                    "type": "Explicit",
+                    "handler": "Cashout\\CashoutSubkonController::ajukanSppBatch",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/cashout-subkon/ajukan-direksi",
+                    "type": "Explicit",
+                    "handler": "Cashout\\CashoutSubkonController::ajukanDireksi",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/cashout-subkon/revert-status",
+                    "type": "Explicit",
+                    "handler": "Cashout\\CashoutSubkonController::revertStatus",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/cashout-subkon/close",
+                    "type": "Explicit",
+                    "handler": "Cashout\\CashoutSubkonController::closeContract",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/cashout-subkon/replace-subkon",
+                    "type": "Explicit",
+                    "handler": "Cashout\\CashoutSubkonController::replaceSubkon",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
                     "uri": "/cashout/subkon/list",
                     "type": "Explicit",
                     "handler": "\\App\\Controllers\\Api\\Keuangan\\Cashout\\CashoutSubkonController::getDataTables",
@@ -5659,6 +6243,166 @@
                     "handler": "\\App\\Controllers\\Api\\Keuangan\\PenagihanController::hapus_kopsurat",
                     "status": "\ud83d\udfe2 MIGRATED",
                     "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/keuangan/coa",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Web\\Keuangan\\CoaController::index",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/keuangan/coa/meta",
+                    "type": "Explicit",
+                    "handler": "CoaController::meta",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/keuangan/coa/list",
+                    "type": "Explicit",
+                    "handler": "CoaController::list",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/coa/save",
+                    "type": "Explicit",
+                    "handler": "CoaController::save",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/coa/toggle-active",
+                    "type": "Explicit",
+                    "handler": "CoaController::toggleActive",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/coa/import-preview",
+                    "type": "Explicit",
+                    "handler": "CoaController::importPreview",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/coa/import-commit",
+                    "type": "Explicit",
+                    "handler": "CoaController::importCommit",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/coa/item-default/save",
+                    "type": "Explicit",
+                    "handler": "CoaController::saveItemDefault",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/keuangan/sumber-pembayaran",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Web\\Keuangan\\SumberPembayaranController::index",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/keuangan/sumber-pembayaran/meta",
+                    "type": "Explicit",
+                    "handler": "SumberPembayaranController::meta",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/keuangan/sumber-pembayaran/detail",
+                    "type": "Explicit",
+                    "handler": "SumberPembayaranController::detail",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/keuangan/cashout",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Web\\Keuangan\\Cashout\\CashoutController::index",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/keuangan/cashout-v2/meta",
+                    "type": "Explicit",
+                    "handler": "Cashout\\CashoutV2Controller::meta",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/keuangan/cashout-v2/detail/(:num)",
+                    "type": "Explicit",
+                    "handler": "Cashout\\CashoutV2Controller::detail/$1",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/cashout-v2/save",
+                    "type": "Explicit",
+                    "handler": "Cashout\\CashoutV2Controller::save",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/cashout-v2/void/(:num)",
+                    "type": "Explicit",
+                    "handler": "Cashout\\CashoutV2Controller::void/$1",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/keuangan/cashout-v2/kavling-options",
+                    "type": "Explicit",
+                    "handler": "Cashout\\CashoutV2Controller::kavlingOptions",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/keuangan/cashout-v2/kavling/(:num)",
+                    "type": "Explicit",
+                    "handler": "Cashout\\CashoutV2Controller::kavlingContext/$1",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/keuangan/laporan-cashout",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Web\\Keuangan\\CashoutReportController::index",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/keuangan/laporan-cashout/meta",
+                    "type": "Explicit",
+                    "handler": "CashoutReportController::meta",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
                 }
             ],
             "service_contracts": {
@@ -5732,8 +6476,11 @@
                     "recordExpenseFromCashoutSubkonDetail(int $idCashoutSubkonDetail, ?int $actorId = null)",
                     "recordExpenseFromBayarProduksi(int $idBayarProduksi, ?int $actorId = null)",
                     "voidByBayarProduksi(int $idBayarProduksi, ?int $actorId = null)",
+                    "recordExpenseFromCashout(int $idCashout, ?int $actorId = null)",
+                    "voidByCashout(int $idCashout, ?int $actorId = null)",
                     "syncExpensesFromPajak(int $idPajak, ?int $actorId = null)",
                     "getTotalIncome(array $filters = [])",
+                    "getTotalExpense(array $filters = [])",
                     "getTotalIncomeByMkdt(int $idMkdt)",
                     "getTotalIncomeByKavling(int $idKavling)",
                     "getTotalIncomeByDateRange(string $dateFrom, string $dateTo)"
@@ -5802,36 +6549,48 @@
                     "getListItem(string $search = '')",
                     "getListItemSelect2(string $search = '')",
                     "getMetaPayload()",
+                    "getMetaV2(?int $idProyek = null)",
+                    "getListV2(array $filters = [], ?int $actorId = null)",
+                    "getDetailV2(int $id, ?int $actorId = null)",
+                    "getKavlingOptions(int $idProyek, array $filters = [])",
+                    "getKavlingContext(int $idKavling, ?int $actorId = null, ?bool $canAccessLampiran = null)",
                     "getByIDKavling(int $idKavling)",
                     "konsumenExistsForKavling(int|string $idKavling)",
                     "formatBiayaMkdt(?object $mkdt)",
+                    "saveCashOutV2(array $input, ?UploadedFile $lampiranFile = null, ?int $userId = null)",
                     "saveCashOut(array $input, ?int $userId = null)",
-                    "deleteCashOut(int $id)",
-                    "insert($data)",
-                    "delete($id)",
-                    "format_tgl($tgl)",
-                    "is_active($id, $texts, $textf)"
+                    "voidCashOut(int $id, string $reason, ?int $userId = null)",
+                    "deleteCashOut(int $id, ?int $userId = null, string $reason = 'Dihapus melalui modal Cashout')"
                 ],
                 "CashoutKavlingService.php": [
                     "getIndexData(?int $idProyek)",
                     "getMetaPayload(?int $idProyek)",
                     "getDataTables(array $var)",
                     "getDataTablesRaw(array $var)",
-                    "getDetailList(int $idKavling)"
+                    "getDetailList(int $idKavling, ?int $actorId = null, ?bool $canAccessLampiran = null)"
                 ],
                 "CashoutSubkonService.php": [
                     "getIndexData()",
-                    "getMetaPayload()",
+                    "getMetaPayload(?int $idProyek = null)",
                     "getDataTables(array $var)",
                     "getDataTablesRaw(array $var)",
                     "getDetailList(int $id_cashout_subkon)",
                     "getCashoutSubkon(array $id_kavlings, ?int $id_cashout_subkon = null)",
-                    "saveCashoutSubkon($post)",
-                    "turunJatuhTempo($id_detail, $tanggal_jatuh_tempo, $berita_acara)",
-                    "ajukanSPP($id_detail, $spp_no, $spp_tgl)",
-                    "ajukanPencairan($id_detail, $spp_no, $spp_tgl, $pencairan_tgl)",
-                    "pembayaran($id_detail, $cek_no, $cek_tgl)",
+                    "saveCashoutSubkon($post, bool $requireFile = true)",
+                    "catatKontrabon(array $detailIds, ?string $tanggalJatuhTempo, ?string $beritaAcara = null, ?string $keterangan = null)",
+                    "turunJatuhTempo($id_detail, $tanggal_jatuh_tempo, $berita_acara = null)",
+                    "ajukanSppBatch(array $detailIds, ?string $sppNo, ?string $sppTgl = null)",
+                    "ajukanSPP($id_detail, $spp_no, $spp_tgl = null)",
+                    "ajukanDireksi(array $detailIds, ?string $pengajuanCairTgl = null, ?string $tglRencanaCair = null, ?string $sppNo = null, ?string $sppTgl = null)",
+                    "ajukanPencairan($id_detail, $spp_no = null, $spp_tgl = null, $pencairan_tgl = null, $tgl_rencana_cair = null)",
+                    "revertStatus(array $detailIds, ?string $alasan = null, ?array $userGroupIds = null)",
+                    "pembayaran($id_detail, $cek_no = null, $cek_tgl = null)",
+                    "syncDetailPaymentFromCashout(int $detailId, array $cashoutHeader, ?int $actorId = null)",
+                    "syncDetailRevertFromVoidCashout(int $detailId, array $cashoutHeader, string $reason = '', ?int $actorId = null)",
+                    "closeContract(int $idCashoutSubkon, string $alasan, ?int $actorId = null)",
+                    "replaceSubkon(int $idOldContract, array $post, ?int $actorId = null, $file = null)",
                     "getHistory($id_cashout_subkon)",
+                    "cleanNumeric(mixed $value)",
                     "num($number)"
                 ],
                 "CashInReportService.php": [
@@ -5850,9 +6609,9 @@
                     "printKuitansi($var)",
                     "printKuitansiUm($var)",
                     "printTagihan(string $noInv, int $actorId)",
-                    "exportPBataloskonPdf($id_proyek, $id_cluster, $id_jalan)",
-                    "exportPoskonPdf($id_proyek, $id_cluster, $id_jalan, $status)",
-                    "exportPoskonXlsx($id_proyek, $id_cluster, $id_jalan, $status)"
+                    "exportPBataloskonPdf($id_proyek, $id_cluster, $id_jalan, ?string $progressToken = null)",
+                    "exportPoskonPdf($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)",
+                    "exportPoskonXlsx($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)"
                 ],
                 "DanaJaminanService.php": [
                     "getData(int $idMkdt, int $idKavling)",
@@ -5893,6 +6652,53 @@
                     "hapusKopsurat(int $id)",
                     "streamDownloadPenagihan(string $noInv)",
                     "streamDoPrintPdf(array $input, int $actorId)"
+                ],
+                "CoaService.php": [
+                    "getMetaPayload(?int $idProyek = null)",
+                    "listCoa(int $idProyek, array $filters = [])",
+                    "saveCoa(array $input, int $actorId)",
+                    "toggleActive(int $id, int $actorId)",
+                    "saveItemDefault(int $idProyek, int $idItemCashout, ?int $idCoa)",
+                    "parseExcelFile(string $filePath)",
+                    "commitImport(int $idProyek, string $filePath, int $actorId)"
+                ],
+                "CashoutReportService.php": [
+                    "getMetaPayload(?int $idProyek = null)",
+                    "getPerCoaReport(array $filters = [])",
+                    "getKavlingVsUmumReport(array $filters = [])",
+                    "getBelumDicashoutReport(array $filters = [])",
+                    "getTransaksiListPaginated(array $filters = [], int $page = 1, int $perPage = 10, ?int $actorId = null)"
+                ],
+                "SourceAdapterInterface.php": [
+                    "getSourceType()",
+                    "getDepartmentCode()",
+                    "getDepartmentLabel()",
+                    "fetchList(array $filters = [])",
+                    "findOne(int $sourceId)",
+                    "findMany(array $sourceIds)"
+                ],
+                "ProduksiSourceAdapter.php": [
+                    "getSourceType()",
+                    "getDepartmentCode()",
+                    "getDepartmentLabel()",
+                    "fetchList(array $filters = [])",
+                    "findOne(int $sourceId)",
+                    "findMany(array $sourceIds)"
+                ],
+                "SubkonSourceAdapter.php": [
+                    "getSourceType()",
+                    "getDepartmentCode()",
+                    "getDepartmentLabel()",
+                    "fetchList(array $filters = [])",
+                    "findOne(int $sourceId)",
+                    "findMany(array $sourceIds)"
+                ],
+                "SumberPembayaranService.php": [
+                    "getAdapter(string $sourceType)",
+                    "getMetaPayload(?int $idProyek = null)",
+                    "listSources(array $filters = [])",
+                    "getSourceDetail(string $sourceType, int $sourceId)",
+                    "hasActiveCashoutLink(string $sourceType, int $sourceId)"
                 ]
             },
             "doc_path": "docs/modules/Keuangan/MODULE.md"
@@ -5901,20 +6707,16 @@
             "name": "Legal",
             "description": "Administrasi dan tracking perizinan lahan, sertifikat HGB/PBB/PBG/AJB, dan dokumen legal.",
             "status": "REFACTORED",
-            "readiness_score": 90,
+            "readiness_score": 100,
             "readiness_checklist": {
                 "has_service": true,
                 "has_repository": true,
                 "has_web_api_split": true,
                 "has_explicit_routes": true,
-                "zero_controller_violations": false,
+                "zero_controller_violations": true,
                 "has_documentation": true
             },
-            "controller_violations": {
-                "app/Controllers/Api/Legal/LegalController.php": [
-                    "Database::connect()"
-                ]
-            },
+            "controller_violations": [],
             "owner_tables": [
                 "legal"
             ],
@@ -5946,7 +6748,7 @@
                 {
                     "relative_path": "app/Controllers/Api/Legal/LegalController.php",
                     "filename": "LegalController.php",
-                    "line_count": 318,
+                    "line_count": 389,
                     "public_methods": [
                         "save()",
                         "getDataByID()",
@@ -5957,17 +6759,17 @@
                         "getListLegalitas()",
                         "meta()"
                     ],
-                    "violations": [
-                        "Database::connect()"
-                    ]
+                    "violations": []
                 }
             ],
             "services": [
                 {
                     "relative_path": "app/Services/Legal/LegalService.php",
                     "filename": "LegalService.php",
-                    "line_count": 175,
+                    "line_count": 326,
                     "public_methods": [
+                        "getDocumentCategories()",
+                        "getDocumentCategoryLabel(int|string|null $kategori)",
                         "simpan(array $data)",
                         "cleanNumeric(mixed $value)",
                         "deleteDocument($id)",
@@ -5980,8 +6782,12 @@
                 {
                     "relative_path": "app/Repositories/Legal/LegalRepository.php",
                     "filename": "LegalRepository.php",
-                    "line_count": 215,
+                    "line_count": 329,
                     "public_methods": [
+                        "getProyekOptions()",
+                        "getClusterOptionsByProyek(?int $idProyek)",
+                        "getJalanOptionsByClusterIds(array $clusterIds)",
+                        "getKavlingLegalId(int $idKavling)",
                         "getLegalDataById($id_legal)",
                         "insertLegal(array $data)",
                         "updateLegal(int $idLegal, array $data)",
@@ -5994,7 +6800,7 @@
                         "updateOthers($id_kavling, array $data)",
                         "getDatatableLegalitasData($var)",
                         "getDatatableLegalitasFilteredCount($var)",
-                        "getDatatableLegalitasTotalCount()"
+                        "getDatatableLegalitasTotalCount(?int $idProyek = null, string $statusLegal = 'has_legal')"
                     ]
                 }
             ],
@@ -6036,7 +6842,7 @@
                 {
                     "path": "public/assets/js/siteplan/legal.js",
                     "filename": "legal.js",
-                    "line_count": 497
+                    "line_count": 508
                 },
                 {
                     "path": "public/assets/js/legal.js",
@@ -6176,6 +6982,8 @@
             ],
             "service_contracts": {
                 "LegalService.php": [
+                    "getDocumentCategories()",
+                    "getDocumentCategoryLabel(int|string|null $kategori)",
                     "simpan(array $data)",
                     "cleanNumeric(mixed $value)",
                     "deleteDocument($id)",
@@ -6257,7 +7065,7 @@
                 {
                     "relative_path": "app/Controllers/Api/Produksi/ProduksiController.php",
                     "filename": "ProduksiController.php",
-                    "line_count": 359,
+                    "line_count": 435,
                     "public_methods": [
                         "meta()",
                         "get_data_by_id()",
@@ -6309,7 +7117,7 @@
                 {
                     "relative_path": "app/Controllers/Api/Produksi/ChecklistGroupController.php",
                     "filename": "ChecklistGroupController.php",
-                    "line_count": 94,
+                    "line_count": 98,
                     "public_methods": [
                         "getAll()",
                         "getOne()",
@@ -6322,7 +7130,7 @@
                 {
                     "relative_path": "app/Controllers/Api/Produksi/ChecklistItemController.php",
                     "filename": "ChecklistItemController.php",
-                    "line_count": 94,
+                    "line_count": 98,
                     "public_methods": [
                         "getAll()",
                         "getOne()",
@@ -6335,7 +7143,7 @@
                 {
                     "relative_path": "app/Controllers/Api/Produksi/ChecklistSubItemController.php",
                     "filename": "ChecklistSubItemController.php",
-                    "line_count": 94,
+                    "line_count": 98,
                     "public_methods": [
                         "getAll()",
                         "getOne()",
@@ -6350,7 +7158,7 @@
                 {
                     "relative_path": "app/Services/Produksi/ProduksiService.php",
                     "filename": "ProduksiService.php",
-                    "line_count": 1017,
+                    "line_count": 1110,
                     "public_methods": [
                         "cleanNumeric(mixed $value)",
                         "save(array $var, array $uploadedFiles, int $userId)",
@@ -6378,7 +7186,7 @@
                 {
                     "relative_path": "app/Services/Produksi/ProduksiFileService.php",
                     "filename": "ProduksiFileService.php",
-                    "line_count": 187,
+                    "line_count": 238,
                     "public_methods": [
                         "uploadFotoGroups(array $requestFiles, array $requestVars, int $idKavling)",
                         "moveFotoToTrash(object $file)"
@@ -6422,7 +7230,7 @@
                 {
                     "relative_path": "app/Repositories/Produksi/ProduksiRepository.php",
                     "filename": "ProduksiRepository.php",
-                    "line_count": 553,
+                    "line_count": 681,
                     "public_methods": [
                         "getFilesByKavling(int $idKavling)",
                         "insertFiles(array $files)",
@@ -6438,7 +7246,7 @@
                         "insertBayarSingle(array $data)",
                         "deleteBayar(int $id)",
                         "getByIdWithUsers(int $idProduksi)",
-                        "getSlfList()",
+                        "getSlfList(?int $idProyek = null)",
                         "getSlfById(int $id)",
                         "getSlfKavlingData(array $idKavlingList)",
                         "insertSlf(array $data)",
@@ -6470,7 +7278,10 @@
                         "getChecklistWorkWithUsers(int $idKavling)",
                         "getChecklistWorkForProduksi(int $idKavling)",
                         "getAllSubitemIds()",
-                        "upsertChecklistWork(int $idKavling, int $idSubitem, array $data)"
+                        "upsertChecklistWork(int $idKavling, int $idSubitem, array $data)",
+                        "getChecklistSubItemsWithGroup()",
+                        "getProyekDetailForSlf(int $idProyek)",
+                        "hasUpdateTanggalPembangunanAccess(int $userId)"
                     ]
                 },
                 {
@@ -6590,7 +7401,7 @@
                 {
                     "path": "public/assets/js/siteplan/produksi.js",
                     "filename": "produksi.js",
-                    "line_count": 1900
+                    "line_count": 1912
                 },
                 {
                     "path": "public/assets/js/siteplan/produksi_mobile.js",
@@ -7248,7 +8059,7 @@
                 {
                     "relative_path": "app/Services/Bpb/BpbService.php",
                     "filename": "BpbService.php",
-                    "line_count": 697,
+                    "line_count": 714,
                     "public_methods": [
                         "list(array $input, int $userId)",
                         "options(int $userId)",
@@ -8872,7 +9683,8 @@
             ],
             "shared_tables": [
                 "users",
-                "proyek"
+                "proyek",
+                "auth_device_sessions"
             ],
             "controllers": [
                 {
@@ -8899,7 +9711,7 @@
                 {
                     "relative_path": "app/Controllers/Api/Notifikasi/NotifikasiController.php",
                     "filename": "NotifikasiController.php",
-                    "line_count": 381,
+                    "line_count": 428,
                     "public_methods": [
                         "tambah_notif($target = null, $notif = null, $add_by = null, $id_kavling = null, $id_konsumen = null, $type = null, $id_proyek = null, ?string $actionUrl = null, ?string $eventType = null)",
                         "summary()",
@@ -8913,7 +9725,7 @@
                         "list()",
                         "markAsRead($id)",
                         "markAllAsRead()",
-                        "getActivity($all = false, $offset = null, $id_proyek = null, $limit = 10)",
+                        "getActivity($all = false, $offset = null, $id_proyek = null, $limit = 10, ?string $intent = null, ?string $category = null)",
                         "getActivityRoute()"
                     ],
                     "violations": []
@@ -8921,7 +9733,7 @@
                 {
                     "relative_path": "app/Controllers/Api/Notifikasi/NotifPushController.php",
                     "filename": "NotifPushController.php",
-                    "line_count": 133,
+                    "line_count": 212,
                     "public_methods": [
                         "status()",
                         "subscribe()",
@@ -8946,7 +9758,7 @@
                 {
                     "relative_path": "app/Services/Notifikasi/NotifikasiService.php",
                     "filename": "NotifikasiService.php",
-                    "line_count": 441,
+                    "line_count": 470,
                     "public_methods": [
                         "create(NotificationData $data, NotificationAudience $audience)",
                         "tambah_notif($target, $notif, $add_by, $id_kavling, $id_konsumen, $type = null, $id_proyek = null, ?string $actionUrl = null, ?string $eventType = null)",
@@ -8957,9 +9769,10 @@
                 {
                     "relative_path": "app/Services/Notifikasi/NotificationDispatchService.php",
                     "filename": "NotificationDispatchService.php",
-                    "line_count": 249,
+                    "line_count": 275,
                     "public_methods": [
-                        "dispatch(string $channel = 'web_push', int $limit = 100)"
+                        "dispatch(string $channel = 'web_push', int $limit = 100)",
+                        "dispatchForNotification(int $notificationId, string $channel = 'web_push', int $limit = 50)"
                     ]
                 },
                 {
@@ -9035,9 +9848,9 @@
                 {
                     "relative_path": "app/Repositories/Notifikasi/NotificationRepository.php",
                     "filename": "NotificationRepository.php",
-                    "line_count": 323,
+                    "line_count": 413,
                     "public_methods": [
-                        "listForUser(int $userId, int $groupId, ?int $idProyek = null, int $offset = 0, int $limit = 10, bool $all = false)",
+                        "listForUser(int $userId, int $groupId, ?int $idProyek = null, int $offset = 0, int $limit = 10, bool $all = false, ?string $intent = null, ?string $category = null)",
                         "unreadCountForUser(int $userId, int $groupId, ?int $idProyek = null)",
                         "markAsReadForUser(int $notificationId, int $userId)",
                         "markAllAsReadForUser(int $userId)",
@@ -9059,11 +9872,11 @@
                 {
                     "relative_path": "app/Models/PushSubscriptionModel.php",
                     "filename": "PushSubscriptionModel.php",
-                    "line_count": 220,
+                    "line_count": 313,
                     "public_methods": [
                         "saveSubscription(int $userId, array $subscriptionData, ?string $userAgent = null, ?int $deviceSessionId = null)",
-                        "deleteSubscription(int $userId, string $endpoint)",
-                        "activeForUser(int $userId)",
+                        "deleteSubscription(int $userId, string $endpointOrToken)",
+                        "activeForUser(int $userId, ?string $provider = null)",
                         "disableEndpoint(string $endpoint)",
                         "recordFailure(string $endpoint)",
                         "resetFailure(string $endpoint)",
@@ -9321,7 +10134,8 @@
                     "getActivity($all = false, $offset = null, $id_proyek = null, $limit = 10)"
                 ],
                 "NotificationDispatchService.php": [
-                    "dispatch(string $channel = 'web_push', int $limit = 100)"
+                    "dispatch(string $channel = 'web_push', int $limit = 100)",
+                    "dispatchForNotification(int $notificationId, string $channel = 'web_push', int $limit = 50)"
                 ],
                 "NotificationPreferenceService.php": [
                     "isAllowed(int $userId, string $eventType, string $channel)",
@@ -10056,7 +10870,7 @@
                 {
                     "relative_path": "app/Services/Settings/SiteplanMenuService.php",
                     "filename": "SiteplanMenuService.php",
-                    "line_count": 453,
+                    "line_count": 457,
                     "public_methods": [
                         "renderForRole(int $roleId)",
                         "getFlatItems(bool $activeOnly = false)",
@@ -10643,22 +11457,17 @@
         "Auth": {
             "name": "Auth",
             "description": "Autentikasi sesi multi-device, revocations, proteksi login, dan audit sesi pengguna.",
-            "status": "MAPPED",
-            "readiness_score": 60,
+            "status": "REFACTORED",
+            "readiness_score": 100,
             "readiness_checklist": {
-                "has_service": false,
-                "has_repository": false,
-                "has_web_api_split": false,
+                "has_service": true,
+                "has_repository": true,
+                "has_web_api_split": true,
                 "has_explicit_routes": true,
-                "zero_controller_violations": false,
+                "zero_controller_violations": true,
                 "has_documentation": true
             },
-            "controller_violations": {
-                "app/Controllers/Api/Auth/AuthController.php": [
-                    "db_connect()",
-                    "$this->db->table()"
-                ]
-            },
+            "controller_violations": [],
             "owner_tables": [
                 "auth_device_sessions"
             ],
@@ -10667,9 +11476,9 @@
             ],
             "controllers": [
                 {
-                    "relative_path": "app/Controllers/Web/DeviceAuthController.php",
+                    "relative_path": "app/Controllers/Web/Auth/DeviceAuthController.php",
                     "filename": "DeviceAuthController.php",
-                    "line_count": 167,
+                    "line_count": 192,
                     "public_methods": [
                         "attemptLogin()",
                         "logout()"
@@ -10677,23 +11486,29 @@
                     "violations": []
                 },
                 {
+                    "relative_path": "app/Controllers/Web/Auth/LandingController.php",
+                    "filename": "LandingController.php",
+                    "line_count": 16,
+                    "public_methods": [
+                        "index()"
+                    ],
+                    "violations": []
+                },
+                {
                     "relative_path": "app/Controllers/Api/Auth/AuthController.php",
                     "filename": "AuthController.php",
-                    "line_count": 298,
+                    "line_count": 311,
                     "public_methods": [
                         "login()",
                         "logout()",
                         "me()"
                     ],
-                    "violations": [
-                        "db_connect()",
-                        "$this->db->table()"
-                    ]
+                    "violations": []
                 },
                 {
-                    "relative_path": "app/Controllers/Api/AuthDeviceController.php",
+                    "relative_path": "app/Controllers/Api/Auth/AuthDeviceController.php",
                     "filename": "AuthDeviceController.php",
-                    "line_count": 125,
+                    "line_count": 175,
                     "public_methods": [
                         "index()",
                         "revoke(int $deviceId)",
@@ -10702,29 +11517,20 @@
                     "violations": []
                 },
                 {
-                    "relative_path": "app/Controllers/Api/AdminAuthDeviceController.php",
+                    "relative_path": "app/Controllers/Api/Auth/AdminAuthDeviceController.php",
                     "filename": "AdminAuthDeviceController.php",
-                    "line_count": 77,
+                    "line_count": 125,
                     "public_methods": [
-                        "index(int $userId)",
+                        "index(int $userId = 0)",
                         "revoke(int $userId, int $deviceId)",
                         "revokeAll(int $userId)"
-                    ],
-                    "violations": []
-                },
-                {
-                    "relative_path": "app/Controllers/Web/LandingController.php",
-                    "filename": "LandingController.php",
-                    "line_count": 16,
-                    "public_methods": [
-                        "index()"
                     ],
                     "violations": []
                 }
             ],
             "services": [
                 {
-                    "relative_path": "app/Services/DeviceSessionService.php",
+                    "relative_path": "app/Services/Auth/DeviceSessionService.php",
                     "filename": "DeviceSessionService.php",
                     "line_count": 322,
                     "public_methods": [
@@ -10744,9 +11550,9 @@
                     ]
                 },
                 {
-                    "relative_path": "app/Services/DeviceManagementService.php",
+                    "relative_path": "app/Services/Auth/DeviceManagementService.php",
                     "filename": "DeviceManagementService.php",
-                    "line_count": 149,
+                    "line_count": 147,
                     "public_methods": [
                         "listOwn(int $userId, string $currentRawToken)",
                         "revokeOwn(int $userId, int $deviceId, string $password, string $currentRawToken)",
@@ -10757,7 +11563,7 @@
                     ]
                 },
                 {
-                    "relative_path": "app/Services/UserAgentDeviceParser.php",
+                    "relative_path": "app/Services/Auth/UserAgentDeviceParser.php",
                     "filename": "UserAgentDeviceParser.php",
                     "line_count": 64,
                     "public_methods": [
@@ -10765,9 +11571,9 @@
                     ]
                 },
                 {
-                    "relative_path": "app/Services/DeviceManagementException.php",
+                    "relative_path": "app/Services/Auth/DeviceManagementException.php",
                     "filename": "DeviceManagementException.php",
-                    "line_count": 19,
+                    "line_count": 24,
                     "public_methods": [
                         "statusCode()"
                     ]
@@ -10775,7 +11581,7 @@
             ],
             "repositories": [
                 {
-                    "relative_path": "app/Repositories/DeviceSessionRepository.php",
+                    "relative_path": "app/Repositories/Auth/DeviceSessionRepository.php",
                     "filename": "DeviceSessionRepository.php",
                     "line_count": 439,
                     "public_methods": [
@@ -10790,6 +11596,18 @@
                         "revokeAll(int $userId, int $revokedBy, ?string $reason, string $now)",
                         "deleteRememberSelector(string $selector, ?int $userId = null)"
                     ]
+                },
+                {
+                    "relative_path": "app/Repositories/Auth/AuthUserRepository.php",
+                    "filename": "AuthUserRepository.php",
+                    "line_count": 88,
+                    "public_methods": [
+                        "findProfileByUserId(int $userId)",
+                        "getRolesByUserId(int $userId)",
+                        "findPasswordHash(int $userId)",
+                        "existsUser(int $userId)",
+                        "findAuthUser(int $userId)"
+                    ]
                 }
             ],
             "models": [
@@ -10800,7 +11618,17 @@
                     "public_methods": []
                 }
             ],
-            "shims": [],
+            "shims": [
+                "app/Controllers/Web/DeviceAuthController.php",
+                "app/Controllers/Web/LandingController.php",
+                "app/Controllers/Api/AuthDeviceController.php",
+                "app/Controllers/Api/AdminAuthDeviceController.php",
+                "app/Services/DeviceSessionService.php",
+                "app/Services/DeviceManagementService.php",
+                "app/Services/UserAgentDeviceParser.php",
+                "app/Services/DeviceManagementException.php",
+                "app/Repositories/DeviceSessionRepository.php"
+            ],
             "views": [],
             "assets_js": [
                 {
@@ -10819,7 +11647,7 @@
                     "http_method": "GET",
                     "uri": "/login",
                     "type": "Explicit",
-                    "handler": "\\App\\Controllers\\Web\\DeviceAuthController::login",
+                    "handler": "\\App\\Controllers\\Web\\Auth\\DeviceAuthController::login",
                     "status": "\ud83d\udfe2 MIGRATED",
                     "notes": "Endpoint terstruktur di Api/Web"
                 },
@@ -10827,7 +11655,7 @@
                     "http_method": "POST",
                     "uri": "/login",
                     "type": "Explicit",
-                    "handler": "\\App\\Controllers\\Web\\DeviceAuthController::attemptLogin",
+                    "handler": "\\App\\Controllers\\Web\\Auth\\DeviceAuthController::attemptLogin",
                     "status": "\ud83d\udfe2 MIGRATED",
                     "notes": "Endpoint terstruktur di Api/Web"
                 },
@@ -10835,7 +11663,15 @@
                     "http_method": "GET",
                     "uri": "/logout",
                     "type": "Explicit",
-                    "handler": "\\App\\Controllers\\Web\\DeviceAuthController::logout",
+                    "handler": "\\App\\Controllers\\Web\\Auth\\DeviceAuthController::logout",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/landing",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Web\\Auth\\LandingController::index",
                     "status": "\ud83d\udfe2 MIGRATED",
                     "notes": "Endpoint terstruktur di Api/Web"
                 },
@@ -10908,14 +11744,6 @@
                     "uri": "/api/admin/users/(:num)/devices/revoke-all",
                     "type": "Explicit",
                     "handler": "AdminAuthDeviceController::revokeAll/$1",
-                    "status": "\ud83d\udfe2 MIGRATED",
-                    "notes": "Endpoint terstruktur di Api/Web"
-                },
-                {
-                    "http_method": "GET",
-                    "uri": "/landing",
-                    "type": "Explicit",
-                    "handler": "\\App\\Controllers\\Web\\LandingController::index",
                     "status": "\ud83d\udfe2 MIGRATED",
                     "notes": "Endpoint terstruktur di Api/Web"
                 }
@@ -10999,7 +11827,7 @@
                 {
                     "relative_path": "app/Services/AuditTrail/HistoryService.php",
                     "filename": "HistoryService.php",
-                    "line_count": 250,
+                    "line_count": 251,
                     "public_methods": [
                         "hasTable()",
                         "log(string $module, array $fields)",
@@ -11202,7 +12030,7 @@
                 {
                     "path": "public/assets/js/dashboard.js",
                     "filename": "dashboard.js",
-                    "line_count": 1185
+                    "line_count": 1187
                 }
             ],
             "routes": [
@@ -11312,6 +12140,754 @@
                 ]
             },
             "doc_path": "docs/modules/Home/MODULE.md"
+        },
+        "Permohonan": {
+            "name": "Permohonan",
+            "description": "Pusat Permohonan & Approval terpadu lintas 7 modul (BPB, Fee Sales, Request Kavling, Tagihan Direksi, Cashout Subkon, MGM, dan Tiket Masalah) beserta 7 modal respon langsung.",
+            "status": "REFACTORED",
+            "readiness_score": 100,
+            "readiness_checklist": {
+                "has_service": true,
+                "has_repository": true,
+                "has_web_api_split": true,
+                "has_explicit_routes": true,
+                "zero_controller_violations": true,
+                "has_documentation": true
+            },
+            "controller_violations": [],
+            "owner_tables": [],
+            "shared_tables": [
+                "bpb_requests",
+                "fee_sales_pengajuan",
+                "kavling_request",
+                "invoice_log",
+                "cashout_subkon_detail",
+                "referral_bonuses",
+                "tiket_masalah",
+                "proyek",
+                "kavling",
+                "mkdt",
+                "konsumen",
+                "users"
+            ],
+            "controllers": [
+                {
+                    "relative_path": "app/Controllers/Web/Permohonan/PermohonanController.php",
+                    "filename": "PermohonanController.php",
+                    "line_count": 67,
+                    "public_methods": [
+                        "index()"
+                    ],
+                    "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Api/Permohonan/PermohonanController.php",
+                    "filename": "PermohonanController.php",
+                    "line_count": 114,
+                    "public_methods": [
+                        "meta()",
+                        "summary()",
+                        "list()"
+                    ],
+                    "violations": []
+                }
+            ],
+            "services": [
+                {
+                    "relative_path": "app/Services/Permohonan/PermohonanService.php",
+                    "filename": "PermohonanService.php",
+                    "line_count": 869,
+                    "public_methods": [
+                        "resolveUserContext(int $userId)",
+                        "getMeta(int $userId)",
+                        "getSummary(int $userId, ?int $idProyek = null, string $scope = 'assigned_to_me')",
+                        "getList(int $userId, array $filters = [])"
+                    ]
+                }
+            ],
+            "repositories": [
+                {
+                    "relative_path": "app/Repositories/Permohonan/PermohonanRepository.php",
+                    "filename": "PermohonanRepository.php",
+                    "line_count": 1213,
+                    "public_methods": [
+                        "getUserGroupIds(int $userId)",
+                        "getAccessibleProjects(int $userId, bool $isAdmin)",
+                        "getUserSnapshots(array $userIds)",
+                        "getSummaryCounts(array $context, ?int $idProyek = null)",
+                        "getPaginatedIndex(array $context, array $filters)",
+                        "hydrateRows(array $indexRows, int $userId)"
+                    ]
+                }
+            ],
+            "models": [],
+            "shims": [],
+            "views": [
+                {
+                    "folder": "app/Views/permohonan",
+                    "file_count": 1,
+                    "files": [
+                        "index.php"
+                    ]
+                }
+            ],
+            "assets_js": [
+                {
+                    "path": "public/assets/js/permohonan.js",
+                    "filename": "permohonan.js",
+                    "line_count": 2231
+                }
+            ],
+            "routes": [
+                {
+                    "http_method": "GET",
+                    "uri": "/permohonan",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Web\\Permohonan\\PermohonanController::index",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/permohonan/meta",
+                    "type": "Explicit",
+                    "handler": "PermohonanController::meta",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/permohonan/summary",
+                    "type": "Explicit",
+                    "handler": "PermohonanController::summary",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/permohonan/list",
+                    "type": "Explicit",
+                    "handler": "PermohonanController::list",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                }
+            ],
+            "service_contracts": {
+                "PermohonanService.php": [
+                    "resolveUserContext(int $userId)",
+                    "getMeta(int $userId)",
+                    "getSummary(int $userId, ?int $idProyek = null, string $scope = 'assigned_to_me')",
+                    "getList(int $userId, array $filters = [])"
+                ]
+            },
+            "doc_path": "docs/modules/Permohonan/MODULE.md"
+        },
+        "Copilot": {
+            "name": "Copilot",
+            "description": "AI Copilot internal SIGAPP lintas channel (Tab Web & Bot Telegram) berbasis LLM Provider (Gemini & OpenAI-Compatible) dengan tool calling read-only, RBAC per tool, dan proteksi PII berlapis.",
+            "status": "MAPPED",
+            "readiness_score": 90,
+            "readiness_checklist": {
+                "has_service": true,
+                "has_repository": true,
+                "has_web_api_split": false,
+                "has_explicit_routes": true,
+                "zero_controller_violations": true,
+                "has_documentation": true
+            },
+            "controller_violations": [],
+            "owner_tables": [
+                "copilot_settings",
+                "copilot_telegram_links",
+                "copilot_messages",
+                "copilot_memories"
+            ],
+            "shared_tables": [
+                "keuangan",
+                "mkdt",
+                "kavling",
+                "jalan",
+                "cluster",
+                "proyek",
+                "konsumen",
+                "users",
+                "auth_groups",
+                "auth_groups_users",
+                "menus",
+                "menu_roles",
+                "menu_user_access",
+                "history_log"
+            ],
+            "controllers": [
+                {
+                    "relative_path": "app/Controllers/Web/Copilot/CopilotController.php",
+                    "filename": "CopilotController.php",
+                    "line_count": 41,
+                    "public_methods": [
+                        "index()"
+                    ],
+                    "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Api/Copilot/ChatController.php",
+                    "filename": "ChatController.php",
+                    "line_count": 117,
+                    "public_methods": [
+                        "meta()",
+                        "history()",
+                        "chat()"
+                    ],
+                    "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Api/Copilot/MemoryController.php",
+                    "filename": "MemoryController.php",
+                    "line_count": 135,
+                    "public_methods": [
+                        "index()",
+                        "create()",
+                        "update($id = null)",
+                        "delete($id = null)"
+                    ],
+                    "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Api/Copilot/SettingController.php",
+                    "filename": "SettingController.php",
+                    "line_count": 81,
+                    "public_methods": [
+                        "index()",
+                        "update($id = null)"
+                    ],
+                    "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Api/Copilot/TelegramLinkController.php",
+                    "filename": "TelegramLinkController.php",
+                    "line_count": 74,
+                    "public_methods": [
+                        "create()",
+                        "delete($id = null)"
+                    ],
+                    "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Api/Public/CopilotTelegramController.php",
+                    "filename": "CopilotTelegramController.php",
+                    "line_count": 69,
+                    "public_methods": [
+                        "webhook()"
+                    ],
+                    "violations": []
+                }
+            ],
+            "services": [
+                {
+                    "relative_path": "app/Services/Copilot/CopilotOrchestrator.php",
+                    "filename": "CopilotOrchestrator.php",
+                    "line_count": 650,
+                    "public_methods": [
+                        "handleUserMessage(int $userId, string $rawMessage, string $channel = 'web', ?int $telegramUpdateId = null, array $providerOverrides = [])",
+                        "getMetaForUser(int $userId)",
+                        "getChatHistory(int $userId, string $channel = 'web', int $limit = 30)",
+                        "getSettingsForAdmin(int $userId)",
+                        "getAgentConfigSummary()",
+                        "getProviderConfigSummary()",
+                        "updateProviderSettings(int $userId, string $provider, string $model, ?string $baseUrl = null, ?string $agentName = null, ?string $agentSoul = null)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/CopilotAuthorizer.php",
+                    "filename": "CopilotAuthorizer.php",
+                    "line_count": 331,
+                    "public_methods": [
+                        "getUserGroupIds(int $userId)",
+                        "isAdmin(int $userId)",
+                        "canAccessCopilot(int $userId)",
+                        "canUseTool(int $userId, string $toolName)",
+                        "canRecallMemory(int $userId, array $memory)",
+                        "canManageMemory(int $userId, string $scope, ?int $ownerUserId = null)",
+                        "getAccessibleProjects(int $userId)",
+                        "resolveTargetProject(int $userId, ?string $projectName = null, ?int $projectId = null, bool $allowMultiDefault = false)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/MemoryService.php",
+                    "filename": "MemoryService.php",
+                    "line_count": 660,
+                    "public_methods": [
+                        "recallForPrompt(int $userId, string $userQuery = '', ?int $maxItems = null, ?int $maxChars = null)",
+                        "listManageable(int $userId, ?string $scopeFilter = null)",
+                        "createMemory(int $actorUserId, array $input, string $source = 'manual')",
+                        "updateMemory(int $actorUserId, int $memoryId, array $input)",
+                        "deleteMemory(int $actorUserId, int $memoryId)",
+                        "getAdminReferenceOptions(int $actorUserId)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/TelegramService.php",
+                    "filename": "TelegramService.php",
+                    "line_count": 646,
+                    "public_methods": [
+                        "getBotToken()",
+                        "getWebhookSecret()",
+                        "generateLinkCode(int $userId)",
+                        "unlink(int $userId)",
+                        "handleWebhookUpdate(array $update)",
+                        "setWebhook(string $url, string $secretToken)",
+                        "deleteWebhook(bool $dropPending = false)",
+                        "getUpdates(int $offset = 0, int $timeout = 20)",
+                        "sendMessage(int $chatId, string $text)",
+                        "sendChatAction(int $chatId, string $action = 'typing')",
+                        "splitMessageChunks(string $text, int $maxLen = self::TELEGRAM_MAX_MESSAGE_LENGTH)",
+                        "hashCode(string $code)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/TelegramMarkdownFormatter.php",
+                    "filename": "TelegramMarkdownFormatter.php",
+                    "line_count": 551,
+                    "public_methods": [
+                        "formatToHtmlChunks(string $markdown, int $maxChunkLen = self::DEFAULT_MAX_CHUNK_LENGTH)",
+                        "toTelegramHtml(string $block)",
+                        "toPlainTextFallback(string $markdown)",
+                        "convertTablesToLists(string $markdown)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/ToolRegistry.php",
+                    "filename": "ToolRegistry.php",
+                    "line_count": 119,
+                    "public_methods": [
+                        "register(CopilotToolInterface $tool)",
+                        "getAllowedToolNamesForUser(int $userId)",
+                        "getDeclarationsForUser(int $userId)",
+                        "execute(int $userId, string $toolName, array $arguments = [])"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/PiiGuard.php",
+                    "filename": "PiiGuard.php",
+                    "line_count": 189,
+                    "public_methods": [
+                        "assertSafePayload(array $payload)",
+                        "isForbiddenKey(string $key)",
+                        "redactText(string $text)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/LlmProviderFactory.php",
+                    "filename": "LlmProviderFactory.php",
+                    "line_count": 126,
+                    "public_methods": [
+                        "make(?array $overrides = null)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/LlmProviderInterface.php",
+                    "filename": "LlmProviderInterface.php",
+                    "line_count": 22,
+                    "public_methods": [
+                        "chat(array $messages, array $tools = [], array $options = [])",
+                        "getProviderName()",
+                        "getModelName()"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/GeminiProvider.php",
+                    "filename": "GeminiProvider.php",
+                    "line_count": 294,
+                    "public_methods": [
+                        "getProviderName()",
+                        "getModelName()",
+                        "chat(array $messages, array $tools = [], array $options = [])"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/OpenAiCompatibleProvider.php",
+                    "filename": "OpenAiCompatibleProvider.php",
+                    "line_count": 248,
+                    "public_methods": [
+                        "getProviderName()",
+                        "getModelName()",
+                        "chat(array $messages, array $tools = [], array $options = [])"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/LlmResponse.php",
+                    "filename": "LlmResponse.php",
+                    "line_count": 26,
+                    "public_methods": [
+                        "hasToolCalls()"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/LlmProviderException.php",
+                    "filename": "LlmProviderException.php",
+                    "line_count": 10,
+                    "public_methods": []
+                },
+                {
+                    "relative_path": "app/Services/Copilot/Tools/CopilotToolInterface.php",
+                    "filename": "CopilotToolInterface.php",
+                    "line_count": 26,
+                    "public_methods": [
+                        "getName()",
+                        "getDescription()",
+                        "getDeclaration()",
+                        "execute(int $userId, array $arguments)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/Tools/JatuhTempoCicilanTool.php",
+                    "filename": "JatuhTempoCicilanTool.php",
+                    "line_count": 117,
+                    "public_methods": [
+                        "getName()",
+                        "getDescription()",
+                        "getDeclaration()",
+                        "execute(int $userId, array $arguments)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/Tools/BookingPerBulanTool.php",
+                    "filename": "BookingPerBulanTool.php",
+                    "line_count": 121,
+                    "public_methods": [
+                        "getName()",
+                        "getDescription()",
+                        "getDeclaration()",
+                        "execute(int $userId, array $arguments)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/Tools/KonversiBookingAkadTool.php",
+                    "filename": "KonversiBookingAkadTool.php",
+                    "line_count": 133,
+                    "public_methods": [
+                        "getName()",
+                        "getDescription()",
+                        "getDeclaration()",
+                        "execute(int $userId, array $arguments)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Services/Copilot/Tools/SaveUserMemoryTool.php",
+                    "filename": "SaveUserMemoryTool.php",
+                    "line_count": 114,
+                    "public_methods": [
+                        "getName()",
+                        "getDescription()",
+                        "getDeclaration()",
+                        "execute(int $userId, array $arguments)"
+                    ]
+                }
+            ],
+            "repositories": [
+                {
+                    "relative_path": "app/Repositories/Copilot/SettingRepository.php",
+                    "filename": "SettingRepository.php",
+                    "line_count": 111,
+                    "public_methods": [
+                        "getAll()",
+                        "get(string $key, ?string $default = null)",
+                        "upsertMany(array $pairs, ?int $userId = null)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Repositories/Copilot/JatuhTempoRepository.php",
+                    "filename": "JatuhTempoRepository.php",
+                    "line_count": 194,
+                    "public_methods": [
+                        "getJatuhTempo(array $allowedProjectIds, int $days = self::DEFAULT_DAYS, int $limit = self::DEFAULT_LIMIT, ?DateTimeImmutable $today = null, string $kategori = 'semua')"
+                    ]
+                },
+                {
+                    "relative_path": "app/Repositories/Copilot/MessageRepository.php",
+                    "filename": "MessageRepository.php",
+                    "line_count": 147,
+                    "public_methods": [
+                        "insertMessage(int $userId, string $channel, string $role, string $content, ?int $telegramUpdateId = null, ?array $metadata = null)",
+                        "getRecentHistory(int $userId, string $channel, int $limit = 10)",
+                        "countRecentUserMessages(int $userId, int $windowMinutes = 10)",
+                        "hasTelegramUpdateId(int $updateId)",
+                        "pruneOlderThanDays(int $days = 90)"
+                    ]
+                },
+                {
+                    "relative_path": "app/Repositories/Copilot/MemoryRepository.php",
+                    "filename": "MemoryRepository.php",
+                    "line_count": 285,
+                    "public_methods": [
+                        "findRecallCandidates(int $userId, array $userGroupIds, array $accessibleProjectIds, array $allowedTools, bool $isAdmin, int $limit = 40)",
+                        "findManageableForUser(int $userId, bool $isAdmin, ?string $scopeFilter = null)",
+                        "findById(int $id)",
+                        "countActiveByOwner(int $userId)",
+                        "insert(array $data)",
+                        "updateById(int $id, array $data)",
+                        "deleteById(int $id)",
+                        "touchRecalledAt(array $ids, string $timestamp)",
+                        "getAuthGroups()"
+                    ]
+                },
+                {
+                    "relative_path": "app/Repositories/Copilot/TelegramLinkRepository.php",
+                    "filename": "TelegramLinkRepository.php",
+                    "line_count": 254,
+                    "public_methods": [
+                        "findByUserId(int $userId)",
+                        "findVerifiedByTelegramUserId(int $telegramUserId)",
+                        "savePairingCode(int $userId, string $codeHash, string $expiresAt)",
+                        "verifyAndBindByCodeHash(string $codeHash, int $telegramUserId, int $chatId, ?string $telegramUsername, string $now)",
+                        "unlinkByUserId(int $userId)"
+                    ]
+                }
+            ],
+            "models": [],
+            "shims": [],
+            "views": [
+                {
+                    "folder": "app/Views/copilot",
+                    "file_count": 1,
+                    "files": [
+                        "index.php"
+                    ]
+                }
+            ],
+            "assets_js": [
+                {
+                    "path": "public/assets/js/copilot.js",
+                    "filename": "copilot.js",
+                    "line_count": 2330
+                }
+            ],
+            "routes": [
+                {
+                    "http_method": "GET",
+                    "uri": "/copilot",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Web\\Copilot\\CopilotController::index",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/copilot/meta",
+                    "type": "Explicit",
+                    "handler": "ChatController::meta",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/copilot/history",
+                    "type": "Explicit",
+                    "handler": "ChatController::history",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/copilot/chat",
+                    "type": "Explicit",
+                    "handler": "ChatController::chat",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/copilot/memories",
+                    "type": "Explicit",
+                    "handler": "MemoryController::index",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/copilot/memories",
+                    "type": "Explicit",
+                    "handler": "MemoryController::create",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "PUT",
+                    "uri": "/api/copilot/memories/(:num)",
+                    "type": "Explicit",
+                    "handler": "MemoryController::update/$1",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/copilot/memories/(:num)",
+                    "type": "Explicit",
+                    "handler": "MemoryController::update/$1",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "DELETE",
+                    "uri": "/api/copilot/memories/(:num)",
+                    "type": "Explicit",
+                    "handler": "MemoryController::delete/$1",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/copilot/settings",
+                    "type": "Explicit",
+                    "handler": "SettingController::index",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/copilot/settings",
+                    "type": "Explicit",
+                    "handler": "SettingController::update",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/copilot/telegram/link",
+                    "type": "Explicit",
+                    "handler": "TelegramLinkController::create",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "DELETE",
+                    "uri": "/api/copilot/telegram/link",
+                    "type": "Explicit",
+                    "handler": "TelegramLinkController::delete",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/public/copilot/telegram/webhook",
+                    "type": "Explicit",
+                    "handler": "CopilotTelegramController::webhook",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                }
+            ],
+            "service_contracts": {
+                "CopilotOrchestrator.php": [
+                    "handleUserMessage(int $userId, string $rawMessage, string $channel = 'web', ?int $telegramUpdateId = null, array $providerOverrides = [])",
+                    "getMetaForUser(int $userId)",
+                    "getChatHistory(int $userId, string $channel = 'web', int $limit = 30)",
+                    "getSettingsForAdmin(int $userId)",
+                    "getAgentConfigSummary()",
+                    "getProviderConfigSummary()",
+                    "updateProviderSettings(int $userId, string $provider, string $model, ?string $baseUrl = null, ?string $agentName = null, ?string $agentSoul = null)"
+                ],
+                "CopilotAuthorizer.php": [
+                    "getUserGroupIds(int $userId)",
+                    "isAdmin(int $userId)",
+                    "canAccessCopilot(int $userId)",
+                    "canUseTool(int $userId, string $toolName)",
+                    "canRecallMemory(int $userId, array $memory)",
+                    "canManageMemory(int $userId, string $scope, ?int $ownerUserId = null)",
+                    "getAccessibleProjects(int $userId)",
+                    "resolveTargetProject(int $userId, ?string $projectName = null, ?int $projectId = null, bool $allowMultiDefault = false)"
+                ],
+                "MemoryService.php": [
+                    "recallForPrompt(int $userId, string $userQuery = '', ?int $maxItems = null, ?int $maxChars = null)",
+                    "listManageable(int $userId, ?string $scopeFilter = null)",
+                    "createMemory(int $actorUserId, array $input, string $source = 'manual')",
+                    "updateMemory(int $actorUserId, int $memoryId, array $input)",
+                    "deleteMemory(int $actorUserId, int $memoryId)",
+                    "getAdminReferenceOptions(int $actorUserId)"
+                ],
+                "TelegramService.php": [
+                    "getBotToken()",
+                    "getWebhookSecret()",
+                    "generateLinkCode(int $userId)",
+                    "unlink(int $userId)",
+                    "handleWebhookUpdate(array $update)",
+                    "setWebhook(string $url, string $secretToken)",
+                    "deleteWebhook(bool $dropPending = false)",
+                    "getUpdates(int $offset = 0, int $timeout = 20)",
+                    "sendMessage(int $chatId, string $text)",
+                    "sendChatAction(int $chatId, string $action = 'typing')",
+                    "splitMessageChunks(string $text, int $maxLen = self::TELEGRAM_MAX_MESSAGE_LENGTH)",
+                    "hashCode(string $code)"
+                ],
+                "TelegramMarkdownFormatter.php": [
+                    "formatToHtmlChunks(string $markdown, int $maxChunkLen = self::DEFAULT_MAX_CHUNK_LENGTH)",
+                    "toTelegramHtml(string $block)",
+                    "toPlainTextFallback(string $markdown)",
+                    "convertTablesToLists(string $markdown)"
+                ],
+                "ToolRegistry.php": [
+                    "register(CopilotToolInterface $tool)",
+                    "getAllowedToolNamesForUser(int $userId)",
+                    "getDeclarationsForUser(int $userId)",
+                    "execute(int $userId, string $toolName, array $arguments = [])"
+                ],
+                "PiiGuard.php": [
+                    "assertSafePayload(array $payload)",
+                    "isForbiddenKey(string $key)",
+                    "redactText(string $text)"
+                ],
+                "LlmProviderFactory.php": [
+                    "make(?array $overrides = null)"
+                ],
+                "LlmProviderInterface.php": [
+                    "chat(array $messages, array $tools = [], array $options = [])",
+                    "getProviderName()",
+                    "getModelName()"
+                ],
+                "GeminiProvider.php": [
+                    "getProviderName()",
+                    "getModelName()",
+                    "chat(array $messages, array $tools = [], array $options = [])"
+                ],
+                "OpenAiCompatibleProvider.php": [
+                    "getProviderName()",
+                    "getModelName()",
+                    "chat(array $messages, array $tools = [], array $options = [])"
+                ],
+                "LlmResponse.php": [
+                    "hasToolCalls()"
+                ],
+                "LlmProviderException.php": [],
+                "CopilotToolInterface.php": [
+                    "getName()",
+                    "getDescription()",
+                    "getDeclaration()",
+                    "execute(int $userId, array $arguments)"
+                ],
+                "JatuhTempoCicilanTool.php": [
+                    "getName()",
+                    "getDescription()",
+                    "getDeclaration()",
+                    "execute(int $userId, array $arguments)"
+                ],
+                "BookingPerBulanTool.php": [
+                    "getName()",
+                    "getDescription()",
+                    "getDeclaration()",
+                    "execute(int $userId, array $arguments)"
+                ],
+                "KonversiBookingAkadTool.php": [
+                    "getName()",
+                    "getDescription()",
+                    "getDeclaration()",
+                    "execute(int $userId, array $arguments)"
+                ],
+                "SaveUserMemoryTool.php": [
+                    "getName()",
+                    "getDescription()",
+                    "getDeclaration()",
+                    "execute(int $userId, array $arguments)"
+                ]
+            },
+            "doc_path": "docs/modules/Copilot/MODULE.md"
         }
     },
     "unmapped_files": {

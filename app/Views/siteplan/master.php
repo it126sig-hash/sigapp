@@ -5,9 +5,10 @@ foreach (user()->getRoles() as $key => $val) {
     $k = $key;
     $v = $val;
 }
-$canAccessRequestKavling  = in_array((int) $k, [1, 4, 6], true);
-$canCreateRequestKavling  = in_array((int) $k, [1, 4], true);
-$canProcessRequestKavling = in_array((int) $k, [1, 6], true);
+$userRoleIds              = array_map('intval', array_keys(user()->getRoles()));
+$canAccessRequestKavling  = !empty(array_intersect($userRoleIds, [1, 4, 6]));
+$canCreateRequestKavling  = !empty(array_intersect($userRoleIds, [1, 4]));
+$canProcessRequestKavling = !empty(array_intersect($userRoleIds, [1, 6]));
 
 ?>
 
@@ -1291,7 +1292,6 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
                             </div>
                         </div>
                         <div class="col-md-3 d-md-block" style="overflow-y:auto" id="filter-side">
-                            <div class="siteplan-filter-top-actions">
                             <div class="mb-2">
                                 <button type="button" id="btn-open-target-kerja" class="btn btn-primary btn-sm btn-block d-flex align-items-center justify-content-center">
                                     <i class="fas fa-tasks mr-50"></i>
@@ -1299,6 +1299,7 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
                                     <span id="badge-target-kerja-aktif" class="badge badge-light ml-50" hidden>0</span>
                                 </button>
                             </div>
+                            <div class="siteplan-filter-top-actions">
                             <?php if ($canAccessRequestKavling): ?>
                                 <div class="mb-2">
                                     <button type="button" id="btn-open-request-kavling" class="btn btn-outline-primary btn-sm btn-block d-flex align-items-center justify-content-center" onclick="openModalRequestKavling()">
@@ -1308,7 +1309,7 @@ $canProcessRequestKavling = in_array((int) $k, [1, 6], true);
                                     </button>
                                 </div>
                             <?php endif; ?>
-                            <?php if (in_array($k, [1, 3, 4, 8])): ?>
+                            <?php if (!empty(array_intersect($userRoleIds, [1, 3, 4, 8]))): ?>
                                 <div class="mb-2 d-flex" style="gap:.4rem;">
                                     <button type="button" id="btn-open-daftar-nup" class="btn btn-primary btn-sm flex-grow-1" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.openListModal()">
                                         <i class="fa fa-ticket-alt mr-50"></i> Daftar NUP <span class="badge badge-light badge-nup-count ml-25">0</span>
