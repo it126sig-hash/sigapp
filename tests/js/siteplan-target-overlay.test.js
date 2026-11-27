@@ -57,6 +57,18 @@ function createRecordingCanvasContext() {
         restore: jest.fn(() => {
             operations.push({ op: 'restore' });
         }),
+        translate: jest.fn((x, y) => {
+            operations.push({ op: 'translate', x, y });
+        }),
+        drawImage: jest.fn((image, x, y) => {
+            operations.push({
+                op: 'drawImage',
+                image,
+                x,
+                y,
+                globalCompositeOperation: ctx.globalCompositeOperation
+            });
+        }),
         beginPath: jest.fn(() => {
             operations.push({ op: 'beginPath' });
         }),
@@ -418,6 +430,303 @@ describe('SiteplanTargetOverlay', () => {
             expect(layer.destroyChildrenCalls).toBe(1);
             expect(layer.batchDrawCalls).toBe(1);
             expect(() => SiteplanTargetOverlay.clearOverlay(null)).not.toThrow();
+        });
+    });
+
+    describe('resolveTargetKerjaUrgensiStyle', () => {
+        test('mengembalikan warna fallback, configName, strokeWidth default 3, dan priorityOrder sesuai urgensi', () => {
+            expect(SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('rendah')).toEqual({
+                urgensi: 'rendah',
+                configName: 'Target Kerja Rendah',
+                color: '#10b981',
+                strokeColor: '#10b981',
+                strokeWidth: 3,
+                borderWidth: 3,
+                priorityOrder: 1
+            });
+            expect(SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('normal')).toEqual({
+                urgensi: 'normal',
+                configName: 'Target Kerja Normal',
+                color: '#2563eb',
+                strokeColor: '#2563eb',
+                strokeWidth: 3,
+                borderWidth: 3,
+                priorityOrder: 2
+            });
+            expect(SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('  TINGGI  ')).toEqual({
+                urgensi: 'tinggi',
+                configName: 'Target Kerja Tinggi',
+                color: '#f97316',
+                strokeColor: '#f97316',
+                strokeWidth: 3,
+                borderWidth: 3,
+                priorityOrder: 3
+            });
+            expect(SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('Urgent')).toEqual({
+                urgensi: 'urgent',
+                configName: 'Target Kerja Urgent',
+                color: '#ea5455',
+                strokeColor: '#ea5455',
+                strokeWidth: 3,
+                borderWidth: 3,
+                priorityOrder: 4
+            });
+            // Fallback unknown/null ke normal
+            expect(SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('tidak-dikenal').urgensi).toBe('normal');
+            expect(SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle(null).urgensi).toBe('normal');
+        });
+
+        test('membaca custom fill/stroke dan strokeWidth positif dari conf (config_shape)', () => {
+            const conf = {
+                'Target Kerja Urgent': { fill: '#b91c1c', strokeWidth: '4.5' },
+                'Target Kerja Tinggi': { fill: '', stroke: '#c2410c', strokeWidth: 0 },
+                'Target Kerja Rendah': { fill: '#047857', strokeWidth: -2 }
+            };
+
+            const urgent = SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('urgent', conf);
+            expect(urgent.strokeColor).toBe('#b91c1c');
+            expect(urgent.color).toBe('#b91c1c');
+            expect(urgent.strokeWidth).toBe(4.5);
+            expect(urgent.borderWidth).toBe(4.5);
+            expect(urgent.priorityOrder).toBe(4);
+
+            const tinggi = SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('tinggi', conf);
+            expect(tinggi.strokeColor).toBe('#c2410c');
+            expect(tinggi.strokeWidth).toBe(3); // strokeWidth 0 -> fallback 3
+
+            const rendah = SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle('rendah', conf);
+            expect(rendah.strokeColor).toBe('#047857');
+            expect(rendah.strokeWidth).toBe(3); // strokeWidth negatif -> fallback 3
+        });
+    });
+
+    describe('createOverlayShape (custom id/name & isolateComposite)', () => {
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        test('menerima opsi shapeId dan shapeName kustom', () => {
+            const shape = SiteplanTargetOverlay.createOverlayShape(
+                Konva,
+                [[0, 0, 20, 0, 20, 20, 0, 20]],
+                {
+                    shapeId: 'target-kerja-custom-1',
+                    shapeName: 'target-kerja-shape'
+                }
+            );
+
+            expect(shape.attrs.id).toBe('target-kerja-custom-1');
+            expect(shape.attrs.name).toBe('target-kerja-shape');
+        });
+
+        test('isolateComposite: true merender Pass 1 & Pass 2 pada offscreen canvas lalu drawImage source-over tanpa destination-out di context utama', () => {
+            const offscreenCreated = [];
+            const originalCreateElement = document.createElement.bind(document);
+            jest.spyOn(document, 'createElement').mockImplementation((tagName) => {
+                if (String(tagName).toLowerCase() === 'canvas') {
+                    const recorder = createRecordingCanvasContext();
+                    const mockCanvas = {
+                        width: 0,
+                        height: 0,
+                        getContext: jest.fn((type) => (type === '2d' ? recorder.ctx : null)),
+                        _recorder: recorder
+                    };
+                    offscreenCreated.push(mockCanvas);
+                    return mockCanvas;
+                }
+                return originalCreateElement(tagName);
+            });
+
+            const polygons = [
+                [10, 20, 30, 20, 30, 40, 10, 40],
+                [32, 20, 52, 20, 52, 40, 32, 40]
+            ];
+
+            const shape = SiteplanTargetOverlay.createOverlayShape(Konva, polygons, {
+                shapeId: 'tk-iso-1',
+                shapeName: 'siteplan-target-kerja-border-shape',
+                strokeColor: '#ea5455',
+                borderWidth: 3,
+                gapBridge: 2,
+                isolateComposite: true
+            });
+
+            // Bounds: minX=10, minY=20, maxX=52, maxY=40, pad=5 -> { x: 5, y: 15, width: 52, height: 30 }
+            const mainRecorder = createRecordingCanvasContext();
+            shape.attrs.sceneFunc({ _context: mainRecorder.ctx });
+
+            expect(offscreenCreated).toHaveLength(1);
+            const offCanvas = offscreenCreated[0];
+            expect(offCanvas.width).toBe(52);
+            expect(offCanvas.height).toBe(30);
+
+            const offOps = offCanvas._recorder.operations;
+            expect(offOps.some((op) => op.op === 'translate' && op.x === -5 && op.y === -15)).toBe(true);
+            expect(offOps.filter((op) => op.op === 'fill' && op.globalCompositeOperation === 'source-over')).toHaveLength(2);
+            expect(offOps.filter((op) => op.op === 'stroke' && op.globalCompositeOperation === 'source-over')).toHaveLength(2);
+            expect(offOps.filter((op) => op.op === 'fill' && op.globalCompositeOperation === 'destination-out')).toHaveLength(2);
+            expect(offOps.filter((op) => op.op === 'stroke' && op.globalCompositeOperation === 'destination-out')).toHaveLength(2);
+
+            // Context layer utama HANYA menerima drawImage dengan source-over, TANPA destination-out!
+            const mainDestOut = mainRecorder.operations.filter((op) => op.globalCompositeOperation === 'destination-out');
+            expect(mainDestOut).toHaveLength(0);
+            expect(mainRecorder.ctx.drawImage).toHaveBeenCalledTimes(1);
+            expect(mainRecorder.ctx.drawImage).toHaveBeenCalledWith(offCanvas, 5, 15);
+            const drawOp = mainRecorder.operations.find((op) => op.op === 'drawImage');
+            expect(drawOp.globalCompositeOperation).toBe('source-over');
+
+            // Pemanggilan kedua menggunakan offscreen canvas yang sudah di-cache tanpa membuat canvas baru
+            shape.attrs.sceneFunc({ _context: mainRecorder.ctx });
+            expect(offscreenCreated).toHaveLength(1);
+            expect(mainRecorder.ctx.drawImage).toHaveBeenCalledTimes(2);
+        });
+
+        test('isolateComposite: true fallback aman ke nativeContext ketika offscreen canvas 2d tidak tersedia', () => {
+            const originalCreateElement = document.createElement.bind(document);
+            jest.spyOn(document, 'createElement').mockImplementation((tagName) => {
+                if (String(tagName).toLowerCase() === 'canvas') {
+                    return { width: 0, height: 0, getContext: jest.fn(() => null) };
+                }
+                return originalCreateElement(tagName);
+            });
+
+            const shape = SiteplanTargetOverlay.createOverlayShape(
+                Konva,
+                [[0, 0, 20, 0, 20, 20, 0, 20]],
+                { strokeColor: '#2563eb', borderWidth: 3, gapBridge: 2, isolateComposite: true }
+            );
+
+            const mainRecorder = createRecordingCanvasContext();
+            expect(() => shape.attrs.sceneFunc({ _context: mainRecorder.ctx })).not.toThrow();
+            expect(mainRecorder.ctx.drawImage).not.toHaveBeenCalled();
+            expect(mainRecorder.operations.filter((op) => op.op === 'fill' && op.globalCompositeOperation === 'source-over')).toHaveLength(1);
+            expect(mainRecorder.operations.filter((op) => op.op === 'fill' && op.globalCompositeOperation === 'destination-out')).toHaveLength(1);
+        });
+    });
+
+    describe('buildMultiOverlayShapes', () => {
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        test('membangun 3 overlay terisolasi terurut dari prioritas rendah ke urgent dengan filter visibility', () => {
+            const offscreenCreated = [];
+            const originalCreateElement = document.createElement.bind(document);
+            jest.spyOn(document, 'createElement').mockImplementation((tagName) => {
+                if (String(tagName).toLowerCase() === 'canvas') {
+                    const recorder = createRecordingCanvasContext();
+                    const mockCanvas = {
+                        width: 0,
+                        height: 0,
+                        getContext: jest.fn((type) => (type === '2d' ? recorder.ctx : null)),
+                        _recorder: recorder
+                    };
+                    offscreenCreated.push(mockCanvas);
+                    return mockCanvas;
+                }
+                return originalCreateElement(tagName);
+            });
+
+            const layer = new MockLayer();
+            const stale = new MockShape({ id: 'old-tk' });
+            layer.add(stale);
+
+            const visibleMap = {
+                kav1: true,
+                kav2: false,
+                kav3: true,
+                kav4: true,
+                kav5: true
+            };
+            const isVisibleCb = jest.fn((targetId) => Boolean(visibleMap[targetId]));
+
+            // Sengaja dikirim tidak urut untuk menguji sorting berdasarkan priorityOrder
+            const groups = [
+                {
+                    id: 30,
+                    priorityOrder: 4, // urgent -> paling atas (index terakhir)
+                    strokeColor: '#ea5455',
+                    borderWidth: 4,
+                    items: [
+                        { id_kavling: 4, points: [20, 0, 40, 0, 40, 20, 20, 20] }
+                    ]
+                },
+                {
+                    id: 10,
+                    priorityOrder: 1, // rendah -> paling bawah (index 0)
+                    strokeColor: '#10b981',
+                    borderWidth: 3,
+                    items: [
+                        { id_kavling: 1, points: [0, 0, 20, 0, 20, 20, 0, 20] },
+                        { id_kavling: 2, points: [100, 0, 120, 0, 120, 20, 100, 20] } // hidden!
+                    ]
+                },
+                {
+                    id: 20,
+                    priorityOrder: 3, // tinggi -> tengah (index 1)
+                    strokeColor: '#f97316',
+                    borderWidth: 3.5,
+                    items: [
+                        { id_kavling: 3, points: [10, 10, 30, 10, 30, 30, 10, 30] },
+                        { id_kavling: 5, points: [30, 10, 50, 10, 50, 30, 30, 30] }
+                    ]
+                },
+                {
+                    id: 99,
+                    priorityOrder: 2,
+                    strokeColor: '#2563eb',
+                    borderWidth: 3,
+                    items: [
+                        { id_kavling: 2, points: [100, 0, 120, 0, 120, 20, 100, 20] } // semua hidden -> diskip
+                    ]
+                }
+            ];
+
+            const shapes = SiteplanTargetOverlay.buildMultiOverlayShapes(
+                Konva,
+                layer,
+                groups,
+                isVisibleCb,
+                { gapBridge: 2 }
+            );
+
+            expect(stale.destroyed).toBe(true);
+            expect(shapes).toHaveLength(3);
+            expect(layer.children).toHaveLength(3);
+            expect(layer.children.map((s) => s.attrs.id)).toEqual([
+                'siteplan-target-kerja-overlay-10',
+                'siteplan-target-kerja-overlay-20',
+                'siteplan-target-kerja-overlay-30'
+            ]);
+            expect(layer.batchDrawCalls).toBe(2); // clearOverlay + buildMultiOverlayShapes
+
+            // Render ketiga shape secara berurutan pada layer context utama yang sama
+            const sharedLayerRecorder = createRecordingCanvasContext();
+            layer.children.forEach((shape) => {
+                shape.attrs.sceneFunc({ _context: sharedLayerRecorder.ctx });
+            });
+
+            // Masing-masing group punya offscreen canvas sendiri, dan layer utama TIDAK pernah menjalankan destination-out
+            expect(offscreenCreated).toHaveLength(3);
+            expect(sharedLayerRecorder.ctx.drawImage).toHaveBeenCalledTimes(3);
+            expect(sharedLayerRecorder.operations.filter((op) => op.globalCompositeOperation === 'destination-out')).toHaveLength(0);
+
+            // Verifikasi warna masing-masing group di offscreen sesuai urutan prioritas rendah -> tinggi -> urgent
+            const colors = offscreenCreated.map((c) => {
+                const fillOp = c._recorder.operations.find((op) => op.op === 'fill' && op.globalCompositeOperation === 'source-over');
+                return fillOp ? fillOp.fillStyle : null;
+            });
+            expect(colors).toEqual(['#10b981', '#f97316', '#ea5455']);
+        });
+
+        test('mengembalikan [] dan membersihkan layer saat groups kosong atau Konva/layer null', () => {
+            const layer = new MockLayer();
+            layer.add(new MockShape({ id: 'existing' }));
+
+            expect(SiteplanTargetOverlay.buildMultiOverlayShapes(Konva, layer, [])).toEqual([]);
+            expect(layer.children).toHaveLength(0);
+            expect(SiteplanTargetOverlay.buildMultiOverlayShapes(null, layer, [])).toEqual([]);
+            expect(SiteplanTargetOverlay.buildMultiOverlayShapes(Konva, null, [])).toEqual([]);
         });
     });
 });

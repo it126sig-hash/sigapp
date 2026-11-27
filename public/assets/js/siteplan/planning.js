@@ -408,6 +408,7 @@ var act;
 if (typeof siteplan !== "undefined") {
   siteplan.on("dblclick dbltap", function (e) {
     if (typeof window.isExportCropModeActive === "function" && window.isExportCropModeActive()) return;
+    if (typeof window.isTargetKerjaCanvasPickActive === "function" && window.isTargetKerjaCanvasPickActive()) return;
     if (typeof isManualSelectionActive === "function" ? isManualSelectionActive() : $("#tambah_jalan").prop("checked")) return;
 
     let va = $("#pilih-divisi option:selected").val();
@@ -1395,6 +1396,7 @@ $(document).ready(function() {
         stage.on('click.planningDeselect tap.planningDeselect', function(e) {
             if (typeof window.isTargetSetModeActive === 'function' && window.isTargetSetModeActive()) return;
             if (typeof window.isRequestKavlingCanvasPickActive === 'function' && window.isRequestKavlingCanvasPickActive()) return;
+            if (typeof window.isTargetKerjaCanvasPickActive === 'function' && window.isTargetKerjaCanvasPickActive()) return;
             if (typeof isFacadeArrowActive !== 'undefined' && isFacadeArrowActive) return;
             if (typeof isManualSelectionActive === 'function' && isManualSelectionActive()) return;
             if ($("#tambah_jalan").prop("checked")) return; 

@@ -28,8 +28,8 @@
 | **Fase A** | Rename UI & Menu "Target" → "Target Penjualan" (Zero-Downtime) | `sigapp-engineer` (`flash`) + `sigapp-frontend` (`flash`) | `DONE` | Menu DB, `SiteplanMenuService`, View & JS diperbarui; `php -l`, `node --check`, `php spark migrate` lulus |
 | **Fase B1** | Migrasi 4 tabel Target Kerja, 4 Model, seed `config_shape` urgensi, & Event Notifikasi | `sigapp-engineer` (`inherit`) | `DONE` | 4 tabel `target_kerja*`, 4 warna urgensi di `config_shape`, 4 Model, & 2 event notifikasi lulus migrasi/seeder |
 | **Fase B2** | Backend Core Target Kerja (Repo, Service, API Controller, Routes, Unit Test) | `sigapp-engineer` (`inherit`) | `DONE` | 6 endpoint REST `/api/target-kerja/*` (`RAW_JSON_READY`), PHPUnit 7/7 tests (76 assertions) PASS |
-| **Fase C** | Multi-Overlay Canvas Engine (`target-overlay.js`, `master.js`, `planning.js`, Jest) | `sigapp-frontend` (`inherit`) | `IN_PROGRESS` | Memulai implementasi offscreen composite multi-overlay, `targetKerjaOverlayLayer`, & canvas pick hooks |
-| **Fase D** | UI Panel Target Kerja — List, Tab, Search, Toggle Max 3 Kanvas (`config_shape`) | `sigapp-frontend` (`flash`) | `TODO` | - |
+| **Fase C** | Multi-Overlay Canvas Engine (`target-overlay.js`, `master.js`, `planning.js`, Jest) | `sigapp-frontend` (`inherit`) | `DONE` | Offscreen `isolateComposite`, `buildMultiOverlayShapes`, `resolveTargetKerjaUrgensiStyle`, `targetKerjaOverlayLayer`, Jest 26/26 PASS |
+| **Fase D** | UI Panel Target Kerja — List, Tab, Search, Toggle Max 3 Kanvas (`config_shape`) | `sigapp-frontend` (`flash`) | `IN_PROGRESS` | Memulai pembuatan tombol Target Kerja, panel overlay `#target-kerja-panel`, CSS scoped, & List + Toggle max 3 kanvas |
 | **Fase E** | Form Tambah/Edit (Kanvas Pick & Tag User) + Detail & Komentar + Deep-Link | `sigapp-frontend` (`inherit`) | `TODO` | - |
 | **Fase F1** | QA Independen (Codegraph, Playwright E2E multi-role, `sigapp-ui-acuan`, Spark) | `sigapp-qa` (`flash`) | `TODO` | - |
 | **Fase F2** | Sinkronisasi `ModuleCatalog`, `MODULE.md`, `modul-notifikasi.md`, & Finalisasi | `sigapp-docs` (`flash_lite`) | `TODO` | - |
@@ -69,6 +69,15 @@
   - `tests/unit/TargetKerjaServiceTest.php`: 7 skenario unit test lengkap.
 - **Debugging / Temuan:** Tidak ada error; seluruh kasus 0 kavling, multi kavling, validasi kavling asing, diff notifikasi PIC baru, komentar, dan meta urgensi dari `config_shape` berjalan bersih.
 - **Verifikasi:** `php -l` (5/5 file lulus), `php spark routes` (semua rute `api/target-kerja/*` terdaftar), PHPUnit `TargetKerjaServiceTest` **PASS (7 tests, 76 assertions)**.
+
+### [2026-11-27 18:23] Fase C — Multi-Overlay Canvas Engine & Hooks Siteplan (`sigapp-frontend`)
+- **Perubahan:**
+  - `public/assets/js/siteplan/target-overlay.js`: Menambahkan `resolveTargetKerjaUrgensiStyle(urgensi, conf)`, opsi `shapeId`/`shapeName`/`isolateComposite` (offscreen `<canvas>` 2-pass ter-cache agar multi-overlay tidak saling menghapus piksel via `destination-out`), serta `buildMultiOverlayShapes()` dengan urutan prioritas urgensi `rendah` → `urgent`.
+  - `public/assets/js/siteplan/master.js`: Menambahkan `targetKerjaOverlayLayer` di atas `targetOverlayLayer`, API global (`setSiteplanTargetKerjaOverlays`, `syncSiteplanTargetKerjaOverlay`, `getSiteplanVisibleKavlingIds`, `focusSiteplanKavlingIds`), guard mutual-exclusion untuk `isTargetKerjaCanvasPickActive()`, serta one-shot deep-link `?target_kerja=<id>`.
+  - `public/assets/js/siteplan/planning.js`: Guard `!isTargetKerjaCanvasPickActive()` pada `planningDeselect` & `dblclick`.
+  - `tests/js/siteplan-target-overlay.test.js`: Tambahan test untuk resolver warna `config_shape`, offscreen composite isolation, dan `buildMultiOverlayShapes`.
+- **Debugging / Temuan:** Tidak ada kendala; backward compatibility `Target Penjualan` (`targetOverlayLayer`) terjaga 100%.
+- **Verifikasi:** `node --check` (4/4 file lulus), Jest `siteplan-target-overlay.test.js` **PASS (26/26 tests)**, `git diff --check` bersih.
 
 ---
 

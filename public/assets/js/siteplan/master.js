@@ -102,6 +102,7 @@ Date.prototype.toDateInputValue = (function() {
     var siteplan = new Konva.Layer(), //siteplan layer
         masked = new Konva.Layer(), //selection layer
         targetOverlayLayer = new Konva.Layer({ listening: false }), // overlay border luar target layer
+        targetKerjaOverlayLayer = new Konva.Layer({ listening: false }), // overlay multi-border target kerja layer
         untypedOverlayLayer = new Konva.Layer({ listening: false }), // overlay kavling belum bertipe layer
         tiketOverlayLayer = new Konva.Layer({ listening: false }), // overlay tiket masalah layer
         // datal = new Konva.Layer(), //kavling shape layer
@@ -159,6 +160,7 @@ Date.prototype.toDateInputValue = (function() {
         siteplanLoadSequence = 0;
     let siteplanProblemItems = { kavling: [], others: [] };
     let siteplanTargetItems = [];
+    let siteplanTargetKerjaGroups = [];
     let siteplanUntypedItems = [];
 
     function targetGapBridgeStorageKey() {
@@ -220,6 +222,10 @@ Date.prototype.toDateInputValue = (function() {
         return normalized;
     }
 
+    function getCurrentTargetGapBridge() {
+        return getTargetGapBridge();
+    }
+
     function clearSiteplanTargetOverlay() {
         if (typeof SiteplanTargetOverlay !== 'undefined' && typeof SiteplanTargetOverlay.clearOverlay === 'function') {
             SiteplanTargetOverlay.clearOverlay(targetOverlayLayer);
@@ -246,6 +252,198 @@ Date.prototype.toDateInputValue = (function() {
             gapBridge: getTargetGapBridge()
         });
     }
+
+    window.targetKerjaCanvasPickMode = Boolean(window.targetKerjaCanvasPickMode);
+
+    window.isTargetKerjaCanvasPickActive = function() {
+        return Boolean(window.targetKerjaCanvasPickMode);
+    };
+
+    function clearSiteplanTargetKerjaOverlay() {
+        if (typeof SiteplanTargetOverlay !== 'undefined' && typeof SiteplanTargetOverlay.clearOverlay === 'function') {
+            SiteplanTargetOverlay.clearOverlay(targetKerjaOverlayLayer);
+        } else if (typeof targetKerjaOverlayLayer !== 'undefined' && targetKerjaOverlayLayer) {
+            targetKerjaOverlayLayer.destroyChildren();
+            targetKerjaOverlayLayer.batchDraw();
+        }
+    }
+
+    function syncSiteplanTargetKerjaOverlay() {
+        if (typeof SiteplanTargetOverlay === 'undefined' || !targetKerjaOverlayLayer) return [];
+        if (!Array.isArray(siteplanTargetKerjaGroups) || siteplanTargetKerjaGroups.length === 0) {
+            clearSiteplanTargetKerjaOverlay();
+            if (typeof window.onSiteplanTargetKerjaCanvasSynced === 'function') {
+                window.onSiteplanTargetKerjaCanvasSynced();
+            }
+            return [];
+        }
+
+        const isBaseVisible = function(targetId) {
+            const baseNode = siteplan.findOne('#' + targetId);
+            if (!baseNode) return false;
+            return typeof baseNode.visible === 'function' ? baseNode.visible() : true;
+        };
+
+        const shapeConf = typeof conf !== 'undefined' ? conf : null;
+        const defaultGapBridge = getCurrentTargetGapBridge();
+        const normalizedGroups = siteplanTargetKerjaGroups.map(function(group) {
+            if (!group || typeof group !== 'object') return null;
+            const resolvedStyle = (group.urgensi && typeof SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle === 'function')
+                ? SiteplanTargetOverlay.resolveTargetKerjaUrgensiStyle(group.urgensi, shapeConf)
+                : null;
+            const rawItems = Array.isArray(group.items) ? group.items : [];
+            const hydratedItems = rawItems.map(function(item) {
+                if (!item || typeof item !== 'object') return item;
+                if (item.points !== undefined && item.points !== null && String(item.points).trim() !== '') {
+                    return item;
+                }
+                const idKavling = item.id_kavling !== undefined ? item.id_kavling : item.idKavling;
+                if (idKavling === undefined || idKavling === null) return item;
+                const baseNode = siteplan.findOne('#kav' + idKavling);
+                if (!baseNode) return item;
+                const nodePoints = typeof baseNode.getAttr === 'function'
+                    ? baseNode.getAttr('points')
+                    : (baseNode.attrs ? baseNode.attrs.points : null);
+                if (!nodePoints) return item;
+                return Object.assign({}, item, { points: nodePoints });
+            });
+
+            return Object.assign({}, group, {
+                items: hydratedItems,
+                strokeColor: group.strokeColor || (resolvedStyle ? resolvedStyle.strokeColor : undefined),
+                borderWidth: group.borderWidth !== undefined ? group.borderWidth : (resolvedStyle ? resolvedStyle.borderWidth : undefined),
+                priorityOrder: group.priorityOrder !== undefined ? group.priorityOrder : (resolvedStyle ? resolvedStyle.priorityOrder : undefined),
+                gapBridge: group.gapBridge !== undefined ? group.gapBridge : defaultGapBridge
+            });
+        }).filter(Boolean);
+
+        const shapes = SiteplanTargetOverlay.buildMultiOverlayShapes(
+            Konva,
+            targetKerjaOverlayLayer,
+            normalizedGroups,
+            isBaseVisible,
+            { gapBridge: defaultGapBridge }
+        );
+
+        if (typeof window.onSiteplanTargetKerjaCanvasSynced === 'function') {
+            window.onSiteplanTargetKerjaCanvasSynced();
+        }
+        return shapes;
+    }
+
+    window.syncSiteplanTargetKerjaOverlay = syncSiteplanTargetKerjaOverlay;
+
+    window.setSiteplanTargetKerjaOverlays = function(groups) {
+        siteplanTargetKerjaGroups = Array.isArray(groups) ? groups.slice() : [];
+        return syncSiteplanTargetKerjaOverlay();
+    };
+
+    window.getSiteplanVisibleKavlingIds = function() {
+        const visibleIds = [];
+        const seen = new Set();
+        if (typeof siteplan === 'undefined' || !siteplan || typeof siteplan.find !== 'function') {
+            return visibleIds;
+        }
+        siteplan.find('.siteplan-kavling').forEach(function(node) {
+            if (!node) return;
+            const isVisible = typeof node.visible === 'function' ? node.visible() : true;
+            if (!isVisible) return;
+            const rawId = typeof node.id === 'function' ? node.id() : (node.attrs && node.attrs.id ? node.attrs.id : '');
+            if (typeof rawId === 'string' && rawId.indexOf('kav') === 0) {
+                const kavId = rawId.slice(3);
+                if (kavId && !seen.has(kavId)) {
+                    seen.add(kavId);
+                    visibleIds.push(kavId);
+                }
+            }
+        });
+        return visibleIds;
+    };
+
+    window.focusSiteplanKavlingIds = function(kavlingIds) {
+        const rawList = kavlingIds instanceof Set
+            ? Array.from(kavlingIds)
+            : (Array.isArray(kavlingIds) ? kavlingIds : (kavlingIds !== undefined && kavlingIds !== null ? [kavlingIds] : []));
+        if (rawList.length === 0 || typeof siteplan === 'undefined' || !siteplan) {
+            return false;
+        }
+
+        const nodes = [];
+        const seen = new Set();
+        rawList.forEach(function(rawId) {
+            const cleanId = String(rawId == null ? '' : rawId).trim().replace(/^kav/i, '');
+            if (!cleanId || seen.has(cleanId)) return;
+            seen.add(cleanId);
+            const node = siteplan.findOne('#kav' + cleanId);
+            if (!node) return;
+            const isVisible = typeof node.visible === 'function' ? node.visible() : true;
+            if (isVisible) {
+                nodes.push(node);
+            }
+        });
+
+        if (nodes.length === 0) {
+            return false;
+        }
+        if (nodes.length === 1) {
+            return focusSiteplanLocation(nodes[0]);
+        }
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        let hasValidBounds = false;
+        nodes.forEach(function(node) {
+            if (typeof node.getClientRect !== 'function') return;
+            const rect = node.getClientRect({
+                relativeTo: siteplan,
+                skipShadow: true
+            });
+            if (!rect || rect.width <= 0 || rect.height <= 0) return;
+            hasValidBounds = true;
+            if (rect.x < minX) minX = rect.x;
+            if (rect.y < minY) minY = rect.y;
+            if (rect.x + rect.width > maxX) maxX = rect.x + rect.width;
+            if (rect.y + rect.height > maxY) maxY = rect.y + rect.height;
+        });
+
+        if (!hasValidBounds) {
+            return false;
+        }
+
+        const boundsWidth = maxX - minX;
+        const boundsHeight = maxY - minY;
+        if (boundsWidth <= 0 || boundsHeight <= 0) {
+            return false;
+        }
+
+        const viewportWidth = stage.width();
+        const viewportHeight = stage.height();
+        const paddingFactor = 1.35;
+        const fitScaleX = viewportWidth / Math.max(boundsWidth * paddingFactor, 1);
+        const fitScaleY = viewportHeight / Math.max(boundsHeight * paddingFactor, 1);
+        const minScale = (imageObj && imageObj.width && imageObj.height)
+            ? Math.min(viewportWidth / imageObj.width, viewportHeight / imageObj.height) * 0.8
+            : 0.1;
+        const targetScale = Math.max(minScale, Math.min(fitScaleX, fitScaleY, 1.5));
+        const centerX = minX + (boundsWidth / 2);
+        const centerY = minY + (boundsHeight / 2);
+
+        group.scale({
+            x: 1 / targetScale,
+            y: 1 / targetScale
+        });
+
+        new Konva.Tween({
+            node: stage,
+            duration: 0.45,
+            scaleX: targetScale,
+            scaleY: targetScale,
+            x: (viewportWidth / 2) - (centerX * targetScale),
+            y: (viewportHeight / 2) - (centerY * targetScale),
+            easing: Konva.Easings.EaseInOut
+        }).play();
+
+        return true;
+    };
 
     function clearSiteplanUntypedOverlay() {
         if (typeof SiteplanUntypedOverlay !== 'undefined' && typeof SiteplanUntypedOverlay.clearOverlay === 'function') {
@@ -442,6 +640,7 @@ Date.prototype.toDateInputValue = (function() {
         siteplanTargetItems = [];
         siteplanUntypedItems = [];
         clearSiteplanTargetOverlay();
+        clearSiteplanTargetKerjaOverlay();
         clearSiteplanUntypedOverlay();
         if (typeof SiteplanTiketOverlay !== 'undefined' && typeof SiteplanTiketOverlay.clearOverlay === 'function') {
             SiteplanTiketOverlay.clearOverlay(tiketOverlayLayer);
@@ -993,6 +1192,9 @@ Date.prototype.toDateInputValue = (function() {
         if (isTargetFilterActive()) {
             syncSiteplanTargetOverlay();
         }
+        if (siteplanTargetKerjaGroups.length > 0) {
+            syncSiteplanTargetKerjaOverlay();
+        }
     });
 
     $(document).on('input change', '#input-target-gap-bridge', function() {
@@ -1001,12 +1203,18 @@ Date.prototype.toDateInputValue = (function() {
         if (isTargetFilterActive()) {
             syncSiteplanTargetOverlay();
         }
+        if (siteplanTargetKerjaGroups.length > 0) {
+            syncSiteplanTargetKerjaOverlay();
+        }
     });
 
     $(document).on('blur', '#input-target-gap-bridge', function() {
         applyTargetGapBridgeUI(this.value, true);
         if (isTargetFilterActive()) {
             syncSiteplanTargetOverlay();
+        }
+        if (siteplanTargetKerjaGroups.length > 0) {
+            syncSiteplanTargetKerjaOverlay();
         }
     });
 
@@ -1561,6 +1769,7 @@ Date.prototype.toDateInputValue = (function() {
         });
 
         syncSiteplanTargetOverlay();
+        syncSiteplanTargetKerjaOverlay();
         syncSiteplanUntypedOverlay();
         siteplan.batchDraw();
         masked.batchDraw();
@@ -1741,6 +1950,7 @@ Date.prototype.toDateInputValue = (function() {
         siteplanTargetItems = [];
         siteplanUntypedItems = [];
         clearSiteplanTargetOverlay();
+        clearSiteplanTargetKerjaOverlay();
         clearSiteplanUntypedOverlay();
         if (typeof SiteplanTiketOverlay !== 'undefined' && typeof SiteplanTiketOverlay.clearOverlay === 'function') {
             SiteplanTiketOverlay.clearOverlay(tiketOverlayLayer);
@@ -2324,6 +2534,7 @@ Date.prototype.toDateInputValue = (function() {
                 }
                 siteplanProblemItems.kavling = problemKavlings;
                 syncSiteplanTargetOverlay();
+                syncSiteplanTargetKerjaOverlay();
                 syncSiteplanUntypedOverlay();
                 syncSiteplanTiketOverlay();
                 if (window.isTargetSetModeActive() && typeof window.renderTargetStagedCanvasHighlights === 'function') {
@@ -2333,11 +2544,16 @@ Date.prototype.toDateInputValue = (function() {
                     && typeof window.renderRequestKavlingCanvasHighlights === 'function') {
                     window.renderRequestKavlingCanvasHighlights();
                 }
+                if (typeof window.isTargetKerjaCanvasPickActive === 'function' && window.isTargetKerjaCanvasPickActive()
+                    && typeof window.renderTargetKerjaCanvasHighlights === 'function') {
+                    window.renderTargetKerjaCanvasHighlights();
+                }
                 set_keterangan_warna()
                 cek_tanggal_pembangunan(refresh)
                 handlePendingSiteplanUrgentAction()
                 handlePendingSiteplanTiketAction()
                 if (typeof handlePendingNotificationDeepLink === 'function') handlePendingNotificationDeepLink();
+                if (typeof handlePendingTargetKerjaDeepLink === 'function') handlePendingTargetKerjaDeepLink();
                 scheduleSiteplanUrgentPanelLoad();
             },
             error: function(xhr, st, err) {
@@ -2646,6 +2862,12 @@ Date.prototype.toDateInputValue = (function() {
         if (typeof window.isRequestKavlingCanvasPickActive === 'function' && window.isRequestKavlingCanvasPickActive()) {
             if (typeof window.handleRequestKavlingCanvasClick === 'function') {
                 window.handleRequestKavlingCanvasClick(sh, id_kavling);
+            }
+            return;
+        }
+        if (typeof window.isTargetKerjaCanvasPickActive === 'function' && window.isTargetKerjaCanvasPickActive()) {
+            if (typeof window.handleTargetKerjaCanvasClick === 'function') {
+                window.handleTargetKerjaCanvasClick(sh, id_kavling);
             }
             return;
         }
@@ -3140,7 +3362,7 @@ Date.prototype.toDateInputValue = (function() {
         window.apply_server_filter();
     }
     // stage.add(siteplan, masked, datal);
-    stage.add(siteplan, targetOverlayLayer, untypedOverlayLayer, tiketOverlayLayer, masked);
+    stage.add(siteplan, targetOverlayLayer, targetKerjaOverlayLayer, untypedOverlayLayer, tiketOverlayLayer, masked);
     stage.draw();
     siteplanStageReady = true;
     tryInitSiteplanCanvas();
@@ -4098,6 +4320,9 @@ Date.prototype.toDateInputValue = (function() {
             return;
         }
         if (typeof window.isRequestKavlingCanvasPickActive === 'function' && window.isRequestKavlingCanvasPickActive()) {
+            return;
+        }
+        if (typeof window.isTargetKerjaCanvasPickActive === 'function' && window.isTargetKerjaCanvasPickActive()) {
             return;
         }
 
@@ -5137,6 +5362,12 @@ Date.prototype.toDateInputValue = (function() {
                 window.cancelRequestKavlingCanvasPick();
                 return;
             }
+            if (typeof window.isTargetKerjaCanvasPickActive === 'function' && window.isTargetKerjaCanvasPickActive()) {
+                if (typeof window.cancelTargetKerjaCanvasPick === 'function') {
+                    window.cancelTargetKerjaCanvasPick();
+                }
+                return;
+            }
             hapus_seleksi()
         }
     });
@@ -5195,5 +5426,24 @@ Date.prototype.toDateInputValue = (function() {
                     }
                 }
             }, 300);
+        }
+    };
+
+    let pendingTargetKerjaDeepLinkConsumed = false;
+    window.handlePendingTargetKerjaDeepLink = function() {
+        if (pendingTargetKerjaDeepLinkConsumed) return;
+
+        const params = new URLSearchParams(window.location.search);
+        const targetKerjaId = params.get('target_kerja');
+        if (!targetKerjaId) {
+            pendingTargetKerjaDeepLinkConsumed = true;
+            return;
+        }
+
+        if (typeof window.openTargetKerjaFromDeepLink === 'function') {
+            pendingTargetKerjaDeepLinkConsumed = true;
+            setTimeout(function() {
+                window.openTargetKerjaFromDeepLink(targetKerjaId);
+            }, 250);
         }
     };
