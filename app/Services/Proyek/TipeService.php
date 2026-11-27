@@ -262,7 +262,11 @@ class TipeService
             return ['success' => false, 'messages' => 'Insertion error!'];
         }
 
-        return ['success' => true, 'messages' => 'Data has been inserted successfully'];
+        return [
+            'success'  => true,
+            'messages' => 'Data has been inserted successfully',
+            'id_tipe'  => $idTipe,
+        ];
     }
 
     public function edit(IncomingRequest $request): array
