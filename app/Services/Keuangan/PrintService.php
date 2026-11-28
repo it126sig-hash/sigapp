@@ -295,6 +295,239 @@ class PrintService
 
         $this->mpdf->generate($html, $filename, $header, $mg);
     }
+
+    /**
+     * Render PDF Kuitansi Pembayaran ke bytes (CORS-safe, tanpa exit()).
+     *
+     * @return array{binary: string, filename: string}
+     */
+    public function renderKuitansiBinary(int $idPembayaran, ?int $idMkdt = null, ?int $idProyek = null): array
+    {
+        if ($idPembayaran <= 0) {
+            throw new \DomainException('Pembayaran tidak ditemukan.');
+        }
+
+        $payment = $this->lpModel->getRiwayatBayarByIdPembayran((string) $idPembayaran);
+        $resolvedIdMkdt = $this->resolveAndAssertPaymentMkdt($idPembayaran, $idMkdt, $payment);
+        $resolvedIdProyek = ($resolvedIdMkdt > 0 ? $this->kavling->getIdProyekByIdMkdt($resolvedIdMkdt) : 0)
+            ?: (int) ($idProyek ?? 0);
+
+        $data = [
+            'pembayaran' => $payment,
+            'detail'     => $this->lpModel->getDetailRiwayatBayarById($idPembayaran),
+            'list'       => $this->keuRepo->getLIKeu(),
+            'konsumen'   => $this->konsumen->getKonsumenTransaksi($resolvedIdMkdt),
+            'proyek'     => $this->proyek->find($resolvedIdProyek),
+            'kavling'    => $this->kavling->getKavlingByIdMkdt($resolvedIdMkdt),
+        ];
+
+        $namaKonsumen = trim((string) ($data['konsumen']->nama_konsumen ?? 'Konsumen'));
+        $filename = ($namaKonsumen !== '' ? $namaKonsumen : 'Konsumen') . '-Kuitansi Pembayaran.pdf';
+        $html = [view('pdf/kuitansi_pembayaran', $data)];
+        $binary = $this->mpdf->renderBinary($html, '', [2, 2, 2, 2], [210, 148]);
+
+        return [
+            'binary'   => $binary,
+            'filename' => $filename,
+        ];
+    }
+
+    /**
+     * Render PDF Kuitansi Uang Muka ke bytes (CORS-safe, tanpa exit()).
+     *
+     * @return array{binary: string, filename: string}
+     */
+    public function renderKuitansiUmBinary(int $idPembayaran, ?int $idMkdt = null, ?int $idProyek = null): array
+    {
+        if ($idPembayaran <= 0) {
+            throw new \DomainException('Pembayaran tidak ditemukan.');
+        }
+
+        $payment = $this->lpModel->getRiwayatBayarByIdPembayran((string) $idPembayaran);
+        $resolvedIdMkdt = $this->resolveAndAssertPaymentMkdt($idPembayaran, $idMkdt, $payment);
+        $resolvedIdProyek = ($resolvedIdMkdt > 0 ? $this->kavling->getIdProyekByIdMkdt($resolvedIdMkdt) : 0)
+            ?: (int) ($idProyek ?? 0);
+
+        $details = $this->lpModel->getDetailRiwayatBayarById($idPembayaran);
+        $installmentAmount = 0.0;
+        foreach ($details as $detail) {
+            $isSeparateBooking = ($detail['kategori'] ?? '') === 'BO'
+                && (int) ($detail['booking_is_installment'] ?? 0) === 0;
+            if (! $isSeparateBooking) {
+                $installmentAmount += (float) ($detail['nominal'] ?? 0);
+            }
+        }
+        if ($installmentAmount <= 0) {
+            throw new \DomainException('Pembayaran booking tersendiri tidak dapat dicetak sebagai kuitansi uang muka.');
+        }
+
+        $payment->nominal = $installmentAmount;
+
+        $data = [
+            'pembayaran' => $payment,
+            'list'       => $this->keuRepo->getLIKeu(),
+            'konsumen'   => $this->konsumen->getKonsumenTransaksi($resolvedIdMkdt),
+            'proyek'     => $this->proyek->find($resolvedIdProyek),
+            'kavling'    => $this->kavling->getKavlingByIdMkdt($resolvedIdMkdt),
+        ];
+
+        $namaKonsumen = trim((string) ($data['konsumen']->nama_konsumen ?? 'Konsumen'));
+        $filename = ($namaKonsumen !== '' ? $namaKonsumen : 'Konsumen') . '-Kuitansi Uang Muka.pdf';
+        $html = [view('pdf/kuitansi_pembayaran-uangmuka', $data)];
+        $binary = $this->mpdf->renderBinary($html, '', [2, 2, 2, 2], [210, 148]);
+
+        return [
+            'binary'   => $binary,
+            'filename' => $filename,
+        ];
+    }
+
+    /**
+     * Render PDF Tagihan (invoice_log) ke bytes (CORS-safe, tanpa exit()).
+     *
+     * @return array{binary: string, filename: string}
+     */
+    public function renderTagihanBinary(string $noInv, int $actorId, ?int $idMkdt = null): array
+    {
+        $identifier = trim($noInv);
+        $inv = null;
+
+        if ($identifier !== '') {
+            $inv = $this->db->table('invoice_log')
+                ->where('no_inv', $identifier)
+                ->get()
+                ->getRow();
+        }
+
+        if (! $inv) {
+            $resolvedMkdt = ($idMkdt !== null && $idMkdt > 0)
+                ? $idMkdt
+                : (ctype_digit($identifier) ? (int) $identifier : 0);
+
+            if ($resolvedMkdt > 0) {
+                $inv = $this->db->table('invoice_log')
+                    ->where('id_mkdt', $resolvedMkdt)
+                    ->orderBy('date_add', 'DESC')
+                    ->get()
+                    ->getRow();
+            }
+        }
+
+        if (! $inv) {
+            throw new \DomainException('Data invoice tidak ditemukan.');
+        }
+
+        $konsumen = $this->db->table('konsumen')
+            ->select('konsumen.nama_konsumen, konsumen.alamat_konsumen, konsumen.hp_konsumen')
+            ->join('mkdt', 'mkdt.id_konsumen = konsumen.id_konsumen')
+            ->where('mkdt.id_mkdt', $inv->id_mkdt)
+            ->get()
+            ->getRow();
+
+        $kop = $this->db->table('kopsurat')
+            ->where('id', $inv->id_kopsurat)
+            ->get()
+            ->getRow();
+
+        if (! $kop) {
+            throw new \DomainException('Data kop surat tidak ditemukan.');
+        }
+
+        $nama = $this->db->table('karyawan b')
+            ->select('nama_karyawan')
+            ->where('b.id_user', $actorId)
+            ->get()
+            ->getRow();
+
+        $kavling = $this->db->table('kavling')
+            ->select('proyek.nama_proyek, jalan.nama_jalan, no_kavling')
+            ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
+            ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
+            ->join('proyek', 'cluster.id_proyek = proyek.id_proyek')
+            ->where('id_kavling', $inv->id_kavling)
+            ->get()
+            ->getRow();
+
+        $koplok = (string) ($kop->lokasi ?? '');
+        $bgUrl = base_url($koplok);
+        if ($koplok !== '') {
+            $localKop = $this->fileAccessService->existingPath($koplok);
+            if ($localKop && is_file($localKop)) {
+                $ext = strtolower(pathinfo($localKop, PATHINFO_EXTENSION));
+                $mime = ($ext === 'png') ? 'image/png' : 'image/jpeg';
+                $bgUrl = 'data:' . $mime . ';base64,' . base64_encode((string) file_get_contents($localKop));
+            }
+        }
+
+        $data = [
+            'inv'      => $inv,
+            'konsumen' => $konsumen,
+            'nama'     => $nama,
+            'kavling'  => $kavling,
+            'kop'      => $koplok,
+            'kop2'     => $kop,
+        ];
+
+        $html = view('pdf/invoice', $data);
+        $invCode = str_replace('/', '_', (string) ($inv->no_inv ?? date('YmdHis')));
+        $filename = 'Tagihan_' . $invCode . '.pdf';
+
+        $header = '
+        <div style="
+            background-image: url(' . $bgUrl . ');
+            background-size: cover;
+            width: ' . ($kop->w ?? '21cm') . ';
+            height: ' . ($kop->h ?? '29.7cm') . ';
+            position: fixed;
+            top: ' . ($kop->mt ?? 0) . ';
+            bottom: ' . ($kop->mb ?? 0) . ';
+            left: ' . ($kop->ml ?? 0) . ';
+            z-index:0;
+            ">
+        </div>';
+
+        $mg = [
+            $kop->pml ?? 15,
+            $kop->pmr ?? 15,
+            $kop->pmt ?? 30,
+            $kop->pmb ?? 25,
+        ];
+
+        $paperFormat = (($kop->ukuran ?? 'A4') === 'F4' || ($kop->ukuran ?? 'A4') === 'Folio') ? 'F4' : 'A4';
+        $binary = $this->mpdf->renderBinary($html, $header, $mg, $paperFormat);
+
+        return [
+            'binary'   => $binary,
+            'filename' => $filename,
+        ];
+    }
+
+    private function resolveAndAssertPaymentMkdt(int $idPembayaran, ?int $idMkdt, mixed $payment): int
+    {
+        if (! $payment) {
+            throw new \DomainException('Pembayaran tidak ditemukan.');
+        }
+        if ((int) ($payment->is_deleted ?? 0) === 1) {
+            throw new \DomainException('Pembayaran sudah dihapus.');
+        }
+
+        $resolvedIdMkdt = ($idMkdt !== null && $idMkdt > 0)
+            ? $idMkdt
+            : (int) ($payment->id_mkdt ?? 0);
+
+        if ($resolvedIdMkdt <= 0) {
+            $linkedRow = $this->db->table('mkdt_booking_payment')
+                ->select('id_mkdt')
+                ->where('id_pembayaran', $idPembayaran)
+                ->get()
+                ->getRow();
+            $resolvedIdMkdt = (int) ($linkedRow->id_mkdt ?? 0);
+        }
+
+        $this->assertPaymentOwnership($idPembayaran, $resolvedIdMkdt, $payment);
+
+        return $resolvedIdMkdt;
+    }
     private function buildPoskonExportRows(
         $id_proyek,
         $id_cluster,

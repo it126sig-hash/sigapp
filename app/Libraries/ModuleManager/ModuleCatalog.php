@@ -272,6 +272,7 @@ class ModuleCatalog
                     'Api/Keuangan/TagihanController.php',
                     'Api/Keuangan/PembayaranController.php',
                     'Web/Keuangan/PrintController.php',
+                    'Api/Keuangan/PrintController.php',
                     'Api/Keuangan/BankKprDisbursementController.php',
                     'Web/Keuangan/PencairanAkadController.php',
                     'Api/Keuangan/PencairanAkadController.php',

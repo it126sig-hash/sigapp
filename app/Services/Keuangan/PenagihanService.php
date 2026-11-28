@@ -836,17 +836,64 @@ class PenagihanService
 
     public function streamDownloadPenagihan(string $noInv): bool
     {
+        $payload = $this->preparePenagihanPdfPayload($noInv);
+        if ($payload === null) {
+            return false;
+        }
+
+        $this->mpdf->generate(
+            $payload['html'],
+            $payload['filename'],
+            $payload['header'],
+            $payload['mg'],
+            $payload['paperFormat']
+        );
+
+        return true;
+    }
+
+    /**
+     * Render PDF Surat Penagihan ke binary string (CORS-safe, tanpa exit()).
+     *
+     * @return array{binary: string, filename: string}|null
+     */
+    public function renderPenagihanBinary(string $noInv): ?array
+    {
+        $payload = $this->preparePenagihanPdfPayload($noInv);
+        if ($payload === null) {
+            return null;
+        }
+
+        $binary = $this->mpdf->renderBinary(
+            $payload['html'],
+            $payload['header'],
+            $payload['mg'],
+            $payload['paperFormat']
+        );
+
+        return [
+            'binary'   => $binary,
+            'filename' => $payload['filename'],
+        ];
+    }
+
+    /**
+     * @return array{html: string, filename: string, header: string, mg: array<int, mixed>, paperFormat: string}|null
+     */
+    protected function preparePenagihanPdfPayload(string $noInv): ?array
+    {
         @ini_set('pcre.backtrack_limit', '5000000');
 
+        $noInv = trim($noInv);
         if ($noInv === '') {
-            return false;
+            return null;
         }
 
         $this->keuanganService->setTanggalKirim($noInv);
 
         $inv = $this->penagihanRepo->findInvoiceByNoInv($noInv);
         if (! $inv) {
-            return false;
+            return null;
         }
 
         $idKavling = (int) ($inv->id_kavling ?? 0);
@@ -943,8 +990,13 @@ class PenagihanService
         $mg = [$kopPml, $kopPmr, $kopPmt, $kopPmb];
         $paperFormat = ($kopUkuran === 'F4' || $kopUkuran === 'Folio') ? 'F4' : 'A4';
 
-        $this->mpdf->generate($html, $filename, $header, $mg, $paperFormat);
-        return true;
+        return [
+            'html'        => $html,
+            'filename'    => $filename,
+            'header'      => $header,
+            'mg'          => $mg,
+            'paperFormat' => $paperFormat,
+        ];
     }
 
     public function streamDoPrintPdf(array $input, int $actorId): void

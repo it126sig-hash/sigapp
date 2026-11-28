@@ -665,7 +665,16 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
     $routes->match(['get', 'post'], 'booking/terverifikasi', 'BookingPaymentController::verifiedList');
     $routes->match(['get', 'post'], 'hasil-akad/list', 'PencairanAkadController::getListGrouped');
     $routes->match(['get', 'post'], 'hasil-akad/detail', 'PencairanAkadController::getListDetail');
+    $routes->get('hasil-akad/export-template', 'PrintController::exportTemplateHasilAkad');
     $routes->post('hasil-akad/import', 'PencairanAkadController::import');
+    $routes->match(['get', 'post'], 'print/kuitansi', 'PrintController::kuitansi');
+    $routes->match(['get', 'post'], 'print/kuitansi/(:num)', 'PrintController::kuitansi/$1');
+    $routes->match(['get', 'post'], 'print/kuitansi-um', 'PrintController::kuitansiUm');
+    $routes->match(['get', 'post'], 'print/kuitansi-um/(:num)', 'PrintController::kuitansiUm/$1');
+    $routes->match(['get', 'post'], 'print/tagihan', 'PrintController::tagihan');
+    $routes->match(['get', 'post'], 'print/tagihan/(:num)', 'PrintController::tagihan/$1');
+    $routes->match(['get', 'post'], 'print/penagihan', 'PrintController::penagihan');
+    $routes->match(['get', 'post'], 'print/penagihan/(:any)', 'PrintController::penagihan/$1');
     $routes->match(['get', 'post'], 'pencairan-akad/get', 'PencairanAkadController::get');
     $routes->post('pencairan-akad/plan/save-retensi', 'PencairanAkadController::saveRetensi');
     $routes->post('pencairan-akad/plan/save-tenor', 'PencairanAkadController::saveTenor');
