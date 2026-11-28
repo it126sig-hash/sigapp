@@ -3,7 +3,7 @@
 - **Tanggal Mulai:** 2026-11-26
 - **Modul Terkait:** `Keuangan` *(sentuhan sinkronisasi lintas modul minimal di `Siteplan` & `Transaksi`)*
 - **Mode Tugas:** `FEATURE` *(Workflow Simplification + Integrasi Cashout V2 + Lifecycle Penggantian Subkon)*
-- **Status Keseluruhan:** `IN_PROGRESS` *(Lanjutan Fase J1–J4: Subkon Picker UX, Loading Progress, Kalkulasi Parsial, & Toast Validasi)*
+- **Status Keseluruhan:** `COMPLETED` *(DONE — Lulus QA Independen & Sinkronisasi Docs, termasuk Fase I1–I3 & Fase J1–J4)*
 
 ---
 
@@ -45,7 +45,7 @@
 | **Fase J1** | Backend: Perhitungan `Sudah Cair` & `Sisa` Parsial (`dataTablesBaseQuery` + `cashoutSubkonResponse`) & DB Test | `sigapp-engineer` (`inherit`) | `DONE` | ANSI SQL coverage parsial + `cashoutSubkonResponse` (`total_sudah_cair`, `total_sisa_belum_bayar`, `nominal_covered`); 18 tests / 375 assertions PASS; MySQL 8 smoke check OK |
 | **Fase J2** | Frontend: Subkon Picker (Readonly + Edit Inline + Tambah Baru), Ringkasan Parsial Modal, & Validasi Alert SweetAlert2 | `sigapp-frontend` (`inherit`) | `DONE` | 4 file (`siteplan/cashout_subkon.php`, `close_replace_modal.php`, CSS, JS); subkon state machine, partial sync, SweetAlert2 Toast + `.is-invalid`; 0 error |
 | **Fase J3** | Frontend: Loading Progress pada Seluruh Tombol Aksi & Submit (`/cashout/subkon` & Modal) | `sigapp-frontend` (`flash`) | `DONE` | 2 file JS (`keuangan-cashout-subkon.js`, `siteplan/cashout_subkon.js`); `showLoaderOnConfirm` + `preConfirm` async + `showBlockingProgress` + `setButtonBusy`; 0 error |
-| **Fase J4** | QA Independen (`J4A`: Playwright E2E, Codegraph, PHPUnit) & Sinkronisasi Docs (`J4B`: `MODULE.md`, Finalisasi Work Doc) | `sigapp-qa` (`flash`) + `sigapp-docs` (`flash`) | `IN_PROGRESS` | Memulai Fase J4A (QA Independen) |
+| **Fase J4** | QA Independen (`J4A`: Playwright E2E, Codegraph, PHPUnit) & Sinkronisasi Docs (`J4B`: `MODULE.md`, Finalisasi Work Doc) | `sigapp-qa` (`flash`) + `sigapp-docs` (`flash`) | `DONE` | Fase J4A (QA Independen) & Fase J4B (Sinkronisasi Docs) Lulus `PASS` |
 
 ---
 
@@ -200,7 +200,19 @@
 - **Perubahan:**
   - `public/assets/js/keuangan-cashout-subkon.js`: memindahkan seluruh dialog aksi SweetAlert2 (`openKontrabonDialog`, `openSppDialog`, `openDireksiDialog`, `openRevertDialog`, `openFallbackCloseDialog`) ke pola `preConfirm` async + `showLoaderOnConfirm: true` (`executeWorkflowAjax` + `handleWorkflowSuccess`), menambahkan `setButtonBusy` (spinner tombol `#btn-refresh-cashout-subkon` & `.btn-termin-cairkan`/batch cairkan + pemulihan `pageshow`), serta menghilangkan silent fail error di luar `preConfirm`.
   - `public/assets/js/siteplan/cashout_subkon.js`: memindahkan dialog aksi modal (`.cos-modal-btn-kontrabon`, `.cos-modal-btn-spp`, `.cos-modal-btn-direksi`, `.cos-modal-btn-revert`) ke pola `preConfirm` async + `showLoaderOnConfirm: true` (`executeModalWorkflowAjax`), menambahkan `showBlockingProgress` / `hideBlockingProgress` pada submit Simpan SPK, Tutup/Void Kontrak, Ganti Subkon, fetch `/ambil` (`openCOSubkon` & fallback `openSubkonCloseReplaceModal`), serta tombol `.cos-modal-btn-cairkan`.
-- **Verifikasi:** `node --check` (2/2 JS) & `git diff --check` lulus 0 error.
+- **Verifikasi:** `node --check` (2/2 JS) & `git diff --check` lulus 0 error. Commit `7c0dd4c9`.
+
+### [2026-11-28 07:55] Fase J4A — Inspeksi QA Independen & Browser E2E Fase J1–J3 (`sigapp-qa`, `flash`) — PASS
+- **Hasil Sertifikat QA:** **`PASS`** (0 broken callers, 0 console error, 0 HTTP 404/500).
+- **Verifikasi:**
+  - `codegraph_explore` & grep: 0 broken callers pada `dataTablesBaseQuery`, `cashoutSubkonResponse`, `openCOSubkon`, `openCashoutSubkonCreate`, & `openSubkonCloseReplaceModal`.
+  - PHPUnit 3 suite Subkon: OK (`18 tests, 375 assertions`); `php spark routes` & `module:deadcode Keuangan` (0 dead code pada simbol baru).
+  - Browser E2E (`http://localhost/sigapp.dev`, Keuangan `nisalis`):
+    - Pencairan parsial (`id=16`): tabel `/cashout/subkon` `Sudah Cair Rp 235.952.000`, `#modal-subkon-close-replace` `#cr-old-total-paid = Rp 235.952.000`, `#cr-old-total-remaining = Rp 46.488.000` (0 selisih), prefill Nilai Kontrak Baru `46,488,000`.
+    - Subkon Picker (`#modal-subkon-close-replace`): pilih subkon → `readonly` + badge `Subkon Terpilih (Read-only)` → **Edit Subkon** → **Batal Edit** (revert snapshot) → **Tambah Subkon Baru** (clear Select2 + input editable) seluruhnya lulus; implementasi identik di `#modal-cashout-subkon` terverifikasi lewat audit statis (`can_create_spk = false` untuk Keuangan sesuai RBAC; catatan non-blokir: kredensial lokal `alika` berbeda).
+    - Validasi `required`: `.swal2-toast` tampil di atas modal (`z-index: 12000`) + highlight `.is-invalid` di mode Close & Replace.
+    - Loading progress: `#btn-refresh-cashout-subkon`, dialog aksi `showLoaderOnConfirm: true` + `preConfirm` + `#swal2-validation-message` (0 loading stuck).
+    - Responsif mobile `< 768px` & kepatuhan `sigapp-ui-acuan`: lulus penuh.
 
 ---
 
