@@ -74,6 +74,47 @@ class KeuanganRepository extends Model
             ->orderBy('id_keuangan_item_list', 'ASC')
             ->get()->getResult();
     }
+    public function getClusterJalanOptions(int $idProyek): array
+    {
+        if ($idProyek <= 0) {
+            return [
+                'clusters' => [],
+                'jalan' => [],
+            ];
+        }
+
+        $clusters = $this->db->table('cluster')
+            ->select('id_cluster, nama_cluster, id_proyek')
+            ->where('id_proyek', $idProyek)
+            ->where('deleted_at', null)
+            ->orderBy('nama_cluster', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $jalan = $this->db->table('jalan j')
+            ->select('j.id_jalan, j.id_cluster, j.nama_jalan')
+            ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
+            ->where('cl.id_proyek', $idProyek)
+            ->where('cl.deleted_at', null)
+            ->where('j.deleted_at', null)
+            ->orderBy('j.nama_jalan', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return [
+            'clusters' => array_map(static fn (array $r): array => [
+                'id_cluster' => (int) $r['id_cluster'],
+                'nama_cluster' => (string) ($r['nama_cluster'] ?? ''),
+                'id_proyek' => (int) $r['id_proyek'],
+            ], $clusters),
+            'jalan' => array_map(static fn (array $r): array => [
+                'id_jalan' => (int) $r['id_jalan'],
+                'id_cluster' => (int) $r['id_cluster'],
+                'nama_jalan' => (string) ($r['nama_jalan'] ?? ''),
+            ], $jalan),
+        ];
+    }
+
     public function getBelumLunasQuery()
     {
         //ambil list item keuangan
@@ -116,6 +157,14 @@ class KeuanganRepository extends Model
                 k.id_kavling,
                 m.id_konsumen,
             p.nama_proyek,
+            cl.nama_cluster,
+            COALESCE(
+                NULLIF(TRIM(t_hj.tipe_rumah), ""),
+                NULLIF(TRIM(hj.id_tipe), ""),
+                NULLIF(TRIM(tipe.tipe_rumah), ""),
+                NULLIF(TRIM(k.tipe_manual), ""),
+                "-"
+            ) AS tipe_rumah
         ')
             ->join('mkdt m', 'm.id_mkdt = keuangan.id_mkdt')
             ->join('kavling k', 'm.id_mkdt = k.id_mkdt')
@@ -124,6 +173,7 @@ class KeuanganRepository extends Model
             ->join('proyek p', 'p.id_proyek = cl.id_proyek')
             ->join('konsumen c', 'c.id_konsumen = m.id_konsumen')
             ->join('hargajual hj', 'hj.id = k.harga_akhir')
+            ->join('tipe t_hj', 'CAST(t_hj.id_tipe AS CHAR) = TRIM(hj.id_tipe)', 'left', false)
             ->where('keuangan.sudah_dibayar', 0)
             ->where('keuangan.is_void', 0)
             ->join('tipe', "tipe.id_tipe = k.id_tipe", 'left')
@@ -236,6 +286,7 @@ class KeuanganRepository extends Model
 
         return $this->db->table("mkdt m")
             ->select('
+                cl.nama_cluster,
                 j.nama_jalan,
                 k.no_kavling,
                 hj.id_tipe AS tipe_pricelist,
@@ -255,7 +306,13 @@ class KeuanganRepository extends Model
                 (m.harga_administrasi) as adm,
                 (m.harga_bphtb + m.harga_biaya_proses + m.harga_ppn + m.harga_penambahan_um + m.harga_penambahan + m.harga_penambahan_tanah) as bb,
                 tipe.no_tipe_rumah,
-                tipe.tipe_rumah,
+                COALESCE(
+                    NULLIF(TRIM(t_hj.tipe_rumah), ""),
+                    NULLIF(TRIM(hj.id_tipe), ""),
+                    NULLIF(TRIM(tipe.tipe_rumah), ""),
+                    NULLIF(TRIM(k.tipe_manual), ""),
+                    "-"
+                ) AS tipe_rumah,
                 m.id_mkdt,
                 k.id_kavling,
                 m.id_konsumen,
@@ -272,6 +329,7 @@ class KeuanganRepository extends Model
             ->join('proyek p', 'p.id_proyek = cl.id_proyek')
             ->join('konsumen c', 'c.id_konsumen = m.id_konsumen')
             ->join('hargajual hj', 'hj.id = k.harga_akhir')
+            ->join('tipe t_hj', 'CAST(t_hj.id_tipe AS CHAR) = TRIM(hj.id_tipe)', 'left', false)
             ->join('tipe', 'tipe.id_tipe = k.id_tipe', 'left')
             ->join('users a', 'a.id = m.add_by', 'left')
             ->join('users b', 'b.id = m.edit_by', 'left')
@@ -317,6 +375,7 @@ class KeuanganRepository extends Model
 
         return $this->db->table("mkdt m")
             ->select('
+                cl.nama_cluster,
                 j.nama_jalan,
                 k.no_kavling,
                 hj.id_tipe AS tipe_pricelist,
@@ -336,7 +395,13 @@ class KeuanganRepository extends Model
                 (m.harga_administrasi) as adm,
                 (m.harga_bphtb + m.harga_biaya_proses + m.harga_ppn + m.harga_penambahan_um + m.harga_penambahan + m.harga_penambahan_tanah) as bb,
                 tipe.no_tipe_rumah,
-                tipe.tipe_rumah,
+                COALESCE(
+                    NULLIF(TRIM(t_hj.tipe_rumah), ""),
+                    NULLIF(TRIM(hj.id_tipe), ""),
+                    NULLIF(TRIM(tipe.tipe_rumah), ""),
+                    NULLIF(TRIM(k.tipe_manual), ""),
+                    "-"
+                ) AS tipe_rumah,
                 m.id_mkdt,
                 k.id_kavling,
                 m.id_konsumen,
@@ -353,6 +418,7 @@ class KeuanganRepository extends Model
             ->join('proyek p', 'p.id_proyek = cl.id_proyek')
             ->join('konsumen c', 'c.id_konsumen = m.id_konsumen')
             ->join('hargajual hj', 'hj.id = k.harga_akhir')
+            ->join('tipe t_hj', 'CAST(t_hj.id_tipe AS CHAR) = TRIM(hj.id_tipe)', 'left', false)
             ->join('tipe', 'tipe.id_tipe = k.id_tipe', 'left')
             ->join('users a', 'a.id = m.add_by', 'left')
             ->join('users b', 'b.id = m.edit_by', 'left')
@@ -393,6 +459,7 @@ class KeuanganRepository extends Model
 
         return $this->db->table("mkdt m")
             ->select('
+                cl.nama_cluster,
                 j.nama_jalan,
                 k.no_kavling,
                 hj.id_tipe AS tipe_pricelist,
@@ -412,7 +479,13 @@ class KeuanganRepository extends Model
                 (m.harga_administrasi) as adm,
                 (m.harga_bphtb + m.harga_biaya_proses + m.harga_ppn + m.harga_penambahan_um + m.harga_penambahan + m.harga_penambahan_tanah) as bb,
                 tipe.no_tipe_rumah,
-                tipe.tipe_rumah,
+                COALESCE(
+                    NULLIF(TRIM(t_hj.tipe_rumah), ""),
+                    NULLIF(TRIM(hj.id_tipe), ""),
+                    NULLIF(TRIM(tipe.tipe_rumah), ""),
+                    NULLIF(TRIM(k.tipe_manual), ""),
+                    "-"
+                ) AS tipe_rumah,
                 m.id_mkdt,
                 k.id_kavling,
                 m.id_konsumen,
@@ -429,6 +502,7 @@ class KeuanganRepository extends Model
             ->join('proyek p', 'p.id_proyek = cl.id_proyek')
             ->join('konsumen c', 'c.id_konsumen = m.id_konsumen')
             ->join('hargajual hj', 'hj.id = k.harga_akhir')
+            ->join('tipe t_hj', 'CAST(t_hj.id_tipe AS CHAR) = TRIM(hj.id_tipe)', 'left', false)
             ->join('tipe', 'tipe.id_tipe = k.id_tipe', 'left')
             ->join('users a', 'a.id = m.add_by', 'left')
             ->join('users b', 'b.id = m.edit_by', 'left')
@@ -447,6 +521,7 @@ class KeuanganRepository extends Model
     public function getListTagihanJatuhTempoDetailById(int $idMkdt): array
     {
         return $this->select([
+                'keuangan.id_keuangan',
                 'keuangan.berita_acara',
                 'keuangan.jatuh_tempo_tgl',
                 'keuangan.nominal',
@@ -466,6 +541,7 @@ class KeuanganRepository extends Model
     public function getListTagihanDetailById(int $idMkdt): array
     {
         return $this->select([
+                'keuangan.id_keuangan',
                 'keuangan.berita_acara',
                 'keuangan.jatuh_tempo_tgl',
                 'keuangan.nominal',
@@ -519,7 +595,7 @@ class KeuanganRepository extends Model
         return $builder->get()->getResult();
     }
 
-    public function getRiwayatSuratQuery(int $idProyek, $idCluster = null, $idJalan = null)
+    public function getRiwayatSuratQuery(int $idProyek, $idCluster = null, $idJalan = null, $statusTagihan = null)
     {
         $builder = $this->db->table('invoice_log i')
             ->select('
@@ -544,6 +620,14 @@ class KeuanganRepository extends Model
                 COALESCE(k.no_kavling, "") AS no_kavling,
                 COALESCE(j.nama_jalan, "") AS nama_jalan,
                 COALESCE(cl.nama_cluster, "") AS nama_cluster,
+                hj.id_tipe AS tipe_pricelist,
+                COALESCE(
+                    NULLIF(TRIM(t_hj.tipe_rumah), ""),
+                    NULLIF(TRIM(hj.id_tipe), ""),
+                    NULLIF(TRIM(tipe.tipe_rumah), ""),
+                    NULLIF(TRIM(k.tipe_manual), ""),
+                    "-"
+                ) AS tipe_rumah,
                 COALESCE(u.nama_karyawan, usr.username, "") AS pembuat
             ', false)
             ->join('mkdt m', 'm.id_mkdt = i.id_mkdt', 'left')
@@ -551,6 +635,9 @@ class KeuanganRepository extends Model
             ->join('kavling k', 'k.id_kavling = COALESCE(i.id_kavling, m.id_kavling)', 'left')
             ->join('jalan j', 'j.id_jalan = k.id_jalan', 'left')
             ->join('cluster cl', 'cl.id_cluster = j.id_cluster', 'left')
+            ->join('hargajual hj', 'hj.id = k.harga_akhir', 'left')
+            ->join('tipe t_hj', 'CAST(t_hj.id_tipe AS CHAR) = TRIM(hj.id_tipe)', 'left', false)
+            ->join('tipe', 'tipe.id_tipe = k.id_tipe', 'left')
             ->join('karyawan u', 'u.id_user = i.add_by', 'left')
             ->join('users usr', 'usr.id = i.add_by', 'left')
             ->where('cl.id_proyek', $idProyek);
@@ -560,6 +647,10 @@ class KeuanganRepository extends Model
         }
         if (!empty($idJalan)) {
             $builder->where('j.id_jalan', $idJalan);
+        }
+        $status = is_string($statusTagihan) ? trim($statusTagihan) : '';
+        if ($status !== '' && strtolower($status) !== 'all') {
+            $builder->where('LOWER(i.status_tagihan)', strtolower($status));
         }
 
         $builder->orderBy('COALESCE(i.tanggal_ubah_status, i.date_edit, i.date_add)', 'DESC', false);

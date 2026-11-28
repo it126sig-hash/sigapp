@@ -729,6 +729,7 @@ class KeuanganService
     {
         return array_map(static function ($row) {
             return [
+                'id_keuangan'   => (int) ($row->id_keuangan ?? 0),
                 'berita_acara'  => $row->berita_acara ?? '',
                 'jatuh_tempo_tgl' => $row->jatuh_tempo_tgl ?? null,
                 'nominal'       => (float) ($row->nominal ?? 0),
@@ -748,6 +749,7 @@ class KeuanganService
 
         return array_map(static function ($row) {
             return [
+                'id_keuangan'   => (int) ($row->id_keuangan ?? 0),
                 'berita_acara'  => $row->berita_acara ?? '',
                 'jatuh_tempo_tgl' => $row->jatuh_tempo_tgl ?? null,
                 'nominal'       => (float) ($row->nominal ?? 0),
@@ -1869,6 +1871,23 @@ class KeuanganService
         return $this->keuRepo->getLIKeu();
     }
 
+    /**
+     * Ambil opsi cluster dan jalan untuk proyek aktif (filter cascading Cluster -> Jalan).
+     *
+     * @return array{clusters: array<int, array<string, mixed>>, jalan: array<int, array<string, mixed>>}
+     */
+    public function getClusterJalanOptions(?int $idProyek): array
+    {
+        if ($idProyek === null || $idProyek <= 0) {
+            return [
+                'clusters' => [],
+                'jalan' => [],
+            ];
+        }
+
+        return $this->keuRepo->getClusterJalanOptions($idProyek);
+    }
+
     public function getTagihanBundle(int $idMkdt, bool $includeLog = true): array
     {
         $mkdt = $this->konsumenService->getKonsumenTransaksi($idMkdt);
@@ -2126,13 +2145,14 @@ class KeuanganService
         return $this->keuRepo->getJatuhTempoByProyek($idProyek);
     }
 
-    public function getListTagihanRaw($request, $status = null): array
+    public function getListTagihanRaw($request, $status = null, ?array $input = null): array
     {
+        $params = $this->readRawInput($request, $input);
         $status = $status ?? 'Booking';
         $builder = $this->keuRepo->getBelumLunasQuery($status);
-        $this->applyTagihanFilters($builder, $request, 'keuangan.jatuh_tempo_tgl');
+        $this->applyTagihanFilters($builder, $request, 'keuangan.jatuh_tempo_tgl', $params);
 
-        $paged = $this->paginateRawBuilder($builder, $request, ['c.nama_konsumen', 'k.no_kavling']);
+        $paged = $this->paginateRawBuilder($builder, $request, ['c.nama_konsumen', 'k.no_kavling'], $params);
         $canManage = function_exists('in_groups') && in_groups(['1', '3']);
 
         $items = array_map(static function ($row) use ($canManage): array {
@@ -2144,10 +2164,12 @@ class KeuanganService
                 'id_kavling' => (int) ($row->id_kavling ?? 0),
                 'id_konsumen' => (int) ($row->id_konsumen ?? 0),
                 'nama_proyek' => (string) ($row->nama_proyek ?? ''),
+                'nama_cluster' => (string) ($row->nama_cluster ?? ''),
                 'nama_jalan' => (string) ($row->nama_jalan ?? ''),
                 'no_kavling' => (string) ($row->no_kavling ?? ''),
                 'id_tipe' => $row->id_tipe ?? null,
                 'no_tipe_rumah' => (string) ($row->no_tipe_rumah ?? ''),
+                'tipe_rumah' => (string) ($row->tipe_rumah ?? ''),
                 'nama_konsumen' => (string) ($row->nama_konsumen ?? ''),
                 'alamat_konsumen' => (string) ($row->alamat_konsumen ?? ''),
                 'hp_konsumen' => (string) ($row->hp_konsumen ?? ''),
@@ -2168,9 +2190,10 @@ class KeuanganService
         return ['items' => $items, 'meta' => $paged['meta']];
     }
 
-    public function getListTagihanGroupedRaw($request): array
+    public function getListTagihanGroupedRaw($request, ?array $input = null): array
     {
-        $statusLunas = $request->getVar('status_lunas');
+        $params = $this->readRawInput($request, $input);
+        $statusLunas = $params['status_lunas'] ?? null;
         if ($statusLunas === 'all') {
             $builder = $this->keuRepo->getAllGroupedQuery();
         } elseif ($statusLunas === 'jatuh_tempo') {
@@ -2180,9 +2203,9 @@ class KeuanganService
             $builder = $this->keuRepo->getBelumLunasGroupedQuery();
         }
 
-        $this->applyTagihanFilters($builder, $request, 'keu_agg.jatuh_tempo_tgl');
+        $this->applyTagihanFilters($builder, $request, 'keu_agg.jatuh_tempo_tgl', $params);
 
-        $paged = $this->paginateRawBuilder($builder, $request, ['c.nama_konsumen', 'k.no_kavling', 'j.nama_jalan']);
+        $paged = $this->paginateRawBuilder($builder, $request, ['c.nama_konsumen', 'k.no_kavling', 'j.nama_jalan'], $params);
         $canManage = function_exists('in_groups') && in_groups(['1', '3']);
         $today = new \DateTime(date('Y-m-d'));
 
@@ -2202,6 +2225,7 @@ class KeuanganService
                 'id_kavling' => (int) ($row->id_kavling ?? 0),
                 'id_konsumen' => (int) ($row->id_konsumen ?? 0),
                 'nama_proyek' => (string) ($row->nama_proyek ?? ''),
+                'nama_cluster' => (string) ($row->nama_cluster ?? ''),
                 'nama_jalan' => (string) ($row->nama_jalan ?? ''),
                 'no_kavling' => (string) ($row->no_kavling ?? ''),
                 'tipe_pricelist' => $row->tipe_pricelist ?? null,
@@ -2226,9 +2250,10 @@ class KeuanganService
         return ['items' => $items, 'meta' => $paged['meta']];
     }
 
-    public function getRiwayatBayarRaw($request): array
+    public function getRiwayatBayarRaw($request, ?array $input = null): array
     {
-        $idProyek = resolve_active_proyek_id($request->getVar('id_proyek'));
+        $params = $this->readRawInput($request, $input);
+        $idProyek = resolve_active_proyek_id($params['id_proyek'] ?? null);
         if ($idProyek === null) {
             return [
                 'items' => [],
@@ -2238,36 +2263,53 @@ class KeuanganService
 
         $builder = $this->pembayaranRepo->getRiwayatBayarQuery(
             $idProyek,
-            $request->getVar('id_cluster'),
-            $request->getVar('id_jalan')
+            $params['id_cluster'] ?? null,
+            $params['id_jalan'] ?? null,
+            $params['tanggal_mulai'] ?? null,
+            $params['tanggal_selesai'] ?? null
         );
 
-        $paged = $this->paginateRawBuilder($builder, $request, ['c.nama_konsumen', 'k.no_kavling', 'j.nama_jalan', 'lp.payment_type', 'u.username']);
-        $items = array_map(static function ($row): array {
+        $paged = $this->paginateRawBuilder($builder, $request, ['c.nama_konsumen', 'k.no_kavling', 'j.nama_jalan', 'lp.payment_type', 'u.username'], $params);
+        $paymentIds = array_map(static fn ($row): int => (int) ($row->id_pembayaran ?? 0), $paged['rows']);
+        $detailsByPayment = $this->pembayaranRepo->getDetailsByPaymentIds($paymentIds);
+        $canManage = function_exists('in_groups') && in_groups(['1', '3']);
+
+        $items = array_map(static function ($row) use ($detailsByPayment, $canManage): array {
+            $idPembayaran = (int) ($row->id_pembayaran ?? 0);
+
             return [
-                'id_pembayaran' => (int) ($row->id_pembayaran ?? 0),
+                'id_pembayaran' => $idPembayaran,
                 'id_mkdt' => (int) ($row->id_mkdt ?? 0),
                 'id_kavling' => (int) ($row->id_kavling ?? 0),
                 'id_proyek' => $row->id_proyek !== null ? (int) $row->id_proyek : null,
                 'nama_konsumen' => (string) ($row->nama_konsumen ?? ''),
+                'nama_cluster' => (string) ($row->nama_cluster ?? ''),
                 'nama_jalan' => (string) ($row->nama_jalan ?? ''),
                 'no_kavling' => (string) ($row->no_kavling ?? ''),
+                'tipe_pricelist' => $row->tipe_pricelist ?? null,
+                'tipe_rumah' => (string) ($row->tipe_rumah ?? ''),
                 'nominal' => (float) ($row->nominal ?? 0),
                 'tanggal_bayar' => $row->tanggal_bayar ?? null,
                 'payment_type' => (string) ($row->payment_type ?? ''),
                 'keterangan' => (string) ($row->keterangan ?? ''),
-                'detail_items' => (string) ($row->detail_items ?? ''),
+                'detail_items' => $detailsByPayment[$idPembayaran] ?? [],
+                'detail_items_text' => (string) ($row->detail_items ?? ''),
                 'username' => (string) ($row->username ?? ''),
                 'created_at' => $row->created_at ?? null,
+                'permissions' => [
+                    'can_print' => true,
+                    'can_delete' => $canManage,
+                ],
             ];
         }, $paged['rows']);
 
         return ['items' => $items, 'meta' => $paged['meta']];
     }
 
-    public function getListRiwayatSuratRaw($request): array
+    public function getListRiwayatSuratRaw($request, ?array $input = null): array
     {
-        $idProyek = resolve_active_proyek_id($request->getVar('id_proyek'));
+        $params = $this->readRawInput($request, $input);
+        $idProyek = resolve_active_proyek_id($params['id_proyek'] ?? null);
         if ($idProyek === null) {
             return [
                 'items' => [],
@@ -2277,14 +2319,19 @@ class KeuanganService
 
         $builder = $this->keuRepo->getRiwayatSuratQuery(
             (int) $idProyek,
-            $request->getVar('id_cluster'),
-            $request->getVar('id_jalan')
+            $params['id_cluster'] ?? null,
+            $params['id_jalan'] ?? null,
+            $params['status_tagihan'] ?? null
         );
 
-        $paged = $this->paginateRawBuilder($builder, $request, ['i.no_inv', 'i.nomor_surat', 'c.nama_konsumen', 'k.no_kavling', 'j.nama_jalan']);
-        $items = array_map(static function ($row): array {
+        $paged = $this->paginateRawBuilder($builder, $request, ['i.no_inv', 'i.nomor_surat', 'c.nama_konsumen', 'k.no_kavling', 'j.nama_jalan'], $params);
+        $items = array_map(function ($row): array {
+            $noInv = (string) ($row->no_inv ?? '');
+            $signedStatus = (int) ($row->is_signed_direktur ?? 0);
+            $tagihanNominal = $this->calculateInvoiceTagihanNominal($row->tagihan ?? null);
+
             return [
-                'no_inv' => (string) ($row->no_inv ?? ''),
+                'no_inv' => $noInv,
                 'nomor_surat' => (string) ($row->nomor_surat ?? ''),
                 'id_mkdt' => $row->id_mkdt !== null ? (int) $row->id_mkdt : null,
                 'id_kavling' => $row->id_kavling !== null ? (int) $row->id_kavling : null,
@@ -2293,7 +2340,8 @@ class KeuanganService
                 'tanggal_invoice' => $row->tanggal_invoice ?? null,
                 'tanggal_jatuh_tempo' => $row->tanggal_jatuh_tempo ?? null,
                 'status_tagihan' => (string) ($row->status_tagihan ?? ''),
-                'is_signed_direktur' => (int) ($row->is_signed_direktur ?? 0) === 1,
+                'is_signed_direktur' => $signedStatus === 1,
+                'is_signed_direktur_status' => $signedStatus,
                 'signed_at' => $row->signed_at ?? null,
                 'signed_by' => $row->signed_by !== null ? (int) $row->signed_by : null,
                 'date_add' => $row->date_add ?? null,
@@ -2301,10 +2349,15 @@ class KeuanganService
                 'tanggal_ubah_status' => $row->tanggal_ubah_status ?? null,
                 'keterangan_status' => (string) ($row->keterangan_status ?? ''),
                 'tagihan' => $row->tagihan ?? null,
+                'tagihan_nominal' => $tagihanNominal,
+                'total_nominal' => $tagihanNominal,
+                'download_api_url' => $noInv !== '' ? '/api/keuangan/print/penagihan/' . rawurlencode($noInv) : null,
                 'nama_konsumen' => (string) ($row->nama_konsumen ?? ''),
                 'no_kavling' => (string) ($row->no_kavling ?? ''),
                 'nama_jalan' => (string) ($row->nama_jalan ?? ''),
                 'nama_cluster' => (string) ($row->nama_cluster ?? ''),
+                'tipe_pricelist' => $row->tipe_pricelist ?? null,
+                'tipe_rumah' => (string) ($row->tipe_rumah ?? ''),
                 'pembuat' => (string) ($row->pembuat ?? ''),
             ];
         }, $paged['rows']);
@@ -2312,25 +2365,108 @@ class KeuanganService
         return ['items' => $items, 'meta' => $paged['meta']];
     }
 
-    private function applyTagihanFilters($builder, $request, string $jtColumn): void
+    private function readRawInput($request, ?array $input = null): array
     {
-        $idProyek = resolve_active_proyek_id($request->getVar('id_proyek'));
+        if (is_array($input)) {
+            return $input;
+        }
+
+        if (! is_object($request)) {
+            return [];
+        }
+
+        $query = method_exists($request, 'getGet') ? $request->getGet() : [];
+        $query = is_array($query) ? $query : [];
+
+        $post = method_exists($request, 'getPost') ? $request->getPost() : [];
+        $post = is_array($post) ? $post : [];
+
+        $json = [];
+        if (method_exists($request, 'getHeaderLine')) {
+            $contentType = strtolower((string) $request->getHeaderLine('Content-Type'));
+            if (str_contains($contentType, 'application/json')) {
+                try {
+                    $decoded = method_exists($request, 'getJSON') ? $request->getJSON(true) : null;
+                    if (is_array($decoded)) {
+                        $json = $decoded;
+                    }
+                } catch (\Throwable) {
+                    if (method_exists($request, 'getBody')) {
+                        $decoded = json_decode((string) $request->getBody(), true);
+                        if (is_array($decoded)) {
+                            $json = $decoded;
+                        }
+                    }
+                }
+            }
+        }
+
+        return array_merge($query, $post, $json);
+    }
+
+    private function calculateInvoiceTagihanNominal(mixed $rawTagihan): float
+    {
+        if ($rawTagihan === null || $rawTagihan === '') {
+            return 0.0;
+        }
+
+        $decoded = null;
+        if (is_array($rawTagihan)) {
+            $decoded = $rawTagihan;
+        } elseif (is_string($rawTagihan)) {
+            $normalized = trim(str_replace('&quot;', '"', $rawTagihan));
+            if ($normalized !== '' && (str_starts_with($normalized, '[') || str_starts_with($normalized, '{'))) {
+                $parsed = json_decode($normalized, true);
+                if (is_array($parsed)) {
+                    $decoded = $parsed;
+                }
+            } elseif ($normalized !== '' && preg_match('/Total\s+Tagihan<\/t[hd]>\s*<t[hd][^>]*>([^<]+)<\/t[hd]>/i', $normalized, $matches)) {
+                $clean = preg_replace('/[^\d.-]/', '', str_replace(',', '', trim($matches[1])));
+                return is_numeric($clean) ? (float) $clean : 0.0;
+            }
+        }
+
+        if (! is_array($decoded)) {
+            return 0.0;
+        }
+
+        $total = 0.0;
+        foreach ($decoded as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $val = $item['nominal'] ?? 0;
+            if (is_string($val)) {
+                $val = str_replace(',', '', trim($val));
+            }
+            if (is_numeric($val)) {
+                $total += (float) $val;
+            }
+        }
+
+        return $total;
+    }
+
+    private function applyTagihanFilters($builder, $request, string $jtColumn, ?array $params = null): void
+    {
+        $params = $this->readRawInput($request, $params);
+        $idProyek = resolve_active_proyek_id($params['id_proyek'] ?? null);
         if ($idProyek) {
             $builder->where('p.id_proyek', $idProyek);
         }
-        if ($request->getVar('id_cluster')) {
-            $builder->where('cl.id_cluster', $request->getVar('id_cluster'));
+        if (! empty($params['id_cluster'])) {
+            $builder->where('cl.id_cluster', $params['id_cluster']);
         }
-        if ($request->getVar('id_jalan')) {
-            $builder->where('j.id_jalan', $request->getVar('id_jalan'));
+        if (! empty($params['id_jalan'])) {
+            $builder->where('j.id_jalan', $params['id_jalan']);
         }
 
-        $isKpr = $request->getVar('is_kpr');
+        $isKpr = $params['is_kpr'] ?? null;
         if ($isKpr !== null && $isKpr !== '') {
             $builder->where('m.is_kpr', $isKpr);
         }
 
-        $bookingRange = $request->getVar('booking_tgl_range');
+        $bookingRange = $params['booking_tgl_range'] ?? null;
         if (! empty($bookingRange)) {
             $dates = explode(' to ', (string) $bookingRange);
             if (count($dates) === 2) {
@@ -2341,7 +2477,7 @@ class KeuanganService
             }
         }
 
-        $jatuhTempoRange = $request->getVar('jatuh_tempo_tgl_range');
+        $jatuhTempoRange = $params['jatuh_tempo_tgl_range'] ?? null;
         if (! empty($jatuhTempoRange)) {
             $dates = explode(' to ', (string) $jatuhTempoRange);
             if (count($dates) === 2) {
@@ -2353,12 +2489,13 @@ class KeuanganService
         }
     }
 
-    private function paginateRawBuilder($builder, $request, array $searchColumns): array
+    private function paginateRawBuilder($builder, $request, array $searchColumns, ?array $params = null): array
     {
-        $searchParam = $request->getVar('search');
+        $params = $this->readRawInput($request, $params);
+        $searchParam = $params['search'] ?? null;
         $searchValue = is_array($searchParam)
             ? trim((string) ($searchParam['value'] ?? ''))
-            : trim((string) ($searchParam ?? $request->getVar('search_value') ?? ''));
+            : trim((string) ($searchParam ?? $params['search_value'] ?? ''));
 
         if ($searchValue !== '' && $searchColumns !== []) {
             $builder->groupStart();
@@ -2372,15 +2509,15 @@ class KeuanganService
             $builder->groupEnd();
         }
 
-        $perPage = (int) ($request->getVar('per_page') ?? $request->getVar('length') ?? 25);
+        $perPage = (int) ($params['per_page'] ?? $params['length'] ?? 25);
         if ($perPage <= 0) {
             $perPage = 25;
         }
         $perPage = min($perPage, 200);
 
-        $page = (int) ($request->getVar('page') ?? 0);
+        $page = (int) ($params['page'] ?? 0);
         if ($page <= 0) {
-            $start = max(0, (int) ($request->getVar('start') ?? 0));
+            $start = max(0, (int) ($params['start'] ?? 0));
             $page = (int) floor($start / $perPage) + 1;
         } else {
             $start = ($page - 1) * $perPage;

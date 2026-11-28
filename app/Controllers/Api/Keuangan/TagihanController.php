@@ -24,12 +24,16 @@ class TagihanController extends BaseApiController
     {
         $canManage = function_exists('in_groups') && in_groups(['1', '3']);
         $activeProyek = $this->activeProyekService->resolveAndGet();
+        $activeProyekId = $activeProyek ? (int) $activeProyek->id_proyek : null;
+        $clusterJalan = $this->keuanganService->getClusterJalanOptions($activeProyekId);
 
         return $this->success([
             'active_project' => $activeProyek ? [
                 'id' => (int) $activeProyek->id_proyek,
                 'name' => (string) ($activeProyek->nama_proyek ?? ''),
             ] : null,
+            'cluster_options' => $clusterJalan['clusters'],
+            'jalan_options' => $clusterJalan['jalan'],
             'list_item_keuangan' => $this->keuanganService->getListItemKeuangan(),
             'permissions' => [
                 'can_view' => true,
@@ -255,7 +259,7 @@ class TagihanController extends BaseApiController
     public function getListTagihan($status = null): ResponseInterface
     {
         if ($this->isRawFormat()) {
-            $result = $this->keuanganService->getListTagihanRaw($this->request, $status);
+            $result = $this->keuanganService->getListTagihanRaw($this->request, $status, $this->readRequestData());
             return $this->success($result, 'Daftar tagihan berhasil dimuat.');
         }
 
@@ -267,7 +271,7 @@ class TagihanController extends BaseApiController
     public function getListTagihanGrouped(): ResponseInterface
     {
         if ($this->isRawFormat()) {
-            $result = $this->keuanganService->getListTagihanGroupedRaw($this->request);
+            $result = $this->keuanganService->getListTagihanGroupedRaw($this->request, $this->readRequestData());
             return $this->success($result, 'Daftar tagihan terkelompok berhasil dimuat.');
         }
 
@@ -328,7 +332,7 @@ class TagihanController extends BaseApiController
     public function getRiwayatBayar(): ResponseInterface
     {
         if ($this->isRawFormat()) {
-            $result = $this->keuanganService->getRiwayatBayarRaw($this->request);
+            $result = $this->keuanganService->getRiwayatBayarRaw($this->request, $this->readRequestData());
             return $this->success($result, 'Riwayat pembayaran berhasil dimuat.');
         }
 
@@ -340,7 +344,7 @@ class TagihanController extends BaseApiController
     public function getListRiwayatSurat(): ResponseInterface
     {
         if ($this->isRawFormat()) {
-            $result = $this->keuanganService->getListRiwayatSuratRaw($this->request);
+            $result = $this->keuanganService->getListRiwayatSuratRaw($this->request, $this->readRequestData());
             return $this->success($result, 'Riwayat surat tagihan berhasil dimuat.');
         }
 

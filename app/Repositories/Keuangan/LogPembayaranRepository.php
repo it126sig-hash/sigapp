@@ -34,7 +34,7 @@ class LogPembayaranRepository extends Model
             ->orderBy('log_pembayaran.tanggal_bayar', 'ASC')
             ->findAll();
     }
-    public function getRiwayatBayarQuery($id_proyek, $id_cluster = null, $id_jalan = null)
+    public function getRiwayatBayarQuery($id_proyek, $id_cluster = null, $id_jalan = null, $tanggal_mulai = null, $tanggal_selesai = null)
     {
         $q = $this->db->table('log_pembayaran lp')
             ->select('
@@ -50,19 +50,31 @@ class LogPembayaranRepository extends Model
                 COALESCE(k.no_kavling, "-") AS no_kavling,
                 COALESCE(k.id_kavling, 0) AS id_kavling,
                 COALESCE(j.nama_jalan, "-") AS nama_jalan,
+                COALESCE(cl.nama_cluster, "-") AS nama_cluster,
                 cl.id_proyek,
+                hj.id_tipe AS tipe_pricelist,
+                COALESCE(
+                    NULLIF(TRIM(t_hj.tipe_rumah), ""),
+                    NULLIF(TRIM(hj.id_tipe), ""),
+                    NULLIF(TRIM(tipe.tipe_rumah), ""),
+                    NULLIF(TRIM(k.tipe_manual), ""),
+                    "-"
+                ) AS tipe_rumah,
                 (
                     SELECT GROUP_CONCAT(CONCAT(kil.item, ": Rp ", FORMAT(lpd.nominal, 0)) SEPARATOR ", ")
                     FROM log_pembayaran_detail lpd
                     JOIN keuangan_item_list kil ON kil.id_keuangan_item_list = lpd.id_keuangan_item_list
                     WHERE lpd.id_pembayaran = lp.id_pembayaran
                 ) AS detail_items
-            ')
+            ', false)
             ->join('mkdt m', 'm.id_mkdt = lp.id_mkdt', 'left')
             ->join('konsumen c', 'c.id_konsumen = m.id_konsumen', 'left')
             ->join('kavling k', 'k.id_mkdt = m.id_mkdt', 'left')
             ->join('jalan j', 'j.id_jalan = k.id_jalan', 'left')
             ->join('cluster cl', 'cl.id_cluster = j.id_cluster', 'left')
+            ->join('hargajual hj', 'hj.id = k.harga_akhir', 'left')
+            ->join('tipe t_hj', 'CAST(t_hj.id_tipe AS CHAR) = TRIM(hj.id_tipe)', 'left', false)
+            ->join('tipe', 'tipe.id_tipe = k.id_tipe', 'left')
             ->join('users u', 'u.id = lp.add_by', 'left')
             ->where('lp.is_deleted', 0);
 
@@ -75,11 +87,67 @@ class LogPembayaranRepository extends Model
         if (!empty($id_jalan)) {
             $q->where('j.id_jalan', $id_jalan);
         }
+        $tglMulai = is_string($tanggal_mulai) ? trim($tanggal_mulai) : '';
+        if ($tglMulai !== '') {
+            $q->where('lp.tanggal_bayar >=', $tglMulai);
+        }
+        $tglSelesai = is_string($tanggal_selesai) ? trim($tanggal_selesai) : '';
+        if ($tglSelesai !== '') {
+            $q->where('lp.tanggal_bayar <=', $tglSelesai);
+        }
 
         $q->orderBy('lp.tanggal_bayar', 'DESC');
         $q->orderBy('lp.id_pembayaran', 'DESC');
 
         return $q;
+    }
+
+    /**
+     * Ambil detail alokasi item secara batch untuk sekumpulan id_pembayaran (tanpa N+1 query).
+     *
+     * @param list<int> $paymentIds
+     * @return array<int, list<array{id_keuangan_item_list: int, item: string, kategori: string, nominal: float, booking_is_installment: bool}>>
+     */
+    public function getDetailsByPaymentIds(array $paymentIds): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map(static fn ($id): int => (int) $id, $paymentIds),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $rows = $this->db->table('log_pembayaran_detail lpd')
+            ->select([
+                'lpd.id_pembayaran',
+                'lpd.id_keuangan_item_list',
+                'lpd.nominal',
+                'lpd.booking_is_installment',
+                'kl.item',
+                'kl.kategori',
+            ])
+            ->join('keuangan_item_list kl', 'kl.id_keuangan_item_list = lpd.id_keuangan_item_list')
+            ->whereIn('lpd.id_pembayaran', $ids)
+            ->orderBy('lpd.id_pembayaran', 'ASC')
+            ->orderBy('lpd.id_keuangan_item_list', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $grouped = [];
+        foreach ($rows as $row) {
+            $pid = (int) ($row['id_pembayaran'] ?? 0);
+            $grouped[$pid][] = [
+                'id_keuangan_item_list' => (int) ($row['id_keuangan_item_list'] ?? 0),
+                'item' => (string) ($row['item'] ?? ''),
+                'kategori' => (string) ($row['kategori'] ?? ''),
+                'nominal' => (float) ($row['nominal'] ?? 0),
+                'booking_is_installment' => (int) ($row['booking_is_installment'] ?? 0) === 1,
+            ];
+        }
+
+        return $grouped;
     }
 
     public function softDeleteAndReturnIdMkdt($idPembayaran)
