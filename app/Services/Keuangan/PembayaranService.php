@@ -12,6 +12,7 @@ use App\Repositories\Transaksi\KavlingRepository;
 use App\Services\Mkdt\MkdtFinancialBreakdownService;
 use App\Services\Mkdt\MkdtSettlementService;
 use App\Services\Notifikasi\NotifikasiService;
+use App\Services\Proyek\ActiveProyekService;
 
 class PembayaranService
 {
@@ -26,8 +27,9 @@ class PembayaranService
     protected BookingPaymentService $bookingService;
     protected MkdtSettlementService $settlementService;
     protected MkdtFinancialBreakdownService $financialBreakdownService;
+    protected ActiveProyekService $activeProyekService;
 
-    public function __construct()
+    public function __construct(?ActiveProyekService $activeProyekService = null)
     {
         $this->notif = new NotifikasiService();
         $this->keuRepo = new KeuanganRepository();
@@ -40,6 +42,64 @@ class PembayaranService
         $this->bookingService = new BookingPaymentService($this->db);
         $this->settlementService = new MkdtSettlementService($this->db);
         $this->financialBreakdownService = new MkdtFinancialBreakdownService($this->db);
+        $this->activeProyekService = $activeProyekService ?? new ActiveProyekService();
+    }
+
+    public function findProjectIdByMkdt(int $idMkdt): ?int
+    {
+        if ($idMkdt <= 0) {
+            return null;
+        }
+
+        return $this->bookingService->findProjectIdByMkdt($idMkdt);
+    }
+
+    public function findProjectIdByPembayaran(int $idPembayaran): ?int
+    {
+        if ($idPembayaran <= 0) {
+            return null;
+        }
+
+        $payment = (new BookingPaymentRepository($this->db))->payment($idPembayaran);
+        $idMkdt = (int) ($payment['id_mkdt'] ?? 0);
+        if ($idMkdt <= 0) {
+            return null;
+        }
+
+        return $this->findProjectIdByMkdt($idMkdt);
+    }
+
+    protected function checkMutationAuthorization(?int $idMkdt = null, ?int $idPembayaran = null): ?string
+    {
+        if (! function_exists('logged_in') || ! logged_in()) {
+            return null;
+        }
+
+        if (! function_exists('in_groups') && function_exists('helper')) {
+            helper('auth');
+        }
+
+        if (! function_exists('in_groups') || ! in_groups(['1', '3'])) {
+            return 'Anda tidak memiliki izin untuk aksi pembayaran ini.';
+        }
+
+        $userId = function_exists('user_id') ? (int) (user_id() ?? 0) : 0;
+        if ($userId <= 0) {
+            return 'Anda tidak memiliki izin untuk aksi pembayaran ini.';
+        }
+
+        $projectId = null;
+        if ($idMkdt !== null && $idMkdt > 0) {
+            $projectId = $this->findProjectIdByMkdt($idMkdt);
+        } elseif ($idPembayaran !== null && $idPembayaran > 0) {
+            $projectId = $this->findProjectIdByPembayaran($idPembayaran);
+        }
+
+        if ($projectId !== null && ! $this->activeProyekService->userCanAccess($projectId, $userId)) {
+            return 'Anda tidak memiliki akses ke proyek transaksi ini.';
+        }
+
+        return null;
     }
 
     public function simpan($data): array
@@ -56,6 +116,16 @@ class PembayaranService
             }
             return $data->getPost($key) ?? $default;
         };
+
+        $idMkdtInput = (int) $get('id_mkdt', 0);
+        if ($authError = $this->checkMutationAuthorization($idMkdtInput > 0 ? $idMkdtInput : null)) {
+            return [
+                'token' => csrf_hash(),
+                'status' => false,
+                'http_status' => 403,
+                'message' => $authError,
+            ];
+        }
 
         $allKategori = $this->keuRepo->getLIKeu();
         $kategoriMap = [];
@@ -219,17 +289,36 @@ class PembayaranService
 
     public function recalculateSummary($id_mkdt): void
     {
+        if ($authError = $this->checkMutationAuthorization((int) $id_mkdt)) {
+            throw new \RuntimeException($authError, 403);
+        }
+
         (new BookingPaymentRepository($this->db))->recalculate((int) $id_mkdt);
     }
 
     public function recalculateAllSummaries(): int
     {
-        $mkdtIds = $this->lpModel->getDistinctActiveMkdtIds();
-        foreach ($mkdtIds as $idMkdt) {
-            $this->recalculateSummary($idMkdt);
+        if ($authError = $this->checkMutationAuthorization()) {
+            throw new \RuntimeException($authError, 403);
         }
 
-        return count($mkdtIds);
+        $isLoggedIn = function_exists('logged_in') && logged_in();
+        $userId = $isLoggedIn && function_exists('user_id') ? (int) (user_id() ?? 0) : 0;
+
+        $mkdtIds = $this->lpModel->getDistinctActiveMkdtIds();
+        $processed = 0;
+        foreach ($mkdtIds as $idMkdt) {
+            if ($isLoggedIn && $userId > 0) {
+                $projectId = $this->findProjectIdByMkdt($idMkdt);
+                if ($projectId !== null && ! $this->activeProyekService->userCanAccess($projectId, $userId)) {
+                    continue;
+                }
+            }
+            $this->recalculateSummary($idMkdt);
+            $processed++;
+        }
+
+        return $processed;
     }
 
     public function removeLP($request): array
@@ -243,6 +332,12 @@ class PembayaranService
         $idPembayaran = is_array($request)
             ? ($request['id_pembayaran'] ?? null)
             : $request->getVar('id_pembayaran');
+
+        if ($authError = $this->checkMutationAuthorization(null, $idPembayaran ? (int) $idPembayaran : null)) {
+            $response['http_status'] = 403;
+            $response['messages'] = $authError;
+            return $response;
+        }
 
         if (! $idPembayaran) {
             $response['messages'] = 'ID pembayaran tidak valid';

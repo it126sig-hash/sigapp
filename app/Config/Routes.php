@@ -563,10 +563,33 @@ $routes->group('tagihan', ['namespace' => 'App\Controllers\Api\Keuangan', 'filte
 
 // Zero-Downtime API aliases for SPA / Mobile (sigapp-vue)
 $routes->group('api/tagihan', ['namespace' => 'App\Controllers\Api\Keuangan', 'filter' => 'login'], function ($routes) {
+    $routes->get('meta', 'TagihanController::meta');
+    $routes->match(['get', 'post'], 'list', 'TagihanController::getListTagihanGrouped');
+    $routes->match(['get', 'post'], 'list-flat', 'TagihanController::getListTagihan');
+    $routes->match(['get', 'post'], 'list-flat/(:segment)', 'TagihanController::getListTagihan/$1');
+    $routes->match(['get', 'post'], 'detail', 'TagihanController::getListTagihanDetail');
+    $routes->match(['get', 'post'], 'riwayat-bayar', 'TagihanController::getRiwayatBayar');
+    $routes->match(['get', 'post'], 'riwayat-surat', 'TagihanController::getListRiwayatSurat');
+    $routes->match(['get', 'post'], 'get-by-id', 'TagihanController::getByID');
+    $routes->match(['get', 'post'], 'riwayat-by-id', 'TagihanController::getRiwayatByID');
+    $routes->match(['get', 'post'], 'jatuh-tempo', 'TagihanController::getAllJatuhTempo');
+    $routes->post('export-excel', 'TagihanController::exportExcelTagihan');
+    $routes->post('save', 'TagihanController::save');
+    $routes->post('hapus', 'TagihanController::hapus');
     $routes->post('turunkpr', 'TagihanController::tambahTurunKPR');
     $routes->post('hapusturunkpr', 'TagihanController::hapusTurunKPR');
     $routes->post('void', 'TagihanController::voidTagihan');
     $routes->post('unvoid', 'TagihanController::unvoidTagihan');
+});
+
+$routes->group('api/pembayaran', ['namespace' => 'App\Controllers\Api\Keuangan', 'filter' => 'login'], function ($routes) {
+    $routes->get('meta', 'PembayaranController::meta');
+    $routes->match(['get', 'post'], 'unit/(:num)', 'PembayaranController::getByID/$1');
+    $routes->match(['get', 'post'], 'get-by-id', 'PembayaranController::getByID');
+    $routes->post('simpan', 'PembayaranController::save');
+    $routes->post('hapus', 'PembayaranController::removeLP');
+    $routes->post('recalculate/(:num)', 'PembayaranController::recalculateSummary/$1');
+    $routes->post('recalculate', 'PembayaranController::recalculateSummary');
 });
 
 $routes->get('/riwayat-bayar', '\App\Controllers\Web\Keuangan\TagihanController::riwayatBayarIndex', ['filter' => 'login']);
@@ -625,6 +648,40 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
     $routes->get('pajak/meta', 'PajakController::meta');
     $routes->get('direksi/meta', 'DireksiController::meta');
     $routes->get('penagihan/meta', 'PenagihanController::meta');
+    $routes->post('penagihan/isi-tagihan', 'PenagihanController::isi_tagihan');
+    $routes->post('penagihan/save-sb', 'PenagihanController::save_sb');
+    $routes->post('penagihan/save', 'PenagihanController::save');
+    $routes->match(['get', 'post'], 'penagihan/get-tagihan', 'PenagihanController::get_tagihan');
+    $routes->match(['get', 'post'], 'penagihan/get-tagihan/(:segment)', 'PenagihanController::get_tagihan/$1');
+    $routes->match(['get', 'post'], 'penagihan/riwayat', 'PenagihanController::get_riwayat_tagihan');
+    $routes->post('penagihan/simpan', 'PenagihanController::simpan_penagihan');
+    $routes->post('penagihan/update-status', 'PenagihanController::update_status_penagihan');
+    $routes->match(['get', 'post'], 'kopsurat/list', 'PenagihanController::get_kopsurat_list');
+    $routes->match(['get', 'post'], 'kopsurat/detail', 'PenagihanController::get_kopsurat_detail');
+    $routes->post('kopsurat/simpan', 'PenagihanController::simpan_kopsurat');
+    $routes->post('kopsurat/hapus', 'PenagihanController::hapus_kopsurat');
+    $routes->post('booking/verifikasi', 'BookingPaymentController::verify');
+    $routes->post('booking/batal-verifikasi', 'BookingPaymentController::unverify');
+    $routes->match(['get', 'post'], 'booking/terverifikasi', 'BookingPaymentController::verifiedList');
+    $routes->match(['get', 'post'], 'hasil-akad/list', 'PencairanAkadController::getListGrouped');
+    $routes->match(['get', 'post'], 'hasil-akad/detail', 'PencairanAkadController::getListDetail');
+    $routes->post('hasil-akad/import', 'PencairanAkadController::import');
+    $routes->match(['get', 'post'], 'pencairan-akad/get', 'PencairanAkadController::get');
+    $routes->post('pencairan-akad/plan/save-retensi', 'PencairanAkadController::saveRetensi');
+    $routes->post('pencairan-akad/plan/save-tenor', 'PencairanAkadController::saveTenor');
+    $routes->post('pencairan-akad/pengajuan/store', 'PencairanAkadController::storePengajuan');
+    $routes->post('pencairan-akad/pencairan/store', 'PencairanAkadController::cairkan');
+    $routes->match(['get', 'post'], 'pencairan-akad/payment/list', 'PencairanAkadController::listPayment');
+    $routes->post('pencairan-akad/payment/void', 'PencairanAkadController::voidPayment');
+    $routes->post('pencairan-akad/void', 'PencairanAkadController::void');
+    $routes->get('pencairan-akad/history/(:num)', 'PencairanAkadController::history/$1');
+    $routes->match(['get', 'post'], 'pencairan-akad/batch/list', 'PencairanAkadController::postBatchList');
+    $routes->match(['get', 'post'], 'pencairan-akad/batch/eligible-kavling', 'PencairanAkadController::postEligibleKavling');
+    $routes->post('pencairan-akad/batch/pengajuan/store', 'PencairanAkadController::postStoreBatchPengajuan');
+    $routes->match(['get', 'post'], 'pencairan-akad/batch/detail', 'PencairanAkadController::postBatchDetail');
+    $routes->post('pencairan-akad/batch/pencairan/store', 'PencairanAkadController::postCairkanBatch');
+    $routes->post('pencairan-akad/batch/void', 'PencairanAkadController::postVoidBatch');
+    $routes->get('pencairan-akad/batch/history/(:num)', 'PencairanAkadController::getBatchHistory/$1');
     $routes->get('coa/meta', 'CoaController::meta');
     $routes->get('coa/list', 'CoaController::list');
     $routes->post('coa/save', 'CoaController::save');
