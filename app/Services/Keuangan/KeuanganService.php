@@ -1890,7 +1890,7 @@ class KeuanganService
 
     public function getTagihanBundle(int $idMkdt, bool $includeLog = true): array
     {
-        $mkdt = $this->konsumenService->getKonsumenTransaksi($idMkdt);
+        $mkdt = $this->enrichMkdtKavlingInfo($this->konsumenService->getKonsumenTransaksi($idMkdt), $idMkdt);
         $tagihan = $this->getTagihanById($idMkdt);
         $logPembayaran = $includeLog ? $this->getRiwayatBayarWithDetailById($idMkdt) : [];
         $booking = $this->bookingService->getBooking($idMkdt);
@@ -1907,6 +1907,74 @@ class KeuanganService
             'booking' => $booking,
             'angsuran' => $angsuran,
         ];
+    }
+
+    /**
+     * Perkaya objek/array mkdt secara additive dengan metadata kavling (jalan, no kavling, cluster, tipe rumah).
+     */
+    private function enrichMkdtKavlingInfo(mixed $mkdt, int $idMkdt): mixed
+    {
+        if (! is_object($mkdt) && ! is_array($mkdt)) {
+            return $mkdt;
+        }
+
+        $isObject = is_object($mkdt);
+        $idKavling = $isObject ? (int) ($mkdt->id_kavling ?? 0) : (int) ($mkdt['id_kavling'] ?? 0);
+
+        $builder = $this->db->table('kavling k')
+            ->select('
+                k.id_kavling,
+                COALESCE(k.no_kavling, "") AS no_kavling,
+                COALESCE(j.nama_jalan, "") AS nama_jalan,
+                COALESCE(cl.nama_cluster, "") AS nama_cluster,
+                hj.id_tipe AS tipe_pricelist,
+                COALESCE(
+                    NULLIF(TRIM(t_hj.tipe_rumah), ""),
+                    NULLIF(TRIM(hj.id_tipe), ""),
+                    NULLIF(TRIM(tipe.tipe_rumah), ""),
+                    NULLIF(TRIM(k.tipe_manual), ""),
+                    ""
+                ) AS tipe_rumah
+            ', false)
+            ->join('jalan j', 'j.id_jalan = k.id_jalan', 'left')
+            ->join('cluster cl', 'cl.id_cluster = j.id_cluster', 'left')
+            ->join('hargajual hj', 'hj.id = k.harga_akhir', 'left')
+            ->join('tipe t_hj', 'CAST(t_hj.id_tipe AS CHAR) = TRIM(hj.id_tipe)', 'left', false)
+            ->join('tipe', 'tipe.id_tipe = k.id_tipe', 'left');
+
+        if ($idKavling > 0) {
+            $builder->groupStart()
+                ->where('k.id_kavling', $idKavling)
+                ->orWhere('k.id_mkdt', $idMkdt)
+                ->groupEnd()
+                ->orderBy('CASE WHEN k.id_kavling = ' . $idKavling . ' THEN 0 ELSE 1 END', 'ASC', false);
+        } else {
+            $builder->where('k.id_mkdt', $idMkdt);
+        }
+
+        $kavlingInfo = $builder->limit(1)->get()->getRowArray() ?? [];
+
+        $defaults = [
+            'nama_jalan' => (string) ($kavlingInfo['nama_jalan'] ?? ''),
+            'no_kavling' => (string) ($kavlingInfo['no_kavling'] ?? ''),
+            'nama_cluster' => (string) ($kavlingInfo['nama_cluster'] ?? ''),
+            'tipe_pricelist' => $kavlingInfo['tipe_pricelist'] ?? null,
+            'tipe_rumah' => (string) ($kavlingInfo['tipe_rumah'] ?? ''),
+        ];
+
+        foreach ($defaults as $field => $fallbackValue) {
+            $current = $isObject ? ($mkdt->{$field} ?? null) : ($mkdt[$field] ?? null);
+            $isEmpty = $current === null || (is_string($current) && trim($current) === '');
+            if ($isEmpty) {
+                if ($isObject) {
+                    $mkdt->{$field} = $fallbackValue;
+                } else {
+                    $mkdt[$field] = $fallbackValue;
+                }
+            }
+        }
+
+        return $mkdt;
     }
 
     public function formatBiayaMkdt($mkdt): array
@@ -2261,7 +2329,7 @@ class KeuanganService
             ];
         }
 
-        $builder = $this->pembayaranRepo->getRiwayatBayarQuery(
+        $builder = $this->pembayaranRepo->getRiwayatBayarRawQuery(
             $idProyek,
             $params['id_cluster'] ?? null,
             $params['id_jalan'] ?? null,
