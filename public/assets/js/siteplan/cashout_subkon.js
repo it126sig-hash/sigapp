@@ -60,6 +60,7 @@
     crContract: null,
     crSubmitting: false,
     spkSubmitting: false,
+    blockingSwalActive: false,
     subkonPicker: {
       cos: { mode: "new", snapshot: null },
       cr: { mode: "new", snapshot: null },
@@ -299,7 +300,9 @@
   }
 
   function notifySuccess(message) {
+    modalRuntime.blockingSwalActive = false;
     if (typeof Swal !== "undefined") {
+      fixModalFocusForSwal();
       Swal.fire({
         icon: "success",
         title: "Berhasil",
@@ -317,7 +320,9 @@
   }
 
   function notifyError(message, title) {
+    modalRuntime.blockingSwalActive = false;
     if (typeof Swal !== "undefined") {
+      fixModalFocusForSwal();
       Swal.fire({
         icon: "error",
         title: title || "Gagal",
@@ -336,6 +341,45 @@
     if (!$.fn.modal || !$.fn.modal.Constructor) return;
     $.fn.modal.Constructor.prototype.enforceFocus = function () {};
     $.fn.modal.Constructor.prototype._enforceFocus = function () {};
+  }
+
+  function showBlockingProgress(title, text) {
+    $("#loading").removeClass("hidden");
+    if (typeof Swal !== "undefined") {
+      fixModalFocusForSwal();
+      modalRuntime.blockingSwalActive = true;
+      Swal.fire({
+        title: title || "Memproses data...",
+        text: text || "Mohon tunggu sebentar...",
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        customClass: { popup: "cos-swal-popup" },
+        didOpen: function () {
+          if (!modalRuntime.blockingSwalActive) {
+            Swal.close();
+            return;
+          }
+          Swal.showLoading();
+        },
+      });
+    }
+  }
+
+  function hideBlockingProgress() {
+    $("#loading").addClass("hidden");
+    if (typeof Swal !== "undefined") {
+      if (modalRuntime.blockingSwalActive) {
+        modalRuntime.blockingSwalActive = false;
+        if (Swal.isVisible()) {
+          Swal.close();
+        }
+      } else if (Swal.isVisible() && Swal.isLoading()) {
+        Swal.close();
+      }
+    } else {
+      modalRuntime.blockingSwalActive = false;
+    }
   }
 
   function clearFieldInvalidState($el) {
@@ -1673,7 +1717,14 @@
   }
 
   function openCashoutSubkonCreate() {
+    var needsMetaFetch = !(window.KEUANGAN_CASHOUT_SUBKON_META && window.KEUANGAN_CASHOUT_SUBKON_META.permissions);
+    if (needsMetaFetch) {
+      showBlockingProgress("Menyiapkan Form SPK...", "Mohon tunggu sebentar...");
+    }
     ensureCashoutSubkonMeta().always(function () {
+      if (needsMetaFetch) {
+        hideBlockingProgress();
+      }
       resetCashoutSubkonForm();
       renderSpkTerminTable([], Boolean(getPermissions().can_create_spk));
       attachModalDirtyGuard("#modal-cashout-subkon");
@@ -1723,6 +1774,10 @@
       }
     }
 
+    if (!normalized.silentProgress) {
+      showBlockingProgress("Memuat Detail SPK...", "Mohon tunggu sebentar...");
+    }
+
     ensureCashoutSubkonMeta().always(function () {
       $.ajax({
         url: getConfigUrls().ambil,
@@ -1737,7 +1792,7 @@
         },
         success: function (r) {
           syncCashoutSubkonToken(r);
-          $("#loading").addClass("hidden");
+          hideBlockingProgress();
           if (!r || r.status === "error" || r.success === false) {
             return notifyError((r && (r.message || r.messages)) || "Gagal memuat data SPK Subkon.");
           }
@@ -1785,7 +1840,7 @@
           }
         },
         error: function (xhr) {
-          $("#loading").addClass("hidden");
+          hideBlockingProgress();
           notifyError(extractAjaxError(xhr, "Terjadi kesalahan saat memuat data."));
         },
       });
@@ -1800,6 +1855,7 @@
     openCOSubkon({
       id_cashout_subkon: window.state.id_cashout_subkon,
       id_proyek: resolveActiveProyekId() || "",
+      silentProgress: true,
       onLoaded: function () {
         refreshHostAfterMutation();
       },
@@ -1810,33 +1866,49 @@
      6. Workflow Actions inside #modal-cashout-subkon (Fase B/D APIs)
      ======================================================================== */
 
-  function submitModalWorkflow(url, payload) {
-    return $.ajax({
-      url: url,
-      type: "POST",
-      dataType: "json",
-      headers: cashoutSubkonHeaders(),
-      data: cashoutSubkonPostData(payload),
-    })
-      .done(function (res) {
-        syncCashoutSubkonToken(res);
-        var ok = Boolean(res && (res.success === true || res.status === "success"));
-        if (!ok) {
-          notifyError((res && (res.messages || res.message)) || "Gagal memproses aksi termin.");
-          return;
-        }
-        notifySuccess(res.messages || res.message || "Aksi berhasil disimpan.");
-        reloadCurrentCashoutSubkon();
+  function executeModalWorkflowAjax(url, payload, defaultErrMsg) {
+    return new Promise(function (resolve) {
+      $.ajax({
+        url: url,
+        type: "POST",
+        dataType: "json",
+        headers: cashoutSubkonHeaders(),
+        data: cashoutSubkonPostData(payload),
       })
-      .fail(function (xhr) {
-        notifyError(extractAjaxError(xhr, "Gagal memproses aksi termin."));
-      });
+        .done(function (res) {
+          syncCashoutSubkonToken(res);
+          var ok = Boolean(res && (res.success === true || res.status === "success"));
+          if (!ok) {
+            var errMsg = (res && (res.messages || res.message)) || defaultErrMsg || "Gagal memproses aksi termin.";
+            if (typeof Swal !== "undefined") {
+              Swal.showValidationMessage(errMsg);
+            } else {
+              notifyError(errMsg);
+            }
+            resolve(false);
+            return;
+          }
+          resolve(res);
+        })
+        .fail(function (xhr) {
+          var errMsg = extractAjaxError(xhr, defaultErrMsg || "Gagal memproses aksi termin.");
+          if (typeof Swal !== "undefined") {
+            Swal.showValidationMessage(errMsg);
+          } else {
+            notifyError(errMsg);
+          }
+          resolve(false);
+        });
+    });
   }
 
   $(document).on("click", "#modal-cashout-subkon .cos-modal-btn-kontrabon", function () {
     var detailId = Number($(this).attr("data-detail-id") || 0);
     var item = findModalDetailById(detailId);
-    if (!item) return;
+    if (!item) {
+      notifyError("Data termin tidak ditemukan.");
+      return;
+    }
 
     fixModalFocusForSwal();
     Swal.fire({
@@ -1861,6 +1933,9 @@
       cancelButtonText: "Batal",
       confirmButtonColor: "#2057a3",
       focusConfirm: false,
+      showLoaderOnConfirm: true,
+      allowOutsideClick: function () { return !Swal.isLoading(); },
+      allowEscapeKey: function () { return !Swal.isLoading(); },
       preConfirm: function () {
         var tgl = String($("#cos-modal-swal-jt").val() || "").trim();
         var ket = String($("#cos-modal-swal-ket").val() || "").trim();
@@ -1868,22 +1943,30 @@
           Swal.showValidationMessage("Tanggal Jatuh Tempo wajib diisi.");
           return false;
         }
-        return { tanggal_jatuh_tempo: tgl, keterangan: ket };
+        return executeModalWorkflowAjax(
+          getConfigUrls().kontrabon,
+          {
+            id_details: [detailId],
+            tanggal_jatuh_tempo: tgl,
+            keterangan: ket,
+          },
+          "Gagal mencatat kontrabon."
+        );
       },
     }).then(function (result) {
       if (!result.isConfirmed || !result.value) return;
-      submitModalWorkflow(getConfigUrls().kontrabon, {
-        id_details: [detailId],
-        tanggal_jatuh_tempo: result.value.tanggal_jatuh_tempo,
-        keterangan: result.value.keterangan,
-      });
+      notifySuccess(result.value.messages || result.value.message || "Kontrabon berhasil dicatat.");
+      reloadCurrentCashoutSubkon();
     });
   });
 
   $(document).on("click", "#modal-cashout-subkon .cos-modal-btn-spp", function () {
     var detailId = Number($(this).attr("data-detail-id") || 0);
     var item = findModalDetailById(detailId);
-    if (!item) return;
+    if (!item) {
+      notifyError("Data termin tidak ditemukan.");
+      return;
+    }
 
     fixModalFocusForSwal();
     Swal.fire({
@@ -1908,6 +1991,9 @@
       cancelButtonText: "Batal",
       confirmButtonColor: "#2057a3",
       focusConfirm: false,
+      showLoaderOnConfirm: true,
+      allowOutsideClick: function () { return !Swal.isLoading(); },
+      allowEscapeKey: function () { return !Swal.isLoading(); },
       didOpen: function () {
         $("#cos-modal-swal-spp-no").trigger("focus");
       },
@@ -1918,22 +2004,30 @@
           Swal.showValidationMessage("No. SPP dan Tanggal SPP wajib diisi.");
           return false;
         }
-        return { spp_no: sppNo, spp_tgl: sppTgl };
+        return executeModalWorkflowAjax(
+          getConfigUrls().ajukanSpp,
+          {
+            id_details: [detailId],
+            spp_no: sppNo,
+            spp_tgl: sppTgl,
+          },
+          "Gagal mengajukan SPP."
+        );
       },
     }).then(function (result) {
       if (!result.isConfirmed || !result.value) return;
-      submitModalWorkflow(getConfigUrls().ajukanSpp, {
-        id_details: [detailId],
-        spp_no: result.value.spp_no,
-        spp_tgl: result.value.spp_tgl,
-      });
+      notifySuccess(result.value.messages || result.value.message || "Pengajuan SPP berhasil disimpan.");
+      reloadCurrentCashoutSubkon();
     });
   });
 
   $(document).on("click", "#modal-cashout-subkon .cos-modal-btn-direksi", function () {
     var detailId = Number($(this).attr("data-detail-id") || 0);
     var item = findModalDetailById(detailId);
-    if (!item) return;
+    if (!item) {
+      notifyError("Data termin tidak ditemukan.");
+      return;
+    }
 
     var sppInfo = (item.spp_no || "-") + (item.spp_tgl ? " (" + formatDateDisplay(item.spp_tgl) + ")" : "");
     fixModalFocusForSwal();
@@ -1963,6 +2057,9 @@
       cancelButtonText: "Batal",
       confirmButtonColor: "#2057a3",
       focusConfirm: false,
+      showLoaderOnConfirm: true,
+      allowOutsideClick: function () { return !Swal.isLoading(); },
+      allowEscapeKey: function () { return !Swal.isLoading(); },
       preConfirm: function () {
         var tgl = String($("#cos-modal-swal-dir-tgl").val() || "").trim();
         var rencana = String($("#cos-modal-swal-rencana-tgl").val() || "").trim();
@@ -1970,22 +2067,30 @@
           Swal.showValidationMessage("Tanggal Pengajuan Direksi wajib diisi.");
           return false;
         }
-        return { pengajuan_cair_tgl: tgl, tgl_rencana_cair: rencana };
+        return executeModalWorkflowAjax(
+          getConfigUrls().ajukanDireksi,
+          {
+            id_details: [detailId],
+            pengajuan_cair_tgl: tgl,
+            tgl_rencana_cair: rencana,
+          },
+          "Gagal mengajukan ke Direksi."
+        );
       },
     }).then(function (result) {
       if (!result.isConfirmed || !result.value) return;
-      submitModalWorkflow(getConfigUrls().ajukanDireksi, {
-        id_details: [detailId],
-        pengajuan_cair_tgl: result.value.pengajuan_cair_tgl,
-        tgl_rencana_cair: result.value.tgl_rencana_cair,
-      });
+      notifySuccess(result.value.messages || result.value.message || "Pengajuan ke Direksi berhasil disimpan.");
+      reloadCurrentCashoutSubkon();
     });
   });
 
   $(document).on("click", "#modal-cashout-subkon .cos-modal-btn-revert", function () {
     var detailId = Number($(this).attr("data-detail-id") || 0);
     var item = findModalDetailById(detailId);
-    if (!item) return;
+    if (!item) {
+      notifyError("Data termin tidak ditemukan.");
+      return;
+    }
 
     var st = Number(item.status || 0);
     var transMap = {
@@ -2015,15 +2120,58 @@
       cancelButtonText: "Batal",
       confirmButtonColor: "#d97706",
       focusConfirm: false,
+      showLoaderOnConfirm: true,
+      allowOutsideClick: function () { return !Swal.isLoading(); },
+      allowEscapeKey: function () { return !Swal.isLoading(); },
       preConfirm: function () {
-        return { alasan: String($("#cos-modal-swal-revert-alasan").val() || "").trim() };
+        var alasan = String($("#cos-modal-swal-revert-alasan").val() || "").trim();
+        return executeModalWorkflowAjax(
+          getConfigUrls().revertStatus,
+          {
+            id_details: [detailId],
+            alasan: alasan,
+          },
+          "Gagal mengembalikan status termin."
+        );
       },
     }).then(function (result) {
-      if (!result.isConfirmed) return;
-      submitModalWorkflow(getConfigUrls().revertStatus, {
-        id_details: [detailId],
-        alasan: result.value ? result.value.alasan : "",
-      });
+      if (!result.isConfirmed || !result.value) return;
+      notifySuccess(result.value.messages || result.value.message || "Status termin berhasil dikembalikan.");
+      reloadCurrentCashoutSubkon();
+    });
+  });
+
+  $(document).on("click", "#modal-cashout-subkon .cos-modal-btn-cairkan", function (e) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (e.which && e.which !== 1)) {
+      return;
+    }
+    var $btn = $(this);
+    if ($btn.data("cosIsBusy")) {
+      e.preventDefault();
+      return;
+    }
+    var href = $btn.attr("href");
+    if (!href || href === "#") {
+      e.preventDefault();
+      notifyError("URL pencairan Cashout tidak tersedia.");
+      return;
+    }
+    $btn.data("cosOriginalHtml", $btn.html());
+    $btn.data("cosIsBusy", true);
+    $btn.addClass("disabled").attr("aria-disabled", "true").html('<i class="fas fa-spinner fa-spin mr-25"></i>Membuka Cashout...');
+    showBlockingProgress("Membuka Halaman Cashout...", "Sedang mengalihkan ke form pencairan Cashout...");
+  });
+
+  $(window).on("pageshow", function () {
+    hideBlockingProgress();
+    $("#modal-cashout-subkon .cos-modal-btn-cairkan").each(function () {
+      var $btn = $(this);
+      if ($btn.data("cosIsBusy")) {
+        $btn.data("cosIsBusy", false).removeClass("disabled").removeAttr("aria-disabled");
+        if ($btn.data("cosOriginalHtml") !== undefined) {
+          $btn.html($btn.data("cosOriginalHtml"));
+        }
+      }
     });
   });
 
@@ -2363,6 +2511,7 @@
     var $btn = $("#fm-cashout-subkon-submit");
     modalRuntime.spkSubmitting = true;
     $btn.prop("disabled", true).html('<i class="fas fa-spinner fa-spin mr-25"></i>Menyimpan...');
+    showBlockingProgress("Menyimpan SPK Subkon...", "Sedang mengunggah dokumen dan menyimpan data SPK...");
 
     $.ajax({
       url: getConfigUrls().save,
@@ -2374,6 +2523,7 @@
       dataType: "json",
       success: function (r) {
         syncCashoutSubkonToken(r);
+        hideBlockingProgress();
         if (!r || r.status === "error" || r.success === false) {
           return notifyError((r && (r.message || r.messages)) || "Gagal menyimpan SPK Subkon.");
         }
@@ -2385,9 +2535,11 @@
         }
       },
       error: function (xhr) {
+        hideBlockingProgress();
         notifyError(extractAjaxError(xhr, "Terjadi kesalahan saat menyimpan SPK Subkon."));
       },
       complete: function () {
+        hideBlockingProgress();
         modalRuntime.spkSubmitting = false;
         $btn.prop("disabled", !modalRuntime.isEditable).text("Simpan");
       },
@@ -2628,6 +2780,7 @@
     $("#cr-loading-state").removeAttr("hidden");
     $("#cr-main-content").attr("hidden", true);
     $("#modal-subkon-close-replace").modal("show");
+    showBlockingProgress("Memuat Detail Kontrak...", "Mohon tunggu sebentar...");
 
     $.ajax({
       url: getConfigUrls().ambil + "?format=raw",
@@ -2637,6 +2790,7 @@
       dataType: "json",
       success: function (res) {
         syncCashoutSubkonToken(res);
+        hideBlockingProgress();
         var ok = Boolean(res && (res.success === true || res.status === "success"));
         if (!ok) {
           $("#cr-loading-state").attr("hidden", true);
@@ -2666,6 +2820,7 @@
         });
       },
       error: function (xhr) {
+        hideBlockingProgress();
         $("#cr-loading-state").attr("hidden", true);
         setCrBannerError(extractAjaxError(xhr, "Gagal memuat detail kontrak."), null, {
           isServerError: true,
@@ -2816,6 +2971,7 @@
       var $btnClose = $("#cr-btn-submit");
       modalRuntime.crSubmitting = true;
       $btnClose.prop("disabled", true).html('<i class="fas fa-spinner fa-spin mr-50"></i>Memproses...');
+      showBlockingProgress("Menghentikan Kontrak...", "Sedang memproses penutupan / void kontrak SPK...");
 
       $.ajax({
         url: getConfigUrls().closeContract,
@@ -2828,6 +2984,7 @@
         }),
         success: function (res) {
           syncCashoutSubkonToken(res);
+          hideBlockingProgress();
           var ok = Boolean(res && (res.success === true || res.status === "success"));
           if (!ok) {
             return setCrBannerError((res && (res.messages || res.message)) || "Gagal menutup kontrak.", null, {
@@ -2839,11 +2996,13 @@
           refreshHostAfterMutation();
         },
         error: function (xhr) {
+          hideBlockingProgress();
           setCrBannerError(extractAjaxError(xhr, "Gagal menutup kontrak."), null, {
             isServerError: true,
           });
         },
         complete: function () {
+          hideBlockingProgress();
           modalRuntime.crSubmitting = false;
           $btnClose.prop("disabled", false);
           applyCrModeUI(modalRuntime.crMode);
@@ -2957,6 +3116,7 @@
     var $btnRep = $("#cr-btn-submit");
     modalRuntime.crSubmitting = true;
     $btnRep.prop("disabled", true).html('<i class="fas fa-spinner fa-spin mr-50"></i>Memproses...');
+    showBlockingProgress("Memproses Ganti Subkon...", "Sedang menutup kontrak lama dan menerbitkan SPK baru...");
 
     $.ajax({
       url: getConfigUrls().replaceSubkon,
@@ -2968,6 +3128,7 @@
       dataType: "json",
       success: function (res) {
         syncCashoutSubkonToken(res);
+        hideBlockingProgress();
         var ok = Boolean(res && (res.success === true || res.status === "success"));
         if (!ok) {
           return setCrBannerError((res && (res.messages || res.message)) || "Gagal memproses ganti subkon.", null, {
@@ -2982,11 +3143,13 @@
         refreshHostAfterMutation();
       },
       error: function (xhr) {
+        hideBlockingProgress();
         setCrBannerError(extractAjaxError(xhr, "Gagal memproses ganti subkon."), null, {
           isServerError: true,
         });
       },
       complete: function () {
+        hideBlockingProgress();
         modalRuntime.crSubmitting = false;
         $btnRep.prop("disabled", false);
         applyCrModeUI(modalRuntime.crMode);

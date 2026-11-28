@@ -44,8 +44,8 @@
 | **Fase I3** | Sinkronisasi `MODULE.md` & Finalisasi Work Doc | `sigapp-docs` (`flash`) | `DONE` | `php spark module:sync Keuangan` + kurasi `MODULE.md` & finalisasi work doc (`COMPLETED`) |
 | **Fase J1** | Backend: Perhitungan `Sudah Cair` & `Sisa` Parsial (`dataTablesBaseQuery` + `cashoutSubkonResponse`) & DB Test | `sigapp-engineer` (`inherit`) | `DONE` | ANSI SQL coverage parsial + `cashoutSubkonResponse` (`total_sudah_cair`, `total_sisa_belum_bayar`, `nominal_covered`); 18 tests / 375 assertions PASS; MySQL 8 smoke check OK |
 | **Fase J2** | Frontend: Subkon Picker (Readonly + Edit Inline + Tambah Baru), Ringkasan Parsial Modal, & Validasi Alert SweetAlert2 | `sigapp-frontend` (`inherit`) | `DONE` | 4 file (`siteplan/cashout_subkon.php`, `close_replace_modal.php`, CSS, JS); subkon state machine, partial sync, SweetAlert2 Toast + `.is-invalid`; 0 error |
-| **Fase J3** | Frontend: Loading Progress pada Seluruh Tombol Aksi & Submit (`/cashout/subkon` & Modal) | `sigapp-frontend` (`flash`) | `IN_PROGRESS` | Memulai eksekusi |
-| **Fase J4** | QA Independen (`J4A`: Playwright E2E, Codegraph, PHPUnit) & Sinkronisasi Docs (`J4B`: `MODULE.md`, Finalisasi Work Doc) | `sigapp-qa` (`flash`) + `sigapp-docs` (`flash`) | `TODO` | - |
+| **Fase J3** | Frontend: Loading Progress pada Seluruh Tombol Aksi & Submit (`/cashout/subkon` & Modal) | `sigapp-frontend` (`flash`) | `DONE` | 2 file JS (`keuangan-cashout-subkon.js`, `siteplan/cashout_subkon.js`); `showLoaderOnConfirm` + `preConfirm` async + `showBlockingProgress` + `setButtonBusy`; 0 error |
+| **Fase J4** | QA Independen (`J4A`: Playwright E2E, Codegraph, PHPUnit) & Sinkronisasi Docs (`J4B`: `MODULE.md`, Finalisasi Work Doc) | `sigapp-qa` (`flash`) + `sigapp-docs` (`flash`) | `IN_PROGRESS` | Memulai Fase J4A (QA Independen) |
 
 ---
 
@@ -194,7 +194,13 @@
   - `app/Views/siteplan/cashout_subkon.php` & `app/Views/cashout_subkon/partials/close_replace_modal.php`: menambahkan `novalidate` pada form serta toolbar Subkon Picker (`#cos-subkon-toolbar` / `#cr-subkon-toolbar`, badge mode, tombol **Edit Subkon**, **Batal Edit**, dan **Tambah Subkon Baru**).
   - `public/assets/css/keuangan-cashout-subkon.css`: menambahkan styling ter-scope untuk `.cos-subkon-toolbar`, `.cos-subkon-mode-badge`, `.cos-input-readonly` (dark-mode aware), highlight `.is-invalid` / `.select2-container--invalid`, serta badge coverage parsial & voucher di `#modal-cashout-subkon`.
   - `public/assets/js/siteplan/cashout_subkon.js`: mengimplementasikan state machine Subkon Picker (`applySubkonPickerState`, `syncSubkonPickerUI`) pada kedua modal, sinkronisasi nominal parsial dari backend (`computeDetailPaidAmount`, `computeContractFinancialSummary`, progress bar coverage parsial pada `#modal-cashout-subkon`), serta validasi wajib via SweetAlert2 Toast (`notifyValidationToast`) + `.is-invalid` + auto-scroll/fokus dan error server via SweetAlert2 Error Dialog.
-- **Verifikasi:** `php -l` (2/2 View), `node --check`, dan `git diff --check` lulus 0 error.
+- **Verifikasi:** `php -l` (2/2 View), `node --check`, dan `git diff --check` lulus 0 error. Commit `000c7879`.
+
+### [2026-11-28 07:43] Fase J3 — Frontend Loading Progress pada Seluruh Tombol Aksi & Submit (`sigapp-frontend`, `flash`) — DONE
+- **Perubahan:**
+  - `public/assets/js/keuangan-cashout-subkon.js`: memindahkan seluruh dialog aksi SweetAlert2 (`openKontrabonDialog`, `openSppDialog`, `openDireksiDialog`, `openRevertDialog`, `openFallbackCloseDialog`) ke pola `preConfirm` async + `showLoaderOnConfirm: true` (`executeWorkflowAjax` + `handleWorkflowSuccess`), menambahkan `setButtonBusy` (spinner tombol `#btn-refresh-cashout-subkon` & `.btn-termin-cairkan`/batch cairkan + pemulihan `pageshow`), serta menghilangkan silent fail error di luar `preConfirm`.
+  - `public/assets/js/siteplan/cashout_subkon.js`: memindahkan dialog aksi modal (`.cos-modal-btn-kontrabon`, `.cos-modal-btn-spp`, `.cos-modal-btn-direksi`, `.cos-modal-btn-revert`) ke pola `preConfirm` async + `showLoaderOnConfirm: true` (`executeModalWorkflowAjax`), menambahkan `showBlockingProgress` / `hideBlockingProgress` pada submit Simpan SPK, Tutup/Void Kontrak, Ganti Subkon, fetch `/ambil` (`openCOSubkon` & fallback `openSubkonCloseReplaceModal`), serta tombol `.cos-modal-btn-cairkan`.
+- **Verifikasi:** `node --check` (2/2 JS) & `git diff --check` lulus 0 error.
 
 ---
 

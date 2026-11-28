@@ -253,6 +253,37 @@
         $banner.html('<i class="fas fa-exclamation-circle mr-50"></i>' + escapeHtml(message)).removeAttr('hidden');
     }
 
+    function setButtonBusy($btn, isBusy, busyLabel) {
+        if (!$btn || !$btn.length) {
+            return;
+        }
+        if (isBusy) {
+            if (!$btn.data('cosIsBusy')) {
+                $btn.data('cosOriginalHtml', $btn.html());
+                $btn.data('cosOriginalDisabled', Boolean($btn.prop('disabled')));
+            }
+            $btn.data('cosIsBusy', true);
+            $btn.prop('disabled', true).addClass('disabled');
+            if ($btn.is('a')) {
+                $btn.attr('aria-disabled', 'true');
+            }
+            var labelHtml = busyLabel ? '<span class="ml-25">' + escapeHtml(busyLabel) + '</span>' : '';
+            $btn.html('<i class="fas fa-spinner fa-spin" aria-hidden="true"></i>' + labelHtml);
+            return;
+        }
+        if ($btn.data('cosIsBusy')) {
+            var origHtml = $btn.data('cosOriginalHtml');
+            if (origHtml !== undefined) {
+                $btn.html(origHtml);
+            }
+            $btn.prop('disabled', Boolean($btn.data('cosOriginalDisabled'))).removeClass('disabled');
+            if ($btn.is('a')) {
+                $btn.removeAttr('aria-disabled');
+            }
+            $btn.data('cosIsBusy', false);
+        }
+    }
+
     function canActOnTermin(item, contractStatus) {
         if (Number(contractStatus) !== 0) {
             return false;
@@ -390,9 +421,11 @@
             syncCsrfToken(res);
             if (res && res.success && res.data) {
                 applyMetaToUI(res.data);
+            } else if (res && res.success === false) {
+                showBannerError((res.messages || res.message) || 'Gagal memuat metadata Cashout Subkon.');
             }
         }).fail(function (xhr) {
-            extractErrorMessage(xhr);
+            showBannerError(extractErrorMessage(xhr, 'Gagal memuat metadata Cashout Subkon.'));
         });
     }
 
@@ -973,32 +1006,58 @@
         );
     }
 
-    function submitWorkflowAction(url, payload, contractId) {
-        return $.ajax({
-            url: url,
-            type: 'POST',
-            dataType: 'json',
-            headers: csrfHeaders(),
-            data: buildPostPayload(payload)
-        }).done(function (res) {
-            syncCsrfToken(res);
-            if (!res || !res.success) {
-                showErrorAlert((res && (res.messages || res.message)) || 'Gagal memproses aksi termin.');
-                return;
-            }
-            if (contractId) {
-                delete pageState.selectedTermins[contractId];
-                delete pageState.terminCache[contractId];
-            }
-            showToastSuccess(res.messages || 'Aksi berhasil disimpan.');
-            window.reloadCashoutSubkonPage();
-        }).fail(function (xhr) {
-            showErrorAlert(extractErrorMessage(xhr, 'Gagal memproses aksi termin.'));
+    function executeWorkflowAjax(url, payload, defaultErrMsg) {
+        return new Promise(function (resolve) {
+            $.ajax({
+                url: url,
+                type: 'POST',
+                dataType: 'json',
+                headers: csrfHeaders(),
+                data: buildPostPayload(payload)
+            }).done(function (res) {
+                syncCsrfToken(res);
+                var ok = Boolean(res && (res.success === true || res.status === 'success'));
+                if (!ok) {
+                    var errMsg = (res && (res.messages || res.message)) || defaultErrMsg || 'Gagal memproses aksi termin.';
+                    if (typeof Swal !== 'undefined') {
+                        Swal.showValidationMessage(errMsg);
+                    } else {
+                        showErrorAlert(errMsg);
+                    }
+                    resolve(false);
+                    return;
+                }
+                resolve(res);
+            }).fail(function (xhr) {
+                var errMsg = extractErrorMessage(xhr, defaultErrMsg || 'Gagal memproses aksi termin.');
+                if (typeof Swal !== 'undefined') {
+                    Swal.showValidationMessage(errMsg);
+                } else {
+                    showErrorAlert(errMsg);
+                }
+                resolve(false);
+            });
         });
     }
 
+    function handleWorkflowSuccess(res, contractId, fallbackMessage) {
+        if (contractId) {
+            delete pageState.selectedTermins[contractId];
+            delete pageState.terminCache[contractId];
+        }
+        showToastSuccess((res && (res.messages || res.message)) || fallbackMessage || 'Aksi berhasil disimpan.');
+        window.reloadCashoutSubkonPage();
+    }
+
     function openKontrabonDialog(items, contractId) {
-        if (!items || items.length === 0) return;
+        if (!items || items.length === 0) {
+            showErrorAlert('Pilih minimal 1 termin terlebih dahulu.');
+            return;
+        }
+        if (typeof Swal === 'undefined') {
+            showErrorAlert('Komponen dialog SweetAlert2 tidak tersedia.');
+            return;
+        }
 
         var defaultJt = todayIso();
         Swal.fire({
@@ -1021,6 +1080,9 @@
             cancelButtonText: 'Batal',
             confirmButtonColor: '#2057a3',
             focusConfirm: false,
+            showLoaderOnConfirm: true,
+            allowOutsideClick: function () { return !Swal.isLoading(); },
+            allowEscapeKey: function () { return !Swal.isLoading(); },
             preConfirm: function () {
                 var tgl = String($('#cos-swal-tgl-jt').val() || '').trim();
                 var ket = String($('#cos-swal-keterangan').val() || '').trim();
@@ -1028,24 +1090,31 @@
                     Swal.showValidationMessage('Tanggal Jatuh Tempo wajib diisi.');
                     return false;
                 }
-                return { tanggal_jatuh_tempo: tgl, keterangan: ket };
+                return executeWorkflowAjax(
+                    urls.kontrabon || (base_url + 'api/keuangan/cashout-subkon/kontrabon'),
+                    {
+                        id_details: items.map(function (it) { return Number(it.id_cashout_subkon_detail); }),
+                        tanggal_jatuh_tempo: tgl,
+                        keterangan: ket
+                    },
+                    'Gagal mencatat kontrabon.'
+                );
             }
         }).then(function (result) {
             if (!result.isConfirmed || !result.value) return;
-            submitWorkflowAction(
-                urls.kontrabon || (base_url + 'api/keuangan/cashout-subkon/kontrabon'),
-                {
-                    id_details: items.map(function (it) { return Number(it.id_cashout_subkon_detail); }),
-                    tanggal_jatuh_tempo: result.value.tanggal_jatuh_tempo,
-                    keterangan: result.value.keterangan
-                },
-                contractId
-            );
+            handleWorkflowSuccess(result.value, contractId, 'Kontrabon berhasil dicatat.');
         });
     }
 
     function openSppDialog(items, contractId) {
-        if (!items || items.length === 0) return;
+        if (!items || items.length === 0) {
+            showErrorAlert('Pilih minimal 1 termin terlebih dahulu.');
+            return;
+        }
+        if (typeof Swal === 'undefined') {
+            showErrorAlert('Komponen dialog SweetAlert2 tidak tersedia.');
+            return;
+        }
 
         var defaultTgl = todayIso();
         Swal.fire({
@@ -1068,6 +1137,9 @@
             cancelButtonText: 'Batal',
             confirmButtonColor: '#2057a3',
             focusConfirm: false,
+            showLoaderOnConfirm: true,
+            allowOutsideClick: function () { return !Swal.isLoading(); },
+            allowEscapeKey: function () { return !Swal.isLoading(); },
             didOpen: function () {
                 $('#cos-swal-spp-no').trigger('focus');
             },
@@ -1082,24 +1154,31 @@
                     Swal.showValidationMessage('Tanggal SPP wajib diisi.');
                     return false;
                 }
-                return { spp_no: sppNo, spp_tgl: sppTgl };
+                return executeWorkflowAjax(
+                    urls.ajukanSpp || (base_url + 'api/keuangan/cashout-subkon/ajukan-spp'),
+                    {
+                        id_details: items.map(function (it) { return Number(it.id_cashout_subkon_detail); }),
+                        spp_no: sppNo,
+                        spp_tgl: sppTgl
+                    },
+                    'Gagal mengajukan SPP.'
+                );
             }
         }).then(function (result) {
             if (!result.isConfirmed || !result.value) return;
-            submitWorkflowAction(
-                urls.ajukanSpp || (base_url + 'api/keuangan/cashout-subkon/ajukan-spp'),
-                {
-                    id_details: items.map(function (it) { return Number(it.id_cashout_subkon_detail); }),
-                    spp_no: result.value.spp_no,
-                    spp_tgl: result.value.spp_tgl
-                },
-                contractId
-            );
+            handleWorkflowSuccess(result.value, contractId, 'Pengajuan SPP berhasil disimpan.');
         });
     }
 
     function openDireksiDialog(items, contractId) {
-        if (!items || items.length === 0) return;
+        if (!items || items.length === 0) {
+            showErrorAlert('Pilih minimal 1 termin terlebih dahulu.');
+            return;
+        }
+        if (typeof Swal === 'undefined') {
+            showErrorAlert('Komponen dialog SweetAlert2 tidak tersedia.');
+            return;
+        }
 
         // Zero re-typing: show existing SPP info read-only
         var sppSummaries = [];
@@ -1135,6 +1214,9 @@
             cancelButtonText: 'Batal',
             confirmButtonColor: '#2057a3',
             focusConfirm: false,
+            showLoaderOnConfirm: true,
+            allowOutsideClick: function () { return !Swal.isLoading(); },
+            allowEscapeKey: function () { return !Swal.isLoading(); },
             preConfirm: function () {
                 var pengajuanTgl = String($('#cos-swal-direksi-tgl').val() || '').trim();
                 var rencanaTgl = String($('#cos-swal-rencana-tgl').val() || '').trim();
@@ -1142,27 +1224,31 @@
                     Swal.showValidationMessage('Tanggal Pengajuan Direksi wajib diisi.');
                     return false;
                 }
-                return {
-                    pengajuan_cair_tgl: pengajuanTgl,
-                    tgl_rencana_cair: rencanaTgl
-                };
+                return executeWorkflowAjax(
+                    urls.ajukanDireksi || (base_url + 'api/keuangan/cashout-subkon/ajukan-direksi'),
+                    {
+                        id_details: items.map(function (it) { return Number(it.id_cashout_subkon_detail); }),
+                        pengajuan_cair_tgl: pengajuanTgl,
+                        tgl_rencana_cair: rencanaTgl
+                    },
+                    'Gagal mengajukan ke Direksi.'
+                );
             }
         }).then(function (result) {
             if (!result.isConfirmed || !result.value) return;
-            submitWorkflowAction(
-                urls.ajukanDireksi || (base_url + 'api/keuangan/cashout-subkon/ajukan-direksi'),
-                {
-                    id_details: items.map(function (it) { return Number(it.id_cashout_subkon_detail); }),
-                    pengajuan_cair_tgl: result.value.pengajuan_cair_tgl,
-                    tgl_rencana_cair: result.value.tgl_rencana_cair
-                },
-                contractId
-            );
+            handleWorkflowSuccess(result.value, contractId, 'Pengajuan ke Direksi berhasil disimpan.');
         });
     }
 
     function openRevertDialog(item, contractId) {
-        if (!item) return;
+        if (!item) {
+            showErrorAlert('Data termin tidak ditemukan.');
+            return;
+        }
+        if (typeof Swal === 'undefined') {
+            showErrorAlert('Komponen dialog SweetAlert2 tidak tersedia.');
+            return;
+        }
 
         var st = Number(item.status || 0);
         var transitionMap = {
@@ -1192,23 +1278,37 @@
             cancelButtonText: 'Batal',
             confirmButtonColor: '#d97706',
             focusConfirm: false,
+            showLoaderOnConfirm: true,
+            allowOutsideClick: function () { return !Swal.isLoading(); },
+            allowEscapeKey: function () { return !Swal.isLoading(); },
             preConfirm: function () {
-                return { alasan: String($('#cos-swal-revert-alasan').val() || '').trim() };
+                var alasan = String($('#cos-swal-revert-alasan').val() || '').trim();
+                return executeWorkflowAjax(
+                    urls.revertStatus || (base_url + 'api/keuangan/cashout-subkon/revert-status'),
+                    {
+                        id_details: [Number(item.id_cashout_subkon_detail)],
+                        alasan: alasan
+                    },
+                    'Gagal mengembalikan status termin.'
+                );
             }
         }).then(function (result) {
-            if (!result.isConfirmed) return;
-            submitWorkflowAction(
-                urls.revertStatus || (base_url + 'api/keuangan/cashout-subkon/revert-status'),
-                {
-                    id_details: [Number(item.id_cashout_subkon_detail)],
-                    alasan: result.value ? result.value.alasan : ''
-                },
-                contractId
-            );
+            if (!result.isConfirmed || !result.value) return;
+            handleWorkflowSuccess(result.value, contractId, 'Status termin berhasil dikembalikan.');
         });
     }
 
     function openFallbackCloseDialog(rowData) {
+        if (!rowData) {
+            showErrorAlert('Data kontrak tidak ditemukan.');
+            return;
+        }
+        if (typeof Swal === 'undefined') {
+            showErrorAlert('Komponen dialog SweetAlert2 tidak tersedia.');
+            return;
+        }
+
+        var contractId = Number(rowData.id_cashout_subkon);
         Swal.fire({
             title: 'Hentikan / Void Kontrak SPK?',
             icon: 'warning',
@@ -1229,24 +1329,27 @@
             cancelButtonText: 'Batal',
             confirmButtonColor: '#dc2626',
             focusConfirm: false,
+            showLoaderOnConfirm: true,
+            allowOutsideClick: function () { return !Swal.isLoading(); },
+            allowEscapeKey: function () { return !Swal.isLoading(); },
             preConfirm: function () {
                 var alasan = String($('#cos-swal-close-alasan').val() || '').trim();
                 if (alasan.length < 5) {
                     Swal.showValidationMessage('Alasan penghentian wajib diisi minimal 5 karakter.');
                     return false;
                 }
-                return { alasan: alasan };
+                return executeWorkflowAjax(
+                    urls.closeContract || (base_url + 'api/keuangan/cashout-subkon/close'),
+                    {
+                        id_cashout_subkon: contractId,
+                        alasan: alasan
+                    },
+                    'Gagal menghentikan / void kontrak.'
+                );
             }
         }).then(function (result) {
             if (!result.isConfirmed || !result.value) return;
-            submitWorkflowAction(
-                urls.closeContract || (base_url + 'api/keuangan/cashout-subkon/close'),
-                {
-                    id_cashout_subkon: Number(rowData.id_cashout_subkon),
-                    alasan: result.value.alasan
-                },
-                Number(rowData.id_cashout_subkon)
-            );
+            handleWorkflowSuccess(result.value, contractId, 'Kontrak SPK berhasil ditutup.');
         });
     }
 
@@ -1532,10 +1635,19 @@
     window.reloadCashoutSubkonPage = function (options) {
         pageState.terminCache = {};
         pageState.selectedTermins = {};
-        refreshMeta();
+        var onComplete = options && typeof options.onComplete === 'function' ? options.onComplete : null;
+        var pending = 1 + (pageState.table ? 1 : 0);
+        var finishPart = function () {
+            pending--;
+            if (pending <= 0 && onComplete) {
+                onComplete();
+                onComplete = null;
+            }
+        };
+        refreshMeta().always(finishPart);
         if (pageState.table) {
             var resetPaging = Boolean(options && options.resetPaging);
-            pageState.table.ajax.reload(null, resetPaging);
+            pageState.table.ajax.reload(finishPart, resetPaging);
         }
     };
 
@@ -1609,7 +1721,16 @@
 
         // Refresh button
         $('#btn-refresh-cashout-subkon').on('click', function () {
-            window.reloadCashoutSubkonPage();
+            var $btn = $(this);
+            if ($btn.data('cosIsBusy')) {
+                return;
+            }
+            setButtonBusy($btn, true, 'Memuat...');
+            window.reloadCashoutSubkonPage({
+                onComplete: function () {
+                    setButtonBusy($btn, false);
+                }
+            });
         });
 
         // Add SPK button
@@ -1621,6 +1742,8 @@
             }
             if (typeof window.openCashoutSubkonCreate === 'function') {
                 window.openCashoutSubkonCreate();
+            } else {
+                showErrorAlert('Form tambah SPK belum tersedia. Silakan muat ulang halaman.');
             }
         });
 
@@ -1629,6 +1752,7 @@
             var id = Number($(this).attr('data-id') || 0);
             var rowData = pageState.rowMap[id];
             if (!rowData) {
+                showErrorAlert('Data kontrak tidak ditemukan. Silakan muat ulang tabel.');
                 return;
             }
             syncLegacyProyekContext(rowData.id_proyek);
@@ -1639,19 +1763,31 @@
                     id_kavlings: rowData.id_kavlings || [],
                     selected_kavlings: rowData.selected_kavlings || []
                 });
+            } else {
+                showErrorAlert('Form detail SPK belum tersedia. Silakan muat ulang halaman.');
             }
         });
 
         // Ganti Subkon button
         $(document).on('click', '.btn-replace-subkon', function () {
             var id = Number($(this).attr('data-id') || 0);
-            triggerCloseOrReplace(pageState.rowMap[id], 'replace');
+            var rowData = pageState.rowMap[id];
+            if (!rowData) {
+                showErrorAlert('Data kontrak tidak ditemukan. Silakan muat ulang tabel.');
+                return;
+            }
+            triggerCloseOrReplace(rowData, 'replace');
         });
 
         // Hentikan / Void button
         $(document).on('click', '.btn-close-subkon', function () {
             var id = Number($(this).attr('data-id') || 0);
-            triggerCloseOrReplace(pageState.rowMap[id], 'close');
+            var rowData = pageState.rowMap[id];
+            if (!rowData) {
+                showErrorAlert('Data kontrak tidak ditemukan. Silakan muat ulang tabel.');
+                return;
+            }
+            triggerCloseOrReplace(rowData, 'close');
         });
 
         // Expand / Collapse Child Row Termin
@@ -1725,11 +1861,15 @@
 
         // Batch action button
         $('#cashout-subkon-table tbody').on('click', '.btn-batch-action', function () {
-            var contractId = Number($(this).attr('data-contract-id') || 0);
-            var action = String($(this).attr('data-action') || '');
+            var $btn = $(this);
+            var contractId = Number($btn.attr('data-contract-id') || 0);
+            var action = String($btn.attr('data-action') || '');
             var selectedMap = pageState.selectedTermins[contractId] || {};
             var items = Object.keys(selectedMap).map(function (k) { return selectedMap[k]; });
-            if (items.length === 0) return;
+            if (items.length === 0) {
+                showErrorAlert('Pilih minimal 1 termin terlebih dahulu.');
+                return;
+            }
 
             if (action === 'kontrabon') {
                 openKontrabonDialog(items, contractId);
@@ -1738,9 +1878,39 @@
             } else if (action === 'direksi') {
                 openDireksiDialog(items, contractId);
             } else if (action === 'cairkan') {
+                if ($btn.data('cosIsBusy')) {
+                    return;
+                }
+                setButtonBusy($btn, true, 'Membuka Cashout...');
                 var parentRow = pageState.rowMap[contractId] || {};
                 window.location.href = buildCashoutPrefillUrl(items, parentRow.id_proyek);
             }
+        });
+
+        // Single-row Cairkan button (navigation loading state)
+        $('#cashout-subkon-table tbody').on('click', '.btn-termin-cairkan', function (e) {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (e.which && e.which !== 1)) {
+                return;
+            }
+            var $btn = $(this);
+            if ($btn.data('cosIsBusy')) {
+                e.preventDefault();
+                return;
+            }
+            var href = $btn.attr('href');
+            if (!href || href === '#') {
+                e.preventDefault();
+                showErrorAlert('URL pencairan Cashout tidak tersedia.');
+                return;
+            }
+            setButtonBusy($btn, true, 'Membuka Cashout...');
+        });
+
+        // Restore busy state if returning via browser bfcache
+        $(window).on('pageshow', function () {
+            $('#cashout-subkon-table .btn-termin-cairkan, #cashout-subkon-table .btn-batch-action[data-action="cairkan"]').each(function () {
+                setButtonBusy($(this), false);
+            });
         });
 
         // Single-row inline termin actions
@@ -1748,28 +1918,44 @@
             var contractId = Number($(this).attr('data-contract-id') || 0);
             var detailId = Number($(this).attr('data-detail-id') || 0);
             var item = findTerminItem(contractId, detailId);
-            if (item) openKontrabonDialog([item], contractId);
+            if (!item) {
+                showErrorAlert('Data termin tidak ditemukan. Silakan muat ulang tabel.');
+                return;
+            }
+            openKontrabonDialog([item], contractId);
         });
 
         $('#cashout-subkon-table tbody').on('click', '.btn-termin-spp', function () {
             var contractId = Number($(this).attr('data-contract-id') || 0);
             var detailId = Number($(this).attr('data-detail-id') || 0);
             var item = findTerminItem(contractId, detailId);
-            if (item) openSppDialog([item], contractId);
+            if (!item) {
+                showErrorAlert('Data termin tidak ditemukan. Silakan muat ulang tabel.');
+                return;
+            }
+            openSppDialog([item], contractId);
         });
 
         $('#cashout-subkon-table tbody').on('click', '.btn-termin-direksi', function () {
             var contractId = Number($(this).attr('data-contract-id') || 0);
             var detailId = Number($(this).attr('data-detail-id') || 0);
             var item = findTerminItem(contractId, detailId);
-            if (item) openDireksiDialog([item], contractId);
+            if (!item) {
+                showErrorAlert('Data termin tidak ditemukan. Silakan muat ulang tabel.');
+                return;
+            }
+            openDireksiDialog([item], contractId);
         });
 
         $('#cashout-subkon-table tbody').on('click', '.btn-termin-revert', function () {
             var contractId = Number($(this).attr('data-contract-id') || 0);
             var detailId = Number($(this).attr('data-detail-id') || 0);
             var item = findTerminItem(contractId, detailId);
-            if (item) openRevertDialog(item, contractId);
+            if (!item) {
+                showErrorAlert('Data termin tidak ditemukan. Silakan muat ulang tabel.');
+                return;
+            }
+            openRevertDialog(item, contractId);
         });
 
         // Sync automatically when legacy SPK modal saves or mutates cashout/subkon/*
