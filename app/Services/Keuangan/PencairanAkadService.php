@@ -35,7 +35,11 @@ class PencairanAkadService
             return $this->response(false, 'Data kavling tidak ditemukan');
         }
 
+        $namaKonsumen = $mkdt->nama_konsumen ?? null;
         $plan = $this->getPlanByMkdt($idMkdt);
+        if ($plan) {
+            $plan->nama_konsumen = $namaKonsumen;
+        }
         $lockedIds = $plan ? $this->getLockedItemIds((int) $plan->id) : [];
         $items = $plan ? $this->getItems((int) $plan->id, $lockedIds) : [];
         $pengajuan = $plan ? $this->listPengajuan((int) $plan->id) : [];
@@ -43,11 +47,13 @@ class PencairanAkadService
         return $this->response(true, 'Data berhasil dimuat', [
             'id_mkdt' => $idMkdt,
             'id_kavling' => $idKavling,
+            'nama_konsumen' => $namaKonsumen,
             'mkdt' => (object) [
                 'harga_kpr_acc' => (float) ($mkdt->harga_kpr_acc ?? 0),
                 'status_mkdt' => $mkdt->status_mkdt,
                 'is_kpr' => (int) ($mkdt->is_kpr ?? 0),
                 'bank' => $mkdt->bank ?? null,
+                'nama_konsumen' => $namaKonsumen,
             ],
             'plan' => $plan,
             'list_dajam' => $this->getListDajam(),
@@ -306,20 +312,33 @@ class PencairanAkadService
         }
     }
 
-    public function storePengajuan($request, int $actorId): array
+    public function storePengajuan($request, int $actorId, $lampiranFile = null): array
     {
-        $file = $request->getFile('lampiran_surat');
-        if ($file && $file->getError() !== UPLOAD_ERR_NO_FILE && ! $file->isValid()) {
+        if ($lampiranFile === null && is_object($request) && method_exists($request, 'getFile')) {
+            $lampiranFile = $request->getFile('lampiran_surat');
+        }
+        if ($lampiranFile && $lampiranFile->getError() !== UPLOAD_ERR_NO_FILE && ! $lampiranFile->isValid()) {
             return $this->response(false, 'Lampiran surat tidak valid');
         }
-        $lampiranSurat = $this->resolveLampiranSurat($file);
+        $lampiranSurat = $this->resolveLampiranSurat($lampiranFile);
+
+        $input = $this->readRawInput($request);
+        $items = $input['items'] ?? [];
+        if (is_string($items) && trim($items) !== '') {
+            $decodedItems = json_decode($items, true);
+            if (is_array($decodedItems)) {
+                $items = $decodedItems;
+            } elseif (is_numeric($items)) {
+                $items = [(int) $items];
+            }
+        }
 
         return $this->storePengajuanCore([
-            'id_plan' => (int) $request->getPost('id_plan'),
-            'items' => $request->getPost('items'),
-            'tanggal_pengajuan' => trim((string) $request->getPost('tanggal_pengajuan')),
-            'tanggal_rencana_cair' => trim((string) $request->getPost('tanggal_rencana_cair')) ?: null,
-            'catatan' => $request->getPost('catatan'),
+            'id_plan' => (int) ($input['id_plan'] ?? 0),
+            'items' => is_array($items) ? $items : [],
+            'tanggal_pengajuan' => trim((string) ($input['tanggal_pengajuan'] ?? '')),
+            'tanggal_rencana_cair' => trim((string) ($input['tanggal_rencana_cair'] ?? '')) ?: null,
+            'catatan' => $input['catatan'] ?? null,
         ], $lampiranSurat, $actorId, false);
     }
 
@@ -418,10 +437,7 @@ class PencairanAkadService
                 ]);
             }
 
-            $db->table('pencairan_akad_plan')->where('id', $idPlan)->update([
-                'status' => 'diajukan',
-                'updated_at' => date('Y-m-d H:i:s'),
-            ]);
+            $this->syncPlanStatus($idPlan, $actorId);
 
             $this->saveHistory((int) $plan->id_kavling, (int) $plan->id_mkdt, $idPlan, $idPengajuan, 'pengajuan', 'Pengajuan pencairan akad dibuat', $rows, $actorId);
 
@@ -443,17 +459,33 @@ class PencairanAkadService
 
     public function cairkan($request, int $actorId): array
     {
+        $input = $this->readRawInput($request);
+        $details = $input['details'] ?? [];
+        if (is_string($details) && trim($details) !== '') {
+            $decodedDetails = json_decode($details, true);
+            if (is_array($decodedDetails)) {
+                $details = $decodedDetails;
+            }
+        }
+
         return $this->cairkanCore(
-            (int) $request->getPost('id_pengajuan'),
-            trim((string) $request->getPost('tanggal_cair')),
-            $request->getPost('details') ?: [],
-            $request->getPost('catatan'),
+            (int) ($input['id_pengajuan'] ?? 0),
+            trim((string) ($input['tanggal_cair'] ?? '')),
+            is_array($details) ? $details : [],
+            isset($input['catatan']) ? (string) $input['catatan'] : null,
             $actorId
         );
     }
 
-    protected function cairkanCore(int $idPengajuan, string $tanggalCair, array $details, ?string $catatan, int $actorId): array
-    {
+    protected function cairkanCore(
+        int $idPengajuan,
+        string $tanggalCair,
+        array $details,
+        ?string $catatan,
+        int $actorId,
+        bool $manageTransaction = true,
+        bool $syncBatch = true
+    ): array {
         if (function_exists('in_groups') && !in_groups(['1', '3'])) {
             return $this->response(false, 'Akses ditolak: Hanya user Keuangan atau Administrator yang dapat memproses pencairan.');
         }
@@ -474,10 +506,14 @@ class PencairanAkadService
         }
 
         $db = $this->db;
-        $db->transException(true);
+        if ($manageTransaction) {
+            $db->transException(true);
+        }
 
         try {
-            $db->transStart();
+            if ($manageTransaction) {
+                $db->transStart();
+            }
 
             $totalCairBaru = 0;
             $db->table('pencairan_akad_payment')->insert([
@@ -551,42 +587,53 @@ class PencairanAkadService
                 'updated_at' => date('Y-m-d H:i:s'),
             ]);
 
-            $this->syncBatchStatus((int) ($pengajuan->id_batch ?? 0), $actorId);
-
-            $plan = $this->getPlanById((int) $pengajuan->id_plan);
-            $this->saveHistory((int) $plan->id_kavling, (int) $plan->id_mkdt, (int) $plan->id, $idPengajuan, 'pencairan', 'Pencairan akad dicatat', $details, $actorId);
-
-            $kavData = $db->table('kavling k')
-                ->select('k.no_kavling, cl.id_proyek, m.id_konsumen')
-                ->join('jalan j', 'j.id_jalan = k.id_jalan')
-                ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
-                ->join('mkdt m', 'm.id_mkdt = k.id_mkdt', 'left')
-                ->where('k.id_kavling', (int) $plan->id_kavling)
-                ->get()
-                ->getRow();
-
-            if ($kavData) {
-                $notifText = 'Pencairan hasil akad untuk kavling ' . $kavData->no_kavling . ' telah berhasil diproses sebesar Rp ' . number_format($totalCairBaru, 0, ',', '.');
-                $this->notifikasiService->tambah_notif(
-                    '3;4;9',
-                    $notifText,
-                    $actorId,
-                    (int) $plan->id_kavling,
-                    (int) ($kavData->id_konsumen ?? 0),
-                    NotificationEvent::PENCAIRAN_HASIL_AKAD,
-                    (int) $kavData->id_proyek,
-                    'keuangan/hasil-akad/list',
-                    NotificationEvent::PENCAIRAN_HASIL_AKAD
-                );
+            if ($syncBatch) {
+                $this->syncBatchStatus((int) ($pengajuan->id_batch ?? 0), $actorId);
             }
 
-            $db->transComplete();
-            if ($db->transStatus() === false) {
-                throw new \RuntimeException('Transaksi gagal');
+            $this->syncPlanStatus((int) $pengajuan->id_plan, $actorId);
+
+            $plan = $this->getPlanById((int) $pengajuan->id_plan);
+            if ($plan) {
+                $this->saveHistory((int) $plan->id_kavling, (int) $plan->id_mkdt, (int) $plan->id, $idPengajuan, 'pencairan', 'Pencairan akad dicatat', $details, $actorId);
+
+                $kavData = $db->table('kavling k')
+                    ->select('k.no_kavling, cl.id_proyek, m.id_konsumen')
+                    ->join('jalan j', 'j.id_jalan = k.id_jalan')
+                    ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
+                    ->join('mkdt m', 'm.id_mkdt = k.id_mkdt', 'left')
+                    ->where('k.id_kavling', (int) $plan->id_kavling)
+                    ->get()
+                    ->getRow();
+
+                if ($kavData) {
+                    $notifText = 'Pencairan hasil akad untuk kavling ' . $kavData->no_kavling . ' telah berhasil diproses sebesar Rp ' . number_format($totalCairBaru, 0, ',', '.');
+                    $this->notifikasiService->tambah_notif(
+                        '3;4;9',
+                        $notifText,
+                        $actorId,
+                        (int) $plan->id_kavling,
+                        (int) ($kavData->id_konsumen ?? 0),
+                        NotificationEvent::PENCAIRAN_HASIL_AKAD,
+                        (int) $kavData->id_proyek,
+                        'keuangan/hasil-akad/list',
+                        NotificationEvent::PENCAIRAN_HASIL_AKAD
+                    );
+                }
+            }
+
+            if ($manageTransaction) {
+                $db->transComplete();
+                if ($db->transStatus() === false) {
+                    throw new \RuntimeException('Transaksi gagal');
+                }
             }
 
             return $this->response(true, 'Pencairan berhasil disimpan', ['id_pengajuan' => $idPengajuan, 'status' => $statusBaru]);
         } catch (\Throwable $e) {
+            if (! $manageTransaction) {
+                throw $e;
+            }
             try {
                 $db->transRollback();
             } catch (\Throwable $rollback) {
@@ -672,6 +719,7 @@ class PencairanAkadService
             ]);
 
             $this->syncBatchStatus((int) ($pengajuan->id_batch ?? 0), $actorId);
+            $this->syncPlanStatus((int) $pengajuan->id_plan, $actorId);
 
             $plan = $this->getPlanById((int) $pengajuan->id_plan);
             if ($plan) {
@@ -696,6 +744,16 @@ class PencairanAkadService
 
     public function void(int $idPengajuan, string $reason, int $actorId): array
     {
+        return $this->voidCore($idPengajuan, $reason, $actorId, true, true);
+    }
+
+    protected function voidCore(
+        int $idPengajuan,
+        string $reason,
+        int $actorId,
+        bool $manageTransaction = true,
+        bool $syncBatch = true
+    ): array {
         $pengajuan = $this->db->table('pencairan_akad_pengajuan')->where('id', $idPengajuan)->get()->getRow();
         if (! $pengajuan) {
             return $this->response(false, 'Pengajuan tidak ditemukan');
@@ -705,10 +763,14 @@ class PencairanAkadService
         }
 
         $db = $this->db;
-        $db->transException(true);
+        if ($manageTransaction) {
+            $db->transException(true);
+        }
 
         try {
-            $db->transStart();
+            if ($manageTransaction) {
+                $db->transStart();
+            }
 
             $db->table('pencairan_akad_pengajuan')->where('id', $idPengajuan)->update([
                 'status' => 'void',
@@ -717,20 +779,29 @@ class PencairanAkadService
                 'updated_at' => date('Y-m-d H:i:s'),
             ]);
 
-            $this->syncBatchStatus((int) ($pengajuan->id_batch ?? 0), $actorId);
+            if ($syncBatch) {
+                $this->syncBatchStatus((int) ($pengajuan->id_batch ?? 0), $actorId);
+            }
+
+            $this->syncPlanStatus((int) $pengajuan->id_plan, $actorId);
 
             $plan = $this->getPlanById((int) $pengajuan->id_plan);
             if ($plan) {
                 $this->saveHistory((int) $plan->id_kavling, (int) $plan->id_mkdt, (int) $plan->id, $idPengajuan, 'void', 'Pengajuan dibatalkan: ' . $reason, [], $actorId);
             }
 
-            $db->transComplete();
-            if ($db->transStatus() === false) {
-                throw new \RuntimeException('Transaksi gagal');
+            if ($manageTransaction) {
+                $db->transComplete();
+                if ($db->transStatus() === false) {
+                    throw new \RuntimeException('Transaksi gagal');
+                }
             }
 
             return $this->response(true, 'Pengajuan berhasil dibatalkan');
         } catch (\Throwable $e) {
+            if (! $manageTransaction) {
+                throw $e;
+            }
             try {
                 $db->transRollback();
             } catch (\Throwable $rollback) {
@@ -1035,16 +1106,22 @@ class PencairanAkadService
 
     public function getListGroupedRaw($request): array
     {
-        $filters = $this->listFilters($request);
+        $input = $this->readRawInput($request);
+        $filters = $this->listFilters($input);
         $builder = $this->listRepository->buildListQuery($filters);
         $searchColumns = ['c.nama_konsumen', 'k.no_kavling', 'j.nama_jalan'];
 
-        $searchValue = $this->extractSearchValue($request);
+        $searchValue = $this->extractSearchValue($input);
         $this->applyRawSearch($builder, $searchValue, $searchColumns);
 
-        [$page, $perPage, $start] = $this->resolveRawPagination($request);
+        [$page, $perPage, $start] = $this->resolveRawPagination($input);
         $total = $builder->countAllResults(false);
-        $rows = $builder->limit($perPage, $start)->get()->getResult();
+        $rows = $builder
+            ->orderBy('m.akad_tgl', 'DESC')
+            ->orderBy('m.id_mkdt', 'DESC')
+            ->limit($perPage, $start)
+            ->get()
+            ->getResult();
 
         $canManage = ! function_exists('in_groups') || in_groups(['1', '3']);
         $items = array_map(static function ($v) use ($canManage): array {
@@ -1059,9 +1136,10 @@ class PencairanAkadService
                 'id_plan' => $v->id_plan ? (int) $v->id_plan : null,
                 'akad_tgl' => $v->akad_tgl ?? null,
                 'nama_proyek' => (string) ($v->nama_proyek ?? ''),
+                'nama_cluster' => (string) ($v->nama_cluster ?? '-'),
                 'nama_jalan' => (string) ($v->nama_jalan ?? ''),
                 'no_kavling' => (string) ($v->no_kavling ?? ''),
-                'tipe_rumah' => (string) ($v->tipe_rumah ?? ''),
+                'tipe_rumah' => (string) ($v->tipe_rumah ?? '-'),
                 'nama_konsumen' => (string) ($v->nama_konsumen ?? ''),
                 'is_kpr' => (int) ($v->is_kpr ?? 0),
                 'hargajual' => (float) ($v->hargajual ?? 0),
@@ -1088,14 +1166,54 @@ class PencairanAkadService
         ];
     }
 
+    protected function readRawInput($request): array
+    {
+        if (is_array($request)) {
+            return $request;
+        }
+
+        if (! is_object($request)) {
+            return [];
+        }
+
+        $query = method_exists($request, 'getGet') ? $request->getGet() : [];
+        $query = is_array($query) ? $query : [];
+
+        $post = method_exists($request, 'getPost') ? $request->getPost() : [];
+        $post = is_array($post) ? $post : [];
+
+        $json = [];
+        if (method_exists($request, 'getHeaderLine')) {
+            $contentType = strtolower((string) $request->getHeaderLine('Content-Type'));
+            if (str_contains($contentType, 'application/json')) {
+                try {
+                    $decoded = method_exists($request, 'getJSON') ? $request->getJSON(true) : null;
+                    if (is_array($decoded)) {
+                        $json = $decoded;
+                    }
+                } catch (\Throwable) {
+                    if (method_exists($request, 'getBody')) {
+                        $decoded = json_decode((string) $request->getBody(), true);
+                        if (is_array($decoded)) {
+                            $json = $decoded;
+                        }
+                    }
+                }
+            }
+        }
+
+        return array_merge($query, $post, $json);
+    }
+
     protected function extractSearchValue($request): string
     {
-        $search = $request->getVar('search');
+        $input = $this->readRawInput($request);
+        $search = $input['search'] ?? null;
         if (is_array($search)) {
             return trim((string) ($search['value'] ?? ''));
         }
 
-        return trim((string) ($search ?? $request->getVar('search_value') ?? ''));
+        return trim((string) ($search ?? $input['search_value'] ?? ''));
     }
 
     protected function applyRawSearch($builder, string $searchValue, array $searchColumns): void
@@ -1117,15 +1235,16 @@ class PencairanAkadService
 
     protected function resolveRawPagination($request): array
     {
-        $perPage = (int) ($request->getVar('per_page') ?? $request->getVar('length') ?? 25);
+        $input = $this->readRawInput($request);
+        $perPage = (int) ($input['per_page'] ?? $input['length'] ?? 25);
         if ($perPage <= 0) {
             $perPage = 25;
         }
         $perPage = min($perPage, 200);
 
-        $page = (int) ($request->getVar('page') ?? 0);
+        $page = (int) ($input['page'] ?? 0);
         if ($page <= 0) {
-            $start = max(0, (int) ($request->getVar('start') ?? 0));
+            $start = max(0, (int) ($input['start'] ?? 0));
             $page = (int) floor($start / $perPage) + 1;
         } else {
             $start = ($page - 1) * $perPage;
@@ -1136,9 +1255,10 @@ class PencairanAkadService
 
     protected function listFilters($request): array
     {
-        $jenisTanggal = (string) $request->getVar('jenis_tanggal');
-        $periodeTanggal = trim((string) $request->getVar('periode_tanggal'));
-        $legacyTanggalAkad = trim((string) $request->getVar('tanggal_akad'));
+        $input = $this->readRawInput($request);
+        $jenisTanggal = (string) ($input['jenis_tanggal'] ?? '');
+        $periodeTanggal = trim((string) ($input['periode_tanggal'] ?? ''));
+        $legacyTanggalAkad = trim((string) ($input['tanggal_akad'] ?? ''));
 
         if ($periodeTanggal === '' && $legacyTanggalAkad !== '') {
             $periodeTanggal = $legacyTanggalAkad;
@@ -1151,15 +1271,31 @@ class PencairanAkadService
         }
 
         [$tanggalMulai, $tanggalSelesai] = $this->normalizeListDateRange($periodeTanggal);
-        $statusCair = (string) $request->getVar('status_cair');
+        if ($tanggalMulai === null && $tanggalSelesai === null) {
+            $directStart = trim((string) ($input['tanggal_mulai'] ?? ''));
+            $directEnd = trim((string) ($input['tanggal_selesai'] ?? ''));
+            if ($directStart !== '' || $directEnd !== '') {
+                $combined = ($directStart !== '' && $directEnd !== '')
+                    ? ($directStart . ' to ' . $directEnd)
+                    : ($directStart ?: $directEnd);
+                [$tanggalMulai, $tanggalSelesai] = $this->normalizeListDateRange($combined);
+            }
+        }
+
+        $statusCair = (string) ($input['status_cair'] ?? '');
         if (!in_array($statusCair, ['belum_cair', 'sudah_cair'], true)) {
             $statusCair = '';
         }
 
+        $rawIdProyek = $input['id_proyek'] ?? null;
+        $resolvedIdProyek = function_exists('resolve_active_proyek_id')
+            ? resolve_active_proyek_id($rawIdProyek)
+            : (int) $rawIdProyek;
+
         return [
-            'id_proyek' => resolve_active_proyek_id($request->getVar('id_proyek')),
-            'id_cluster' => (int) $request->getVar('id_cluster'),
-            'id_jalan' => (int) $request->getVar('id_jalan'),
+            'id_proyek' => $resolvedIdProyek,
+            'id_cluster' => (int) ($input['id_cluster'] ?? 0),
+            'id_jalan' => (int) ($input['id_jalan'] ?? 0),
             'status_cair' => $statusCair,
             'jenis_tanggal' => $jenisTanggal,
             'tanggal_mulai' => $tanggalMulai,
@@ -1307,7 +1443,8 @@ class PencairanAkadService
     protected function getMkdtContext(int $idMkdt, int $idKavling): ?object
     {
         return $this->db->table('mkdt m')
-            ->select('m.id_mkdt, m.id_konsumen, m.status_mkdt, m.harga_kpr_acc, m.is_kpr, lb.bank')
+            ->select('m.id_mkdt, m.id_konsumen, m.status_mkdt, m.harga_kpr_acc, m.is_kpr, c.nama_konsumen, lb.bank')
+            ->join('konsumen c', 'c.id_konsumen = m.id_konsumen', 'left')
             ->join('list_bank lb', 'lb.id = m.id_bank', 'left')
             ->where('m.id_mkdt', $idMkdt)
             ->get()
@@ -1317,6 +1454,15 @@ class PencairanAkadService
     protected function getPlanByMkdt(int $idMkdt): ?object
     {
         return $this->db->table('pencairan_akad_plan')->where('id_mkdt', $idMkdt)->get()->getRow();
+    }
+
+    protected function getPlanByMkdtAndKavling(int $idMkdt, int $idKavling): ?object
+    {
+        return $this->db->table('pencairan_akad_plan')
+            ->where('id_mkdt', $idMkdt)
+            ->where('id_kavling', $idKavling)
+            ->get()
+            ->getRow();
     }
 
     protected function getPlanById(int $idPlan): ?object
@@ -1449,20 +1595,109 @@ class PencairanAkadService
             ->getResult();
     }
 
-    public function getMetaPayload(): array
+    public function getClusterJalanOptions(int $idProyek): array
     {
+        if ($idProyek <= 0) {
+            return [
+                'clusters' => [],
+                'jalan' => [],
+            ];
+        }
+
+        $clusterBuilder = $this->db->table('cluster')
+            ->select('id_cluster, nama_cluster, id_proyek')
+            ->where('id_proyek', $idProyek);
+        if ($this->db->fieldExists('deleted_at', 'cluster')) {
+            $clusterBuilder->where('deleted_at', null);
+        }
+        $clusters = $clusterBuilder->orderBy('nama_cluster', 'ASC')->get()->getResultArray();
+
+        $jalanBuilder = $this->db->table('jalan j')
+            ->select('j.id_jalan, j.id_cluster, j.nama_jalan')
+            ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
+            ->where('cl.id_proyek', $idProyek);
+        if ($this->db->fieldExists('deleted_at', 'cluster')) {
+            $jalanBuilder->where('cl.deleted_at', null);
+        }
+        if ($this->db->fieldExists('deleted_at', 'jalan')) {
+            $jalanBuilder->where('j.deleted_at', null);
+        }
+        $jalan = $jalanBuilder->orderBy('j.nama_jalan', 'ASC')->get()->getResultArray();
+
         return [
+            'clusters' => array_map(static fn (array $r): array => [
+                'id_cluster' => (int) $r['id_cluster'],
+                'nama_cluster' => (string) ($r['nama_cluster'] ?? ''),
+                'id_proyek' => (int) $r['id_proyek'],
+            ], $clusters),
+            'jalan' => array_map(static fn (array $r): array => [
+                'id_jalan' => (int) $r['id_jalan'],
+                'id_cluster' => (int) $r['id_cluster'],
+                'nama_jalan' => (string) ($r['nama_jalan'] ?? ''),
+            ], $jalan),
+        ];
+    }
+
+    public function getMetaPayload(int $idProyek = 0): array
+    {
+        $clusterJalan = $this->getClusterJalanOptions($idProyek);
+
+        return [
+            'cluster_options' => $clusterJalan['clusters'],
+            'jalan_options' => $clusterJalan['jalan'],
             'list_dajam' => $this->getListDajam(),
             'template_columns' => self::templateColumns(),
             'statuses' => ['draft', 'diajukan', 'active', 'partial', 'paid', 'void'],
         ];
     }
 
+    protected function buildPengajuanFileUrls(int $idPengajuan): array
+    {
+        $uid = function_exists('user_id') ? (int) (user_id() ?? 0) : 0;
+        if ($uid > 0) {
+            return [
+                $this->fileAccessService->signedUrl('pencairan_akad', $idPengajuan, 3600, null, false, $uid),
+                $this->fileAccessService->signedUrl('pencairan_akad', $idPengajuan, 3600, null, true, $uid),
+            ];
+        }
+
+        return [
+            $this->fileAccessService->accessUrl('pencairan_akad', $idPengajuan),
+            $this->fileAccessService->accessUrl('pencairan_akad', $idPengajuan, true),
+        ];
+    }
+
+    protected function buildBatchLampiranUrls(?string $lampiranSurat): array
+    {
+        $path = trim((string) ($lampiranSurat ?? ''));
+        if ($path === '') {
+            return [null, null];
+        }
+
+        try {
+            $uid = function_exists('user_id') ? (int) (user_id() ?? 0) : 0;
+            if ($uid > 0) {
+                return [
+                    $this->fileAccessService->signedPathUrl('pencairan_akad', $path, 3600, false, false, $uid),
+                    $this->fileAccessService->signedPathUrl('pencairan_akad', $path, 3600, false, true, $uid),
+                ];
+            }
+
+            return [
+                $this->fileAccessService->pathUrl('pencairan_akad', $path, false),
+                $this->fileAccessService->pathUrl('pencairan_akad', $path, true),
+            ];
+        } catch (\Throwable) {
+            return [null, null];
+        }
+    }
+
     protected function listPengajuan(int $idPlan): array
     {
         $rows = $this->db->table('pencairan_akad_pengajuan pg')
-            ->select('pg.*, u.username as add_by_name')
+            ->select('pg.*, u.username as add_by_name, b.nomor_batch')
             ->join('users u', 'u.id = pg.add_by', 'left')
+            ->join('pencairan_akad_batch b', 'b.id = pg.id_batch', 'left')
             ->where('pg.id_plan', $idPlan)
             ->orderBy('pg.created_at', 'DESC')
             ->get()
@@ -1470,9 +1705,14 @@ class PencairanAkadService
 
         foreach ($rows as &$row) {
             $id = (int) $row['id'];
+            $row['nomor_batch'] = $row['nomor_batch'] ?? null;
             if (! empty($row['lampiran_surat'])) {
-                $row['access_url'] = $this->fileAccessService->accessUrl('pencairan_akad', $id);
-                $row['download_url'] = $this->fileAccessService->accessUrl('pencairan_akad', $id, true);
+                [$accessUrl, $downloadUrl] = $this->buildPengajuanFileUrls($id);
+                $row['access_url'] = $accessUrl;
+                $row['download_url'] = $downloadUrl;
+            } else {
+                $row['access_url'] = null;
+                $row['download_url'] = null;
             }
             $row['details'] = $this->db->table('pencairan_akad_pengajuan_detail pgd')
                 ->select('pgd.*, pi.jenis, pi.urutan_tenor, pi.catatan as item_catatan, ld.nama_jaminan')
@@ -1515,13 +1755,23 @@ class PencairanAkadService
         ], $extra);
     }
 
-    protected static function num($value): float
+    protected static function cleanNumeric($value): float
     {
         if ($value === null || $value === '') {
-            return 0;
+            return 0.0;
+        }
+        if (is_numeric($value)) {
+            return (float) $value;
         }
 
-        return (float) str_replace(',', '', (string) $value);
+        $cleaned = str_replace(',', '', trim((string) $value));
+
+        return is_numeric($cleaned) ? (float) $cleaned : 0.0;
+    }
+
+    protected static function num($value): float
+    {
+        return self::cleanNumeric($value);
     }
 
     public function generateBatchNumber(): string
@@ -1584,6 +1834,60 @@ class PencairanAkadService
         ]);
     }
 
+    public function syncPlanStatus(?int $idPlan, int $actorId): void
+    {
+        if (! $idPlan || $idPlan <= 0) {
+            return;
+        }
+
+        $plan = $this->getPlanById($idPlan);
+        if (! $plan) {
+            return;
+        }
+
+        $nonVoidCount = (int) $this->db->table('pencairan_akad_pengajuan')
+            ->where('id_plan', $idPlan)
+            ->where('status !=', 'void')
+            ->countAllResults();
+
+        if ($nonVoidCount === 0) {
+            $statusBaru = 'draft';
+        } else {
+            $summary = $this->db->table('pencairan_akad_pengajuan')
+                ->selectSum('total_pengajuan')
+                ->selectSum('total_cair')
+                ->where('id_plan', $idPlan)
+                ->where('status !=', 'void')
+                ->get()
+                ->getRow();
+
+            $totalPengajuan = (float) ($summary->total_pengajuan ?? 0);
+            $totalCair = (float) ($summary->total_cair ?? 0);
+
+            $totalItems = (float) ($this->db->table('pencairan_akad_item')
+                ->selectSum('nominal')
+                ->where('id_plan', $idPlan)
+                ->get()
+                ->getRow()->nominal ?? 0);
+
+            $targetTotal = max((float) ($plan->harga_kpr_acc ?? 0), $totalItems, $totalPengajuan);
+
+            if ($totalCair <= 0.01) {
+                $statusBaru = 'diajukan';
+            } elseif ($targetTotal > 0 && $totalCair >= $targetTotal - 0.01) {
+                $statusBaru = 'paid';
+            } else {
+                $statusBaru = 'partial';
+            }
+        }
+
+        $this->db->table('pencairan_akad_plan')->where('id', $idPlan)->update([
+            'status'     => $statusBaru,
+            'edit_by'    => $actorId,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+    }
+
     public function getEligibleBatchKavling(array $idKavlings = [], int $idProyek = 0): array
     {
         $idKavlings = array_values(array_unique(array_filter(array_map('intval', $idKavlings))));
@@ -1617,51 +1921,55 @@ class PencairanAkadService
         }
 
         $result = [];
-        $grandTotalAvailable = 0;
+        $needsSetupKavlings = [];
+        $grandTotalAvailable = 0.0;
 
         foreach ($kavlings as $kav) {
             $idMkdt = (int) $kav->id_mkdt;
             $idKavling = (int) $kav->id_kavling;
             $hargaKprAcc = (float) $kav->harga_kpr_acc;
 
-            // Pastikan plan ada
-            $idPlan = $this->ensurePlan($idMkdt, $idKavling, $hargaKprAcc, (int) (function_exists('user_id') ? user_id() : 0));
+            // Read-only lookup: tidak membuat plan atau default termin saat preview batch
+            $plan = $this->getPlanByMkdtAndKavling($idMkdt, $idKavling);
+            if (! $plan) {
+                $needsSetupKavlings[] = [
+                    'id_kavling'    => $idKavling,
+                    'id_mkdt'       => $idMkdt,
+                    'no_kavling'    => $kav->no_kavling,
+                    'nama_konsumen' => $kav->nama_konsumen,
+                    'nama_jalan'    => $kav->nama_jalan,
+                    'nama_proyek'   => $kav->nama_proyek,
+                    'bank'          => $kav->bank ?: '-',
+                    'harga_kpr_acc' => $hargaKprAcc,
+                    'needs_setup'   => true,
+                    'setup_message' => 'Belum atur Retensi / Termin di Kelola Hasil Akad',
+                ];
+                continue;
+            }
 
+            $idPlan = (int) $plan->id;
             $lockedIds = $this->getLockedItemIds($idPlan);
             $items = $this->getItems($idPlan, $lockedIds);
 
-            // Cek apakah ada item tenor (dana akad bersih)
-            $hasTenor = false;
-            foreach ($items as $it) {
-                if ($it->jenis === 'tenor') {
-                    $hasTenor = true;
-                    break;
-                }
-            }
-
-            // Jika belum ada item tenor sama sekali, inisialisasi default Termin 1 dari sisa hasil akad
-            if (!$hasTenor) {
-                $plan = $this->getPlanById($idPlan);
-                $totalRetensi = (float) ($plan->total_retensi ?? 0);
-                $sisaHasilAkad = max(0, $hargaKprAcc - $totalRetensi);
-                if ($sisaHasilAkad > 0.01) {
-                    $this->db->table('pencairan_akad_item')->insert([
-                        'id_plan'      => $idPlan,
-                        'jenis'        => 'tenor',
-                        'urutan_tenor' => 1,
-                        'nominal'      => $sisaHasilAkad,
-                        'catatan'      => 'Pencairan Dana Akad Bersih',
-                        'add_by'       => (int) (function_exists('user_id') ? user_id() : 0),
-                        'created_at'   => date('Y-m-d H:i:s'),
-                        'updated_at'   => date('Y-m-d H:i:s'),
-                    ]);
-                    $items = $this->getItems($idPlan, $lockedIds);
-                }
+            if (empty($items)) {
+                $needsSetupKavlings[] = [
+                    'id_kavling'    => $idKavling,
+                    'id_mkdt'       => $idMkdt,
+                    'no_kavling'    => $kav->no_kavling,
+                    'nama_konsumen' => $kav->nama_konsumen,
+                    'nama_jalan'    => $kav->nama_jalan,
+                    'nama_proyek'   => $kav->nama_proyek,
+                    'bank'          => $kav->bank ?: '-',
+                    'harga_kpr_acc' => $hargaKprAcc,
+                    'needs_setup'   => true,
+                    'setup_message' => 'Belum atur Retensi / Termin di Kelola Hasil Akad',
+                ];
+                continue;
             }
 
             // Filter item yang masih bisa diajukan (sisa > 0)
             $availableItems = [];
-            $totalKavlingAvailable = 0;
+            $totalKavlingAvailable = 0.0;
             foreach ($items as $item) {
                 $sisa = (float) $item->sisa;
                 if ($sisa > 0.01) {
@@ -1696,27 +2004,57 @@ class PencairanAkadService
                     'bank'            => $kav->bank ?: '-',
                     'harga_kpr_acc'   => $hargaKprAcc,
                     'total_available' => $totalKavlingAvailable,
+                    'needs_setup'     => false,
                     'items'           => $availableItems,
                 ];
                 $grandTotalAvailable += $totalKavlingAvailable;
             }
         }
 
-        if (empty($result)) {
+        if (empty($result) && empty($needsSetupKavlings)) {
             return $this->response(false, 'Semua kavling yang dipilih sudah pernah diajukan penuh');
         }
 
+        $suggestedNomorBatch = $this->generateBatchNumber();
+
+        if (empty($result) && ! empty($needsSetupKavlings)) {
+            return $this->response(
+                true,
+                'Belum ada kavling yang siap diajukan. Silakan atur Retensi & Termin melalui menu Kelola Hasil Akad terlebih dahulu.',
+                [
+                    'kavlings'              => [],
+                    'needs_setup_kavlings'  => $needsSetupKavlings,
+                    'grand_total_available' => 0.0,
+                    'total_nominal'         => 0.0,
+                    'total_kavling'         => 0,
+                    'total_needs_setup'     => count($needsSetupKavlings),
+                    'suggested_nomor_batch' => $suggestedNomorBatch,
+                    'nomor_pengajuan'       => $suggestedNomorBatch,
+                ]
+            );
+        }
+
         return $this->response(true, 'Data kavling eligible', [
-            'kavlings'        => $result,
-            'total_nominal'   => $grandTotalAvailable,
-            'total_kavling'   => count($result),
-            'nomor_pengajuan' => $this->generateBatchNumber(),
+            'kavlings'              => $result,
+            'needs_setup_kavlings'  => $needsSetupKavlings,
+            'grand_total_available' => $grandTotalAvailable,
+            'total_nominal'         => $grandTotalAvailable,
+            'total_kavling'         => count($result),
+            'total_needs_setup'     => count($needsSetupKavlings),
+            'suggested_nomor_batch' => $suggestedNomorBatch,
+            'nomor_pengajuan'       => $suggestedNomorBatch,
         ]);
     }
 
     public function storeBatchPengajuan(array $data, $lampiranFile, int $actorId): array
     {
         $kavlingsData = $data['kavlings'] ?? [];
+        if (is_string($kavlingsData) && trim($kavlingsData) !== '') {
+            $decodedKavlings = json_decode($kavlingsData, true);
+            if (is_array($decodedKavlings)) {
+                $kavlingsData = $decodedKavlings;
+            }
+        }
         if (!is_array($kavlingsData) || empty($kavlingsData)) {
             return $this->response(false, 'Pilih minimal satu kavling untuk diajukan');
         }
@@ -1828,10 +2166,7 @@ class PencairanAkadService
                     ]);
                 }
 
-                $db->table('pencairan_akad_plan')->where('id', $idPlan)->update([
-                    'status'     => 'diajukan',
-                    'updated_at' => date('Y-m-d H:i:s'),
-                ]);
+                $this->syncPlanStatus($idPlan, $actorId);
 
                 $this->saveHistory((int) $plan->id_kavling, (int) $plan->id_mkdt, $idPlan, $idPengajuan, 'pengajuan_batch', 'Pengajuan batch pencairan dibuat (' . $nomorBatch . ')', $detailRows, $actorId);
 
@@ -1914,24 +2249,35 @@ class PencairanAkadService
             ->join('cluster cl', 'cl.id_cluster = j.id_cluster', 'left')
             ->groupBy('b.id');
 
-        $idProyek = (int) $request->getVar('id_proyek');
+        $input = $this->readRawInput($request);
+        $rawIdProyek = $input['id_proyek'] ?? null;
+        $idProyek = function_exists('resolve_active_proyek_id')
+            ? (int) (resolve_active_proyek_id($rawIdProyek) ?? 0)
+            : (int) $rawIdProyek;
         if ($idProyek > 0) {
             $builder->where('cl.id_proyek', $idProyek);
         }
 
-        $statusFilter = (string) $request->getVar('status');
+        $statusFilter = trim((string) ($input['status'] ?? ''));
         if ($statusFilter !== '') {
             $builder->where('b.status', $statusFilter);
         }
 
-        $periodeTanggal = trim((string) $request->getVar('periode_tanggal'));
+        $periodeTanggal = trim((string) ($input['periode_tanggal'] ?? ''));
         if ($periodeTanggal !== '') {
-            $dates = explode(' to ', $periodeTanggal);
-            if (count($dates) === 2) {
-                $builder->where('b.tanggal_pengajuan >=', trim($dates[0]));
-                $builder->where('b.tanggal_pengajuan <=', trim($dates[1]));
-            } elseif (count($dates) === 1) {
-                $builder->where('b.tanggal_pengajuan', trim($dates[0]));
+            [$start, $end] = $this->normalizeListDateRange($periodeTanggal);
+            if ($start && $end) {
+                $builder->where('b.tanggal_pengajuan >=', $start);
+                $builder->where('b.tanggal_pengajuan <=', $end);
+            }
+        } else {
+            $start = trim((string) ($input['tanggal_mulai'] ?? ''));
+            $end = trim((string) ($input['tanggal_selesai'] ?? ''));
+            if ($this->isListDate($start)) {
+                $builder->where('b.tanggal_pengajuan >=', $start);
+            }
+            if ($this->isListDate($end)) {
+                $builder->where('b.tanggal_pengajuan <=', $end);
             }
         }
 
@@ -1976,23 +2322,29 @@ class PencairanAkadService
 
     public function getBatchListRaw($request): array
     {
-        $builder = $this->buildBatchListQuery($request);
-        $searchValue = $this->extractSearchValue($request);
+        $input = $this->readRawInput($request);
+        $builder = $this->buildBatchListQuery($input);
+        $searchValue = $this->extractSearchValue($input);
         $this->applyRawSearch($builder, $searchValue, ['b.nomor_batch', 'b.catatan', 'k.no_kavling']);
 
-        [$page, $perPage, $start] = $this->resolveRawPagination($request);
+        [$page, $perPage, $start] = $this->resolveRawPagination($input);
         $compiled = $builder->getCompiledSelect(false);
         $totalRow = $this->db->query("SELECT COUNT(*) AS total FROM ({$compiled}) batch_count")->getRow();
         $total = (int) ($totalRow->total ?? 0);
 
-        $rows = $builder->limit($perPage, $start)->get()->getResult();
+        $rows = $builder
+            ->orderBy('b.id', 'DESC')
+            ->limit($perPage, $start)
+            ->get()
+            ->getResult();
         $isKeuangan = ! function_exists('in_groups') || in_groups(['1', '3']);
 
-        $items = array_map(static function ($v) use ($isKeuangan): array {
+        $items = array_map(function ($v) use ($isKeuangan): array {
             $sisa = (float) ($v->sisa ?? 0);
             $canCair = $isKeuangan && in_array((string) $v->status, ['active', 'partial'], true) && $sisa > 0;
             $rawItems = (string) ($v->daftar_kavling_item ?? '');
             $kavlingItems = $rawItems !== '' ? array_values(array_filter(explode('<br>', str_replace('`', '', $rawItems)))) : [];
+            [$accessUrl, $downloadUrl] = $this->buildBatchLampiranUrls($v->lampiran_surat ?? null);
 
             return [
                 'id' => (int) $v->id,
@@ -2005,6 +2357,8 @@ class PencairanAkadService
                 'status' => (string) ($v->status ?? ''),
                 'catatan' => $v->catatan ?? null,
                 'lampiran_surat' => $v->lampiran_surat ?? null,
+                'access_url' => $accessUrl,
+                'download_url' => $downloadUrl,
                 'created_at' => $v->created_at ?? null,
                 'pic_nama' => (string) ($v->pic_nama ?? '-'),
                 'jumlah_kavling' => (int) ($v->jumlah_kavling ?? 0),
@@ -2098,6 +2452,9 @@ class PencairanAkadService
         }
 
         $batch->sisa = (float) $batch->total_pengajuan - (float) $batch->total_cair;
+        [$accessUrl, $downloadUrl] = $this->buildBatchLampiranUrls($batch->lampiran_surat ?? null);
+        $batch->access_url = $accessUrl;
+        $batch->download_url = $downloadUrl;
 
         return $this->response(true, 'Detail batch', [
             'batch'    => $batch,
@@ -2181,7 +2538,7 @@ class PencairanAkadService
                 }
 
                 if (!empty($detailsToProcess)) {
-                    $res = $this->cairkanCore($idPengajuan, $tanggalCair, $detailsToProcess, $catatan, $actorId);
+                    $res = $this->cairkanCore($idPengajuan, $tanggalCair, $detailsToProcess, $catatan, $actorId, false, false);
                     if (!$res['success']) {
                         throw new \RuntimeException($res['message'] ?? 'Gagal mencairkan pengajuan kavling #' . $idPengajuan);
                     }
@@ -2248,11 +2605,16 @@ class PencairanAkadService
             $db->transStart();
 
             foreach ($pengajuans as $pg) {
-                $res = $this->void((int) $pg->id, $reason, $actorId);
+                if (($pg->status ?? '') === 'void') {
+                    continue;
+                }
+                $res = $this->voidCore((int) $pg->id, $reason, $actorId, false, false);
                 if (!$res['success']) {
                     throw new \RuntimeException($res['message'] ?? 'Gagal membatalkan pengajuan');
                 }
             }
+
+            $this->syncBatchStatus($idBatch, $actorId);
 
             $db->table('pencairan_akad_batch')->where('id', $idBatch)->update([
                 'status'      => 'void',

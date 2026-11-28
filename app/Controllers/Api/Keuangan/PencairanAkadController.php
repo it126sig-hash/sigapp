@@ -24,13 +24,16 @@ class PencairanAkadController extends BaseApiController
     {
         $canManage = ! function_exists('in_groups') || in_groups(['1', '3']);
         $activeProyek = $this->activeProyekService->resolveAndGet();
-        $meta = $this->pencairanAkadService->getMetaPayload();
+        $activeProyekId = $activeProyek ? (int) $activeProyek->id_proyek : 0;
+        $meta = $this->pencairanAkadService->getMetaPayload($activeProyekId);
 
         return $this->success([
             'active_project' => $activeProyek ? [
                 'id' => (int) $activeProyek->id_proyek,
                 'name' => (string) ($activeProyek->nama_proyek ?? ''),
             ] : null,
+            'cluster_options' => $meta['cluster_options'] ?? [],
+            'jalan_options' => $meta['jalan_options'] ?? [],
             'list_dajam' => $meta['list_dajam'] ?? [],
             'template_columns' => $meta['template_columns'] ?? [],
             'statuses' => $meta['statuses'] ?? [],
@@ -84,7 +87,11 @@ class PencairanAkadController extends BaseApiController
             return $denied;
         }
 
-        $result = $this->pencairanAkadService->storePengajuan($this->request, (int) user_id());
+        $result = $this->pencairanAkadService->storePengajuan(
+            $this->readRequestData(),
+            (int) user_id(),
+            $this->request->getFile('lampiran_surat')
+        );
 
         return $this->respondDual($result, 'Pengajuan berhasil disimpan.', 422);
     }
@@ -95,7 +102,7 @@ class PencairanAkadController extends BaseApiController
             return $denied;
         }
 
-        $result = $this->pencairanAkadService->cairkan($this->request, (int) user_id());
+        $result = $this->pencairanAkadService->cairkan($this->readRequestData(), (int) user_id());
 
         return $this->respondDual($result, 'Pencairan berhasil disimpan.', 422);
     }
@@ -142,7 +149,9 @@ class PencairanAkadController extends BaseApiController
 
     public function history($id_kavling = null): ResponseInterface
     {
-        $result = $this->pencairanAkadService->getHistory((int) $id_kavling);
+        $input = $this->readRequestData();
+        $idKavling = $id_kavling !== null ? (int) $id_kavling : (int) ($input['id_kavling'] ?? 0);
+        $result = $this->pencairanAkadService->getHistory($idKavling);
 
         return $this->respondDual($result, 'Riwayat pencairan akad berhasil dimuat.', 422);
     }
@@ -150,7 +159,7 @@ class PencairanAkadController extends BaseApiController
     public function getListGrouped(): ResponseInterface
     {
         if ($this->isRawFormat()) {
-            $result = $this->pencairanAkadService->getListGroupedRaw($this->request);
+            $result = $this->pencairanAkadService->getListGroupedRaw($this->readRequestData());
 
             return $this->success($result, 'Daftar hasil akad berhasil dimuat.');
         }
@@ -197,7 +206,7 @@ class PencairanAkadController extends BaseApiController
     public function postBatchList(): ResponseInterface
     {
         if ($this->isRawFormat()) {
-            $result = $this->pencairanAkadService->getBatchListRaw($this->request);
+            $result = $this->pencairanAkadService->getBatchListRaw($this->readRequestData());
 
             return $this->success($result, 'Daftar batch pencairan akad berhasil dimuat.');
         }
@@ -211,9 +220,14 @@ class PencairanAkadController extends BaseApiController
     public function postEligibleKavling(): ResponseInterface
     {
         $input = $this->readRequestData();
+        $rawIdProyek = $input['id_proyek'] ?? null;
+        $idProyek = function_exists('resolve_active_proyek_id')
+            ? (int) (resolve_active_proyek_id($rawIdProyek) ?? 0)
+            : (int) $rawIdProyek;
+
         $result = $this->pencairanAkadService->getEligibleBatchKavling(
             (array) ($input['id_kavlings'] ?? []),
-            (int) ($input['id_proyek'] ?? 0)
+            $idProyek
         );
 
         return $this->respondDual($result, 'Daftar kavling eligible batch berhasil dimuat.', 422);
@@ -271,7 +285,9 @@ class PencairanAkadController extends BaseApiController
 
     public function getBatchHistory($id = null): ResponseInterface
     {
-        $result = $this->pencairanAkadService->getBatchHistory((int) $id);
+        $input = $this->readRequestData();
+        $idBatch = $id !== null ? (int) $id : (int) ($input['id_batch'] ?? $input['id'] ?? 0);
+        $result = $this->pencairanAkadService->getBatchHistory($idBatch);
 
         return $this->respondDual($result, 'Riwayat batch pencairan akad berhasil dimuat.', 422);
     }

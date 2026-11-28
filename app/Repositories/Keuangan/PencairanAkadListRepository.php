@@ -24,22 +24,48 @@ class PencairanAkadListRepository
             ->groupBy('id_plan')
             ->getCompiledSelect();
 
+        $hasNamaCluster = $this->db->fieldExists('nama_cluster', 'cluster');
+        $hasHjIdTipe = $this->db->fieldExists('id_tipe', 'hargajual');
+        $hasKavlingTipeManual = $this->db->fieldExists('tipe_manual', 'kavling');
+
+        $clusterSelect = $hasNamaCluster
+            ? "COALESCE(NULLIF(TRIM(cl.nama_cluster), ''), '-') AS nama_cluster"
+            : "'-' AS nama_cluster";
+
+        $tipeParts = [];
+        if ($hasHjIdTipe) {
+            $tipeParts[] = "NULLIF(TRIM(t_hj.tipe_rumah), '')";
+            $tipeParts[] = "NULLIF(TRIM(hj.id_tipe), '')";
+        }
+        $tipeParts[] = "NULLIF(TRIM(tipe.tipe_rumah), '')";
+        if ($hasKavlingTipeManual) {
+            $tipeParts[] = "NULLIF(TRIM(k.tipe_manual), '')";
+        }
+        $tipeParts[] = "'-'";
+        $tipeSelect = 'COALESCE(' . implode(', ', $tipeParts) . ') AS tipe_rumah';
+
         $builder = $this->db->table('mkdt m')
-            ->select('
+            ->select("
                 m.id_mkdt, m.id_kavling, m.akad_tgl, m.harga_kpr_acc, m.is_kpr,
-                c.nama_konsumen, j.nama_jalan, k.no_kavling, tipe.tipe_rumah,
+                c.nama_konsumen, {$clusterSelect}, j.nama_jalan, k.no_kavling, {$tipeSelect},
                 hj.hargajual, p.nama_proyek,
                 pap.id AS id_plan,
                 COALESCE(pap.total_hasil_akad, m.harga_kpr_acc) AS total_hasil_akad,
                 COALESCE(pg.outstanding, 0) AS pengajuan_outstanding,
                 COALESCE(pg.total_cair, 0) AS sudah_cair
-            ')
+            ", false)
             ->join('kavling k', 'k.id_mkdt = m.id_mkdt')
             ->join('jalan j', 'j.id_jalan = k.id_jalan')
             ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
             ->join('proyek p', 'p.id_proyek = cl.id_proyek')
             ->join('konsumen c', 'c.id_konsumen = m.id_konsumen')
-            ->join('hargajual hj', 'hj.id = k.harga_akhir', 'left')
+            ->join('hargajual hj', 'hj.id = k.harga_akhir', 'left');
+
+        if ($hasHjIdTipe) {
+            $builder->join('tipe t_hj', 'CAST(t_hj.id_tipe AS CHAR) = TRIM(hj.id_tipe)', 'left', false);
+        }
+
+        $builder
             ->join('tipe', 'tipe.id_tipe = k.id_tipe', 'left')
             ->join('pencairan_akad_plan pap', 'pap.id_mkdt = m.id_mkdt', 'left')
             ->join("({$pengajuanAgg}) pg", 'pg.id_plan = pap.id', 'left')
