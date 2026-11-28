@@ -1,7 +1,7 @@
 <div class="modal fade text-left" id="modal-subkon-close-replace" tabindex="-1" role="dialog"
     aria-labelledby="modal-subkon-close-replace-label" aria-hidden="true" data-backdrop="static">
     <div class="modal-dialog modal-dialog-scrollable modal-xl" role="document">
-        <div class="modal-content">
+        <form id="form-subkon-close-replace" class="modal-content" autocomplete="off" novalidate>
             <div class="modal-header">
                 <div class="cos-cr-title-wrap">
                     <span class="cos-cr-title-icon" aria-hidden="true">
@@ -161,9 +161,22 @@
                                     <div class="row">
                                         <div class="col-md-6">
                                             <div class="form-group">
-                                                <label for="cr-replace-id-subkon">Pilih Subkon Baru (atau ketik nama baru) <span class="text-danger">*</span></label>
+                                                <label for="cr-replace-id-subkon">Pilih Subkon Baru (atau ketik nama baru)</label>
                                                 <select id="cr-replace-id-subkon" class="form-control" style="width:100%;"></select>
-                                                <small class="form-text text-muted">Pilih subkon eksisting untuk auto-isi kontak &amp; alamat, atau ketik nama subkon baru.</small>
+                                                <div class="cos-subkon-toolbar mt-50" id="cr-subkon-toolbar">
+                                                    <span id="cr-subkon-mode-badge" class="cos-subkon-mode-badge is-new">Input Subkon Baru</span>
+                                                    <div class="cos-subkon-toolbar-actions">
+                                                        <button type="button" class="btn btn-outline-primary cos-subkon-btn" id="btn-cr-edit-subkon" hidden>
+                                                            <i class="fas fa-pen mr-25" aria-hidden="true"></i>Edit Subkon
+                                                        </button>
+                                                        <button type="button" class="btn btn-outline-secondary cos-subkon-btn" id="btn-cr-cancel-edit-subkon" hidden>
+                                                            <i class="fas fa-times mr-25" aria-hidden="true"></i>Batal Edit
+                                                        </button>
+                                                        <button type="button" class="btn btn-outline-primary cos-subkon-btn" id="btn-cr-new-subkon">
+                                                            <i class="fas fa-plus mr-25" aria-hidden="true"></i>Tambah Subkon Baru
+                                                        </button>
+                                                    </div>
+                                                </div>
                                             </div>
                                         </div>
                                         <div class="col-md-6">
@@ -275,6 +288,6 @@
                     <i class="fas fa-ban mr-50" aria-hidden="true"></i>Hentikan / Void Kontrak
                 </button>
             </div>
-        </div>
+        </form>
     </div>
 </div>

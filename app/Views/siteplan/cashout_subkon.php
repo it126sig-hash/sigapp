@@ -11,7 +11,7 @@ if (empty($GLOBALS['__sigapp_cos_modal_rendered'])):
 <div class="modal fade text-left" id="modal-cashout-subkon" tabindex="-1" role="dialog"
 	aria-labelledby="modal-cashout-subkon-label" aria-hidden="true">
 	<div class="modal-dialog modal-dialog-scrollable modal-xl" role="document">
-		<form id="fm-cashout-subkon" class="add-new-record modal-content pt-0" autocomplete="off">
+		<form id="fm-cashout-subkon" class="add-new-record modal-content pt-0" autocomplete="off" novalidate>
 			<div class="modal-header">
 				<div class="cos-sk-header-title">
 					<span class="cos-sk-title-icon" aria-hidden="true">
@@ -45,17 +45,31 @@ if (empty($GLOBALS['__sigapp_cos_modal_rendered'])):
 								<div class="form-group">
 									<label for="fm-cashout-subkon-id_subkon">Pilih Subkon</label>
 									<select class="form-control select2 fm-input" id="fm-cashout-subkon-id_subkon" name="id_subkon"></select>
+									<div class="cos-subkon-toolbar mt-50" id="cos-subkon-toolbar">
+										<span id="cos-subkon-mode-badge" class="cos-subkon-mode-badge is-new">Input Subkon Baru</span>
+										<div class="cos-subkon-toolbar-actions">
+											<button type="button" class="btn btn-outline-primary cos-subkon-btn" id="btn-cos-edit-subkon" hidden>
+												<i class="fas fa-pen mr-25" aria-hidden="true"></i>Edit Subkon
+											</button>
+											<button type="button" class="btn btn-outline-secondary cos-subkon-btn" id="btn-cos-cancel-edit-subkon" hidden>
+												<i class="fas fa-times mr-25" aria-hidden="true"></i>Batal Edit
+											</button>
+											<button type="button" class="btn btn-outline-primary cos-subkon-btn" id="btn-cos-new-subkon">
+												<i class="fas fa-plus mr-25" aria-hidden="true"></i>Tambah Subkon Baru
+											</button>
+										</div>
+									</div>
 								</div>
 								<div class="form-group">
-									<label for="fm-cashout-subkon-nama_subkon">Nama Subkontraktor</label>
+									<label for="fm-cashout-subkon-nama_subkon">Nama Subkontraktor <span class="text-danger">*</span></label>
 									<input type="text" class="form-control fm-input" id="fm-cashout-subkon-nama_subkon" name="nama_subkon">
 								</div>
 								<div class="form-group">
-									<label for="fm-cashout-subkon-hp1_subkon">Kontak</label>
+									<label for="fm-cashout-subkon-hp1_subkon">Kontak <span class="text-danger">*</span></label>
 									<input type="text" class="form-control fm-input" id="fm-cashout-subkon-hp1_subkon" name="hp1_subkon">
 								</div>
 								<div class="form-group mb-0">
-									<label for="fm-cashout-subkon-alamat_subkon">Alamat</label>
+									<label for="fm-cashout-subkon-alamat_subkon">Alamat <span class="text-danger">*</span></label>
 									<input type="text" class="form-control fm-input" id="fm-cashout-subkon-alamat_subkon" name="alamat_subkon">
 								</div>
 							</div>

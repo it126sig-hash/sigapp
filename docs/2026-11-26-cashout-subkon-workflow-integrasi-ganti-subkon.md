@@ -43,8 +43,8 @@
 | **Fase I2** | QA Independen & Playwright E2E (`$sigapp-local-testing`) urutan termin modal subkon | `sigapp-qa` (`flash`) | `DONE` | Sertifikat QA `PASS` (11/11 kontrak child row & `#modal-cashout-subkon` urut `Termin 1..6`, 0 error, 17 tests PASS) |
 | **Fase I3** | Sinkronisasi `MODULE.md` & Finalisasi Work Doc | `sigapp-docs` (`flash`) | `DONE` | `php spark module:sync Keuangan` + kurasi `MODULE.md` & finalisasi work doc (`COMPLETED`) |
 | **Fase J1** | Backend: Perhitungan `Sudah Cair` & `Sisa` Parsial (`dataTablesBaseQuery` + `cashoutSubkonResponse`) & DB Test | `sigapp-engineer` (`inherit`) | `DONE` | ANSI SQL coverage parsial + `cashoutSubkonResponse` (`total_sudah_cair`, `total_sisa_belum_bayar`, `nominal_covered`); 18 tests / 375 assertions PASS; MySQL 8 smoke check OK |
-| **Fase J2** | Frontend: Subkon Picker (Readonly + Edit Inline + Tambah Baru), Ringkasan Parsial Modal, & Validasi Alert SweetAlert2 | `sigapp-frontend` (`inherit`) | `IN_PROGRESS` | Memulai eksekusi |
-| **Fase J3** | Frontend: Loading Progress pada Seluruh Tombol Aksi & Submit (`/cashout/subkon` & Modal) | `sigapp-frontend` (`flash`) | `TODO` | - |
+| **Fase J2** | Frontend: Subkon Picker (Readonly + Edit Inline + Tambah Baru), Ringkasan Parsial Modal, & Validasi Alert SweetAlert2 | `sigapp-frontend` (`inherit`) | `DONE` | 4 file (`siteplan/cashout_subkon.php`, `close_replace_modal.php`, CSS, JS); subkon state machine, partial sync, SweetAlert2 Toast + `.is-invalid`; 0 error |
+| **Fase J3** | Frontend: Loading Progress pada Seluruh Tombol Aksi & Submit (`/cashout/subkon` & Modal) | `sigapp-frontend` (`flash`) | `IN_PROGRESS` | Memulai eksekusi |
 | **Fase J4** | QA Independen (`J4A`: Playwright E2E, Codegraph, PHPUnit) & Sinkronisasi Docs (`J4B`: `MODULE.md`, Finalisasi Work Doc) | `sigapp-qa` (`flash`) + `sigapp-docs` (`flash`) | `TODO` | - |
 
 ---
@@ -187,7 +187,14 @@
   - `app/Repositories/Keuangan/Cashout/CashoutSubkonRepo.php` (`dataTablesBaseQuery()`): menambahkan `LEFT JOIN` agregat coverage aktif `cashout_source` + `cashout` pada subquery `csds` dengan ekspresi ANSI SQL `CASE WHEN` (aman MySQL 8 `ONLY_FULL_GROUP_BY` & SQLite3, lengkap dengan fallback `!$hasCashoutSource`) sehingga `total_sudah_cair` menghitung nominal parsial yang sudah cair, `total_hutang` berkurang sebesar nominal parsial, dan `tanggal_hutang_list` hanya memuat termin yang masih memiliki sisa hutang > 0.
   - `app/Services/Keuangan/Cashout/CashoutSubkonService.php` (`cashoutSubkonResponse()`): memperkaya setiap item `cashout_subkon_detail` dengan `nominal_covered`, `nominal_sisa`, `has_active_cashout_link`, `cashout_vouchers`, & `linked_cashouts`, serta menghitung ringkasan kontrak `total_sudah_cair`, `total_sisa_belum_bayar`, & `total_sisa_kontrak` pada `cashout_subkon` (100% identik dengan rumus `$totalTerbayar` pada `executeCloseContract()`).
   - `tests/database/SumberPembayaranSubkonAndCashoutV2Test.php`: menambahkan `testPartialDisbursementReflectedInDataTablesAndContractDetail()`.
-- **Verifikasi:** `php -l` 3/3 file bersih; PHPUnit 3 file Subkon OK (`18 tests, 375 assertions`); smoke check MySQL 8 strict mode lokal (`sigapp`) pada `getDataTables` & `getCashoutSubkon([], 16)` lulus 0 error (terverifikasi termin parsial `10.000.000` dari `CO/2026/11/0019` kini terhitung pada `total_sudah_cair = 235.952.000`).
+- **Verifikasi:** `php -l` 3/3 file bersih; PHPUnit 3 file Subkon OK (`18 tests, 375 assertions`); smoke check MySQL 8 strict mode lokal (`sigapp`) pada `getDataTables` & `getCashoutSubkon([], 16)` lulus 0 error (terverifikasi termin parsial `10.000.000` dari `CO/2026/11/0019` kini terhitung pada `total_sudah_cair = 235.952.000`). Commit `e4217e8a`.
+
+### [2026-11-28 07:37] Fase J2 — Frontend Subkon Picker (Readonly + Edit Inline + Tambah Baru), Sinkron Parsial Modal, & Validasi SweetAlert2 (`sigapp-frontend`, `inherit`) — DONE
+- **Perubahan:**
+  - `app/Views/siteplan/cashout_subkon.php` & `app/Views/cashout_subkon/partials/close_replace_modal.php`: menambahkan `novalidate` pada form serta toolbar Subkon Picker (`#cos-subkon-toolbar` / `#cr-subkon-toolbar`, badge mode, tombol **Edit Subkon**, **Batal Edit**, dan **Tambah Subkon Baru**).
+  - `public/assets/css/keuangan-cashout-subkon.css`: menambahkan styling ter-scope untuk `.cos-subkon-toolbar`, `.cos-subkon-mode-badge`, `.cos-input-readonly` (dark-mode aware), highlight `.is-invalid` / `.select2-container--invalid`, serta badge coverage parsial & voucher di `#modal-cashout-subkon`.
+  - `public/assets/js/siteplan/cashout_subkon.js`: mengimplementasikan state machine Subkon Picker (`applySubkonPickerState`, `syncSubkonPickerUI`) pada kedua modal, sinkronisasi nominal parsial dari backend (`computeDetailPaidAmount`, `computeContractFinancialSummary`, progress bar coverage parsial pada `#modal-cashout-subkon`), serta validasi wajib via SweetAlert2 Toast (`notifyValidationToast`) + `.is-invalid` + auto-scroll/fokus dan error server via SweetAlert2 Error Dialog.
+- **Verifikasi:** `php -l` (2/2 View), `node --check`, dan `git diff --check` lulus 0 error.
 
 ---
 

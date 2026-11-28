@@ -60,6 +60,10 @@
     crContract: null,
     crSubmitting: false,
     spkSubmitting: false,
+    subkonPicker: {
+      cos: { mode: "new", snapshot: null },
+      cr: { mode: "new", snapshot: null },
+    },
   };
 
   /* ========================================================================
@@ -334,6 +338,297 @@
     $.fn.modal.Constructor.prototype._enforceFocus = function () {};
   }
 
+  function clearFieldInvalidState($el) {
+    if (!$el || !$el.length) return;
+    $el.removeClass("is-invalid");
+    if ($el.is("select")) {
+      $el.next(".select2-container").removeClass("select2-container--invalid");
+    }
+    if ($el[0] && $el[0]._flatpickr && $el[0]._flatpickr.altInput) {
+      $($el[0]._flatpickr.altInput).removeClass("is-invalid");
+    }
+    if ($el.hasClass("flatpickr-input")) {
+      $el.prev("input.flatpickr-input").removeClass("is-invalid");
+      $el.next("input.flatpickr-input").removeClass("is-invalid");
+    }
+    if ($el.is("#fm-cashout-subkon-file_surat")) {
+      $("#dz-spk").removeClass("is-invalid");
+    }
+  }
+
+  function clearInvalidFields(scope) {
+    var $scope = $(scope);
+    if (!$scope.length) return;
+    $scope.find(".is-invalid").removeClass("is-invalid");
+    $scope.find(".select2-container--invalid").removeClass("select2-container--invalid");
+  }
+
+  function scrollElementIntoModalView($target) {
+    if (!$target || !$target.length) return;
+    var $modalBody = $target.closest(".modal-body");
+    if ($modalBody.length) {
+      var bodyRect = $modalBody[0].getBoundingClientRect();
+      var elRect = $target[0].getBoundingClientRect();
+      var targetTop = $modalBody.scrollTop() + (elRect.top - bodyRect.top) - 96;
+      $modalBody.stop(true).animate({ scrollTop: Math.max(0, targetTop) }, 220);
+      return;
+    }
+    if (typeof $target[0].scrollIntoView === "function") {
+      $target[0].scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
+  function markInvalidField(el) {
+    var $el = el instanceof $ ? el : $(el);
+    if (!$el || !$el.length) return;
+
+    var $visualTarget = $el;
+    var $focusTarget = $el;
+
+    if ($el.is("#fm-cashout-subkon-file_surat")) {
+      var $dz = $("#dz-spk");
+      if ($dz.length) {
+        $dz.addClass("is-invalid");
+        $visualTarget = $dz;
+        $focusTarget = $dz;
+      }
+    } else if ($el.is("select") && $el.next(".select2-container").length) {
+      var $s2 = $el.next(".select2-container");
+      $el.addClass("is-invalid");
+      $s2.addClass("select2-container--invalid");
+      $visualTarget = $s2;
+      var $selection = $s2.find(".select2-selection");
+      $focusTarget = $selection.length ? $selection : $el;
+    } else if ($el[0] && $el[0]._flatpickr && $el[0]._flatpickr.altInput) {
+      var $alt = $($el[0]._flatpickr.altInput);
+      $el.addClass("is-invalid");
+      $alt.addClass("is-invalid");
+      $visualTarget = $alt;
+      $focusTarget = $alt;
+    } else {
+      $el.addClass("is-invalid");
+    }
+
+    scrollElementIntoModalView($visualTarget);
+    if ($focusTarget && $focusTarget.length && !$focusTarget.prop("disabled")) {
+      setTimeout(function () {
+        try {
+          $focusTarget.trigger("focus");
+        } catch (err) {
+          // ignore non-focusable targets
+        }
+      }, 120);
+    }
+  }
+
+  function notifyValidationToast(message, $focusEl) {
+    if ($focusEl) {
+      markInvalidField($focusEl);
+    }
+    var msg = message || "Mohon lengkapi data yang wajib diisi.";
+    if (typeof Swal !== "undefined") {
+      fixModalFocusForSwal();
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "warning",
+        title: msg,
+        showConfirmButton: false,
+        showCloseButton: true,
+        timer: 4500,
+        timerProgressBar: true,
+      });
+      return;
+    }
+    notifyError(msg, "Validasi Form");
+  }
+
+  function computeDetailPaidAmount(d) {
+    var st = Number(d && d.status !== undefined ? d.status : 0);
+    if (st === 5) return 0;
+    var nominal = round2(parseNumeric(d && d.nominal));
+    if (st === 4 || Number(d && d.is_paid !== undefined ? d.is_paid : 0) === 1) {
+      return nominal;
+    }
+    var covered = round2(parseNumeric(d && d.nominal_covered));
+    return covered > 0 ? Math.min(nominal, covered) : 0;
+  }
+
+  function computeContractFinancialSummary(contract, details) {
+    var c = contract || {};
+    var list = Array.isArray(details) ? details : [];
+    var totalNominal = round2(parseNumeric(c.total_nominal));
+
+    var hasBackendPaid =
+      c.total_sudah_cair !== undefined &&
+      c.total_sudah_cair !== null &&
+      c.total_sudah_cair !== "";
+    var totalPaid = hasBackendPaid ? round2(parseNumeric(c.total_sudah_cair)) : 0;
+
+    if (!hasBackendPaid) {
+      list.forEach(function (d) {
+        totalPaid = round2(totalPaid + computeDetailPaidAmount(d));
+      });
+    }
+
+    var hasBackendRemaining =
+      c.total_sisa_belum_bayar !== undefined &&
+      c.total_sisa_belum_bayar !== null &&
+      c.total_sisa_belum_bayar !== "";
+    var totalRemaining = hasBackendRemaining
+      ? Math.max(0, round2(parseNumeric(c.total_sisa_belum_bayar)))
+      : Math.max(0, round2(totalNominal - totalPaid));
+
+    return {
+      total_nominal: totalNominal,
+      total_sudah_cair: totalPaid,
+      total_sisa_belum_bayar: totalRemaining,
+    };
+  }
+
+  var SUBKON_PICKER_CONFIG = {
+    cos: {
+      select: "#fm-cashout-subkon-id_subkon",
+      nama: "#fm-cashout-subkon-nama_subkon",
+      hp1: "#fm-cashout-subkon-hp1_subkon",
+      alamat: "#fm-cashout-subkon-alamat_subkon",
+      toolbar: "#cos-subkon-toolbar",
+      badge: "#cos-subkon-mode-badge",
+      btnEdit: "#btn-cos-edit-subkon",
+      btnCancel: "#btn-cos-cancel-edit-subkon",
+      btnNew: "#btn-cos-new-subkon",
+    },
+    cr: {
+      select: "#cr-replace-id-subkon",
+      nama: "#cr-replace-nama-subkon",
+      hp1: "#cr-replace-hp1-subkon",
+      alamat: "#cr-replace-alamat-subkon",
+      toolbar: "#cr-subkon-toolbar",
+      badge: "#cr-subkon-mode-badge",
+      btnEdit: "#btn-cr-edit-subkon",
+      btnCancel: "#btn-cr-cancel-edit-subkon",
+      btnNew: "#btn-cr-new-subkon",
+    },
+  };
+
+  function syncSubkonPickerUI(prefix) {
+    var cfg = SUBKON_PICKER_CONFIG[prefix];
+    var state = modalRuntime.subkonPicker[prefix];
+    if (!cfg || !state) return;
+
+    var formEditable = prefix === "cos" ? Boolean(modalRuntime.isEditable) : true;
+    var isReadonly = state.mode === "readonly";
+    var isEdit = state.mode === "edit";
+
+    var $fields = $(cfg.nama + ", " + cfg.hp1 + ", " + cfg.alamat);
+    $fields.prop("readonly", isReadonly).toggleClass("cos-input-readonly", isReadonly);
+
+    var $toolbar = $(cfg.toolbar);
+    var $badge = $(cfg.badge);
+    var $btnEdit = $(cfg.btnEdit);
+    var $btnCancel = $(cfg.btnCancel);
+    var $btnNew = $(cfg.btnNew);
+
+    if (!formEditable) {
+      $toolbar.attr("hidden", true);
+      $btnEdit.attr("hidden", true);
+      $btnCancel.attr("hidden", true);
+      $btnNew.attr("hidden", true);
+      return;
+    }
+
+    $toolbar.removeAttr("hidden");
+    $badge.removeClass("is-readonly is-edit is-new");
+
+    if (isReadonly) {
+      $badge.addClass("is-readonly").text("Subkon Terpilih (Read-only)");
+      $btnEdit.removeAttr("hidden");
+      $btnCancel.attr("hidden", true);
+      $btnNew.removeAttr("hidden");
+    } else if (isEdit) {
+      $badge.addClass("is-edit").text("Mode Edit Subkon");
+      $btnEdit.attr("hidden", true);
+      $btnCancel.removeAttr("hidden");
+      $btnNew.removeAttr("hidden");
+    } else {
+      $badge.addClass("is-new").text("Input Subkon Baru");
+      $btnEdit.attr("hidden", true);
+      $btnCancel.attr("hidden", true);
+      $btnNew.removeAttr("hidden");
+    }
+  }
+
+  function applySubkonPickerState(prefix, mode, snapshot, opts) {
+    var cfg = SUBKON_PICKER_CONFIG[prefix];
+    var state = modalRuntime.subkonPicker[prefix];
+    if (!cfg || !state) return;
+
+    var options = opts || {};
+    var $sel = $(cfg.select);
+    var $nama = $(cfg.nama);
+    var $hp1 = $(cfg.hp1);
+    var $alamat = $(cfg.alamat);
+
+    if (mode === "readonly") {
+      var snap = snapshot || state.snapshot || {};
+      state.snapshot = {
+        id_subkon: snap.id_subkon !== undefined ? String(snap.id_subkon || "") : String(snap.id || ""),
+        nama_subkon: String(snap.nama_subkon || ""),
+        hp1_subkon: String(snap.hp1_subkon || ""),
+        alamat_subkon: String(snap.alamat_subkon || ""),
+      };
+      state.mode = "readonly";
+
+      $nama.val(state.snapshot.nama_subkon);
+      $hp1.val(state.snapshot.hp1_subkon);
+      $alamat.val(state.snapshot.alamat_subkon);
+
+      clearFieldInvalidState($sel);
+      clearFieldInvalidState($nama);
+      clearFieldInvalidState($hp1);
+      clearFieldInvalidState($alamat);
+      syncSubkonPickerUI(prefix);
+      return;
+    }
+
+    if (mode === "edit") {
+      if (!state.snapshot || !state.snapshot.id_subkon) {
+        applySubkonPickerState(prefix, "new", null, options);
+        return;
+      }
+      state.mode = "edit";
+      syncSubkonPickerUI(prefix);
+      if (options.focus !== false) {
+        $nama.trigger("focus");
+      }
+      return;
+    }
+
+    // Mode "new"
+    state.mode = "new";
+    state.snapshot = null;
+
+    if (options.clearSelect !== false) {
+      $sel.val(null).trigger("change.select2");
+    }
+    if (options.clearInputs !== false) {
+      $nama.val(options.prefillNama ? String(options.prefillNama) : "");
+      $hp1.val("");
+      $alamat.val("");
+    }
+    clearFieldInvalidState($sel);
+    clearFieldInvalidState($nama);
+    clearFieldInvalidState($hp1);
+    clearFieldInvalidState($alamat);
+    syncSubkonPickerUI(prefix);
+
+    if (options.focusTarget === "hp1") {
+      $hp1.trigger("focus");
+    } else if (options.focus) {
+      $nama.trigger("focus");
+    }
+  }
+
   function attachModalDirtyGuard(selector) {
     if (typeof window.initModalListener === "function") {
       window.initModalListener(selector);
@@ -516,6 +811,7 @@
         notifyError(err, "File Tidak Valid");
         return;
       }
+      $dz.removeClass("is-invalid");
       renderSelectedFilePreview($preview, $input, file);
     }
 
@@ -1019,6 +1315,34 @@
       }
     }
 
+    var nominalVal = round2(parseNumeric(item.nominal));
+    var coveredVal = round2(parseNumeric(item.nominal_covered));
+    var sisaVal =
+      item.nominal_sisa !== undefined && item.nominal_sisa !== null
+        ? Math.max(0, round2(parseNumeric(item.nominal_sisa)))
+        : Math.max(0, round2(nominalVal - coveredVal));
+    var vouchers = Array.isArray(item.cashout_vouchers) ? item.cashout_vouchers : [];
+
+    var nominalCellHtml = '<div class="font-weight-bold text-nowrap">' + escapeHtml(formatMoneyRp(nominalVal)) + "</div>";
+    if (!isPaid && st !== 5 && coveredVal > 0) {
+      var covPct = nominalVal > 0 ? Math.min(100, Math.round((coveredVal / nominalVal) * 100)) : 0;
+      nominalCellHtml +=
+        '<div class="cos-coverage-wrap">' +
+          '<div class="cos-coverage-bar"><div class="cos-coverage-fill" style="width:' + covPct + '%;"></div></div>' +
+          '<div class="cos-coverage-text">Cair sebagian: <strong>' + escapeHtml(formatMoneyRp(coveredVal)) + "</strong> / Sisa <strong>" + escapeHtml(formatMoneyRp(sisaVal)) + "</strong></div>" +
+        "</div>";
+    }
+    if (vouchers.length > 0) {
+      nominalCellHtml +=
+        '<div class="cos-voucher-list">' +
+        vouchers
+          .map(function (v) {
+            return '<span class="cos-voucher-badge"><i class="fas fa-receipt"></i>' + escapeHtml(v) + "</span>";
+          })
+          .join("") +
+        "</div>";
+    }
+
     return $(
       '<tr data-id-cashout-subkon-detail="' + escapeAttr(detailId) + '">' +
         "<td>" +
@@ -1027,7 +1351,7 @@
           '<span class="font-weight-bold">' + escapeHtml(item.berita_acara || "-") + "</span>" +
         "</td>" +
         '<td class="text-right text-nowrap">' + escapeHtml(formatPercentInput(item.persentase)) + "%</td>" +
-        '<td class="text-right text-nowrap font-weight-bold">' + escapeHtml(formatMoneyRp(item.nominal)) + "</td>" +
+        '<td class="text-right">' + nominalCellHtml + "</td>" +
         '<td class="text-nowrap">' + escapeHtml(formatDateDisplay(item.tanggal_jatuh_tempo)) + "</td>" +
         "<td>" +
           (DETAIL_STATUS_BADGE[st] || "-") +
@@ -1043,6 +1367,7 @@
     modalRuntime.isEditable = Boolean(isEditable);
     $("#modal-cashout-subkon .fm-input").prop("disabled", !isEditable);
     $("#dz-spk").toggleClass("is-disabled", !isEditable);
+    syncSubkonPickerUI("cos");
 
     if (isEditable) {
       $("#cos-termin-edit-toolbar").removeAttr("hidden");
@@ -1158,18 +1483,24 @@
   function loadSubkonFields(data) {
     var $sel = $("#fm-cashout-subkon-id_subkon");
     if (!isValNotEmpty(data) || !data.nama_subkon) {
-      $sel.val(null).trigger("change.select2");
-      $("#fm-cashout-subkon-nama_subkon").val("");
-      $("#fm-cashout-subkon-hp1_subkon").val("");
-      $("#fm-cashout-subkon-alamat_subkon").val("");
+      applySubkonPickerState("cos", "new", null, { clearSelect: true, clearInputs: true, focus: false });
       return;
     }
-    if (data.id) {
-      if (!$sel.find('option[value="' + escapeAttr(data.id) + '"]').length) {
-        $sel.append(new Option(data.nama_subkon, data.id, true, true));
+    var subkonId = data.id || data.id_subkon || "";
+    if (subkonId) {
+      if (!$sel.find('option[value="' + escapeAttr(subkonId) + '"]').length) {
+        $sel.append(new Option(data.nama_subkon, subkonId, true, true));
       }
-      $sel.val(String(data.id)).trigger("change.select2");
+      $sel.val(String(subkonId)).trigger("change.select2");
+      applySubkonPickerState("cos", "readonly", {
+        id_subkon: String(subkonId),
+        nama_subkon: data.nama_subkon || "",
+        hp1_subkon: data.hp1_subkon || "",
+        alamat_subkon: data.alamat_subkon || "",
+      });
+      return;
     }
+    applySubkonPickerState("cos", "new", null, { clearSelect: true, clearInputs: false, focus: false });
     $("#fm-cashout-subkon-nama_subkon").val(data.nama_subkon || "");
     $("#fm-cashout-subkon-hp1_subkon").val(data.hp1_subkon || "");
     $("#fm-cashout-subkon-alamat_subkon").val(data.alamat_subkon || "");
@@ -1178,6 +1509,7 @@
   function resetCashoutSubkonForm() {
     var formEl = $("#fm-cashout-subkon")[0];
     if (formEl) formEl.reset();
+    clearInvalidFields("#modal-cashout-subkon");
 
     $("#fm-cashout-subkon-id_kavling").empty().val(null).trigger("change.select2");
     $("#fm-cashout-subkon-id_subkon").empty().val(null).trigger("change.select2");
@@ -1734,20 +2066,14 @@
   function buildCurrentContractSnapshotForCR() {
     var c = modalRuntime.currentContract || {};
     var details = modalRuntime.currentDetails || [];
-    var totalPaid = 0;
-    details.forEach(function (d) {
-      if (Number(d.is_paid || 0) === 1 || Number(d.status || 0) === 4) {
-        totalPaid = round2(totalPaid + parseNumeric(d.nominal));
-      } else if (Number(d.nominal_covered || 0) > 0) {
-        totalPaid = round2(totalPaid + parseNumeric(d.nominal_covered));
-      }
-    });
+    var fin = computeContractFinancialSummary(c, details);
     return {
       id_cashout_subkon: Number(c.id_cashout_subkon || 0),
       nomor_surat: c.nomor_surat || "",
       nama_subkon: (modalRuntime.currentSubkon && modalRuntime.currentSubkon.nama_subkon) || "",
-      total_nominal: round2(parseNumeric(c.total_nominal)),
-      total_sudah_cair: totalPaid,
+      total_nominal: fin.total_nominal,
+      total_sudah_cair: fin.total_sudah_cair,
+      total_sisa_belum_bayar: fin.total_sisa_belum_bayar,
       selected_kavlings: modalRuntime.currentKavlings || [],
       status: Number(c.status || 0),
       id_proyek: resolveActiveProyekId(),
@@ -1876,10 +2202,54 @@
     );
   });
 
+  function findFirstInvalidTerminField($tbody, baSel, pctSel, nomSel, kind) {
+    var $found = null;
+    if (kind === "empty_ba") {
+      $tbody.find(baSel).each(function () {
+        if (!String($(this).val() || "").trim()) {
+          $found = $(this);
+          return false;
+        }
+      });
+    } else if (kind === "non_positive") {
+      $tbody.find("tr").each(function () {
+        var $tr = $(this);
+        var $pct = $tr.find(pctSel);
+        var $nom = $tr.find(nomSel);
+        if (round2(parseNumeric($pct.val())) <= 0) {
+          $found = $pct;
+          return false;
+        }
+        if (round2(parseNumeric($nom.val())) <= 0) {
+          $found = $nom;
+          return false;
+        }
+      });
+    } else if (kind === "sum_pct") {
+      $found = $tbody.find(pctSel).last();
+    } else if (kind === "sum_nom") {
+      $found = $tbody.find(nomSel).last();
+    }
+    return $found && $found.length ? $found : null;
+  }
+
+  // Prevent native HTML5 submit on both modal forms (handled via SweetAlert2 Toast + .is-invalid)
+  $(document).on("submit", "#fm-cashout-subkon", function (e) {
+    e.preventDefault();
+    $("#fm-cashout-subkon-submit").trigger("click");
+  });
+
+  $(document).on("submit", "#form-subkon-close-replace", function (e) {
+    e.preventDefault();
+    $("#cr-btn-submit").trigger("click");
+  });
+
   // Submit SPK Form
   $(document).on("click", "#fm-cashout-subkon-submit", function (e) {
     e.preventDefault();
     if (modalRuntime.spkSubmitting || !modalRuntime.isEditable) return;
+
+    clearInvalidFields("#modal-cashout-subkon");
 
     var namaSubkon = String($("#fm-cashout-subkon-nama_subkon").val() || "").trim();
     var hpSubkon = String($("#fm-cashout-subkon-hp1_subkon").val() || "").trim();
@@ -1890,33 +2260,68 @@
     var totalNominal = round2(parseNumeric($("#fm-cashout-subkon-total_nominal").val()));
     var existingId = String($("#fm-cashout-subkon-id_cashout_subkon").val() || "").trim();
 
-    if (!namaSubkon) return notifyError("Nama Subkontraktor harus diisi.");
-    if (!hpSubkon) return notifyError("No. HP Subkontraktor harus diisi.");
-    if (!alamatSubkon) return notifyError("Alamat Subkontraktor harus diisi.");
-    if (!kavlingIds.length) return notifyError("Pilih minimal 1 kavling.");
-    if (!noSurat) return notifyError("No. SPK harus diisi.");
-    if (!tglSurat) return notifyError("Tanggal SPK harus diisi.");
-    if (totalNominal <= 0) return notifyError("Total Nilai Kontrak harus lebih dari 0.");
+    if (!namaSubkon) {
+      return notifyValidationToast("Nama Subkontraktor harus diisi.", $("#fm-cashout-subkon-nama_subkon"));
+    }
+    if (!hpSubkon) {
+      return notifyValidationToast("No. HP Subkontraktor harus diisi.", $("#fm-cashout-subkon-hp1_subkon"));
+    }
+    if (!alamatSubkon) {
+      return notifyValidationToast("Alamat Subkontraktor harus diisi.", $("#fm-cashout-subkon-alamat_subkon"));
+    }
+    if (!kavlingIds.length) {
+      return notifyValidationToast("Pilih minimal 1 kavling.", $("#fm-cashout-subkon-id_kavling"));
+    }
+    if (!noSurat) {
+      return notifyValidationToast("No. SPK harus diisi.", $("#fm-cashout-subkon-nomor_surat"));
+    }
+    if (!tglSurat) {
+      return notifyValidationToast("Tanggal SPK harus diisi.", $("#fm-cashout-subkon-tanggal_surat"));
+    }
+    if (totalNominal <= 0) {
+      return notifyValidationToast("Total Nilai Kontrak harus lebih dari 0.", $("#fm-cashout-subkon-total_nominal"));
+    }
 
+    var $spkTbody = $("#fm-cashout-subkon-termin");
     var check = updateTerminValidationUI(
-      $("#fm-cashout-subkon-termin"),
+      $spkTbody,
       $("#fm-cashout-subkon-total_nominal"),
       $("#cos-termin-validation-bar"),
       "termin-percentage",
       "termin-nominal"
     );
-    if (check.rowCount < 1) return notifyError("Minimal harus terdapat 1 termin pembayaran.");
-    if (check.hasEmptyBa) return notifyError("Nama / Berita Acara setiap termin wajib diisi.");
-    if (check.hasNonPositive) return notifyError("Persentase dan Nominal setiap termin harus lebih dari 0.");
-    if (Math.abs(check.sumPct - 100) > 0.01) return notifyError("Total Persentase termin harus tepat 100%.");
+    if (check.rowCount < 1) {
+      return notifyValidationToast("Minimal harus terdapat 1 termin pembayaran.", $("#btn-cos-add-termin"));
+    }
+    if (check.hasEmptyBa) {
+      return notifyValidationToast(
+        "Nama / Berita Acara setiap termin wajib diisi.",
+        findFirstInvalidTerminField($spkTbody, ".termin-ba", ".termin-percentage", ".termin-nominal", "empty_ba")
+      );
+    }
+    if (check.hasNonPositive) {
+      return notifyValidationToast(
+        "Persentase dan Nominal setiap termin harus lebih dari 0.",
+        findFirstInvalidTerminField($spkTbody, ".termin-ba", ".termin-percentage", ".termin-nominal", "non_positive")
+      );
+    }
+    if (Math.abs(check.sumPct - 100) > 0.01) {
+      return notifyValidationToast(
+        "Total Persentase termin harus tepat 100%.",
+        findFirstInvalidTerminField($spkTbody, ".termin-ba", ".termin-percentage", ".termin-nominal", "sum_pct")
+      );
+    }
     if (Math.abs(check.sumNom - totalNominal) > 0.01) {
-      return notifyError("Total Nominal termin harus sama dengan Total Nilai Kontrak.");
+      return notifyValidationToast(
+        "Total Nominal termin harus sama dengan Total Nilai Kontrak.",
+        findFirstInvalidTerminField($spkTbody, ".termin-ba", ".termin-percentage", ".termin-nominal", "sum_nom")
+      );
     }
 
     var fileInput = $("#fm-cashout-subkon-file_surat")[0];
     var file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
     if (!existingId && !file) {
-      return notifyError("Soft file SPK wajib diunggah untuk SPK baru.");
+      return notifyValidationToast("Soft file SPK wajib diunggah untuk SPK baru.", $("#fm-cashout-subkon-file_surat"));
     }
 
     var formData = new FormData();
@@ -1993,13 +2398,19 @@
      8. Modal #modal-subkon-close-replace (Hentikan / Void / Ganti Subkon)
      ======================================================================== */
 
-  function setCrBannerError(msg) {
+  function setCrBannerError(msg, $focusEl, options) {
     var $banner = $("#cr-error-banner");
     if (!msg) {
       $banner.attr("hidden", true).empty();
       return;
     }
+    var opts = options || {};
     $banner.html('<i class="fas fa-exclamation-circle mr-50"></i>' + escapeHtml(msg)).removeAttr("hidden");
+    if (opts.isServerError) {
+      notifyError(msg, opts.title || "Gagal Memproses");
+    } else if (!opts.silent) {
+      notifyValidationToast(msg, $focusEl);
+    }
   }
 
   function applyCrModeUI(mode) {
@@ -2087,7 +2498,13 @@
     modalRuntime.crContract = summary;
     var totalAwal = round2(parseNumeric(summary.total_nominal));
     var sudahDibayar = round2(parseNumeric(summary.total_sudah_cair));
-    var sisaBelumDibayar = Math.max(0, round2(totalAwal - sudahDibayar));
+    var hasSisa =
+      summary.total_sisa_belum_bayar !== undefined &&
+      summary.total_sisa_belum_bayar !== null &&
+      summary.total_sisa_belum_bayar !== "";
+    var sisaBelumDibayar = hasSisa
+      ? Math.max(0, round2(parseNumeric(summary.total_sisa_belum_bayar)))
+      : Math.max(0, round2(totalAwal - sudahDibayar));
     var kavlings = Array.isArray(summary.selected_kavlings) ? summary.selected_kavlings : [];
 
     $("#cr-old-contract-id").val(String(summary.id_cashout_subkon || ""));
@@ -2155,13 +2572,12 @@
 
   function resetCloseReplaceModal() {
     setCrBannerError("");
+    clearInvalidFields("#modal-subkon-close-replace");
     $("#cr-old-contract-id").val("");
     $("#cr-close-alasan").val("");
     $("#cr-replace-alasan").val("");
-    $("#cr-replace-id-subkon").empty().val(null).trigger("change.select2");
-    $("#cr-replace-nama-subkon").val("");
-    $("#cr-replace-hp1-subkon").val("");
-    $("#cr-replace-alamat-subkon").val("");
+    $("#cr-replace-id-subkon").empty();
+    applySubkonPickerState("cr", "new", null, { clearSelect: true, clearInputs: true, focus: false });
     $("#cr-replace-nomor-surat").val("");
     $("#cr-replace-total-nominal").val("");
     $("#cr-replace-keterangan").val("");
@@ -2224,7 +2640,9 @@
         var ok = Boolean(res && (res.success === true || res.status === "success"));
         if (!ok) {
           $("#cr-loading-state").attr("hidden", true);
-          setCrBannerError((res && (res.messages || res.message)) || "Gagal memuat detail kontrak.");
+          setCrBannerError((res && (res.messages || res.message)) || "Gagal memuat detail kontrak.", null, {
+            isServerError: true,
+          });
           return;
         }
         var d = res.data || res;
@@ -2232,15 +2650,7 @@
         var subkon = d.subkon || {};
         var kavlings = Array.isArray(d.detail_kavling) ? d.detail_kavling : [];
         var details = Array.isArray(d.cashout_subkon_detail) ? d.cashout_subkon_detail : [];
-
-        var paid = 0;
-        details.forEach(function (it) {
-          if (Number(it.is_paid || 0) === 1 || Number(it.status || 0) === 4) {
-            paid = round2(paid + parseNumeric(it.nominal));
-          } else if (Number(it.nominal_covered || 0) > 0) {
-            paid = round2(paid + parseNumeric(it.nominal_covered));
-          }
-        });
+        var fin = computeContractFinancialSummary(contract, details);
 
         $("#cr-loading-state").attr("hidden", true);
         $("#cr-main-content").removeAttr("hidden");
@@ -2248,15 +2658,18 @@
           id_cashout_subkon: Number(contract.id_cashout_subkon || contractId),
           nomor_surat: contract.nomor_surat || "",
           nama_subkon: subkon.nama_subkon || "",
-          total_nominal: round2(parseNumeric(contract.total_nominal)),
-          total_sudah_cair: paid,
+          total_nominal: fin.total_nominal,
+          total_sudah_cair: fin.total_sudah_cair,
+          total_sisa_belum_bayar: fin.total_sisa_belum_bayar,
           selected_kavlings: kavlings,
           status: Number(contract.status || 0),
         });
       },
       error: function (xhr) {
         $("#cr-loading-state").attr("hidden", true);
-        setCrBannerError(extractAjaxError(xhr, "Gagal memuat detail kontrak."));
+        setCrBannerError(extractAjaxError(xhr, "Gagal memuat detail kontrak."), null, {
+          isServerError: true,
+        });
       },
     });
   }
@@ -2266,6 +2679,7 @@
     e.preventDefault();
     var mode = String($(this).attr("data-mode") || "close");
     setCrBannerError("");
+    clearInvalidFields("#modal-subkon-close-replace");
     applyCrModeUI(mode);
   });
 
@@ -2383,16 +2797,20 @@
   $(document).on("click", "#cr-btn-submit", function () {
     if (modalRuntime.crSubmitting) return;
     setCrBannerError("");
+    clearInvalidFields("#modal-subkon-close-replace");
 
     var oldContractId = Number($("#cr-old-contract-id").val() || 0);
     if (!oldContractId) {
-      return setCrBannerError("ID kontrak lama tidak ditemukan.");
+      return setCrBannerError("ID kontrak lama tidak ditemukan.", null, { isServerError: true });
     }
 
     if (modalRuntime.crMode === "close") {
       var alasanClose = String($("#cr-close-alasan").val() || "").trim();
       if (alasanClose.length < 5) {
-        return setCrBannerError("Alasan penghentian / pembatalan wajib diisi minimal 5 karakter.");
+        return setCrBannerError(
+          "Alasan penghentian / pembatalan wajib diisi minimal 5 karakter.",
+          $("#cr-close-alasan")
+        );
       }
 
       var $btnClose = $("#cr-btn-submit");
@@ -2412,14 +2830,18 @@
           syncCashoutSubkonToken(res);
           var ok = Boolean(res && (res.success === true || res.status === "success"));
           if (!ok) {
-            return setCrBannerError((res && (res.messages || res.message)) || "Gagal menutup kontrak.");
+            return setCrBannerError((res && (res.messages || res.message)) || "Gagal menutup kontrak.", null, {
+              isServerError: true,
+            });
           }
           closeModalSilently("#modal-subkon-close-replace");
           notifySuccess(res.messages || res.message || "Kontrak SPK berhasil ditutup.");
           refreshHostAfterMutation();
         },
         error: function (xhr) {
-          setCrBannerError(extractAjaxError(xhr, "Gagal menutup kontrak."));
+          setCrBannerError(extractAjaxError(xhr, "Gagal menutup kontrak."), null, {
+            isServerError: true,
+          });
         },
         complete: function () {
           modalRuntime.crSubmitting = false;
@@ -2433,7 +2855,7 @@
     // Mode Replace Subkon
     var alasanReplace = String($("#cr-replace-alasan").val() || "").trim();
     if (alasanReplace.length < 5) {
-      return setCrBannerError("Alasan ganti subkon wajib diisi minimal 5 karakter.");
+      return setCrBannerError("Alasan ganti subkon wajib diisi minimal 5 karakter.", $("#cr-replace-alasan"));
     }
 
     var selectedKavlings = [];
@@ -2442,7 +2864,10 @@
       if (kid > 0) selectedKavlings.push(kid);
     });
     if (selectedKavlings.length === 0) {
-      return setCrBannerError("Pilih minimal 1 kavling yang akan dialihkan ke SPK baru.");
+      return setCrBannerError(
+        "Pilih minimal 1 kavling yang akan dialihkan ke SPK baru.",
+        $("#cr-replace-kavling-list")
+      );
     }
 
     var namaSubkon = String($("#cr-replace-nama-subkon").val() || "").trim();
@@ -2453,26 +2878,47 @@
     var totalBaru = round2(parseNumeric($("#cr-replace-total-nominal").val()));
     var ketBaru = String($("#cr-replace-keterangan").val() || "").trim();
 
-    if (!namaSubkon) return setCrBannerError("Nama Subkon Baru wajib diisi.");
-    if (!hpSubkon) return setCrBannerError("No. HP Subkon Baru wajib diisi.");
-    if (!alamatSubkon) return setCrBannerError("Alamat Subkon Baru wajib diisi.");
-    if (!noSpkBaru) return setCrBannerError("No. SPK Baru wajib diisi.");
-    if (!tglSpkBaru) return setCrBannerError("Tanggal SPK Baru wajib diisi.");
-    if (totalBaru <= 0) return setCrBannerError("Nilai Kontrak Baru harus lebih dari 0.");
+    if (!namaSubkon) return setCrBannerError("Nama Subkon Baru wajib diisi.", $("#cr-replace-nama-subkon"));
+    if (!hpSubkon) return setCrBannerError("No. HP Subkon Baru wajib diisi.", $("#cr-replace-hp1-subkon"));
+    if (!alamatSubkon) return setCrBannerError("Alamat Subkon Baru wajib diisi.", $("#cr-replace-alamat-subkon"));
+    if (!noSpkBaru) return setCrBannerError("No. SPK Baru wajib diisi.", $("#cr-replace-nomor-surat"));
+    if (!tglSpkBaru) return setCrBannerError("Tanggal SPK Baru wajib diisi.", $("#cr-replace-tanggal-surat"));
+    if (totalBaru <= 0) return setCrBannerError("Nilai Kontrak Baru harus lebih dari 0.", $("#cr-replace-total-nominal"));
 
+    var $crTbody = $("#cr-replace-termin-tbody");
     var check = updateTerminValidationUI(
-      $("#cr-replace-termin-tbody"),
+      $crTbody,
       $("#cr-replace-total-nominal"),
       $("#cr-replace-termin-validation"),
       "cr-termin-percentage",
       "cr-termin-nominal"
     );
-    if (check.rowCount < 1) return setCrBannerError("Minimal harus terdapat 1 termin pembayaran.");
-    if (check.hasEmptyBa) return setCrBannerError("Nama / Berita Acara setiap termin wajib diisi.");
-    if (check.hasNonPositive) return setCrBannerError("Persentase dan Nominal setiap termin harus lebih dari 0.");
-    if (Math.abs(check.sumPct - 100) > 0.01) return setCrBannerError("Total Persentase termin SPK baru harus tepat 100%.");
+    if (check.rowCount < 1) {
+      return setCrBannerError("Minimal harus terdapat 1 termin pembayaran.", $("#cr-btn-add-termin"));
+    }
+    if (check.hasEmptyBa) {
+      return setCrBannerError(
+        "Nama / Berita Acara setiap termin wajib diisi.",
+        findFirstInvalidTerminField($crTbody, ".cr-termin-ba", ".cr-termin-percentage", ".cr-termin-nominal", "empty_ba")
+      );
+    }
+    if (check.hasNonPositive) {
+      return setCrBannerError(
+        "Persentase dan Nominal setiap termin harus lebih dari 0.",
+        findFirstInvalidTerminField($crTbody, ".cr-termin-ba", ".cr-termin-percentage", ".cr-termin-nominal", "non_positive")
+      );
+    }
+    if (Math.abs(check.sumPct - 100) > 0.01) {
+      return setCrBannerError(
+        "Total Persentase termin SPK baru harus tepat 100%.",
+        findFirstInvalidTerminField($crTbody, ".cr-termin-ba", ".cr-termin-percentage", ".cr-termin-nominal", "sum_pct")
+      );
+    }
     if (Math.abs(check.sumNom - totalBaru) > 0.01) {
-      return setCrBannerError("Total Nominal termin SPK baru harus sama dengan Nilai Kontrak Baru.");
+      return setCrBannerError(
+        "Total Nominal termin SPK baru harus sama dengan Nilai Kontrak Baru.",
+        findFirstInvalidTerminField($crTbody, ".cr-termin-ba", ".cr-termin-percentage", ".cr-termin-nominal", "sum_nom")
+      );
     }
 
     var formData = new FormData();
@@ -2524,7 +2970,9 @@
         syncCashoutSubkonToken(res);
         var ok = Boolean(res && (res.success === true || res.status === "success"));
         if (!ok) {
-          return setCrBannerError((res && (res.messages || res.message)) || "Gagal memproses ganti subkon.");
+          return setCrBannerError((res && (res.messages || res.message)) || "Gagal memproses ganti subkon.", null, {
+            isServerError: true,
+          });
         }
         closeModalSilently("#modal-subkon-close-replace");
         var newNo = res.data && res.data.new_contract && res.data.new_contract.nomor_surat
@@ -2534,7 +2982,9 @@
         refreshHostAfterMutation();
       },
       error: function (xhr) {
-        setCrBannerError(extractAjaxError(xhr, "Gagal memproses ganti subkon."));
+        setCrBannerError(extractAjaxError(xhr, "Gagal memproses ganti subkon."), null, {
+          isServerError: true,
+        });
       },
       complete: function () {
         modalRuntime.crSubmitting = false;
@@ -2645,15 +3095,16 @@
       .on("select2:select", function (e) {
         var data = e.params && e.params.data ? e.params.data : null;
         if (data) {
-          $("#fm-cashout-subkon-nama_subkon").val(data.nama_subkon || data.text || "");
-          $("#fm-cashout-subkon-hp1_subkon").val(data.hp1_subkon || "");
-          $("#fm-cashout-subkon-alamat_subkon").val(data.alamat_subkon || "");
+          applySubkonPickerState("cos", "readonly", {
+            id_subkon: String(data.id || ""),
+            nama_subkon: data.nama_subkon || data.text || "",
+            hp1_subkon: data.hp1_subkon || "",
+            alamat_subkon: data.alamat_subkon || "",
+          });
         }
       })
       .on("select2:clear", function () {
-        $("#fm-cashout-subkon-nama_subkon").val("");
-        $("#fm-cashout-subkon-hp1_subkon").val("");
-        $("#fm-cashout-subkon-alamat_subkon").val("");
+        applySubkonPickerState("cos", "new", null, { clearSelect: false, clearInputs: true, focus: false });
       });
 
     // Subkon Baru Select2 (with tags) inside #modal-subkon-close-replace
@@ -2708,21 +3159,77 @@
         var data = e.params && e.params.data ? e.params.data : null;
         if (!data) return;
         if (data.isNewTag) {
-          $("#cr-replace-nama-subkon").val(data.rawName || "");
-          $("#cr-replace-hp1-subkon").val("").trigger("focus");
-          $("#cr-replace-alamat-subkon").val("");
+          applySubkonPickerState("cr", "new", null, {
+            clearSelect: true,
+            clearInputs: true,
+            prefillNama: data.rawName || "",
+            focusTarget: "hp1",
+          });
         } else {
-          $("#cr-replace-nama-subkon").val(data.nama_subkon || data.text || "");
-          $("#cr-replace-hp1-subkon").val(data.hp1_subkon || "");
-          $("#cr-replace-alamat-subkon").val(data.alamat_subkon || "");
+          applySubkonPickerState("cr", "readonly", {
+            id_subkon: String(data.id || ""),
+            nama_subkon: data.nama_subkon || data.text || "",
+            hp1_subkon: data.hp1_subkon || "",
+            alamat_subkon: data.alamat_subkon || "",
+          });
         }
       })
       .on("select2:clear", function () {
-        $("#cr-replace-nama-subkon").val("");
-        $("#cr-replace-hp1-subkon").val("");
-        $("#cr-replace-alamat-subkon").val("");
+        applySubkonPickerState("cr", "new", null, { clearSelect: false, clearInputs: true, focus: false });
       });
   }
+
+  // Subkon Picker Toolbar Buttons (#modal-cashout-subkon)
+  $(document).on("click", "#btn-cos-edit-subkon", function () {
+    if (!modalRuntime.isEditable) return;
+    applySubkonPickerState("cos", "edit", null, { focus: true });
+  });
+
+  $(document).on("click", "#btn-cos-cancel-edit-subkon", function () {
+    if (!modalRuntime.isEditable) return;
+    var snap = modalRuntime.subkonPicker.cos.snapshot;
+    if (snap && snap.id_subkon) {
+      applySubkonPickerState("cos", "readonly", snap);
+    } else {
+      applySubkonPickerState("cos", "new", null, { clearSelect: true, clearInputs: true, focus: false });
+    }
+  });
+
+  $(document).on("click", "#btn-cos-new-subkon", function () {
+    if (!modalRuntime.isEditable) return;
+    applySubkonPickerState("cos", "new", null, { clearSelect: true, clearInputs: true, focus: true });
+  });
+
+  // Subkon Picker Toolbar Buttons (#modal-subkon-close-replace)
+  $(document).on("click", "#btn-cr-edit-subkon", function () {
+    applySubkonPickerState("cr", "edit", null, { focus: true });
+  });
+
+  $(document).on("click", "#btn-cr-cancel-edit-subkon", function () {
+    var snap = modalRuntime.subkonPicker.cr.snapshot;
+    if (snap && snap.id_subkon) {
+      applySubkonPickerState("cr", "readonly", snap);
+    } else {
+      applySubkonPickerState("cr", "new", null, { clearSelect: true, clearInputs: true, focus: false });
+    }
+  });
+
+  $(document).on("click", "#btn-cr-new-subkon", function () {
+    applySubkonPickerState("cr", "new", null, { clearSelect: true, clearInputs: true, focus: true });
+  });
+
+  // Auto-clear invalid field highlights on input/change across both modals
+  $(document).on(
+    "input change",
+    "#modal-cashout-subkon input, #modal-cashout-subkon select, #modal-cashout-subkon textarea, #modal-subkon-close-replace input, #modal-subkon-close-replace select, #modal-subkon-close-replace textarea",
+    function () {
+      var $el = $(this);
+      clearFieldInvalidState($el);
+      if ($el.hasClass("cr-kavling-checkbox")) {
+        $("#cr-replace-kavling-list").removeClass("is-invalid");
+      }
+    }
+  );
 
   function initFlatpickrWidgets() {
     if (typeof flatpickr === "undefined" && !$.fn.flatpickr) return;

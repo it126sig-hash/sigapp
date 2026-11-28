@@ -2099,6 +2099,165 @@
     border-color: var(--cos-primary-dark) !important;
 }
 
+/* ==========================================================================
+   SUBKON PICKER TOOLBAR, READONLY STATE, VALIDATION & PARTIAL COVERAGE
+   Scoped to #modal-cashout-subkon and #modal-subkon-close-replace
+   ========================================================================== */
+
+#modal-cashout-subkon .cos-subkon-toolbar,
+#modal-subkon-close-replace .cos-subkon-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem;
+}
+
+#modal-cashout-subkon .cos-subkon-toolbar-actions,
+#modal-subkon-close-replace .cos-subkon-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .3rem;
+}
+
+#modal-cashout-subkon .cos-subkon-btn,
+#modal-subkon-close-replace .cos-subkon-btn {
+    padding: .22rem .52rem;
+    font-size: .71rem;
+    line-height: 1.25;
+    border-radius: 6px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+#modal-cashout-subkon .cos-subkon-mode-badge,
+#modal-subkon-close-replace .cos-subkon-mode-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .28rem;
+    padding: .16rem .52rem;
+    border-radius: 999px;
+    font-size: .69rem;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+#modal-cashout-subkon .cos-subkon-mode-badge.is-readonly,
+#modal-subkon-close-replace .cos-subkon-mode-badge.is-readonly {
+    background: #edf3ff;
+    color: #2057a3;
+    border: 1px solid #bfdbfe;
+}
+
+#modal-cashout-subkon .cos-subkon-mode-badge.is-edit,
+#modal-subkon-close-replace .cos-subkon-mode-badge.is-edit {
+    background: #fff7ed;
+    color: #9a3412;
+    border: 1px solid #fdba74;
+}
+
+#modal-cashout-subkon .cos-subkon-mode-badge.is-new,
+#modal-subkon-close-replace .cos-subkon-mode-badge.is-new {
+    background: #ecfdf3;
+    color: #166534;
+    border: 1px solid #86efac;
+}
+
+#modal-cashout-subkon .form-control.cos-input-readonly,
+#modal-cashout-subkon .form-control.cos-input-readonly[readonly],
+#modal-subkon-close-replace .form-control.cos-input-readonly,
+#modal-subkon-close-replace .form-control.cos-input-readonly[readonly] {
+    background-color: #f3f5f7;
+    color: var(--cos-text-secondary);
+    border-color: var(--cos-input-border);
+    cursor: default;
+}
+
+#modal-cashout-subkon .form-control.cos-input-readonly:focus,
+#modal-subkon-close-replace .form-control.cos-input-readonly:focus {
+    box-shadow: none;
+    border-color: #cbd5e1;
+}
+
+/* Validation Invalid Highlights */
+#modal-cashout-subkon .form-control.is-invalid,
+#modal-subkon-close-replace .form-control.is-invalid {
+    border-color: #dc2626 !important;
+    box-shadow: 0 0 0 .14rem rgba(220, 38, 38, .14);
+}
+
+#modal-cashout-subkon .select2-container--invalid .select2-selection,
+#modal-subkon-close-replace .select2-container--invalid .select2-selection {
+    border-color: #dc2626 !important;
+    box-shadow: 0 0 0 .14rem rgba(220, 38, 38, .14);
+}
+
+#modal-cashout-subkon .bpb-dropzone.is-invalid,
+#modal-subkon-close-replace .bpb-dropzone.is-invalid {
+    border-color: #dc2626 !important;
+    background-color: #fef2f2 !important;
+}
+
+#modal-subkon-close-replace .cos-cr-kavling-grid.is-invalid {
+    padding: .45rem;
+    border: 1px solid #dc2626;
+    border-radius: 8px;
+    background: #fef2f2;
+}
+
+/* Partial Coverage & Voucher Badges inside #modal-cashout-subkon */
+#modal-cashout-subkon .cos-coverage-wrap {
+    margin-top: .28rem;
+    min-width: 135px;
+    text-align: left;
+}
+
+#modal-cashout-subkon .cos-coverage-bar {
+    height: 5px;
+    border-radius: 999px;
+    background: #e5e7eb;
+    overflow: hidden;
+    margin-bottom: .18rem;
+}
+
+#modal-cashout-subkon .cos-coverage-fill {
+    height: 100%;
+    background: #15803d;
+    border-radius: 999px;
+}
+
+#modal-cashout-subkon .cos-coverage-text {
+    font-size: .69rem;
+    font-weight: 600;
+    color: var(--cos-muted);
+    line-height: 1.28;
+    white-space: normal;
+}
+
+#modal-cashout-subkon .cos-voucher-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .22rem;
+    margin-top: .26rem;
+}
+
+#modal-cashout-subkon .cos-voucher-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .22rem;
+    padding: .1rem .4rem;
+    border-radius: 5px;
+    background: #ecfdf3;
+    border: 1px solid #bbf7d0;
+    color: #166534;
+    font-family: var(--cos-mono);
+    font-size: .68rem;
+    font-weight: 700;
+}
+
 /* Dark Layout for Modals */
 .dark-layout #modal-cashout-subkon .modal-header,
 .dark-layout #modal-cashout-subkon .card,
@@ -2133,6 +2292,20 @@
 .dark-layout #modal-cashout-subkon .form-control[readonly] {
     background: #1f2937 !important;
     color: #9ca3af;
+}
+
+.dark-layout #modal-cashout-subkon .form-control.cos-input-readonly,
+.dark-layout #modal-cashout-subkon .form-control.cos-input-readonly[readonly],
+.dark-layout #modal-subkon-close-replace .form-control.cos-input-readonly,
+.dark-layout #modal-subkon-close-replace .form-control.cos-input-readonly[readonly] {
+    background: #1f2937 !important;
+    color: #cbd5e1;
+    border-color: rgba(255, 255, 255, .12);
+    cursor: default;
+}
+
+.dark-layout #modal-cashout-subkon .cos-coverage-bar {
+    background: rgba(255, 255, 255, .12);
 }
 
 .dark-layout #modal-cashout-subkon .select2-container--disabled .select2-selection {
