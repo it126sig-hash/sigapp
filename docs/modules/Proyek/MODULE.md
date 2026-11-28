@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-23 19:40:10` @ `2b19370`  
+**Last Synced:** `2026-11-28 07:09:38` @ `3835fa8`  
 
 ## Purpose
 Master data perencanaan proyek perumahan, cluster, tipe bangunan, dan jalan akses.
@@ -116,7 +116,7 @@ Master data perencanaan proyek perumahan, cluster, tipe bangunan, dan jalan akse
 ### Services (5)
 - `app/Services/Proyek/ProyekService.php` (701 baris, 12 public methods)
 - `app/Services/Proyek/ClusterService.php` (274 baris, 7 public methods)
-- `app/Services/Proyek/TipeService.php` (527 baris, 7 public methods)
+- `app/Services/Proyek/TipeService.php` (531 baris, 7 public methods)
 - `app/Services/Proyek/JalanService.php` (289 baris, 7 public methods)
 - `app/Services/Proyek/ActiveProyekService.php` (207 baris, 10 public methods)
 
@@ -137,7 +137,7 @@ Master data perencanaan proyek perumahan, cluster, tipe bangunan, dan jalan akse
 - `app/Views/master` (9 file: `aksesproyek.php`, `cluster.php`, `configcolor.php`, `jalan.php`, `karyawan.php`, `listbank.php`, `pengaturanWarna.php`, `proyek.php`, `tipe.php`)
 
 ### JavaScript (2 file)
-- `public/assets/js/siteplan/planning.js` (1599 baris)
+- `public/assets/js/siteplan/planning.js` (1648 baris)
 - `public/assets/js/active-proyek.js` (218 baris)
 
 ### Zero-Downtime Shims (14 file)
@@ -161,7 +161,7 @@ Master data perencanaan proyek perumahan, cluster, tipe bangunan, dan jalan akse
 - **Controller (`app/Controllers/Api/Proyek/JalanController.php`):** `getRequestData(): array` *(memeriksa header `Content-Type` `application/json` sebelum memanggil `$this->request->getJSON(true)` dan fallback ke `$this->request->getPost()`)*
 - **Service (`app/Services/Proyek/ProyekService.php`):** `getDropdownList()`, `getAll(array $params = [])`, `getOne(int $idProyek)`, `add(IncomingRequest $request)`, `edit(IncomingRequest $request)` *(mendukung field upload `'logo'` terlebih dahulu dengan fallback `'logon'` untuk Zero-Downtime web legacy)*
 - **Service (`app/Services/Proyek/ClusterService.php`):** `getDataTables(array $params)`, `getAll(array $params)`, `getOne(int $idCluster)`, `add(array $postData)`, `edit(array $postData)`
-- **Service (`app/Services/Proyek/TipeService.php`):** `getAll(array $params)` *(mendukung `is_active`, `only_active`, `search`, 6 kolom spesifikasi teknis [`jumlah_kamar_tidur`, `jumlah_kamar_mandi`, `spesifikasi_teknis_atap`, `spesifikasi_teknis_dinding`, `spesifikasi_teknis_lantai`, `spesifikasi_teknis_pondasi`], serta access URL gambar [`gambar_tipe_access_url`, `gambar_denah_access_url`, `gambar_kerja_access_url`] pada `format=raw`; format non-raw tetap 8 elemen `[0..7]`)*, `getDataTables(array $params)` *(format `raw` menyertakan `is_active` & URL gambar; format legacy non-raw kini 10 kolom `[0..9]` dengan `is_active` di indeks `[8]` dan `id_tipe` di indeks `[9]`)*, `getListKavling(int $idTipe)`, `getOne(int $idTipe)`, `add(IncomingRequest $request)`, `edit(IncomingRequest $request)`, `requestFields(IncomingRequest $request)`, `validate(...)` *(mendukung `is_active` dengan rule `permit_empty|in_list[0,1]`)*
+- **Service (`app/Services/Proyek/TipeService.php`):** `getAll(array $params)` *(mendukung `is_active`, `only_active`, `search`, 6 kolom spesifikasi teknis [`jumlah_kamar_tidur`, `jumlah_kamar_mandi`, `spesifikasi_teknis_atap`, `spesifikasi_teknis_dinding`, `spesifikasi_teknis_lantai`, `spesifikasi_teknis_pondasi`], serta access URL gambar [`gambar_tipe_access_url`, `gambar_denah_access_url`, `gambar_kerja_access_url`] pada `format=raw`; format non-raw tetap 8 elemen `[0..7]`)*, `getDataTables(array $params)` *(format `raw` menyertakan `is_active` & URL gambar; format legacy non-raw kini 10 kolom `[0..9]` dengan `is_active` di indeks `[8]` dan `id_tipe` di indeks `[9]`)*, `getListKavling(int $idTipe)`, `getOne(int $idTipe)`, `add(IncomingRequest $request)` *(menyertakan `'id_tipe' => $idTipe` pada array return sukses `POST /api/tipe/add` untuk auto-select deterministik di SPA)*, `edit(IncomingRequest $request)`, `requestFields(IncomingRequest $request)`, `validate(...)` *(mendukung `is_active` dengan rule `permit_empty|in_list[0,1]`)*
 - **Service (`app/Services/Proyek/JalanService.php`):** `getIndexData()`, `getAll(array $params)`, `getDataTables(array $params)`, `getOne(int $idJalan)`, `add($input)`, `edit($input)`, `requestFields($input): array` *(memeriksa header `Content-Type` `application/json` sebelum memanggil `$input->getJSON(true)` agar kompatibel dengan payload JSON maupun `form-urlencoded`)*
 - **Service (`app/Services/Proyek/ActiveProyekService.php`):** `getActiveId()`, `getActive()`, `resolveOnRequest()`, `bootstrapForRequest()`, `needsSelection()`
 - **Repository (`app/Repositories/Proyek/ProyekRepository.php`):** `getAll(array $params = [])`, `getById(int $idProyek)`, `getAccessibleForUser(int $userId, bool $isAdmin)`, `getSiteplanUploads(int $idProyek)`, `getAksesProyekList()`
@@ -215,6 +215,8 @@ _Jalankan `php spark module:deadcode Proyek` untuk mengaudit dead code kandidat.
   - Kelima `App\Controllers\Web\Proyek\*Controller` masih memiliki `wantsJson()` yang mengembalikan `$this->response->setJSON(...)` (mode ganda HTML/JSON sesuai catatan migrasi `2026-11-11`).
 
 ## Change Log
+- `2026-11-27` [`FEATURE`] — **Penyertaan `id_tipe` pada Response Sukses `TipeService::add()` (`POST /api/tipe/add`) (`58c880a3`):**
+  - `app/Services/Proyek/TipeService.php` (`add()`, L265–269): Menambahkan `'id_tipe' => $idTipe` pada payload return sukses agar shortcut Quick-Add Master Tipe di `sigapp-vue` (`SiteplanPlanningModal.vue` / `TipeModal.vue`) dapat langsung melakukan auto-select tipe baru secara deterministik. Perubahan 100% additive & Zero-Downtime terhadap web legacy `/tipe`.
 - `2026-11-23` [`BUGFIX`] — **Kompatibilitas Upload Logo (`'logo'`/`'logon'`) pada `ProyekService::edit()`:**
   - `app/Services/Proyek/ProyekService.php` (`edit()`, L166): Memeriksa `$this->hasUploadedFile($request, 'logo')` terlebih dahulu sebelum fallback ke `'logon'`, sehingga upload logo proyek dari `sigapp-vue` (`ProyekModal.vue`) dan web legacy `sigapp.dev` sama-sama berjalan Zero-Downtime.
 - `2026-11-22` [`AUDIT`] — Audit verifikasi migrasi modular (`COMPLETED (Catatan Minor)`, Score `100/100`): mencatat query `db_connect()->table()` pada `JalanService.php` (L119–131, L162–163, L204–205, L220–221), `new KavlingModel()` pada `TipeService.php` L344, 5 controller shim `fat_legacy` + 3 rute legacy (`Routes.php` L128, L528, L531), dual-mode `wantsJson()` pada 5 `Web\Proyek\*Controller`, serta duplikasi rute `/aksesproyek` (`Routes.php` L129 & L137).
