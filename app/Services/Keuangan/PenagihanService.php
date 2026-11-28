@@ -80,11 +80,41 @@ class PenagihanService
 
     public function isiTagihan($request, ?int $actorId): array
     {
-        return $this->keuanganService->simpanIsiTagihan($request, $actorId);
+        if (is_array($request)) {
+            $idMkdt = (int) ($request['mk-id_mkdt'] ?? 0);
+            if ($idMkdt <= 0) {
+                return [
+                    'token'        => csrf_hash(),
+                    'success'      => false,
+                    'messages'     => 'Data MKDT tidak valid',
+                    'errors'       => ['mk-id_mkdt' => 'Data MKDT tidak valid'],
+                    '_http_status' => 422,
+                ];
+            }
+
+            $request = $this->wrapArrayAsRequest($request);
+        }
+
+        return $this->keuanganService->simpanIsiTagihan($request, (int) ($actorId ?? 0));
     }
 
     public function saveSudahDibayar($request): array
     {
+        if (is_array($request)) {
+            $idKeuangan = (int) ($request['id_keuangan'] ?? 0);
+            if ($idKeuangan <= 0) {
+                return [
+                    'token'        => csrf_hash(),
+                    'success'      => false,
+                    'messages'     => 'Data tagihan tidak valid',
+                    'errors'       => ['id_keuangan' => 'Data tagihan tidak valid'],
+                    '_http_status' => 422,
+                ];
+            }
+
+            $request = $this->wrapArrayAsRequest($request);
+        }
+
         return $this->keuanganService->updateSudahDibayar($request);
     }
 
@@ -276,10 +306,22 @@ class PenagihanService
         if ($mode === 'inv') {
             $kopsurat = $this->penagihanRepo->getKopsuratListObjects();
             foreach ($kopsurat as $item) {
-                $item->preview_url = $this->fileAccessService->accessUrl('kop_surat', (int) $item->id);
+                $urls = $this->buildKopsuratUrls((int) $item->id);
+                $item->preview_url = $urls['preview_url'];
+                $item->access_url = $urls['access_url'];
+                $item->gambar_url = $urls['gambar_url'];
+                $item->download_url = $urls['download_url'];
             }
 
-            $result['invoice'] = $this->penagihanRepo->getInvoicesByMkdt($idMkdt);
+            $invoices = $this->penagihanRepo->getInvoicesByMkdt($idMkdt);
+            foreach ($invoices as $inv) {
+                $invNo = trim((string) ($inv->no_inv ?? ''));
+                $inv->download_api_url = $invNo !== ''
+                    ? '/api/keuangan/print/penagihan/' . rawurlencode($invNo)
+                    : null;
+            }
+
+            $result['invoice'] = $invoices;
             $result['kop_surat'] = $kopsurat;
             $result['kode_keuangan'] = $this->penagihanRepo->getKodeKeuanganByMkdt($idMkdt);
         }
@@ -290,6 +332,13 @@ class PenagihanService
     public function getRiwayatTagihan(?int $idMkdt = null, ?string $noInv = null): array
     {
         $riwayat = $this->penagihanRepo->getRiwayatTagihan($idMkdt, $noInv);
+        foreach ($riwayat as &$row) {
+            $rowNoInv = trim((string) ($row['no_inv'] ?? ''));
+            $row['download_api_url'] = $rowNoInv !== ''
+                ? '/api/keuangan/print/penagihan/' . rawurlencode($rowNoInv)
+                : null;
+        }
+        unset($row);
 
         return [
             'token'   => csrf_hash(),
@@ -339,12 +388,14 @@ class PenagihanService
 
         if ($idMkdt <= 0) {
             $response['messages'] = 'Data transaksi/konsumen (MKDT) tidak ditemukan.';
+            $response['errors'] = ['id_mkdt' => $response['messages']];
             $response['_http_status'] = 422;
             return $response;
         }
 
         if ($idKopsurat <= 0) {
             $response['messages'] = 'Silakan pilih Kop Surat terlebih dahulu.';
+            $response['errors'] = ['id_kopsurat' => $response['messages']];
             $response['_http_status'] = 422;
             return $response;
         }
@@ -352,18 +403,21 @@ class PenagihanService
         $kop = $this->penagihanRepo->findKopsuratObject($idKopsurat);
         if (! $kop) {
             $response['messages'] = 'Kop Surat yang dipilih tidak valid atau sudah dihapus.';
+            $response['errors'] = ['id_kopsurat' => $response['messages']];
             $response['_http_status'] = 422;
             return $response;
         }
 
         if (empty($tagihan) || $tagihan === '[]') {
             $response['messages'] = 'Tidak ada item tagihan untuk dibuatkan invoice.';
+            $response['errors'] = ['tagihan' => $response['messages']];
             $response['_http_status'] = 422;
             return $response;
         }
 
         if (empty($nomorSurat) || trim((string) $nomorSurat) === '') {
             $response['messages'] = 'Nomor Surat wajib diisi.';
+            $response['errors'] = ['nomor_surat' => $response['messages']];
             $response['_http_status'] = 422;
             return $response;
         }
@@ -372,6 +426,7 @@ class PenagihanService
             $dup = $this->penagihanRepo->findDuplicateNomorSurat((string) $nomorSurat, $noInv !== '' ? $noInv : null);
             if ($dup) {
                 $response['messages'] = $this->buildDuplicateNomorSuratMessage($dup);
+                $response['errors'] = ['nomor_surat' => $response['messages']];
                 $response['_http_status'] = 422;
                 return $response;
             }
@@ -384,6 +439,7 @@ class PenagihanService
                 $isEdit = true;
             } elseif ($oldInv) {
                 $response['messages'] = 'Hanya tagihan berstatus DRAFT yang dapat diedit.';
+                $response['errors'] = ['no_inv' => $response['messages']];
                 $response['_http_status'] = 422;
                 return $response;
             }
@@ -462,10 +518,11 @@ class PenagihanService
             }
 
             return [
-                'token'    => csrf_hash(),
-                'success'  => true,
-                'messages' => 'Tagihan berhasil ' . ($isEdit ? 'diperbarui' : 'dibuat'),
-                'no_inv'   => $noInv,
+                'token'            => csrf_hash(),
+                'success'          => true,
+                'messages'         => 'Tagihan berhasil ' . ($isEdit ? 'diperbarui' : 'dibuat'),
+                'no_inv'           => $noInv,
+                'download_api_url' => '/api/keuangan/print/penagihan/' . rawurlencode($noInv),
             ];
         } catch (\Throwable $e) {
             try {
@@ -500,7 +557,15 @@ class PenagihanService
         $nomorSurat = $input['nomor_surat'] ?? null;
 
         if ($noInv === '' || $statusTagihan === '') {
+            $errors = [];
+            if ($noInv === '') {
+                $errors['no_inv'] = 'Nomor invoice wajib diisi.';
+            }
+            if ($statusTagihan === '') {
+                $errors['status_tagihan'] = 'Status tagihan wajib diisi.';
+            }
             $response['messages'] = 'Data tidak lengkap';
+            $response['errors'] = $errors;
             $response['_http_status'] = 422;
             return $response;
         }
@@ -516,6 +581,7 @@ class PenagihanService
         if ($statusTagihan === 'publish') {
             if (empty($nomorSurat) || trim((string) $nomorSurat) === '') {
                 $response['messages'] = 'Nomor Surat wajib diisi saat Publish.';
+                $response['errors'] = ['nomor_surat' => $response['messages']];
                 $response['_http_status'] = 422;
                 return $response;
             }
@@ -523,6 +589,7 @@ class PenagihanService
             $dup = $this->penagihanRepo->findDuplicateNomorSurat((string) $nomorSurat, $noInv);
             if ($dup) {
                 $response['messages'] = $this->buildDuplicateNomorSuratMessage($dup);
+                $response['errors'] = ['nomor_surat' => $response['messages']];
                 $response['_http_status'] = 422;
                 return $response;
             }
@@ -562,7 +629,11 @@ class PenagihanService
     {
         $list = $this->penagihanRepo->getKopsuratListArrays();
         foreach ($list as &$item) {
-            $item['preview_url'] = $this->fileAccessService->accessUrl('kop_surat', (int) $item['id']);
+            $urls = $this->buildKopsuratUrls((int) $item['id']);
+            $item['preview_url'] = $urls['preview_url'];
+            $item['access_url'] = $urls['access_url'];
+            $item['gambar_url'] = $urls['gambar_url'];
+            $item['download_url'] = $urls['download_url'];
         }
         unset($item);
 
@@ -577,7 +648,11 @@ class PenagihanService
     {
         $kop = $id > 0 ? $this->penagihanRepo->findKopsuratArray($id) : null;
         if ($kop) {
-            $kop['preview_url'] = $this->fileAccessService->accessUrl('kop_surat', (int) $kop['id']);
+            $urls = $this->buildKopsuratUrls((int) $kop['id']);
+            $kop['preview_url'] = $urls['preview_url'];
+            $kop['access_url'] = $urls['access_url'];
+            $kop['gambar_url'] = $urls['gambar_url'];
+            $kop['download_url'] = $urls['download_url'];
         }
 
         return [
@@ -619,6 +694,7 @@ class PenagihanService
                 'token'        => csrf_hash(),
                 'success'      => false,
                 'message'      => 'Nama kop surat wajib diisi.',
+                'errors'       => ['nama' => 'Nama kop surat wajib diisi.'],
                 '_http_status' => 422,
             ];
         }
@@ -657,6 +733,7 @@ class PenagihanService
                     'token'        => csrf_hash(),
                     'success'      => false,
                     'message'      => 'Format file background harus JPG atau PNG.',
+                    'errors'       => ['file_kop' => 'Format file background harus JPG atau PNG.'],
                     '_http_status' => 422,
                 ];
             }
@@ -677,6 +754,7 @@ class PenagihanService
                 'token'        => csrf_hash(),
                 'success'      => false,
                 'message'      => 'Background kop surat wajib diunggah.',
+                'errors'       => ['file_kop' => 'Background kop surat wajib diunggah.'],
                 '_http_status' => 422,
             ];
         }
@@ -721,16 +799,19 @@ class PenagihanService
                 'token'        => csrf_hash(),
                 'success'      => false,
                 'message'      => 'ID kop surat tidak valid.',
+                'errors'       => ['id' => 'ID kop surat tidak valid.'],
                 '_http_status' => 422,
             ];
         }
 
         $usedCount = $this->penagihanRepo->countInvoicesUsingKopsurat($id);
         if ($usedCount > 0) {
+            $msg = "Kop surat tidak dapat dihapus karena telah digunakan pada {$usedCount} data tagihan.";
             return [
                 'token'        => csrf_hash(),
                 'success'      => false,
-                'message'      => "Kop surat tidak dapat dihapus karena telah digunakan pada {$usedCount} data tagihan.",
+                'message'      => $msg,
+                'errors'       => ['id' => $msg],
                 '_http_status' => 422,
             ];
         }
@@ -994,6 +1075,53 @@ class PenagihanService
         $kavlingInfo = ! empty($kavlingParts) ? implode(' - ', $kavlingParts) : 'Kavling lain';
 
         return "Nomor Surat ini sudah digunakan untuk tagihan konsumen {$konsumenInfo} ({$kavlingInfo}). Silakan gunakan nomor surat yang lain.";
+    }
+
+    protected function buildKopsuratUrls(int $id): array
+    {
+        $actorId = function_exists('user_id') && user_id() ? (int) user_id() : 0;
+
+        if ($actorId > 0) {
+            $previewUrl = $this->fileAccessService->signedUrl('kop_surat', $id, 3600, null, false, $actorId);
+            $downloadUrl = $this->fileAccessService->signedUrl('kop_surat', $id, 3600, null, true, $actorId);
+        } else {
+            $previewUrl = $this->fileAccessService->accessUrl('kop_surat', $id);
+            $downloadUrl = $this->fileAccessService->accessUrl('kop_surat', $id, true);
+        }
+
+        return [
+            'preview_url'  => $previewUrl,
+            'access_url'   => $previewUrl,
+            'gambar_url'   => $previewUrl,
+            'download_url' => $downloadUrl,
+        ];
+    }
+
+    protected function wrapArrayAsRequest(array $data): object
+    {
+        return new class ($data) {
+            private array $data;
+
+            public function __construct(array $data)
+            {
+                $this->data = $data;
+            }
+
+            public function getPost(?string $index = null): mixed
+            {
+                return $index === null ? $this->data : ($this->data[$index] ?? null);
+            }
+
+            public function getGet(?string $index = null): mixed
+            {
+                return $index === null ? $this->data : ($this->data[$index] ?? null);
+            }
+
+            public function getVar(?string $index = null): mixed
+            {
+                return $index === null ? $this->data : ($this->data[$index] ?? null);
+            }
+        };
     }
 
     protected function cleanNumeric($value): float

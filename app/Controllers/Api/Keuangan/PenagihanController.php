@@ -20,7 +20,8 @@ class PenagihanController extends BaseApiController
 
     public function meta()
     {
-        $activeProjectId = $this->request->getGet('id_proyek');
+        $input = $this->readRequestData();
+        $activeProjectId = $input['id_proyek'] ?? $this->request->getGet('id_proyek');
         $payload = $this->penagihanService->getMetaPayload(
             $activeProjectId !== null && $activeProjectId !== '' ? (int) $activeProjectId : null
         );
@@ -30,31 +31,27 @@ class PenagihanController extends BaseApiController
 
     public function isi_tagihan()
     {
+        $input = $this->readRequestData();
         $actorId = function_exists('user_id') ? user_id() : null;
-        $result = $this->penagihanService->isiTagihan($this->request, $actorId !== null ? (int) $actorId : null);
+        $result = $this->penagihanService->isiTagihan($input, $actorId !== null ? (int) $actorId : null);
 
-        if ($this->isRawFormat()) {
-            if (! empty($result['success'])) {
-                return $this->success($result, (string) ($result['messages'] ?? 'Berhasil menyimpan isi tagihan.'));
-            }
-            return $this->error((string) ($result['messages'] ?? 'Gagal menyimpan isi tagihan.'), 422, [], $result);
-        }
-
-        return $this->response->setJSON($result);
+        return $this->respondMutationResult(
+            $result,
+            'Berhasil menyimpan isi tagihan.',
+            'Gagal menyimpan isi tagihan.'
+        );
     }
 
     public function save_sb()
     {
-        $result = $this->penagihanService->saveSudahDibayar($this->request);
+        $input = $this->readRequestData();
+        $result = $this->penagihanService->saveSudahDibayar($input);
 
-        if ($this->isRawFormat()) {
-            if (! empty($result['success'])) {
-                return $this->success($result, (string) ($result['messages'] ?? 'Berhasil memperbarui status pembayaran.'));
-            }
-            return $this->error((string) ($result['messages'] ?? 'Gagal memperbarui status pembayaran.'), 422, [], $result);
-        }
-
-        return $this->response->setJSON($result);
+        return $this->respondMutationResult(
+            $result,
+            'Berhasil memperbarui status pembayaran.',
+            'Gagal memperbarui status pembayaran.'
+        );
     }
 
     public function save()
@@ -63,14 +60,11 @@ class PenagihanController extends BaseApiController
         $actorId = function_exists('user_id') ? user_id() : null;
         $result = $this->penagihanService->saveLegacyPayment($input, $actorId !== null ? (int) $actorId : null);
 
-        if ($this->isRawFormat()) {
-            if (! empty($result['success'])) {
-                return $this->success($result, (string) ($result['messages'] ?? 'Pembayaran berhasil disimpan.'));
-            }
-            return $this->error((string) ($result['messages'] ?? 'Gagal menyimpan pembayaran.'), 422, [], $result);
-        }
-
-        return $this->response->setJSON($result);
+        return $this->respondMutationResult(
+            $result,
+            'Pembayaran berhasil disimpan.',
+            'Gagal menyimpan pembayaran.'
+        );
     }
 
     public function get_tagihan($id = null)
@@ -81,9 +75,14 @@ class PenagihanController extends BaseApiController
 
         if ($this->isRawFormat()) {
             if ($idMkdt <= 0) {
-                return $this->error('Parameter id_mkdt wajib diisi.', 422);
+                return $this->error('Parameter id_mkdt wajib diisi.', 422, [
+                    'id_mkdt' => 'Parameter id_mkdt wajib diisi.',
+                ]);
             }
-            return $this->success($bundle, 'Data tagihan berhasil dimuat.');
+
+            $rawBundle = $bundle;
+            unset($rawBundle['token']);
+            return $this->success($rawBundle, 'Data tagihan berhasil dimuat.');
         }
 
         return $this->response->setJSON($bundle);
@@ -102,10 +101,33 @@ class PenagihanController extends BaseApiController
 
         if ($this->isRawFormat()) {
             $items = $result['data'] ?? [];
-            return $this->success([
-                'items' => $items,
-                'meta'  => ['total' => count($items)],
-            ], 'Riwayat surat penagihan berhasil dimuat.');
+            $statusFilter = trim((string) ($input['status_tagihan'] ?? ''));
+            if ($statusFilter !== '') {
+                $targetStatus = mb_strtolower($statusFilter);
+                $items = array_values(array_filter($items, static function ($row) use ($targetStatus): bool {
+                    return mb_strtolower((string) ($row['status_tagihan'] ?? '')) === $targetStatus;
+                }));
+            }
+
+            $search = trim((string) ($input['search'] ?? $input['q'] ?? ''));
+            if ($search !== '') {
+                $needle = mb_strtolower($search);
+                $items = array_values(array_filter($items, static function ($row) use ($needle): bool {
+                    $haystack = mb_strtolower(implode(' ', [
+                        (string) ($row['no_inv'] ?? ''),
+                        (string) ($row['nomor_surat'] ?? ''),
+                        (string) ($row['status_tagihan'] ?? ''),
+                        (string) ($row['pembuat'] ?? ''),
+                        (string) ($row['keterangan_status'] ?? ''),
+                    ]));
+                    return str_contains($haystack, $needle);
+                }));
+            }
+
+            return $this->success(
+                $this->paginateRawItems($items, $input),
+                'Riwayat surat penagihan berhasil dimuat.'
+            );
         }
 
         return $this->response->setJSON($result);
@@ -117,17 +139,11 @@ class PenagihanController extends BaseApiController
         $actorId = function_exists('user_id') ? (int) (user_id() ?? 0) : 0;
         $result = $this->penagihanService->simpanPenagihan($input, $actorId);
 
-        $statusCode = (int) ($result['_http_status'] ?? 422);
-        unset($result['_http_status']);
-
-        if ($this->isRawFormat()) {
-            if (! empty($result['success'])) {
-                return $this->success($result, (string) ($result['messages'] ?? 'Tagihan berhasil disimpan.'));
-            }
-            return $this->error((string) ($result['messages'] ?? 'Gagal menyimpan surat penagihan.'), $statusCode, [], $result);
-        }
-
-        return $this->response->setJSON($result);
+        return $this->respondMutationResult(
+            $result,
+            'Tagihan berhasil disimpan.',
+            'Gagal menyimpan surat penagihan.'
+        );
     }
 
     public function update_status_penagihan()
@@ -136,29 +152,34 @@ class PenagihanController extends BaseApiController
         $actorId = function_exists('user_id') ? (int) (user_id() ?? 0) : 0;
         $result = $this->penagihanService->updateStatusPenagihan($input, $actorId);
 
-        $statusCode = (int) ($result['_http_status'] ?? 422);
-        unset($result['_http_status']);
-
-        if ($this->isRawFormat()) {
-            if (! empty($result['success'])) {
-                return $this->success($result, (string) ($result['messages'] ?? 'Status berhasil diubah.'));
-            }
-            return $this->error((string) ($result['messages'] ?? 'Gagal mengubah status surat penagihan.'), $statusCode, [], $result);
-        }
-
-        return $this->response->setJSON($result);
+        return $this->respondMutationResult(
+            $result,
+            'Status berhasil diubah.',
+            'Gagal mengubah status surat penagihan.'
+        );
     }
 
     public function get_kopsurat_list()
     {
+        $input = $this->readRequestData();
         $result = $this->penagihanService->getKopsuratList();
 
         if ($this->isRawFormat()) {
             $items = $result['data'] ?? [];
-            return $this->success([
-                'items' => $items,
-                'meta'  => ['total' => count($items)],
-            ], 'Daftar kop surat berhasil dimuat.');
+            $search = trim((string) ($input['search'] ?? $input['q'] ?? ''));
+            if ($search !== '') {
+                $needle = mb_strtolower($search);
+                $items = array_values(array_filter($items, static function ($row) use ($needle): bool {
+                    $nama = mb_strtolower((string) ($row['nama'] ?? ''));
+                    $ukuran = mb_strtolower((string) ($row['ukuran'] ?? ''));
+                    return str_contains($nama, $needle) || str_contains($ukuran, $needle);
+                }));
+            }
+
+            return $this->success(
+                $this->paginateRawItems($items, $input),
+                'Daftar kop surat berhasil dimuat.'
+            );
         }
 
         return $this->response->setJSON($result);
@@ -168,6 +189,13 @@ class PenagihanController extends BaseApiController
     {
         $input = $this->readRequestData();
         $id = (int) ($input['id'] ?? $this->request->getVar('id') ?? 0);
+
+        if ($this->isRawFormat() && $id <= 0) {
+            return $this->error('Parameter id wajib diisi.', 422, [
+                'id' => 'Parameter id wajib diisi.',
+            ]);
+        }
+
         $result = $this->penagihanService->getKopsuratDetail($id);
 
         if ($this->isRawFormat()) {
@@ -182,47 +210,75 @@ class PenagihanController extends BaseApiController
 
     public function simpan_kopsurat()
     {
-        $postData = $this->request->getPost();
-        if (! is_array($postData) || $postData === []) {
-            $postData = $this->readRequestData();
-        }
+        $postData = $this->readRequestData();
         $fileKop = $this->request->getFile('file_kop');
 
         $result = $this->penagihanService->simpanKopsurat($postData, $fileKop);
 
+        return $this->respondMutationResult(
+            $result,
+            'Kop surat berhasil disimpan.',
+            'Gagal menyimpan kop surat.',
+            'message'
+        );
+    }
+
+    public function hapus_kopsurat()
+    {
+        $postData = $this->readRequestData();
+        $id = (int) ($postData['id'] ?? 0);
+
+        $result = $this->penagihanService->hapusKopsurat($id);
+
+        return $this->respondMutationResult(
+            $result,
+            'Kop surat berhasil dihapus.',
+            'Gagal menghapus kop surat.',
+            'message'
+        );
+    }
+
+    protected function respondMutationResult(
+        array $result,
+        string $defaultSuccessMessage,
+        string $defaultErrorMessage,
+        string $messageKey = 'messages'
+    ): ResponseInterface {
         $statusCode = (int) ($result['_http_status'] ?? 422);
-        unset($result['_http_status']);
+        $errors = ! empty($result['errors']) && is_array($result['errors']) ? $result['errors'] : null;
+        unset($result['_http_status'], $result['errors']);
 
         if ($this->isRawFormat()) {
             if (! empty($result['success'])) {
-                return $this->success($result, (string) ($result['message'] ?? 'Kop surat berhasil disimpan.'));
+                $payload = $result;
+                unset($payload['token']);
+                return $this->success($payload, (string) ($result[$messageKey] ?? $defaultSuccessMessage));
             }
-            return $this->error((string) ($result['message'] ?? 'Gagal menyimpan kop surat.'), $statusCode, [], $result);
+
+            return $this->error((string) ($result[$messageKey] ?? $defaultErrorMessage), $statusCode, $errors);
         }
 
         return $this->response->setJSON($result);
     }
 
-    public function hapus_kopsurat()
+    protected function paginateRawItems(array $items, array $input): array
     {
-        $postData = $this->request->getPost();
-        if (! is_array($postData) || $postData === []) {
-            $postData = $this->readRequestData();
+        $total = count($items);
+        $perPage = (int) ($input['per_page'] ?? $input['length'] ?? 25);
+        if ($perPage <= 0) {
+            $perPage = 25;
         }
-        $id = (int) ($postData['id'] ?? 0);
+        $perPage = min($perPage, 200);
+        $page = max(1, (int) ($input['page'] ?? 1));
+        $offset = ($page - 1) * $perPage;
 
-        $result = $this->penagihanService->hapusKopsurat($id);
-
-        $statusCode = (int) ($result['_http_status'] ?? 422);
-        unset($result['_http_status']);
-
-        if ($this->isRawFormat()) {
-            if (! empty($result['success'])) {
-                return $this->success($result, (string) ($result['message'] ?? 'Kop surat berhasil dihapus.'));
-            }
-            return $this->error((string) ($result['message'] ?? 'Gagal menghapus kop surat.'), $statusCode, [], $result);
-        }
-
-        return $this->response->setJSON($result);
+        return [
+            'items' => array_slice(array_values($items), $offset, $perPage),
+            'meta'  => [
+                'page'     => $page,
+                'per_page' => $perPage,
+                'total'    => $total,
+            ],
+        ];
     }
 }
