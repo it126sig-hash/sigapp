@@ -119,12 +119,55 @@ class CashoutSubkonRepo extends Model
             ? "GROUP_CONCAT(DISTINCT (k.id_kavling || '|' || j.nama_jalan || '|' || k.no_kavling)) AS kavling_options"
             : "GROUP_CONCAT(DISTINCT CONCAT(k.id_kavling, '|', j.nama_jalan, '|', k.no_kavling) ORDER BY j.nama_jalan, ABS(k.no_kavling), k.no_kavling SEPARATOR ',') AS kavling_options";
 
+        $hasCashoutSource = $this->db->tableExists('cashout_source') && $this->db->tableExists('cashout');
+
         $jatuhTempoListExpr = $isSqlite
-            ? "GROUP_CONCAT(DISTINCT CASE WHEN status != 5 THEN tanggal_jatuh_tempo END) AS tanggal_jatuh_tempo_list"
-            : "GROUP_CONCAT(DISTINCT CASE WHEN status != 5 THEN tanggal_jatuh_tempo END ORDER BY tanggal_jatuh_tempo SEPARATOR ',') AS tanggal_jatuh_tempo_list";
-        $hutangListExpr = $isSqlite
-            ? "GROUP_CONCAT(DISTINCT CASE WHEN status >= 2 AND status != 5 AND (is_paid IS NULL OR is_paid = 0) THEN tanggal_jatuh_tempo END) AS tanggal_hutang_list"
-            : "GROUP_CONCAT(DISTINCT CASE WHEN status >= 2 AND status != 5 AND (is_paid IS NULL OR is_paid = 0) THEN tanggal_jatuh_tempo END ORDER BY tanggal_jatuh_tempo SEPARATOR ',') AS tanggal_hutang_list";
+            ? "GROUP_CONCAT(DISTINCT CASE WHEN csd.status != 5 THEN csd.tanggal_jatuh_tempo END) AS tanggal_jatuh_tempo_list"
+            : "GROUP_CONCAT(DISTINCT CASE WHEN csd.status != 5 THEN csd.tanggal_jatuh_tempo END ORDER BY csd.tanggal_jatuh_tempo SEPARATOR ',') AS tanggal_jatuh_tempo_list";
+
+        if ($hasCashoutSource) {
+            $hutangListExpr = $isSqlite
+                ? "GROUP_CONCAT(DISTINCT CASE WHEN csd.status >= 2 AND csd.status != 5 AND COALESCE(csd.is_paid, 0) = 0 AND (COALESCE(csd.nominal, 0) - COALESCE(cov.total_covered, 0)) > 0 THEN csd.tanggal_jatuh_tempo END) AS tanggal_hutang_list"
+                : "GROUP_CONCAT(DISTINCT CASE WHEN csd.status >= 2 AND csd.status != 5 AND COALESCE(csd.is_paid, 0) = 0 AND (COALESCE(csd.nominal, 0) - COALESCE(cov.total_covered, 0)) > 0 THEN csd.tanggal_jatuh_tempo END ORDER BY csd.tanggal_jatuh_tempo SEPARATOR ',') AS tanggal_hutang_list";
+            $totalSudahCairExpr = "COALESCE(SUM(
+                            CASE
+                                WHEN csd.status = 5 THEN 0
+                                WHEN csd.status = 4 OR COALESCE(csd.is_paid, 0) = 1 THEN COALESCE(csd.nominal, 0)
+                                WHEN COALESCE(cov.total_covered, 0) > COALESCE(csd.nominal, 0) THEN COALESCE(csd.nominal, 0)
+                                ELSE COALESCE(cov.total_covered, 0)
+                            END
+                        ), 0) AS total_sudah_cair";
+            $totalHutangExpr = "COALESCE(SUM(
+                            CASE
+                                WHEN csd.status >= 2 AND csd.status != 5 AND COALESCE(csd.is_paid, 0) = 0 THEN
+                                    CASE
+                                        WHEN (COALESCE(csd.nominal, 0) - COALESCE(cov.total_covered, 0)) > 0
+                                            THEN (COALESCE(csd.nominal, 0) - COALESCE(cov.total_covered, 0))
+                                        ELSE 0
+                                    END
+                                ELSE 0
+                            END
+                        ), 0) AS total_hutang";
+            $covJoinSql = "
+                        LEFT JOIN (
+                            SELECT
+                                src.source_id,
+                                SUM(COALESCE(src.nominal_covered, 0)) AS total_covered
+                            FROM cashout_source src
+                            INNER JOIN cashout co ON co.id = src.id_cashout
+                            WHERE src.source_type = 'cashout_subkon_detail'
+                              AND COALESCE(co.is_deleted, 0) = 0
+                              AND (co.status IS NULL OR co.status != 'void')
+                            GROUP BY src.source_id
+                        ) cov ON cov.source_id = csd.id_cashout_subkon_detail";
+        } else {
+            $hutangListExpr = $isSqlite
+                ? "GROUP_CONCAT(DISTINCT CASE WHEN csd.status >= 2 AND csd.status != 5 AND COALESCE(csd.is_paid, 0) = 0 THEN csd.tanggal_jatuh_tempo END) AS tanggal_hutang_list"
+                : "GROUP_CONCAT(DISTINCT CASE WHEN csd.status >= 2 AND csd.status != 5 AND COALESCE(csd.is_paid, 0) = 0 THEN csd.tanggal_jatuh_tempo END ORDER BY csd.tanggal_jatuh_tempo SEPARATOR ',') AS tanggal_hutang_list";
+            $totalSudahCairExpr = "COALESCE(SUM(CASE WHEN csd.status = 5 THEN 0 WHEN csd.status = 4 OR COALESCE(csd.is_paid, 0) = 1 THEN COALESCE(csd.nominal, 0) ELSE 0 END), 0) AS total_sudah_cair";
+            $totalHutangExpr = "COALESCE(SUM(CASE WHEN csd.status >= 2 AND csd.status != 5 AND COALESCE(csd.is_paid, 0) = 0 THEN COALESCE(csd.nominal, 0) ELSE 0 END), 0) AS total_hutang";
+            $covJoinSql = '';
+        }
 
         $builder = $this->db->table('cashout_subkon cs')
             ->select("
@@ -176,16 +219,17 @@ class CashoutSubkonRepo extends Model
             ->join(
                 "(
                     SELECT
-                        id_cashout_subkon,
+                        csd.id_cashout_subkon,
                         {$jatuhTempoListExpr},
                         {$hutangListExpr},
-                        COALESCE(SUM(CASE WHEN status = 4 OR is_paid = 1 THEN nominal ELSE 0 END), 0) AS total_sudah_cair,
-                        COALESCE(SUM(CASE WHEN status >= 2 AND status != 5 AND (is_paid IS NULL OR is_paid = 0) THEN nominal ELSE 0 END), 0) AS total_hutang,
-                        MAX(CASE WHEN status != 5 THEN status ELSE NULL END) AS max_detail_status,
-                        COUNT(CASE WHEN status != 5 THEN 1 END) AS total_termin_aktif,
-                        COUNT(CASE WHEN status = 4 OR is_paid = 1 THEN 1 END) AS total_termin_lunas
-                    FROM cashout_subkon_detail
-                    GROUP BY id_cashout_subkon
+                        {$totalSudahCairExpr},
+                        {$totalHutangExpr},
+                        MAX(CASE WHEN csd.status != 5 THEN csd.status ELSE NULL END) AS max_detail_status,
+                        COUNT(CASE WHEN csd.status != 5 THEN 1 END) AS total_termin_aktif,
+                        COUNT(CASE WHEN csd.status = 4 OR COALESCE(csd.is_paid, 0) = 1 THEN 1 END) AS total_termin_lunas
+                    FROM cashout_subkon_detail csd
+                    {$covJoinSql}
+                    GROUP BY csd.id_cashout_subkon
                 ) csds",
                 'csds.id_cashout_subkon = cs.id_cashout_subkon',
                 'left',

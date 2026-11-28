@@ -820,15 +820,150 @@ final class SumberPembayaranSubkonAndCashoutV2Test extends CIUnitTestCase
         $this->assertSame(0.0, $report['summary']['ledger_selisih']);
     }
 
+    public function testPartialDisbursementReflectedInDataTablesAndContractDetail(): void
+    {
+        // Kontrak Rp 50.000.000 (Termin 1 Rp 25.000.000 status=3 siap cair, Termin 2 Rp 25.000.000 status=0)
+        $this->testDb->table('cashout_subkon')->insert([
+            'id_cashout_subkon' => 50,
+            'id_subkon'         => 1,
+            'total_nominal'     => 50000000,
+            'nomor_surat'       => 'SPK/2026/11/050',
+            'tanggal_surat'     => '2026-11-01',
+            'status'            => CashoutSubkonModel::STATUS_BERJALAN,
+            'created_at'        => '2026-11-01 09:00:00',
+            'add_by'            => 7,
+        ]);
+        $this->testDb->table('cashout_subkon_kavling')->insertBatch([
+            ['id_cashout_subkon' => 50, 'id_kavling' => 101],
+            ['id_cashout_subkon' => 50, 'id_kavling' => 102],
+        ]);
+        $this->testDb->table('cashout_subkon_detail')->insertBatch([
+            [
+                'id_cashout_subkon_detail' => 501,
+                'id_cashout_subkon'        => 50,
+                'berita_acara'             => 'Termin 1 Pondasi',
+                'persentase'               => 50,
+                'nominal'                  => 25000000,
+                'tanggal_jatuh_tempo'      => '2026-11-15',
+                'spp_no'                   => 'SPP/50/1',
+                'spp_tgl'                  => '2026-11-16',
+                'pengajuan_cair_tgl'       => '2026-11-18',
+                'status'                   => CashoutSubkonDetailModel::STATUS_PENGAJUAN_DIREKSI,
+                'is_paid'                  => 0,
+            ],
+            [
+                'id_cashout_subkon_detail' => 502,
+                'id_cashout_subkon'        => 50,
+                'berita_acara'             => 'Termin 2 Finishing',
+                'persentase'               => 50,
+                'nominal'                  => 25000000,
+                'tanggal_jatuh_tempo'      => null,
+                'spp_no'                   => null,
+                'spp_tgl'                  => null,
+                'pengajuan_cair_tgl'       => null,
+                'status'                   => CashoutSubkonDetailModel::STATUS_TERBIT_SPK,
+                'is_paid'                  => 0,
+            ],
+        ]);
+
+        // 1. Cairkan sebagian Termin 1 sebesar Rp 10.000.000 via Cashout V2
+        $partialRes = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 16,
+            'id_coa'          => 101,
+            'id_coa_kas'      => 102,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 10000000,
+            'penerima'        => 'CV Bangun Jaya',
+            'keterangan'      => 'Pencairan parsial Termin 1',
+            'target_type'     => 'kavling',
+            'allocation_mode' => 'auto_equal',
+            'kavling_ids'     => [101, 102],
+            'sources'         => [
+                ['source_type' => 'cashout_subkon_detail', 'source_id' => 501, 'nominal_covered' => 10000000],
+            ],
+        ], null, 9);
+
+        $this->assertTrue($partialRes['success']);
+        $cashoutId = (int) $partialRes['data']['id'];
+        $voucherNo = (string) $partialRes['data']['no_voucher'];
+
+        // 2. Verifikasi getDataTablesRaw(): total_sudah_cair = 10jt, total_hutang = 15jt
+        $dtRaw = $this->subkonService->getDataTablesRaw(['status' => '0']);
+        $foundRow = null;
+        foreach ($dtRaw['items'] as $item) {
+            if ((int) $item['id_cashout_subkon'] === 50) {
+                $foundRow = $item;
+                break;
+            }
+        }
+        $this->assertNotNull($foundRow);
+        $this->assertSame(10000000.0, $foundRow['total_sudah_cair']);
+        $this->assertSame(15000000.0, $foundRow['total_hutang']);
+
+        // 3. Verifikasi getCashoutSubkon([], 50): ringkasan & enrichment per termin
+        $detailRes = $this->subkonService->getCashoutSubkon([], 50);
+        $this->assertSame('success', $detailRes['status']);
+        $this->assertSame(10000000.0, $detailRes['cashout_subkon']['total_sudah_cair']);
+        $this->assertSame(40000000.0, $detailRes['cashout_subkon']['total_sisa_belum_bayar']);
+        $this->assertSame(40000000.0, $detailRes['cashout_subkon']['total_sisa_kontrak']);
+
+        $this->assertCount(2, $detailRes['cashout_subkon_detail']);
+        $termin1 = $detailRes['cashout_subkon_detail'][0];
+        $termin2 = $detailRes['cashout_subkon_detail'][1];
+
+        $this->assertSame(501, (int) $termin1->id_cashout_subkon_detail);
+        $this->assertSame(10000000.0, $termin1->nominal_covered);
+        $this->assertSame(15000000.0, $termin1->nominal_sisa);
+        $this->assertTrue($termin1->has_active_cashout_link);
+        $this->assertContains($voucherNo, $termin1->cashout_vouchers);
+        $this->assertCount(1, $termin1->linked_cashouts);
+        $this->assertSame($voucherNo, $termin1->linked_cashouts[0]['no_voucher']);
+        $this->assertSame(10000000.0, $termin1->linked_cashouts[0]['nominal_covered']);
+
+        $this->assertSame(502, (int) $termin2->id_cashout_subkon_detail);
+        $this->assertSame(0.0, $termin2->nominal_covered);
+        $this->assertSame(25000000.0, $termin2->nominal_sisa);
+        $this->assertFalse($termin2->has_active_cashout_link);
+        $this->assertSame([], $termin2->cashout_vouchers);
+
+        // 4. Void voucher Cashout V2 parsial -> otomatis kembali ke 0 / 25jt / 50jt
+        $voidRes = $this->cashoutService->voidCashOut($cashoutId, 'Batal pencairan parsial', 9);
+        $this->assertTrue($voidRes['success']);
+
+        $dtAfterVoid = $this->subkonService->getDataTablesRaw(['status' => '0']);
+        $rowAfterVoid = null;
+        foreach ($dtAfterVoid['items'] as $item) {
+            if ((int) $item['id_cashout_subkon'] === 50) {
+                $rowAfterVoid = $item;
+                break;
+            }
+        }
+        $this->assertNotNull($rowAfterVoid);
+        $this->assertSame(0.0, $rowAfterVoid['total_sudah_cair']);
+        $this->assertSame(25000000.0, $rowAfterVoid['total_hutang']);
+
+        $detailAfterVoid = $this->subkonService->getCashoutSubkon([], 50);
+        $this->assertSame(0.0, $detailAfterVoid['cashout_subkon']['total_sudah_cair']);
+        $this->assertSame(50000000.0, $detailAfterVoid['cashout_subkon']['total_sisa_belum_bayar']);
+        $this->assertSame(50000000.0, $detailAfterVoid['cashout_subkon']['total_sisa_kontrak']);
+
+        $termin1AfterVoid = $detailAfterVoid['cashout_subkon_detail'][0];
+        $this->assertSame(0.0, $termin1AfterVoid->nominal_covered);
+        $this->assertSame(25000000.0, $termin1AfterVoid->nominal_sisa);
+        $this->assertFalse($termin1AfterVoid->has_active_cashout_link);
+        $this->assertSame([], $termin1AfterVoid->cashout_vouchers);
+    }
+
     private function createSchema(): void
     {
         $this->testDb->query('CREATE TABLE proyek (id_proyek INTEGER PRIMARY KEY, nama_proyek TEXT, kode_keuangan TEXT, order_by INTEGER, deleted_at TEXT)');
         $this->testDb->query('CREATE TABLE cluster (id_cluster INTEGER PRIMARY KEY, id_proyek INTEGER, nama_cluster TEXT, is_active INTEGER, deleted_at TEXT)');
         $this->testDb->query('CREATE TABLE jalan (id_jalan INTEGER PRIMARY KEY, id_cluster INTEGER, nama_jalan TEXT, deleted_at TEXT)');
-        $this->testDb->query('CREATE TABLE tipe (id_tipe INTEGER PRIMARY KEY, tipe_rumah TEXT, no_tipe_rumah TEXT)');
+        $this->testDb->query('CREATE TABLE tipe (id_tipe INTEGER PRIMARY KEY, tipe_rumah TEXT, no_tipe_rumah TEXT, lb REAL, lt REAL)');
         $this->testDb->query('CREATE TABLE konsumen (id_konsumen INTEGER PRIMARY KEY, nama_konsumen TEXT)');
         $this->testDb->query('CREATE TABLE mkdt (id_mkdt INTEGER PRIMARY KEY, id_konsumen INTEGER, status_mkdt TEXT)');
-        $this->testDb->query('CREATE TABLE kavling (id_kavling INTEGER PRIMARY KEY, id_mkdt INTEGER, id_jalan INTEGER, id_tipe INTEGER, no_kavling TEXT)');
+        $this->testDb->query('CREATE TABLE kavling (id_kavling INTEGER PRIMARY KEY, id_mkdt INTEGER, id_jalan INTEGER, id_tipe INTEGER, no_kavling TEXT, tipe_manual TEXT)');
         $this->testDb->query('CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, name TEXT)');
         $this->testDb->query('CREATE TABLE list_cashout (id INTEGER PRIMARY KEY, item TEXT, sort INTEGER, deleted_at TEXT)');
         $this->testDb->query('CREATE TABLE list_bayar_produksi (id INTEGER PRIMARY KEY, item TEXT, sort INTEGER, deleted_at TEXT)');

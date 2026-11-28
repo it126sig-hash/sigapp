@@ -3,7 +3,7 @@
 - **Tanggal Mulai:** 2026-11-26
 - **Modul Terkait:** `Keuangan` *(sentuhan sinkronisasi lintas modul minimal di `Siteplan` & `Transaksi`)*
 - **Mode Tugas:** `FEATURE` *(Workflow Simplification + Integrasi Cashout V2 + Lifecycle Penggantian Subkon)*
-- **Status Keseluruhan:** `COMPLETED` *(DONE — Lulus QA Independen & Sinkronisasi Docs, termasuk Bugfix Fase I1–I3)*
+- **Status Keseluruhan:** `IN_PROGRESS` *(Lanjutan Fase J1–J4: Subkon Picker UX, Loading Progress, Kalkulasi Parsial, & Toast Validasi)*
 
 ---
 
@@ -42,6 +42,10 @@
 | **Fase I1** | Surgical Backend Fix `ORDER BY` + `sortDetailsByTermin()` & Regression Test | `sigapp-engineer` (`flash`) | `DONE` | `ORDER BY id_cashout_subkon_detail ASC` + `sortDetailsByTermin()` + DB test; 17 tests / 342 assertions PASS |
 | **Fase I2** | QA Independen & Playwright E2E (`$sigapp-local-testing`) urutan termin modal subkon | `sigapp-qa` (`flash`) | `DONE` | Sertifikat QA `PASS` (11/11 kontrak child row & `#modal-cashout-subkon` urut `Termin 1..6`, 0 error, 17 tests PASS) |
 | **Fase I3** | Sinkronisasi `MODULE.md` & Finalisasi Work Doc | `sigapp-docs` (`flash`) | `DONE` | `php spark module:sync Keuangan` + kurasi `MODULE.md` & finalisasi work doc (`COMPLETED`) |
+| **Fase J1** | Backend: Perhitungan `Sudah Cair` & `Sisa` Parsial (`dataTablesBaseQuery` + `cashoutSubkonResponse`) & DB Test | `sigapp-engineer` (`inherit`) | `DONE` | ANSI SQL coverage parsial + `cashoutSubkonResponse` (`total_sudah_cair`, `total_sisa_belum_bayar`, `nominal_covered`); 18 tests / 375 assertions PASS; MySQL 8 smoke check OK |
+| **Fase J2** | Frontend: Subkon Picker (Readonly + Edit Inline + Tambah Baru), Ringkasan Parsial Modal, & Validasi Alert SweetAlert2 | `sigapp-frontend` (`inherit`) | `IN_PROGRESS` | Memulai eksekusi |
+| **Fase J3** | Frontend: Loading Progress pada Seluruh Tombol Aksi & Submit (`/cashout/subkon` & Modal) | `sigapp-frontend` (`flash`) | `TODO` | - |
+| **Fase J4** | QA Independen (`J4A`: Playwright E2E, Codegraph, PHPUnit) & Sinkronisasi Docs (`J4B`: `MODULE.md`, Finalisasi Work Doc) | `sigapp-qa` (`flash`) + `sigapp-docs` (`flash`) | `TODO` | - |
 
 ---
 
@@ -176,7 +180,14 @@
   - Menjalankan `php spark module:sync Keuangan` (`[SYNCED] Keuangan -> docs\modules\Keuangan\MODULE.md`, `Last Synced: 2026-11-27 23:30:50 @ 4d98bd6`): `CashoutSubkonRepo.php` terdeteksi dengan `1128 baris, 29 public methods` termasuk `sortDetailsByTermin(array $rows)`.
   - Mengkurasi kembali `docs/modules/Keuangan/MODULE.md` pasca `module:sync`: memulihkan status `🟡 DEPRECATED / SHIM` pada 5 rute legacy `/keuangan/cashout/*` + `/api/keuangan/cashout/meta` dan pada `POST /cashout/subkon/pembayaran` (serta catatan 7 endpoint `/api/keuangan/cashout-subkon/*` & delegator Zero-Downtime), menambahkan peran `sortDetailsByTermin()` di `## Key Functions` (`CashoutSubkonRepo`), serta menambahkan entri teratas `### [2026-11-27] [BUGFIX] — Pengurutan Tetap Per Termin pada Modal Subkon (#modal-cashout-subkon)` di `## Change Log` (merujuk commit `4d98bd68` & hasil QA Fase I2 `PASS`).
   - Memfinalisasi `docs/2026-11-26-cashout-subkon-workflow-integrasi-ganti-subkon.md` (`Status Keseluruhan: COMPLETED`, `Fase I3` = `DONE`, melengkapi `## 4. Ringkasan File Final` dengan commit `dec24845` & `4d98bd68` serta output aktual `git status --short`).
-  - Tidak mengubah `docs/MIGRATION_PROGRESS.md`, `docs/modul-notifikasi.md` (tidak ada perubahan notifikasi pada Fase I1–I3), maupun file kode aplikasi.
+  - Tidak mengubah `docs/MIGRATION_PROGRESS.md`, `docs/modul-notifikasi.md` (tidak ada perubahan notifikasi pada Fase I1–I3), maupun file kode aplikasi. Commit `3835fa81`.
+
+### [2026-11-28 07:30] Fase J1 — Backend Perhitungan Pencairan Parsial pada Ringkasan Sudah Cair & Modal Ganti Subkon (`sigapp-engineer`, `inherit`) — DONE
+- **Perubahan:**
+  - `app/Repositories/Keuangan/Cashout/CashoutSubkonRepo.php` (`dataTablesBaseQuery()`): menambahkan `LEFT JOIN` agregat coverage aktif `cashout_source` + `cashout` pada subquery `csds` dengan ekspresi ANSI SQL `CASE WHEN` (aman MySQL 8 `ONLY_FULL_GROUP_BY` & SQLite3, lengkap dengan fallback `!$hasCashoutSource`) sehingga `total_sudah_cair` menghitung nominal parsial yang sudah cair, `total_hutang` berkurang sebesar nominal parsial, dan `tanggal_hutang_list` hanya memuat termin yang masih memiliki sisa hutang > 0.
+  - `app/Services/Keuangan/Cashout/CashoutSubkonService.php` (`cashoutSubkonResponse()`): memperkaya setiap item `cashout_subkon_detail` dengan `nominal_covered`, `nominal_sisa`, `has_active_cashout_link`, `cashout_vouchers`, & `linked_cashouts`, serta menghitung ringkasan kontrak `total_sudah_cair`, `total_sisa_belum_bayar`, & `total_sisa_kontrak` pada `cashout_subkon` (100% identik dengan rumus `$totalTerbayar` pada `executeCloseContract()`).
+  - `tests/database/SumberPembayaranSubkonAndCashoutV2Test.php`: menambahkan `testPartialDisbursementReflectedInDataTablesAndContractDetail()`.
+- **Verifikasi:** `php -l` 3/3 file bersih; PHPUnit 3 file Subkon OK (`18 tests, 375 assertions`); smoke check MySQL 8 strict mode lokal (`sigapp`) pada `getDataTables` & `getCashoutSubkon([], 16)` lulus 0 error (terverifikasi termin parsial `10.000.000` dari `CO/2026/11/0019` kini terhitung pada `total_sudah_cair = 235.952.000`).
 
 ---
 

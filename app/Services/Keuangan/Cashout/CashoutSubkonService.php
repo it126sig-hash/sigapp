@@ -303,6 +303,75 @@ class CashoutSubkonService
         $cashout_subkon['status'] = $contractStatus;
         $cashout_subkon['status_label'] = $this->contractStatusLabel($contractStatus);
 
+        $detailIds = array_values(array_unique(array_filter(array_map(
+            static fn ($row): int => (int) (is_array($row) ? ($row['id_cashout_subkon_detail'] ?? 0) : ($row->id_cashout_subkon_detail ?? 0)),
+            $cashout_subkon_detail
+        ))));
+
+        $coverageMap = [];
+        if ($detailIds !== [] && $this->db->tableExists('cashout_source') && $this->db->tableExists('cashout')) {
+            $coverageMap = $this->cashoutSourceRepo->getCoveredSummaryBySources('cashout_subkon_detail', $detailIds);
+        }
+
+        $totalSudahCair = 0.0;
+        foreach ($cashout_subkon_detail as $detail) {
+            $isObject = is_object($detail);
+            $detailId = (int) ($isObject ? ($detail->id_cashout_subkon_detail ?? 0) : ($detail['id_cashout_subkon_detail'] ?? 0));
+            $nominal = round((float) ($isObject ? ($detail->nominal ?? 0) : ($detail['nominal'] ?? 0)), 2);
+            $status = (int) ($isObject ? ($detail->status ?? 0) : ($detail['status'] ?? 0));
+            $isPaid = (int) ($isObject ? ($detail->is_paid ?? 0) : ($detail['is_paid'] ?? 0));
+
+            $coverage = $coverageMap[$detailId] ?? null;
+            $hasActiveLink = $coverage !== null && ((int) ($coverage['cashout_count'] ?? 0) > 0);
+            $nominalCovered = round((float) ($coverage['total_covered'] ?? 0.0), 2);
+            $linkedCashouts = array_values((array) ($coverage['linked_cashouts'] ?? []));
+
+            $vouchers = [];
+            foreach ($linkedCashouts as $linked) {
+                $voucher = trim((string) ($linked['no_voucher'] ?? ''));
+                if ($voucher !== '' && !in_array($voucher, $vouchers, true)) {
+                    $vouchers[] = $voucher;
+                }
+            }
+
+            if (
+                $status === CashoutSubkonDetailModel::STATUS_VOID
+                || $status === CashoutSubkonDetailModel::STATUS_DIBAYAR
+                || $isPaid === 1
+            ) {
+                $nominalSisa = 0.0;
+            } else {
+                $nominalSisa = max(0.0, round($nominal - $nominalCovered, 2));
+            }
+
+            if ($status !== CashoutSubkonDetailModel::STATUS_VOID) {
+                if ($status === CashoutSubkonDetailModel::STATUS_DIBAYAR || $isPaid === 1) {
+                    $totalSudahCair = round($totalSudahCair + $nominal, 2);
+                } else {
+                    $paidPortion = round(min($nominal, max(0.0, $nominalCovered)), 2);
+                    $totalSudahCair = round($totalSudahCair + $paidPortion, 2);
+                }
+            }
+
+            if ($isObject) {
+                $detail->nominal_covered = $nominalCovered;
+                $detail->nominal_sisa = $nominalSisa;
+                $detail->has_active_cashout_link = $hasActiveLink;
+                $detail->cashout_vouchers = $vouchers;
+                $detail->linked_cashouts = $linkedCashouts;
+            }
+        }
+
+        $totalNominalKontrak = round((float) ($cashout_subkon['total_nominal'] ?? 0), 2);
+        $totalSisaKontrak = round(max(0.0, $totalNominalKontrak - $totalSudahCair), 2);
+        $totalSisaBelumBayar = $contractStatus === CashoutSubkonModel::STATUS_BERJALAN
+            ? $totalSisaKontrak
+            : 0.0;
+
+        $cashout_subkon['total_sudah_cair'] = $totalSudahCair;
+        $cashout_subkon['total_sisa_belum_bayar'] = $totalSisaBelumBayar;
+        $cashout_subkon['total_sisa_kontrak'] = $totalSisaKontrak;
+
         if (!empty($cashout_subkon['file_surat'])) {
             $idCashoutSubkon = (int) $cashout_subkon['id_cashout_subkon'];
             $cashout_subkon['file_surat_access_url'] = $this->fileAccessService->accessUrl('cashout_subkon', $idCashoutSubkon);
