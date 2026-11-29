@@ -71,6 +71,7 @@ class PosisiKonsumenRepository
             COALESCE(mps.total_um, 0) as total_um,
             COALESCE(mps.total_adm, 0) as total_adm,
             COALESCE(mps.total_bb, 0) as total_bb,
+            (COALESCE(mkdt.harga_uang_muka, 0) - COALESCE(mkdt.harga_diskon_uang_muka, 0) - COALESCE(mkdt.harga_sbum, 0)) as um_raw,
 
             mkdt.id_mkdt,
 
@@ -137,6 +138,7 @@ class PosisiKonsumenRepository
             kavling.id_kavling,
 
             GREATEST(COALESCE(mkdt.harga_uang_muka, 0) - COALESCE(mkdt.harga_diskon_uang_muka, 0) - COALESCE(mkdt.harga_sbum, 0), 0) as um,
+            (COALESCE(mkdt.harga_uang_muka, 0) - COALESCE(mkdt.harga_diskon_uang_muka, 0) - COALESCE(mkdt.harga_sbum, 0)) as um_raw,
             COALESCE(mkdt.harga_administrasi, 0) as adm,
             (COALESCE(mkdt.harga_bphtb, 0) + COALESCE(mkdt.harga_biaya_proses, 0) + COALESCE(mkdt.harga_ppn, 0)
                 + COALESCE(mkdt.harga_penambahan, 0) + COALESCE(mkdt.harga_penambahan_tanah, 0)
@@ -159,6 +161,7 @@ class PosisiKonsumenRepository
             kavling.id_jalan,
             jalan.id_cluster,
             hargajual.id as id_hargajual,
+            hargajual.id_tipe,
             hargajual.hargajual as harga_akhir,
 
             a.username as uadd_by,

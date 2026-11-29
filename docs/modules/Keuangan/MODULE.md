@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-29 19:42:59` @ `6b5fe02`  
+**Last Synced:** `2026-11-29 22:07:06` @ `45c7da5`  
 
 ## Purpose
 Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operasional, SPP, bank KPR, pajak, dan ledger kas.
@@ -604,7 +604,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Services/Keuangan/Cashout/CashoutSubkonService.php` (2362 baris, 22 public methods)
 - `app/Services/Keuangan/CashInReportService.php` (212 baris, 4 public methods)
 - `app/Services/Keuangan/HasilAkadReportService.php` (199 baris, 3 public methods)
-- `app/Services/Keuangan/PrintService.php` (1064 baris, 10 public methods)
+- `app/Services/Keuangan/PrintService.php` (1060 baris, 10 public methods)
 - `app/Services/Keuangan/DanaJaminanService.php` (776 baris, 11 public methods)
 - `app/Services/Keuangan/DireksiService.php` (393 baris, 9 public methods)
 - `app/Services/Keuangan/PenagihanService.php` (1199 baris, 18 public methods)

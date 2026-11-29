@@ -799,8 +799,8 @@ class PrintService
 
         $step = max(1, (int) ceil($totalRows / 15));
         foreach ($dataRumah as $index => $row) {
-            $total = $row->um + $row->adm + $row->bb;
-            $bayar = $row->total_um + $row->total_adm + $row->total_bb;
+            $total = max(0.0, (float) ($row->um_raw ?? $row->um ?? 0) + (float) ($row->adm ?? 0) + (float) ($row->bb ?? 0));
+            $bayar = (float) ($row->total_um ?? 0) + (float) ($row->total_adm ?? 0) + (float) ($row->total_bb ?? 0);
             $sisa = $total - $bayar;
             $statusRefund = ((int) ($row->perlu_refund ?? 0) === 1) ? 'Perlu Refund' : 'Tidak Perlu Refund';
             $kpr = ((int) $row->is_kpr === 0) ? 'TUNAI' : 'KPR';
@@ -808,7 +808,7 @@ class PrintService
             $sheet->setCellValue('A' . $column, $no++);
             $sheet->setCellValue('B' . $column, $row->nama_jalan);
             $sheet->setCellValue('C' . $column, $row->no_kavling);
-            $sheet->setCellValue('D' . $column, $row->id_tipe);
+            $sheet->setCellValue('D' . $column, $row->id_tipe ?? $row->tipe_rumah ?? '');
             $sheet->setCellValue('E' . $column, $row->keterangan_batal);
             $sheet->setCellValue('F' . $column, $statusRefund);
             $sheet->setCellValue('G' . $column, $row->nama_konsumen);
@@ -951,25 +951,21 @@ class PrintService
 
         $step = max(1, (int) ceil($totalRows / 15));
         foreach ($dataRumah as $index => $row) {
-            $total = $row->um + $row->adm + $row->bb;
-            $bayar = $row->total_um + $row->total_adm + $row->total_bb;
+            $prog = $this->financialBreakdownService->posisiKonsumenProgress($row);
             $persen_tunai = "-";
 
-            $um = $row->um;
-            $adm = $row->adm;
-            $bb = $row->bb;
+            $um = "-";
+            $adm = "-";
+            $bb = "-";
 
             $kpr = "KPR";
             if ($row->is_kpr == 0) {
                 $kpr = 'TUNAI';
-                $um = "-";
-                $adm = "-";
-                $bb = "-";
-                $persen_tunai = $this->financialBreakdownService->progress((float) $total, (float) $bayar)['label'];
+                $persen_tunai = $prog['tunai']['label'] ?? '-';
             } else {
-                $um = $this->financialBreakdownService->progress((float) $row->um, (float) $row->total_um)['label'];
-                $adm = $this->financialBreakdownService->progress((float) $row->adm, (float) $row->total_adm)['label'];
-                $bb = $this->financialBreakdownService->progress((float) $row->bb, (float) $row->total_bb)['label'];
+                $um = $prog['um']['label'] ?? '-';
+                $adm = $prog['adm']['label'] ?? '-';
+                $bb = $prog['bb']['label'] ?? '-';
             }
 
             $sheet->setCellValue('A' . $column, $no++);

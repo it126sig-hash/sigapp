@@ -34,9 +34,10 @@ class MkdtFinancialBreakdownService
     public function targets(array|object $mkdt): array
     {
         $row = (array) $mkdt;
-        $um = max(0.0, $this->number($row, 'harga_uang_muka')
+        $rawUm = $this->number($row, 'harga_uang_muka')
             - $this->number($row, 'harga_diskon_uang_muka')
-            - $this->number($row, 'harga_sbum'));
+            - $this->number($row, 'harga_sbum');
+        $um = max(0.0, $rawUm);
         $adm = max(0.0, $this->number($row, 'harga_administrasi'));
         $turunKpr = $this->validTurunKpr($row);
         $components = [
@@ -49,12 +50,15 @@ class MkdtFinancialBreakdownService
             'Kelebihan Tanah' => max(0.0, $this->number($row, 'harga_penambahan_tanah')),
             'Turun KPR' => $turunKpr,
         ];
+        $bb = array_sum(array_slice($components, 2));
 
         return [
             'um' => $um,
+            'um_raw' => $rawUm,
+            'um_surplus' => max(0.0, -$rawUm),
             'adm' => $adm,
-            'bb' => array_sum(array_slice($components, 2)),
-            'total' => array_sum($components),
+            'bb' => $bb,
+            'total' => max(0.0, $rawUm + $adm + $bb),
             'components' => $components,
         ];
     }
@@ -81,6 +85,96 @@ class MkdtFinancialBreakdownService
             'label' => $percentage . '%',
             'status' => $percentage > 100 ? 'overpaid' : 'normal',
             'percentage' => $percentage,
+        ];
+    }
+
+    /** @return array{label:string,status:string,percentage:?int} */
+    public function umProgress(float $rawUm, float $paidUm): array
+    {
+        if ($rawUm <= 0.0001) {
+            if ($paidUm > 0.01) {
+                return ['label' => 'Perlu Rekonsiliasi', 'status' => 'reconcile', 'percentage' => null];
+            }
+
+            return ['label' => '100%', 'status' => 'normal', 'percentage' => 100];
+        }
+
+        return $this->progress($rawUm, $paidUm);
+    }
+
+    /**
+     * Hitung progress posisi konsumen (Tunai vs KPR) termasuk kompensasi surplus UM minus ke ADM/BB.
+     *
+     * @return array{
+     *   tunai:?array{label:string,status:string,percentage:?int},
+     *   um:?array{label:string,status:string,percentage:?int},
+     *   adm:?array{label:string,status:string,percentage:?int},
+     *   bb:?array{label:string,status:string,percentage:?int}
+     * }
+     */
+    public function posisiKonsumenProgress(array|object $row): array
+    {
+        $r = (array) $row;
+        $hasUm = array_key_exists('um_raw', $r) || array_key_exists('um', $r);
+        $targets = (!$hasUm || !array_key_exists('adm', $r) || !array_key_exists('bb', $r))
+            ? $this->targets($r)
+            : null;
+
+        $rawUm = array_key_exists('um_raw', $r)
+            ? (float) $r['um_raw']
+            : (array_key_exists('um', $r) ? (float) $r['um'] : $targets['um_raw']);
+        $admTarget = max(0.0, array_key_exists('adm', $r) ? (float) $r['adm'] : $targets['adm']);
+        $bbTarget = max(0.0, array_key_exists('bb', $r) ? (float) $r['bb'] : $targets['bb']);
+
+        $paidUm = (float) ($r['total_um'] ?? 0);
+        $paidAdm = (float) ($r['total_adm'] ?? 0);
+        $paidBb = (float) ($r['total_bb'] ?? 0);
+
+        if ((int) ($r['is_kpr'] ?? 0) === 0) {
+            $netTarget = max(0.0, $rawUm + $admTarget + $bbTarget);
+            $totalPaid = $paidUm + $paidAdm + $paidBb;
+            if ($netTarget <= 0.0001) {
+                $tunai = $totalPaid > 0.01
+                    ? ['label' => 'Perlu Rekonsiliasi', 'status' => 'reconcile', 'percentage' => null]
+                    : ['label' => '100%', 'status' => 'normal', 'percentage' => 100];
+            } else {
+                $tunai = $this->progress($netTarget, $totalPaid);
+            }
+
+            return ['tunai' => $tunai, 'um' => null, 'adm' => null, 'bb' => null];
+        }
+
+        $umProg = $this->umProgress($rawUm, $paidUm);
+        $surplus = max(0.0, -$rawUm);
+        $admGap = max(0.0, $admTarget - $paidAdm);
+        $bbGap = max(0.0, $bbTarget - $paidBb);
+        $admCredit = 0.0;
+        $bbCredit = 0.0;
+
+        if ($surplus > 0.0001) {
+            if (($admGap + $bbGap) <= $surplus + 0.0001) {
+                $admCredit = $admGap;
+                $bbCredit = $bbGap;
+            } else {
+                $remaining = $surplus;
+                if ($paidAdm > 0.01 && $admGap > 0) {
+                    $take = min($remaining, $admGap);
+                    $admCredit += $take;
+                    $remaining -= $take;
+                }
+                if ($paidBb > 0.01 && $bbGap > 0) {
+                    $take = min($remaining, $bbGap);
+                    $bbCredit += $take;
+                    $remaining -= $take;
+                }
+            }
+        }
+
+        return [
+            'tunai' => null,
+            'um' => $umProg,
+            'adm' => $this->progress($admTarget, $paidAdm + $admCredit),
+            'bb' => $this->progress($bbTarget, $paidBb + $bbCredit),
         ];
     }
 

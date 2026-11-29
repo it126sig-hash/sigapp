@@ -297,17 +297,24 @@ class PosisiKonsumenService
         return $escapedLabel;
     }
 
-    private function renderProgress(float $target, float $paid, bool $colorize = false): string
+    private function renderProgressArray(array $progress, bool $colorize = false): string
     {
-        $progress = $this->financialBreakdownService->progress($target, $paid);
-        if ($progress['status'] === 'reconcile') {
+        if (($progress['status'] ?? '') === 'reconcile') {
             return '<span class="badge badge-warning text-wrap">Perlu Rekonsiliasi</span>';
         }
-        if ($progress['status'] === 'overpaid') {
+        if (($progress['status'] ?? '') === 'overpaid') {
             return '<span class="badge badge-warning" title="Pembayaran melebihi target MKDT">'
                 . esc($progress['label']) . '</span>';
         }
-        return $this->renderPercentageLabel($progress['label'], $progress['percentage'], $colorize);
+        return $this->renderPercentageLabel($progress['label'], $progress['percentage'] ?? null, $colorize);
+    }
+
+    private function renderProgress(float $target, float $paid, bool $colorize = false): string
+    {
+        return $this->renderProgressArray(
+            $this->financialBreakdownService->progress($target, $paid),
+            $colorize
+        );
     }
 
     /**
@@ -338,11 +345,13 @@ class PosisiKonsumenService
 
             $isKpr = (int) ($row->is_kpr ?? 0);
             $um    = (float) ($row->um ?? 0);
+            $umRaw = (float) ($row->um_raw ?? $row->um ?? 0);
             $adm   = (float) ($row->adm ?? 0);
             $bb    = (float) ($row->bb ?? 0);
             $totUm = (float) ($row->total_um ?? 0);
             $totAdm = (float) ($row->total_adm ?? 0);
             $totBb = (float) ($row->total_bb ?? 0);
+            $prog  = $this->financialBreakdownService->posisiKonsumenProgress($row);
 
             $items[] = [
                 'no'                       => ++$rowNumber,
@@ -387,11 +396,12 @@ class PosisiKonsumenService
                 'sp3k_tgl_exp'             => $row->sp3k_tgl_exp ?? null,
                 'sp3k_tgl_exp_formatted'   => $this->format_tgl($row->sp3k_tgl_exp ?? null),
                 'sikasep'                  => (string) ($row->sikasep ?? ''),
-                'tunai_progress'           => $isKpr === 1 ? null : $this->financialBreakdownService->progress($um + $adm + $bb, $totUm + $totAdm + $totBb),
-                'um_progress'              => $isKpr === 0 ? null : $this->financialBreakdownService->progress($um, $totUm),
-                'adm_progress'             => $isKpr === 0 ? null : $this->financialBreakdownService->progress($adm, $totAdm),
-                'bb_progress'              => $isKpr === 0 ? null : $this->financialBreakdownService->progress($bb, $totBb),
+                'tunai_progress'           => $prog['tunai'],
+                'um_progress'              => $prog['um'],
+                'adm_progress'             => $prog['adm'],
+                'bb_progress'              => $prog['bb'],
                 'um'                       => $um,
+                'um_raw'                   => $umRaw,
                 'adm'                      => $adm,
                 'bb'                       => $bb,
                 'total_um'                 => $totUm,
@@ -438,7 +448,7 @@ class PosisiKonsumenService
         foreach ($repoResult['rows'] as $row) {
             $isKpr        = (int) ($row->is_kpr ?? 0);
             $perluRefund  = (int) ($row->perlu_refund ?? 0);
-            $totalTagihan = (float) ($row->um ?? 0) + (float) ($row->adm ?? 0) + (float) ($row->bb ?? 0);
+            $totalTagihan = max(0.0, (float) ($row->um_raw ?? $row->um ?? 0) + (float) ($row->adm ?? 0) + (float) ($row->bb ?? 0));
             $sudahBayar   = (float) ($row->total_um ?? 0) + (float) ($row->total_adm ?? 0) + (float) ($row->total_bb ?? 0);
 
             $items[] = [
@@ -737,6 +747,16 @@ class PosisiKonsumenService
                 $builder->where("YEAR($col)", $tahun);
         }
 
+        $progressByRow = [];
+        $getRowProgress = function (object $v) use (&$progressByRow): array {
+            $key = spl_object_id($v);
+            if (!isset($progressByRow[$key])) {
+                $progressByRow[$key] = $this->financialBreakdownService->posisiKonsumenProgress($v);
+            }
+
+            return $progressByRow[$key];
+        };
+
         return DataTable::of($builder)
             ->setSearchableColumns([
                 'kavling.id_kavling',
@@ -826,38 +846,43 @@ class PosisiKonsumenService
                 }
                 return '';
             })
-            ->edit('tunai', function ($v) {
-                if ($v->is_kpr == 1) {
+            ->edit('tunai', function ($v) use ($getRowProgress) {
+                $prog = $getRowProgress($v);
+                if ($prog['tunai'] === null) {
                     return '-';
                 }
 
-                return $this->renderProgress(
-                    (float) $v->um + (float) $v->adm + (float) $v->bb,
-                    (float) $v->total_um + (float) $v->total_adm + (float) $v->total_bb
-                );
+                return $this->renderProgressArray($prog['tunai']);
             })
-            ->edit('um', function ($v) {
-                if ($v->is_kpr == 0) {
+            ->edit('um', function ($v) use ($getRowProgress) {
+                $prog = $getRowProgress($v);
+                if ($prog['um'] === null) {
                     return '-';
                 }
-                return $this->renderProgress((float) $v->um, (float) $v->total_um, true);
+
+                return $this->renderProgressArray($prog['um'], true);
             })
-            ->edit('adm', function ($v) {
-                if ($v->is_kpr == 0) {
+            ->edit('adm', function ($v) use ($getRowProgress) {
+                $prog = $getRowProgress($v);
+                if ($prog['adm'] === null) {
                     return '-';
                 }
-                return $this->renderProgress((float) $v->adm, (float) $v->total_adm, true);
+
+                return $this->renderProgressArray($prog['adm'], true);
             })
-            ->edit('bb', function ($v) {
-                if ($v->is_kpr == 0) {
+            ->edit('bb', function ($v) use ($getRowProgress) {
+                $prog = $getRowProgress($v);
+                if ($prog['bb'] === null) {
                     return '-';
                 }
-                return $this->renderProgress((float) $v->bb, (float) $v->total_bb, true);
+
+                return $this->renderProgressArray($prog['bb'], true);
             })
             ->edit('action', function ($value) {
                 return $this->renderPoskonActionHtml($value);
             })
             ->hide('kode_referal')
+            ->hide('um_raw')
             ->edit('keterangan_status', function ($v) {
                 return $v->keterangan_status ?: '-';
             })
@@ -926,19 +951,22 @@ class PosisiKonsumenService
                 return '<span class="badge badge-secondary">Tidak Perlu Refund</span>';
             })
             ->edit('total_tagihan', function ($v) {
-                return number_format($v->um + $v->adm + $v->bb);
+                $tot = max(0.0, (float) ($v->um_raw ?? $v->um ?? 0) + (float) ($v->adm ?? 0) + (float) ($v->bb ?? 0));
+                return number_format($tot);
             })
             ->edit('sudah_bayar', function ($v) {
-                return number_format($v->total_um + $v->total_adm + $v->total_bb);
+                return number_format((float) ($v->total_um ?? 0) + (float) ($v->total_adm ?? 0) + (float) ($v->total_bb ?? 0));
             })
             ->edit('sisa_tagihan', function ($v) {
-                $tot = $v->um + $v->adm + $v->bb;
-                $sb = $v->total_um + $v->total_adm + $v->total_bb;
+                $tot = max(0.0, (float) ($v->um_raw ?? $v->um ?? 0) + (float) ($v->adm ?? 0) + (float) ($v->bb ?? 0));
+                $sb = (float) ($v->total_um ?? 0) + (float) ($v->total_adm ?? 0) + (float) ($v->total_bb ?? 0);
                 return number_format($tot - $sb);
             })
             ->edit('action', function ($value) {
                 return $this->renderPoskonActionHtml($value);
             })
+            ->hide('um_raw')
+            ->hide('id_tipe')
             ->toJson();
     }
 

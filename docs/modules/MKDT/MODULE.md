@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-26 18:23:46` @ `448ed7d`  
+**Last Synced:** `2026-11-29 22:07:01` @ `45c7da5`  
 
 ## Purpose
 Manajemen Konsumen dan Transaksi (MKDT): tata kelola siklus transaksi konsumen mulai dari NUP, booking unit, verifikasi data konsumen, posisi kavling, wawancara perbankan, persetujuan SP3K, akad indent (PPJB), akad AJB, mutasi/pergantian konsumen, hingga pembatalan unit (`mkdt`, `konsumen`, `mkdt_kavling_history`).
@@ -108,6 +108,8 @@ Termasuk di dalamnya subfitur pelaporan performa penjualan dan konversi transaks
 - `targets(array|object $mkdt)`
 - `validTurunKpr(array|object $mkdt)`
 - `progress(float $target, float $paid)`
+- `umProgress(float $rawUm, float $paidUm)`
+- `posisiKonsumenProgress(array|object $row)`
 - `hasFinancialChanges(?object $old, array $new)`
 - `validateContractAndSchedule(array $mkdt, array $schedules)`
 - `validatePaymentAllocation(int $idMkdt, array $allocations, float $headerNominal)`
@@ -190,9 +192,9 @@ Termasuk di dalamnya subfitur pelaporan performa penjualan dan konversi transaks
 - `app/Services/Mkdt/MkdtHistoryService.php` (316 baris, 11 public methods)
 - `app/Services/Mkdt/MkdtSettlementService.php` (48 baris, 1 public methods)
 - `app/Services/Mkdt/MkdtPricingService.php` (33 baris, 1 public methods)
-- `app/Services/Mkdt/MkdtFinancialBreakdownService.php` (254 baris, 6 public methods)
+- `app/Services/Mkdt/MkdtFinancialBreakdownService.php` (348 baris, 8 public methods)
 - `app/Services/Mkdt/MkdtFinancialReconciliationService.php` (275 baris, 2 public methods)
-- `app/Services/Mkdt/PosisiKonsumenService.php` (991 baris, 14 public methods)
+- `app/Services/Mkdt/PosisiKonsumenService.php` (1019 baris, 14 public methods)
 - `app/Services/Mkdt/KonsumenService.php` (62 baris, 3 public methods)
 - `app/Services/Mkdt/NupService.php` (536 baris, 6 public methods)
 - `app/Services/Mkdt/PromoService.php` (492 baris, 10 public methods)
@@ -203,7 +205,7 @@ Termasuk di dalamnya subfitur pelaporan performa penjualan dan konversi transaks
 
 ### Repositories (9)
 - `app/Repositories/Mkdt/MkdtHistoryRepository.php` (55 baris, 4 public methods: `hasTable()`, `insert(array $fields)`, `countByKavling(int $idKavling)`, `getByKavling(int $idKavling, int $limit, int $offset)`)
-- `app/Repositories/Mkdt/PosisiKonsumenRepository.php` (662 baris, 18 public methods: `updateHargaNetAjb(int $idMkdt, float $hargaNetAjb)`, `getBaseQuery($status = "Booking")`, `getQueryBatal()`, `getRiwayatExport($id_proyek, $status)`, `insertRiwayatExport($data)`, `getFirstProyek()`, `getPphList()`, `getPpnList()`, `getLiKeu()`, `getConfigShapeMap()`, `getChecklistSubItemsWithGroup()`, `getHakAksesByUser(int $userId, ?string $namaHak = null)`, `normalizeStatusKavling(?string $statusKavling)`, `applyStatusKavlingFilter(BaseBuilder $builder, string $statusKavling)`, `getRawDataTables(array $params, ?string $status = null)`, `getRawDataTablesBatal(array $params)`, `applyBaseFilters(BaseBuilder $builder, array $params, bool $applyDefaultStatusKavling = true)`, `applyBaseSearch(BaseBuilder $builder, string $search)`)
+- `app/Repositories/Mkdt/PosisiKonsumenRepository.php` (665 baris, 18 public methods: `updateHargaNetAjb(int $idMkdt, float $hargaNetAjb)`, `getBaseQuery($status = "Booking")`, `getQueryBatal()`, `getRiwayatExport($id_proyek, $status)`, `insertRiwayatExport($data)`, `getFirstProyek()`, `getPphList()`, `getPpnList()`, `getLiKeu()`, `getConfigShapeMap()`, `getChecklistSubItemsWithGroup()`, `getHakAksesByUser(int $userId, ?string $namaHak = null)`, `normalizeStatusKavling(?string $statusKavling)`, `applyStatusKavlingFilter(BaseBuilder $builder, string $statusKavling)`, `getRawDataTables(array $params, ?string $status = null)`, `getRawDataTablesBatal(array $params)`, `applyBaseFilters(BaseBuilder $builder, array $params, bool $applyDefaultStatusKavling = true)`, `applyBaseSearch(BaseBuilder $builder, string $search)`)
 - `app/Repositories/Mkdt/KonsumenRepository.php` (60 baris, 1 public methods: `getKonsumenTransaksi(int $idMkdt, $select = [])`)
 - `app/Repositories/Mkdt/NupRepository.php` (439 baris, 10 public methods: `getNupListByProyek(int $idProyek, ?string $search = null)`, `getNupDetail(int $idMkdt, bool $lock = false)`, `getKavlingRow(int $idKavling, bool $lock = false)`, `getKavlingLabel(?int $idKavling)`, `getProyekIdByKavling(?int $idKavling)`, `getKavlingOptionsForTransfer(int $idProyek, ?string $search = null, ?int $currentIdKavling = null, ?int $lastIdKavling = null, ?string $filterHargaJual = null)`, `insertKavlingHistory(array $data)`, `getKavlingHistory(int $idMkdt = 0, int $idKavling = 0)`, `isNoNupExists(string $noNup, int $idProyek, int $excludeIdMkdt = 0)`, `generateNextNupNumber(int $idProyek)`)
 - `app/Repositories/Mkdt/PromoRepository.php` (201 baris, 7 public methods: `getProyekList()`, `getDataTables(array $params)`, `getAll(?int $idProyek = null, string $search = '')`, `getById(int $id)`, `insert(array $fields)`, `updateById(int $id, array $fields)`, `deactivate(int $id, int $actorId, string $timestamp)`)

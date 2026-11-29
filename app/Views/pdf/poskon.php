@@ -2,7 +2,7 @@
 <html>
 
 <head>
-    /<style>
+    <style>
         /* Pengaturan Halaman A4 Landscape untuk mPDF */
         body {
             font-family: Arial, sans-serif;
@@ -125,25 +125,19 @@
                 <?php $no = 1; $financialProgress = new \App\Services\MkdtFinancialBreakdownService(); ?>
                 <?php foreach ($poskon as $row): ?>
                 <?php
-                $total = $row->um + $row->adm + $row->bb;
-                $bayar = $row->total_um + $row->total_adm + $row->total_bb;
-                $persen_tunai = "-";
-
-                $um = $row->um;
-                $adm = $row->adm;
-                $bb = $row->bb;
-
-                $kpr = "KPR";
-                if ($row->is_kpr == 0) {
+                $prog = $financialProgress->posisiKonsumenProgress($row);
+                if ((int) $row->is_kpr === 0) {
                     $kpr = 'TUNAI';
-                    $um = "-";
-                    $adm = "-";
-                    $bb = "-";
-                    $persen_tunai = $financialProgress->progress((float) $total, (float) $bayar)['label'];
+                    $um = '-';
+                    $adm = '-';
+                    $bb = '-';
+                    $persen_tunai = $prog['tunai']['label'] ?? '0%';
                 } else {
-                    $um = $financialProgress->progress((float) $row->um, (float) $row->total_um)['label'];
-                    $adm = $financialProgress->progress((float) $row->adm, (float) $row->total_adm)['label'];
-                    $bb = $financialProgress->progress((float) $row->bb, (float) $row->total_bb)['label'];
+                    $kpr = 'KPR';
+                    $persen_tunai = '-';
+                    $um = $prog['um']['label'] ?? '0%';
+                    $adm = $prog['adm']['label'] ?? '0%';
+                    $bb = $prog['bb']['label'] ?? '0%';
                 }
                 ?>
                 <tr>
