@@ -14,8 +14,10 @@ class KeuanganRepository extends Model
     public function getTagihanById(int $idMkdt)
     {
         return $this->select(['keuangan.*', 'users.username'])
-            ->join('users', 'users.id = keuangan.add_by')
+            ->join('users', 'users.id = keuangan.add_by', 'left')
             ->where('keuangan.id_mkdt', $idMkdt)
+            ->orderBy('keuangan.jatuh_tempo_tgl', 'ASC')
+            ->orderBy('keuangan.id_keuangan', 'ASC')
             ->findAll();
     }
     //hanya tagihan turun kpr

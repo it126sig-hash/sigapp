@@ -27,11 +27,12 @@ class LogPembayaranRepository extends Model
             'users.username',
             'keuangan.status',
         ])
-            ->join('users', 'users.id = log_pembayaran.add_by')
+            ->join('users', 'users.id = log_pembayaran.add_by', 'left')
             ->join('keuangan', 'keuangan.id_keuangan = log_pembayaran.id_keuangan', 'left')
             ->where('log_pembayaran.id_mkdt', $idMkdt)
             ->where('log_pembayaran.is_deleted', 0)
             ->orderBy('log_pembayaran.tanggal_bayar', 'ASC')
+            ->orderBy('log_pembayaran.id_pembayaran', 'ASC')
             ->findAll();
     }
     public function getRiwayatBayarQuery($id_proyek, $id_cluster = null, $id_jalan = null)
@@ -217,7 +218,7 @@ class LogPembayaranRepository extends Model
                 'is_deleted' => 1,
                 'st'         => 'void',
                 'deleted_at' => date('Y-m-d H:i:s'),
-                'deleted_by' => user_id()
+                'deleted_by' => function_exists('user_id') ? user_id() : null,
             ]);
 
         return (int) $row->id_mkdt;

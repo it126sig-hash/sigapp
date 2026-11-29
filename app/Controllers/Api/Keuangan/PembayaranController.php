@@ -125,10 +125,19 @@ class PembayaranController extends BaseApiController
 
         if ($this->isRawFormat()) {
             if (! ($result['status'] ?? false)) {
-                return $this->error($result['message'] ?? 'Gagal menambahkan pembayaran', $httpStatus);
+                return $this->respond([
+                    'success' => false,
+                    'messages' => $result['message'] ?? 'Gagal menambahkan pembayaran',
+                    'data' => null,
+                    'token' => csrf_hash(),
+                ], $httpStatus);
             }
 
-            return $this->success($result['data'] ?? null, $result['message'] ?? 'Pembayaran berhasil');
+            return $this->success([
+                'id_pembayaran' => $result['id_pembayaran'] ?? null,
+                'pembayaran' => $result['data'] ?? [],
+                'tagihan_allocations' => $result['tagihan_allocations'] ?? [],
+            ], $result['message'] ?? 'Pembayaran berhasil');
         }
 
         $responseCode = (! ($result['status'] ?? false) && $httpStatus === 403) ? 403 : 200;
@@ -151,7 +160,12 @@ class PembayaranController extends BaseApiController
 
         if ($this->isRawFormat()) {
             if (! ($result['success'] ?? false)) {
-                return $this->error($result['messages'] ?? 'Gagal menghapus data', $httpStatus);
+                return $this->respond([
+                    'success' => false,
+                    'messages' => $result['messages'] ?? 'Gagal menghapus data',
+                    'data' => null,
+                    'token' => csrf_hash(),
+                ], $httpStatus);
             }
 
             return $this->success(null, $result['messages'] ?? 'Berhasil menghapus data');

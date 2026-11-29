@@ -6,18 +6,6 @@ $("#btn-add-item-alokasi").click(function () {
   let nominal = removeComma($("#bt-bayar_tagihan_um").val());
   let tanggal = $("#bt-tanggal_bayar_um").val();
   let metode = $("#bt-for").val();
-  if (metode == "") {
-    Swal.fire({
-      icon: "warning",
-      title: "Peringatan",
-      text: "Angsuran belum diisi",
-      showConfirmButton: false,
-      timer: 1500,
-    }).then(() => {
-      $("#bt-for").focus();
-    });
-    return;
-  }
   if (tanggal == "") {
     Swal.fire({
       icon: "warning",
@@ -39,6 +27,19 @@ $("#btn-add-item-alokasi").click(function () {
       timer: 1500,
     }).then(() => {
       $("#bt-bayar_tagihan_um").focus();
+    });
+    return;
+  }
+  if (!metode || (Array.isArray(metode) && metode.length === 0)) {
+    Swal.fire({
+      icon: "warning",
+      title: "Peringatan",
+      text: "Pilih minimal 1 tagihan pada Alokasi ke Daftar Tagihan",
+      showConfirmButton: false,
+      timer: 1500,
+    }).then(() => {
+      const el = document.getElementById("tb-data-tagihan");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
     });
     return;
   }
@@ -142,16 +143,16 @@ function deleteItemAlokasi(id) {
 }
 
 /********************************* keuangan *******************************************/
-$("#bt-bayar_tagihan_um").change(function () {
-  ubahMaksNominal("#bt-bayar_tagihan_um");
-});
+function keuRound2(value) {
+  return Math.round((Number(value) || 0) * 100) / 100;
+}
 
 function ubahMaksNominal(id) {
-  let s = state.total_cicilan - state.sudah_bayar,
+  let s = Math.max(0, keuRound2(state.total_cicilan - state.sudah_bayar)),
     b = removeComma($(id).val());
 
   if (b > s) $(id).val(s).keyup();
-  else $(id).val(b).keyup();
+  else $(id).val(b > 0 ? b : "").keyup();
 
   setAlokasi();
 }
@@ -233,36 +234,9 @@ function setAlokasi(e = null) {
   recomputeAlokasiTotals();
 }
 
-
-function save_sb(id) {
-  let i = $("#sb_btn" + id).prop("checked") ? 1 : 0;
-  $.ajax({
-    url: base_url + "keuangan/save_sb",
-    type: "post",
-    data: {
-      [csrfName]: csrfHash,
-      id_keuangan: id,
-      sb: i,
-    },
-    dataType: "json",
-    beforeSend: function () {
-      $("#loading").removeClass("hidden");
-    },
-    success: function (r) {
-      csrfHash = r.token;
-      $("#loading").addClass("hidden");
-      if (r.success === false) {
-        Swal.fire({
-          icon: "error",
-          title: r.messages || r.message || "Terjadi kesalahan",
-          showConfirmButton: false,
-        });
-      }
-    },
-  });
+if ($("#bt-for_bb").length) {
+  $("#bt-for_bb").select2();
 }
-
-$("#bt-for, #bt-for_bb").select2();
 var keu_tg,
   keu_lp,
   keu_nom_ll,
@@ -758,6 +732,7 @@ function open_keuangan(sh, role, id_kavling) {
   keu_booking = null;
   renderBookingFee(null);
   renderBiayaMkdt({});
+  resetKeuAllocState();
 
   keu_sb = [];
   keu_nom_bb = 0;
@@ -771,8 +746,9 @@ function open_keuangan(sh, role, id_kavling) {
   $("#fm-keuangan")[0].reset(); //reset form
   $("#label_konsumen").html(""); //reset label nama
   $(
-    "#tb-data-log_pembayaran, #tb-data-log_pembayaran_bb, #tb-data-tagihan, #tb-data-tagihan_bb",
+    "#tb-data-log_pembayaran, #tb-data-log_pembayaran_bb, #tb-data-tagihan, #tb-data-tagihan_bb, #keu-payment-summary-section",
   ).empty(); //reset table log
+  $("#keu-alloc-inline-msg").addClass("d-none").text("");
   $("#booking_fee_paid, #keu_booking_fee").prop("disabled", false); //set disabled false untuk input booking
 
   // document.querySelector("#keu_booking_tgl")._flatpickr._input.disabled = false; //set disabled false untuk input tanggal booking
@@ -1037,30 +1013,29 @@ function refreshKeuanganModal(clearEntryForm = false) {
       keu_sb = sb;
       keu_lp = sb;
       keu_tg = tg;
-      state.total_cicilan = tg
-        .filter((item) => Number(item.is_void) !== 1)
-        .reduce((sum, item) => sum + parseInt(item.nominal, 10), 0);
-
-      loadTableTagihan(tg);
-
-      // Paksa tab Riwayat Pembayaran mengambil data terbaru, apapun tab yang aktif.
-      keu_riwayat_loaded = false;
-      loadKeuanganRiwayatLazy();
 
       if (clearEntryForm) {
+        resetKeuAllocState();
+        $("#keu-alloc-inline-msg").addClass("d-none").text("");
         $("#bt-for").val(null).trigger("change");
         // Kosongkan tabel alokasi dulu sebelum reset nominal, supaya .change()
         // di bawah ini tidak menghitung ulang total alokasi lama vs nominal 0
         // (yang selalu memicu warning "Total alokasi melebihi nominal" palsu).
         alokasi_items = [];
         $("#tb-alokasi-dana").html("");
-        $("#bt-bayar_tagihan_um").val("").keyup().change();
+        $("#bt-bayar_tagihan_um").val("").keyup();
         $("#bt-berita_acara_um").val("");
         if (document.querySelector("#bt-tanggal_bayar_um")._flatpickr) {
           document.querySelector("#bt-tanggal_bayar_um")._flatpickr.clear();
         }
         setAlokasi();
       }
+
+      loadTableTagihan(tg);
+
+      // Paksa tab Riwayat Pembayaran mengambil data terbaru, apapun tab yang aktif.
+      keu_riwayat_loaded = false;
+      loadKeuanganRiwayatLazy();
     },
     error: function (xhr, st, err) {
       swal("error", "Terjadi kesalahan saat memuat data terbaru", err);
@@ -1207,89 +1182,465 @@ function renderKeuPaymentSummary(totalTagihan, sudahBayar) {
     </div>`;
 }
 
-function loadTableTagihan(tg) {
-  let sudah_bayar = loadKeuSB(keu_sb);
-  state.sudah_bayar = sudah_bayar.total_sudah_bayar;
-  // if (!loaded["keu_sb"]) {
-  //   sudah_bayar =  loadKeuSB(keu_sb);
-  // }
-  $("#tb-data-tagihan").html("");
+var keuAllocState = {
+  mode: "auto",
+  bills: [],
+  billsById: {},
+  activeBills: [],
+  settledBills: [],
+  manualPriorityOrder: [],
+  allocations: {},
+  nominalAutoFromChecks: false,
+  settledExpanded: false,
+};
 
-  let tr_tg = "",
-    no = 1,
-    tot_tg = 0,
-    sb_button = "",
-    chkd = "",
-    opt = "",
-    dsb = "",
-    disabled = "";
-  $("#bt-for").html("");
-  $.each(tg, function (i, v) {
-    chkd = "";
-    dsb = "";
+function resetKeuAllocState() {
+  keuAllocState.mode = "auto";
+  keuAllocState.bills = [];
+  keuAllocState.billsById = {};
+  keuAllocState.activeBills = [];
+  keuAllocState.settledBills = [];
+  keuAllocState.manualPriorityOrder = [];
+  keuAllocState.allocations = {};
+  keuAllocState.nominalAutoFromChecks = false;
+  keuAllocState.settledExpanded = false;
+}
 
-    if (Number(v.is_void) === 1) {
-      tr_tg += `
-        <div class="p-1 mb-1 rounded border text-muted">
-          <div class="row">
-            <div class="col-12">
-                <h5><strong>${keuEscapeHtml(v.berita_acara)}</strong> <span class="badge badge-secondary" title="${keuEscapeAttribute(v.void_reason || "")}">Void</span></h5>
-                <h5><strong>Rp. ${num_format(v.nominal)}</strong></h5>
-                <small class="muted">Jatuh Tempo: ${format_date(
-                  v.jatuh_tempo_tgl,
-                )}</small>
-                ${v.void_reason ? `<small class="text-danger d-block">Alasan void: ${keuEscapeHtml(v.void_reason)}</small>` : ""}
-            </div>
-          </div>
-        </div>
-    `;
-      no++;
-      return; // is_void: excluded from tot_tg / #bt-for, still shown for visibility
+function showKeuAllocInlineMsg(msg) {
+  const el = $("#keu-alloc-inline-msg");
+  if (!el.length) return;
+  if (!msg) {
+    el.addClass("d-none").text("");
+    return;
+  }
+  el.removeClass("d-none").text(msg);
+}
+
+function normalizeTagihanRows(tg) {
+  const rows = Array.isArray(tg) ? tg : [];
+  const normalized = [];
+  const billsById = {};
+  let totalNominal = 0;
+  let totalSisa = 0;
+
+  rows.forEach((v) => {
+    const id = Number(v.id_keuangan || 0);
+    if (!id) return;
+    const isVoid = Number(v.is_void || 0) === 1;
+    const nominal = keuRound2(keuToNumber(v.nominal));
+    let terbayar = v.nominal_terbayar !== undefined && v.nominal_terbayar !== null
+      ? keuRound2(keuToNumber(v.nominal_terbayar))
+      : (Number(v.sudah_dibayar || 0) === 1 ? nominal : 0);
+    let sisa = v.sisa_tagihan !== undefined && v.sisa_tagihan !== null
+      ? keuRound2(keuToNumber(v.sisa_tagihan))
+      : keuRound2(Math.max(0, nominal - terbayar));
+
+    if (isVoid) {
+      terbayar = 0;
+      sisa = 0;
     }
 
-    if (v.sudah_dibayar == 1) {
-      chkd = "checked";
-      // dsb = "disabled"
+    const statusBayar = isVoid
+      ? "void"
+      : (v.status_bayar || (sisa <= 0.009 || Number(v.sudah_dibayar || 0) === 1 ? "lunas" : (terbayar > 0.009 ? "parsial" : "belum")));
+
+    const item = {
+      id_keuangan: id,
+      berita_acara: String(v.berita_acara || "-"),
+      jatuh_tempo_tgl: v.jatuh_tempo_tgl || "",
+      status: String(v.status || ""),
+      nominal: nominal,
+      nominal_terbayar: terbayar,
+      sisa_tagihan: sisa,
+      status_bayar: statusBayar,
+      sudah_dibayar: statusBayar === "lunas" ? 1 : 0,
+      is_void: isVoid ? 1 : 0,
+      void_reason: String(v.void_reason || ""),
+    };
+
+    normalized.push(item);
+    billsById[id] = item;
+
+    if (!isVoid) {
+      totalNominal = keuRound2(totalNominal + nominal);
+      totalSisa = keuRound2(totalSisa + sisa);
     }
-    sb_button = `
-        <div class="form-group">
-            <div class="custom-control custom-switch custom-control-inline">
-                <input type="checkbox" ${chkd} onchange="save_sb(${v.id_keuangan})" class="custom-control-input " ${disabled} id="sb_btn${v.id_keuangan}" name="sb_btn[${v.id_keuangan}]" value="1" />
-                <label class="custom-control-label" for="sb_btn${v.id_keuangan}"></label>
-            </div>
-        </div>`;
-
-    tot_tg += keuToNumber(v.nominal);
-    tr_tg += `
-        <div class="p-1 mb-1 rounded border" style="">
-          <div class="row">
-            <div class="col-9">
-                <h5 class="text-primary"><strong>${v.berita_acara}</strong></h5>
-                <h5 class="text-success"><strong>Rp. ${num_format(
-                  v.nominal,
-                )}</strong></h5>
-                <small class="muted">Jatuh Tempo: ${format_date(
-                  v.jatuh_tempo_tgl,
-                )}</small>
-            </div>
-            <div class="col-3 text-right">
-              ${sb_button}
-            </div>
-          </div>
-        </div>
-    `;
-    no++;
-
-    opt += `<option ${dsb} value='${v.id_keuangan}'>${v.berita_acara}</option>`;
   });
 
-  tr_tg += renderKeuPaymentSummary(tot_tg, sudah_bayar.total_sudah_bayar);
+  const activeBills = normalized
+    .filter((b) => b.is_void !== 1 && b.sisa_tagihan > 0.009)
+    .sort((a, b) => {
+      const da = a.jatuh_tempo_tgl || "9999-12-31";
+      const db = b.jatuh_tempo_tgl || "9999-12-31";
+      if (da !== db) return da.localeCompare(db);
+      return a.id_keuangan - b.id_keuangan;
+    });
 
-  $("#bt-for").append(opt);
-  //   $("#bt-for_bb").append(opt);
+  const settledBills = normalized.filter(
+    (b) => b.is_void === 1 || b.sisa_tagihan <= 0.009,
+  );
 
-  $("#tb-data-tagihan").append(tr_tg);
-  //   $("#tb-data-tagihan_bb").append(tr_tg_bb);
+  return {
+    bills: normalized,
+    billsById: billsById,
+    activeBills: activeBills,
+    settledBills: settledBills,
+    totalNominal: totalNominal,
+    totalSisa: totalSisa,
+    totalTerbayar: keuRound2(Math.max(0, totalNominal - totalSisa)),
+  };
+}
+
+function computeAutoAllocations(nominalBayar) {
+  let remaining = Math.max(0, keuRound2(keuToNumber(nominalBayar)));
+  const allocs = {};
+  const order = [];
+
+  keuAllocState.activeBills.forEach((bill) => {
+    if (remaining <= 0.009) {
+      allocs[bill.id_keuangan] = 0;
+      return;
+    }
+    const take = keuRound2(Math.min(remaining, bill.sisa_tagihan));
+    allocs[bill.id_keuangan] = take;
+    if (take > 0.009) {
+      order.push(bill.id_keuangan);
+      remaining = keuRound2(remaining - take);
+    }
+  });
+
+  return { allocs, order };
+}
+
+function distributeManualByOrder(nominalBayar, priorityOrder) {
+  let remaining = Math.max(0, keuRound2(keuToNumber(nominalBayar)));
+  const allocs = {};
+  const seen = {};
+
+  (Array.isArray(priorityOrder) ? priorityOrder : []).forEach((rawId) => {
+    const id = Number(rawId);
+    if (!id || seen[id]) return;
+    seen[id] = true;
+    const bill = keuAllocState.billsById[id];
+    if (!bill || bill.is_void === 1 || bill.sisa_tagihan <= 0.009) return;
+
+    if (remaining <= 0.009) {
+      allocs[id] = 0;
+      return;
+    }
+    const take = keuRound2(Math.min(remaining, bill.sisa_tagihan));
+    allocs[id] = take;
+    remaining = keuRound2(remaining - take);
+  });
+
+  return allocs;
+}
+
+function getKeuAllocTotal() {
+  let sum = 0;
+  keuAllocState.activeBills.forEach((bill) => {
+    sum = keuRound2(sum + Math.max(0, keuToNumber(keuAllocState.allocations[bill.id_keuangan] || 0)));
+  });
+  return sum;
+}
+
+function getOrderedAllocatedTagihanList() {
+  const list = [];
+  const seen = {};
+
+  if (keuAllocState.mode === "manual") {
+    keuAllocState.manualPriorityOrder.forEach((id) => {
+      const numId = Number(id);
+      if (!numId || seen[numId]) return;
+      seen[numId] = true;
+      const alloc = keuRound2(keuAllocState.allocations[numId] || 0);
+      if (alloc > 0.009 && keuAllocState.billsById[numId]) {
+        list.push({ id_keuangan: numId, nominal_alokasi: alloc });
+      }
+    });
+  }
+
+  keuAllocState.activeBills.forEach((bill) => {
+    const numId = bill.id_keuangan;
+    if (seen[numId]) return;
+    const alloc = keuRound2(keuAllocState.allocations[numId] || 0);
+    if (alloc > 0.009) {
+      seen[numId] = true;
+      list.push({ id_keuangan: numId, nominal_alokasi: alloc });
+    }
+  });
+
+  return list;
+}
+
+function syncHiddenBtFor() {
+  const selectEl = $("#bt-for");
+  if (!selectEl.length) return;
+
+  const selectedList = getOrderedAllocatedTagihanList();
+  const selectedIds = {};
+  selectedList.forEach((item) => {
+    selectedIds[item.id_keuangan] = true;
+  });
+
+  let optHtml = "";
+  selectedList.forEach((item) => {
+    const bill = keuAllocState.billsById[item.id_keuangan];
+    if (bill) {
+      optHtml += `<option value="${bill.id_keuangan}" selected>${keuEscapeHtml(bill.berita_acara)}</option>`;
+    }
+  });
+  keuAllocState.activeBills.forEach((bill) => {
+    if (!selectedIds[bill.id_keuangan]) {
+      optHtml += `<option value="${bill.id_keuangan}">${keuEscapeHtml(bill.berita_acara)}</option>`;
+    }
+  });
+
+  selectEl.html(optHtml);
+}
+
+function syncTagihanAllocationUI(sourceInputEl = null) {
+  const nominalBayar = keuRound2(removeComma($("#bt-bayar_tagihan_um").val()));
+  const totalAlloc = getKeuAllocTotal();
+  const remainingUnallocated = keuRound2(nominalBayar - totalAlloc);
+
+  const isManual = keuAllocState.mode === "manual";
+  const badgeEl = $("#keu-alloc-mode-badge");
+  const hintEl = $("#keu-alloc-mode-hint");
+  if (badgeEl.length) {
+    badgeEl
+      .toggleClass("is-auto", !isManual)
+      .toggleClass("is-manual", isManual)
+      .html(
+        isManual
+          ? '<i class="fas fa-hand-pointer mr-25"></i>Manual Override'
+          : '<i class="fas fa-magic mr-25"></i>Otomatis (Urut Jatuh Tempo)',
+      );
+  }
+  if (hintEl.length) {
+    hintEl.text(
+      isManual
+        ? "Urutan centang menentukan prioritas alokasi. Anda juga dapat mengisi nominal per tagihan."
+        : "Nominal otomatis dialokasikan berurutan dari jatuh tempo paling awal. Centang atau ubah nominal baris untuk prioritas manual.",
+    );
+  }
+
+  $("#btn-keu-reset-auto").toggleClass("d-none", !isManual);
+
+  const hasRoomInAnyBill = keuAllocState.activeBills.some((bill) => {
+    const cur = keuRound2(keuAllocState.allocations[bill.id_keuangan] || 0);
+    return bill.sisa_tagihan - cur > 0.009;
+  });
+  $("#btn-keu-alloc-remaining").toggleClass(
+    "d-none",
+    !(isManual && remainingUnallocated > 0.009 && hasRoomInAnyBill),
+  );
+
+  $("#keu-alloc-total-text").text("Rp " + num_format(totalAlloc));
+  const remEl = $("#keu-alloc-remaining-text");
+  remEl.text("Rp " + num_format(remainingUnallocated));
+  remEl.toggleClass("is-ok", Math.abs(remainingUnallocated) <= 0.01);
+  remEl.toggleClass("is-warn", Math.abs(remainingUnallocated) > 0.01);
+
+  $("#btn-keu-lunasi-sisa").prop("disabled", state.sisa_cicilan <= 0.009);
+
+  $("#tb-data-tagihan .keu-alloc-row").each(function () {
+    const rowEl = $(this);
+    const id = Number(rowEl.data("id"));
+    const bill = keuAllocState.billsById[id];
+    if (!bill) return;
+
+    const alloc = keuRound2(keuAllocState.allocations[id] || 0);
+    const orderIdx = isManual ? keuAllocState.manualPriorityOrder.indexOf(id) : -1;
+    const isChecked = alloc > 0.009 || (isManual && orderIdx !== -1);
+
+    rowEl.toggleClass("is-selected", isChecked);
+    rowEl.find(".keu-alloc-check").prop("checked", isChecked);
+
+    const orderChip = rowEl.find(".keu-alloc-order-chip");
+    if (isManual && orderIdx !== -1) {
+      orderChip.text("#" + (orderIdx + 1)).removeClass("d-none");
+    } else {
+      orderChip.addClass("d-none").text("");
+    }
+
+    const inputEl = rowEl.find(".keu-tagihan-alloc-input")[0];
+    if (inputEl && inputEl !== sourceInputEl) {
+      $(inputEl).val(alloc > 0.009 ? num_format(alloc) : "");
+    }
+
+    const previewEl = rowEl.find(".keu-alloc-preview-slot");
+    if (alloc > bill.sisa_tagihan + 0.009) {
+      previewEl.html(
+        `<span class="keu-badge-semantic is-error">Melebihi sisa (Maks Rp ${num_format(bill.sisa_tagihan)})</span>`,
+      );
+    } else if (alloc > 0.009 && alloc >= bill.sisa_tagihan - 0.009) {
+      previewEl.html(
+        '<span class="keu-badge-semantic is-akan-lunas"><i class="fas fa-check-circle mr-25"></i>AKAN LUNAS</span>',
+      );
+    } else if (alloc > 0.009) {
+      const sisaAfter = keuRound2(Math.max(0, bill.sisa_tagihan - alloc));
+      previewEl.html(
+        `<span class="keu-badge-semantic is-parsial">PARSIAL &bull; Sisa Rp ${num_format(sisaAfter)}</span>`,
+      );
+    } else {
+      previewEl.empty();
+    }
+  });
+
+  syncHiddenBtFor();
+}
+
+function recomputeTagihanAllocations(nominalBayar, sourceInputEl = null) {
+  const effectiveNominal = Math.max(0, keuRound2(keuToNumber(nominalBayar)));
+  if (keuAllocState.mode === "manual") {
+    keuAllocState.allocations = distributeManualByOrder(
+      effectiveNominal,
+      keuAllocState.manualPriorityOrder,
+    );
+  } else {
+    const res = computeAutoAllocations(effectiveNominal);
+    keuAllocState.allocations = res.allocs;
+  }
+  syncTagihanAllocationUI(sourceInputEl);
+}
+
+function renderTagihanListHtml() {
+  const container = $("#tb-data-tagihan");
+  if (!container.length) return;
+
+  let html = "";
+  if (keuAllocState.activeBills.length === 0) {
+    html += `
+      <div class="keu-settled-row">
+        <span class="text-muted small font-weight-bold">
+          <i class="fas fa-check-circle text-success mr-25"></i>Tidak ada tagihan aktif yang belum lunas.
+        </span>
+      </div>`;
+  } else {
+    keuAllocState.activeBills.forEach((bill) => {
+      const isUm = bill.status.toUpperCase() === "UM";
+      const catBadge = isUm
+        ? '<span class="keu-alloc-cat-badge is-um">UM</span>'
+        : '<span class="keu-alloc-cat-badge is-bb">BB / Biaya Lain</span>';
+      const statusBadge = bill.status_bayar === "parsial"
+        ? '<span class="keu-badge-semantic is-parsial">PARSIAL</span>'
+        : '<span class="keu-badge-semantic is-belum">BELUM LUNAS</span>';
+      const paidPct = bill.nominal > 0
+        ? Math.max(0, Math.min(100, (bill.nominal_terbayar / bill.nominal) * 100))
+        : 0;
+      const miniProgress = bill.status_bayar === "parsial" || bill.nominal_terbayar > 0.009
+        ? `<div class="keu-alloc-mini-progress" title="Terbayar ${paidPct.toFixed(0)}%">
+             <div class="keu-alloc-mini-progress-fill" style="width:${paidPct}%"></div>
+           </div>`
+        : "";
+
+      html += `
+        <div class="keu-alloc-row" data-id="${bill.id_keuangan}">
+          <div class="keu-alloc-row-main">
+            <div class="keu-alloc-check-wrap">
+              <input type="checkbox" class="keu-alloc-check" id="keu-alloc-check-${bill.id_keuangan}" data-id="${bill.id_keuangan}" aria-label="Pilih ${keuEscapeAttribute(bill.berita_acara)}">
+            </div>
+            <div class="keu-alloc-info">
+              <div class="keu-alloc-title-line">
+                <span class="keu-alloc-order-chip d-none"></span>
+                <label class="keu-alloc-title mb-0" for="keu-alloc-check-${bill.id_keuangan}">${keuEscapeHtml(bill.berita_acara)}</label>
+                ${catBadge}
+                ${statusBadge}
+              </div>
+              <div class="keu-alloc-meta-line">
+                <span><i class="far fa-calendar-alt mr-25"></i>JT: <strong>${keuEscapeHtml(keuFormatDate(bill.jatuh_tempo_tgl))}</strong></span>
+                <span>Tagihan: <strong>Rp ${num_format(bill.nominal)}</strong></span>
+                <span>Terbayar: <strong class="text-success">Rp ${num_format(bill.nominal_terbayar)}</strong></span>
+                <span>Sisa: <strong class="text-danger">Rp ${num_format(bill.sisa_tagihan)}</strong></span>
+              </div>
+              ${miniProgress}
+            </div>
+          </div>
+          <div class="keu-alloc-row-control">
+            <div class="input-group input-group-sm keu-alloc-input-group">
+              <div class="input-group-prepend">
+                <span class="input-group-text">Rp</span>
+              </div>
+              <input type="text" inputmode="decimal"
+                class="form-control form-control-sm num keu-tagihan-alloc-input"
+                id="keu-tagihan-alloc-${bill.id_keuangan}"
+                data-id="${bill.id_keuangan}"
+                placeholder="0"
+                aria-label="Nominal alokasi ${keuEscapeAttribute(bill.berita_acara)}">
+            </div>
+            <div class="keu-alloc-preview-slot"></div>
+          </div>
+        </div>`;
+    });
+  }
+
+  if (keuAllocState.settledBills.length > 0) {
+    const defaultOpen = keuAllocState.activeBills.length === 0 || keuAllocState.settledExpanded;
+    keuAllocState.settledExpanded = defaultOpen;
+    const settledRows = keuAllocState.settledBills
+      .map((bill) => {
+        const isVoid = bill.is_void === 1;
+        const badge = isVoid
+          ? `<span class="keu-badge-semantic is-void" title="${keuEscapeAttribute(bill.void_reason)}">VOID</span>`
+          : '<span class="keu-badge-semantic is-lunas">LUNAS</span>';
+        const voidNote = isVoid && bill.void_reason
+          ? `<div class="text-danger small mt-25">Alasan void: ${keuEscapeHtml(bill.void_reason)}</div>`
+          : "";
+        return `
+          <div class="keu-settled-row ${isVoid ? "is-void" : ""}">
+            <div>
+              <div class="keu-settled-title">${keuEscapeHtml(bill.berita_acara)}</div>
+              <div class="keu-settled-meta">
+                JT: ${keuEscapeHtml(keuFormatDate(bill.jatuh_tempo_tgl))} &bull; Nominal: Rp ${num_format(bill.nominal)}
+              </div>
+              ${voidNote}
+            </div>
+            <div>${badge}</div>
+          </div>`;
+      })
+      .join("");
+
+    html += `
+      <div class="keu-settled-collapse-wrap">
+        <button type="button" class="keu-settled-toggle-btn" id="btn-keu-toggle-settled" aria-expanded="${defaultOpen ? "true" : "false"}">
+          <span><i class="fas fa-archive mr-50"></i>Lihat ${keuAllocState.settledBills.length} tagihan sudah lunas / void</span>
+          <i class="fas ${defaultOpen ? "fa-chevron-up" : "fa-chevron-down"} keu-settled-chevron"></i>
+        </button>
+        <div id="keu-settled-list" class="keu-settled-list ${defaultOpen ? "" : "d-none"}">
+          ${settledRows}
+        </div>
+      </div>`;
+  }
+
+  container.html(html);
+}
+
+function loadTableTagihan(tg) {
+  const normalized = normalizeTagihanRows(tg);
+  keuAllocState.bills = normalized.bills;
+  keuAllocState.billsById = normalized.billsById;
+  keuAllocState.activeBills = normalized.activeBills;
+  keuAllocState.settledBills = normalized.settledBills;
+
+  state.total_cicilan = normalized.totalNominal;
+  state.sisa_cicilan = normalized.totalSisa;
+  state.sudah_bayar = normalized.totalTerbayar;
+
+  // Pertahankan manualPriorityOrder hanya untuk tagihan yang masih aktif
+  keuAllocState.manualPriorityOrder = keuAllocState.manualPriorityOrder.filter((id) => {
+    const b = keuAllocState.billsById[id];
+    return !!(b && b.is_void !== 1 && b.sisa_tagihan > 0.009);
+  });
+
+  $("#keu-payment-summary-section").html(
+    renderKeuPaymentSummary(state.total_cicilan, state.sudah_bayar),
+  );
+
+  renderTagihanListHtml();
+
+  const currentPay = removeComma($("#bt-bayar_tagihan_um").val());
+  recomputeTagihanAllocations(Math.min(currentPay, state.sisa_cicilan));
 }
 
 function loadLogPembayaran(lp) {
@@ -1302,25 +1653,36 @@ function loadLogPembayaran(lp) {
     no = 1;
 
   const canonicalBookingId = String(keu_booking?.id_pembayaran || "");
+  const proyekId = (typeof dt_proyek !== "undefined" && dt_proyek && dt_proyek["id_proyek"])
+    || (typeof activeProyekId === "function" && activeProyekId())
+    || "";
+
   $.each(lp, function (k, v) {
     if (canonicalBookingId && String(v.id_pembayaran) === canonicalBookingId && !keu_booking?.is_promo) return;
-    let detail = v.detail;
+    let detail = Array.isArray(v.detail) ? v.detail : [];
     let item = "";
     $.each(detail, function (k2, v2) {
-      item += `<strong>${v2.item}</strong>: Rp. ${num_format(v2.nominal)}<br>`;
+      item += `<strong>${keuEscapeHtml(v2.item)}</strong>: Rp. ${num_format(v2.nominal)}<br>`;
     });
 
-    tot_lp += parseInt(v.nominal);
+    const tagihanAllocs = Array.isArray(v.tagihan_allocations) ? v.tagihan_allocations : [];
+    const tagihanAllocSummary = tagihanAllocs.length > 0
+      ? `<div class="keu-log-alloc-summary"><strong>Alokasi Tagihan:</strong> ${tagihanAllocs
+          .map((a) => `${keuEscapeHtml(a.berita_acara || "-")} (Rp ${num_format(keuToNumber(a.nominal_alokasi))})`)
+          .join(", ")}</div>`
+      : "";
+
+    tot_lp += parseInt(v.nominal, 10) || 0;
     t += `
       <tr>
         <td>${no}</td>
         <td>${format_date(v.tanggal_bayar)}</td>
         <td style="text-align:right">${num_format(v.nominal)}</td>
         <td class="text-left">Untuk Pembayaran: ${
-          v.payment_type
-        }<br>Dengan Detail: <br>${item}</td>
+          keuEscapeHtml(v.payment_type || "-")
+        }<br>Dengan Detail: <br>${item}${tagihanAllocSummary}</td>
         <td>
-          ${v.username}<br/>
+          ${keuEscapeHtml(v.username || "-")}<br/>
           ${format_datetime(v.created_at)}
         </td>
         <td>
@@ -1328,9 +1690,7 @@ function loadLogPembayaran(lp) {
             <button
               type="button"
               class="btn btn-outline-primary waves-effect btn-sm"
-              onclick="printRiwayatBayar('${v.id_pembayaran}', '${
-                v.id_mkdt
-              }', '${dt_proyek["id_proyek"]}')"
+              onclick="printRiwayatBayar('${keuEscapeAttribute(v.id_pembayaran)}', '${keuEscapeAttribute(v.id_mkdt)}', '${keuEscapeAttribute(proyekId)}')"
             >
               <i class="fa fa-print"></i>
             </button>
@@ -1338,7 +1698,7 @@ function loadLogPembayaran(lp) {
             <button
               type="button"
               class="btn btn-outline-danger waves-effect btn-sm"
-              onclick="removeRiwayatBayar('${v.id_pembayaran}')"
+              onclick="removeRiwayatBayar('${keuEscapeAttribute(v.id_pembayaran)}')"
             >
               <i class="fa fa-trash"></i>
             </button>
@@ -1472,21 +1832,11 @@ function removeRiwayatBayar(e) {
 function save_keuangan(e = "") {
   if (keuSubmitInProgress) return;
 
-  let nominal = removeComma($("#bt-bayar_tagihan_um").val());
+  syncHiddenBtFor();
+
+  let nominal = keuRound2(removeComma($("#bt-bayar_tagihan_um").val()));
   let tanggal = $("#bt-tanggal_bayar_um").val();
-  let metode = $("#bt-for").val();
-  if (metode == "") {
-    Swal.fire({
-      icon: "warning",
-      title: "Peringatan",
-      text: "Angsuran belum diisi",
-      showConfirmButton: false,
-      timer: 1500,
-    }).then(() => {
-      $("#bt-for").focus();
-    });
-    return;
-  }
+
   if (tanggal == "") {
     Swal.fire({
       icon: "warning",
@@ -1499,7 +1849,7 @@ function save_keuangan(e = "") {
     });
     return;
   }
-  if (nominal == 0 || nominal == "") {
+  if (nominal <= 0 || isNaN(nominal)) {
     Swal.fire({
       icon: "warning",
       title: "Peringatan",
@@ -1512,18 +1862,52 @@ function save_keuangan(e = "") {
     return;
   }
 
+  const tagihanAllocList = getOrderedAllocatedTagihanList();
+  const totalTagihanAlloc = tagihanAllocList.reduce(
+    (sum, row) => keuRound2(sum + keuToNumber(row.nominal_alokasi)),
+    0,
+  );
+
+  for (let i = 0; i < tagihanAllocList.length; i++) {
+    const allocItem = tagihanAllocList[i];
+    const bill = keuAllocState.billsById[allocItem.id_keuangan];
+    if (bill && allocItem.nominal_alokasi > bill.sisa_tagihan + 0.01) {
+      Swal.fire({
+        icon: "warning",
+        title: "Alokasi Melebihi Sisa Tagihan",
+        text: `Nominal alokasi untuk "${bill.berita_acara}" melebihi sisa tagihan (Rp ${num_format(bill.sisa_tagihan)}).`,
+      }).then(() => {
+        const el = document.getElementById("keu-tagihan-alloc-" + bill.id_keuangan);
+        if (el) el.focus();
+      });
+      return;
+    }
+  }
+
+  if (tagihanAllocList.length === 0 || Math.abs(totalTagihanAlloc - nominal) > 0.01) {
+    Swal.fire({
+      icon: "warning",
+      title: "Alokasi Tagihan Belum Sesuai",
+      text: `Total alokasi ke daftar tagihan (Rp ${num_format(totalTagihanAlloc)}) harus sama dengan nominal pembayaran (Rp ${num_format(nominal)}).`,
+    }).then(() => {
+      const el = document.getElementById("tb-data-tagihan");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    return;
+  }
+
   let total = 0;
   $(".item-alokasi").each(function () {
-    total += removeComma($(this).val());
+    total = keuRound2(total + removeComma($(this).val()));
   });
 
-  if (total != nominal) {
+  if (Math.abs(total - nominal) > 0.01) {
     Swal.fire({
       icon: "warning",
       title: "Peringatan",
-      text: "Total alokasi tidak sesuai dengan nominal pembayaran",
+      text: "Total alokasi pos biaya tidak sesuai dengan nominal pembayaran",
       showConfirmButton: false,
-      timer: 1500,
+      timer: 1800,
     }).then(() => {
       $("#bt-bayar_tagihan_um").focus();
     });
@@ -1549,23 +1933,23 @@ function save_keuangan(e = "") {
       let text_um = [];
 
       $("#bt-for option:selected").each(function () {
-        text_um.push($(this).text()); // Get the text of the selected option
+        text_um.push($(this).text());
       });
 
-      // Join the texts with semicolon
       text_um = text_um.join(";");
       text_um = text_um != "" ? text_um + ";" : text_um;
 
       let text_bb = [];
 
       $("#bt-for_bb option:selected").each(function () {
-        text_bb.push($(this).text()); // Get the text of the selected option
+        text_bb.push($(this).text());
       });
 
-      // Join the texts with semicolon
       text_bb = text_bb.join(";");
-
       text_bb = text_bb != "" ? text_bb + ";" : text_bb;
+
+      const allocModePayload = keuAllocState.mode === "manual" ? "manual" : "auto";
+      const allocJsonPayload = JSON.stringify(tagihanAllocList);
 
       $.ajax({
         url: base_url + "pembayaran/simpan",
@@ -1573,40 +1957,44 @@ function save_keuangan(e = "") {
         data:
           $("#fm-keuangan").serialize() +
           "&" +
-          csrfName +
+          encodeURIComponent(csrfName) +
           "=" +
-          csrfHash +
+          encodeURIComponent(csrfHash) +
           "&text_um=" +
-          text_um +
+          encodeURIComponent(text_um) +
           "&text_bb=" +
-          text_bb +
+          encodeURIComponent(text_bb) +
           "&e=" +
-          e +
+          encodeURIComponent(e) +
           "&cis_lunas=" +
-          $("#is_lunas").prop("checked"),
+          encodeURIComponent($("#is_lunas").prop("checked")) +
+          "&allocation_mode=" +
+          encodeURIComponent(allocModePayload) +
+          "&tagihan_allocations=" +
+          encodeURIComponent(allocJsonPayload),
         dataType: "json",
         success: function (r) {
-          csrfHash = r.token;
-          if (r.status === true) {
+          if (r && r.token) csrfHash = r.token;
+          if (r && r.status === true) {
             swal("success", r.message);
 
-            // Berhasil disimpan: refresh konten modal di tempat, jangan tutup modal.
+            // Berhasil disimpan: reset mode & refresh konten modal di tempat.
+            resetKeuAllocState();
             refreshKeuanganModal(true);
 
             syncTagihanViewsAfterBookingChange();
           } else {
-            swal("error", r.message || r.messages || "Terjadi kesalahan");
+            swal("error", (r && (r.message || r.messages)) || "Terjadi kesalahan");
           }
           keuSubmitInProgress = false;
           simpanBtn(".add-form-btn-keuangan", false);
-
-          // load_kavling();
-          // hapus_seleksi();
         },
-        error: function (e, f, g) {
+        error: function (xhr, f, g) {
+          const resp = xhr && xhr.responseJSON ? xhr.responseJSON : null;
+          if (resp && resp.token) csrfHash = resp.token;
           keuSubmitInProgress = false;
           simpanBtn(".add-form-btn-keuangan", false);
-          swal("error", g);
+          swal("error", (resp && (resp.message || resp.messages)) || g || "Terjadi kesalahan");
         },
       });
     } else {
@@ -1617,7 +2005,240 @@ function save_keuangan(e = "") {
   });
 }
 
+function bindTagihanAllocationEvents() {
+  $("#bt-bayar_tagihan_um")
+    .off(".tagihanAlloc")
+    .on("input.tagihanAlloc", function () {
+      keuAllocState.nominalAutoFromChecks = false;
+      showKeuAllocInlineMsg("");
+      const rawNominal = keuToNumber($(this).val());
+      const maxSisa = Math.max(0, keuRound2(state.total_cicilan - state.sudah_bayar));
+      recomputeTagihanAllocations(Math.min(rawNominal, maxSisa));
+      setAlokasi();
+    })
+    .on("change.tagihanAlloc", function () {
+      keuAllocState.nominalAutoFromChecks = false;
+      ubahMaksNominal("#bt-bayar_tagihan_um");
+      const cappedNominal = removeComma($("#bt-bayar_tagihan_um").val());
+      recomputeTagihanAllocations(cappedNominal);
+    });
+
+  $("#btn-keu-lunasi-sisa")
+    .off(".tagihanAlloc")
+    .on("click.tagihanAlloc", function () {
+      const sisaTotal = Math.max(0, keuRound2(state.total_cicilan - state.sudah_bayar));
+      if (sisaTotal <= 0.009) return;
+      keuAllocState.nominalAutoFromChecks = false;
+      showKeuAllocInlineMsg("");
+      $("#bt-bayar_tagihan_um").val(sisaTotal).keyup();
+      recomputeTagihanAllocations(sisaTotal);
+      setAlokasi();
+    });
+
+  $("#btn-keu-reset-auto")
+    .off(".tagihanAlloc")
+    .on("click.tagihanAlloc", function () {
+      keuAllocState.mode = "auto";
+      keuAllocState.manualPriorityOrder = [];
+      keuAllocState.nominalAutoFromChecks = false;
+      showKeuAllocInlineMsg("");
+      const maxSisa = Math.max(0, keuRound2(state.total_cicilan - state.sudah_bayar));
+      const nominalBayar = Math.min(removeComma($("#bt-bayar_tagihan_um").val()), maxSisa);
+      recomputeTagihanAllocations(nominalBayar);
+    });
+
+  $("#btn-keu-alloc-remaining")
+    .off(".tagihanAlloc")
+    .on("click.tagihanAlloc", function () {
+      const nominalBayar = keuRound2(removeComma($("#bt-bayar_tagihan_um").val()));
+      let remaining = keuRound2(nominalBayar - getKeuAllocTotal());
+      if (remaining <= 0.009) return;
+
+      keuAllocState.mode = "manual";
+      keuAllocState.nominalAutoFromChecks = false;
+      showKeuAllocInlineMsg("");
+
+      // Penuhi sisa ruang pada tagihan yang sudah ada di prioritas manual dulu
+      keuAllocState.manualPriorityOrder.forEach((id) => {
+        if (remaining <= 0.009) return;
+        const bill = keuAllocState.billsById[id];
+        if (!bill || bill.is_void === 1) return;
+        const cur = keuRound2(keuAllocState.allocations[id] || 0);
+        const room = keuRound2(Math.max(0, bill.sisa_tagihan - cur));
+        if (room > 0.009) {
+          const add = keuRound2(Math.min(remaining, room));
+          keuAllocState.allocations[id] = keuRound2(cur + add);
+          remaining = keuRound2(remaining - add);
+        }
+      });
+
+      // Lanjutkan FIFO ke tagihan aktif lain yang belum masuk prioritas
+      keuAllocState.activeBills.forEach((bill) => {
+        if (remaining <= 0.009) return;
+        const id = bill.id_keuangan;
+        const cur = keuRound2(keuAllocState.allocations[id] || 0);
+        const room = keuRound2(Math.max(0, bill.sisa_tagihan - cur));
+        if (room > 0.009) {
+          const add = keuRound2(Math.min(remaining, room));
+          keuAllocState.allocations[id] = keuRound2(cur + add);
+          if (keuAllocState.manualPriorityOrder.indexOf(id) === -1) {
+            keuAllocState.manualPriorityOrder.push(id);
+          }
+          remaining = keuRound2(remaining - add);
+        }
+      });
+
+      syncTagihanAllocationUI();
+    });
+
+  $("#tb-data-tagihan")
+    .off(".tagihanAlloc")
+    .on("change.tagihanAlloc", ".keu-alloc-check", function () {
+      const id = Number($(this).data("id"));
+      const checked = $(this).is(":checked");
+      let nominalBayar = keuRound2(removeComma($("#bt-bayar_tagihan_um").val()));
+      showKeuAllocInlineMsg("");
+
+      if (keuAllocState.mode === "auto") {
+        keuAllocState.mode = "manual";
+        keuAllocState.manualPriorityOrder = keuAllocState.activeBills
+          .filter((b) => keuRound2(keuAllocState.allocations[b.id_keuangan] || 0) > 0.009)
+          .map((b) => b.id_keuangan);
+      }
+
+      if (checked) {
+        if (keuAllocState.manualPriorityOrder.indexOf(id) === -1) {
+          keuAllocState.manualPriorityOrder.push(id);
+        }
+      } else {
+        keuAllocState.manualPriorityOrder = keuAllocState.manualPriorityOrder.filter(
+          (itemId) => itemId !== id,
+        );
+      }
+
+      if (nominalBayar <= 0.009 || keuAllocState.nominalAutoFromChecks) {
+        keuAllocState.nominalAutoFromChecks = keuAllocState.manualPriorityOrder.length > 0;
+        const sumChecked = keuAllocState.manualPriorityOrder.reduce((sum, itemId) => {
+          const bill = keuAllocState.billsById[itemId];
+          return bill ? keuRound2(sum + bill.sisa_tagihan) : sum;
+        }, 0);
+        $("#bt-bayar_tagihan_um").val(sumChecked > 0 ? sumChecked : "").keyup();
+        nominalBayar = sumChecked;
+        setAlokasi();
+      }
+
+      recomputeTagihanAllocations(nominalBayar);
+    })
+    .on("input.tagihanAlloc", ".keu-tagihan-alloc-input", function () {
+      const id = Number($(this).data("id"));
+      const bill = keuAllocState.billsById[id];
+      if (!bill) return;
+
+      if (keuAllocState.mode === "auto") {
+        keuAllocState.mode = "manual";
+        keuAllocState.manualPriorityOrder = keuAllocState.activeBills
+          .filter((b) => keuRound2(keuAllocState.allocations[b.id_keuangan] || 0) > 0.009)
+          .map((b) => b.id_keuangan);
+      }
+
+      keuAllocState.nominalAutoFromChecks = false;
+      const rawVal = Math.max(0, keuRound2(keuToNumber($(this).val())));
+      keuAllocState.allocations[id] = rawVal;
+
+      if (rawVal > 0.009) {
+        if (keuAllocState.manualPriorityOrder.indexOf(id) === -1) {
+          keuAllocState.manualPriorityOrder.push(id);
+        }
+      } else {
+        keuAllocState.manualPriorityOrder = keuAllocState.manualPriorityOrder.filter(
+          (itemId) => itemId !== id,
+        );
+      }
+
+      syncTagihanAllocationUI(this);
+    })
+    .on("change.tagihanAlloc", ".keu-tagihan-alloc-input", function () {
+      const id = Number($(this).data("id"));
+      const bill = keuAllocState.billsById[id];
+      if (!bill) return;
+
+      let val = Math.max(0, keuRound2(keuToNumber($(this).val())));
+      const nominalBayar = keuRound2(removeComma($("#bt-bayar_tagihan_um").val()));
+
+      if (nominalBayar <= 0.009) {
+        if (val > bill.sisa_tagihan + 0.009) {
+          val = bill.sisa_tagihan;
+          showKeuAllocInlineMsg(
+            `Nominal alokasi untuk ${bill.berita_acara} melebihi sisa tagihan, disesuaikan ke Rp ${num_format(val)}.`,
+          );
+        } else {
+          showKeuAllocInlineMsg("");
+        }
+        keuAllocState.allocations[id] = val;
+        if (val > 0.009) {
+          if (keuAllocState.manualPriorityOrder.indexOf(id) === -1) {
+            keuAllocState.manualPriorityOrder.push(id);
+          }
+        } else {
+          keuAllocState.manualPriorityOrder = keuAllocState.manualPriorityOrder.filter(
+            (itemId) => itemId !== id,
+          );
+        }
+        const totalAlloc = getKeuAllocTotal();
+        $("#bt-bayar_tagihan_um").val(totalAlloc > 0 ? totalAlloc : "").keyup();
+        setAlokasi();
+      } else {
+        let otherTotal = 0;
+        keuAllocState.activeBills.forEach((b) => {
+          if (b.id_keuangan !== id) {
+            otherTotal = keuRound2(otherTotal + Math.max(0, keuToNumber(keuAllocState.allocations[b.id_keuangan] || 0)));
+          }
+        });
+        const available = keuRound2(Math.max(0, nominalBayar - otherTotal));
+        const maxAllowed = keuRound2(Math.min(bill.sisa_tagihan, available));
+
+        if (val > bill.sisa_tagihan + 0.009) {
+          val = maxAllowed;
+          showKeuAllocInlineMsg(
+            `Nominal alokasi melebihi sisa tagihan ${bill.berita_acara}, disesuaikan ke maks. Rp ${num_format(val)}.`,
+          );
+        } else if (val > available + 0.009) {
+          val = maxAllowed;
+          showKeuAllocInlineMsg(
+            `Total alokasi melebihi nominal pembayaran, disesuaikan ke sisa tersedia (Rp ${num_format(val)}).`,
+          );
+        } else {
+          showKeuAllocInlineMsg("");
+        }
+
+        keuAllocState.allocations[id] = Math.max(0, val);
+        if (val > 0.009) {
+          if (keuAllocState.manualPriorityOrder.indexOf(id) === -1) {
+            keuAllocState.manualPriorityOrder.push(id);
+          }
+        } else {
+          keuAllocState.manualPriorityOrder = keuAllocState.manualPriorityOrder.filter(
+            (itemId) => itemId !== id,
+          );
+        }
+      }
+
+      $(this).val(val > 0.009 ? val : "").keyup();
+      syncTagihanAllocationUI();
+    })
+    .on("click.tagihanAlloc", "#btn-keu-toggle-settled", function () {
+      keuAllocState.settledExpanded = !keuAllocState.settledExpanded;
+      $("#keu-settled-list").toggleClass("d-none", !keuAllocState.settledExpanded);
+      $(this).attr("aria-expanded", keuAllocState.settledExpanded ? "true" : "false");
+      $(this)
+        .find(".keu-settled-chevron")
+        .toggleClass("fa-chevron-up", keuAllocState.settledExpanded)
+        .toggleClass("fa-chevron-down", !keuAllocState.settledExpanded);
+    });
+}
+
 $(function () {
+  bindTagihanAllocationEvents();
   $("#log_pembayaran-tab")
     .off("shown.bs.tab.tagihanBayarModal")
     .on("shown.bs.tab.tagihanBayarModal", function () {

@@ -305,6 +305,7 @@ class ModuleCatalog
                 'services' => [
                     'Keuangan/KeuanganService.php',
                     'Keuangan/PembayaranService.php',
+                    'Keuangan/TagihanAllocationService.php',
                     'Keuangan/FinanceLedgerService.php',
                     'Keuangan/BankKprDisbursementService.php',
                     'Keuangan/BankService.php',
@@ -331,6 +332,7 @@ class ModuleCatalog
                 'repositories' => [
                     'Keuangan/KeuanganRepository.php',
                     'Keuangan/LogPembayaranRepository.php',
+                    'Keuangan/LogPembayaranTagihanRepository.php',
                     'Keuangan/PaymentSummaryRepository.php',
                     'Keuangan/FinanceLedgerRepository.php',
                     'Keuangan/BookingPaymentRepository.php',
@@ -395,6 +397,7 @@ class ModuleCatalog
                 'models' => [
                     'KeuanganModel.php',
                     'LogPembayaranModel.php',
+                    'LogPembayaranTagihanModel.php',
                     'FinanceLedgerModel.php',
                     'BankKprDisbursementModel.php',
                     'ListBankModel.php',
@@ -448,6 +451,7 @@ class ModuleCatalog
                 ],
                 'assets_css' => [
                     'booking-fee.css',
+                    'tagihan-bayar-modal.css',
                     'hasil-akad.css',
                     'keuangan-coa.css',
                     'keuangan-sumber-pembayaran.css',
@@ -458,6 +462,7 @@ class ModuleCatalog
                 'owner_tables' => [
                     'keuangan',
                     'log_pembayaran',
+                    'log_pembayaran_tagihan',
                     'finance_ledger',
                     'bank_kpr_disbursement',
                     'list_bank',

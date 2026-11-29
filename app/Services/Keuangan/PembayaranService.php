@@ -13,6 +13,7 @@ use App\Services\Mkdt\MkdtFinancialBreakdownService;
 use App\Services\Mkdt\MkdtSettlementService;
 use App\Services\Notifikasi\NotifikasiService;
 use App\Services\Proyek\ActiveProyekService;
+use CodeIgniter\Database\BaseConnection;
 
 class PembayaranService
 {
@@ -28,21 +29,42 @@ class PembayaranService
     protected MkdtSettlementService $settlementService;
     protected MkdtFinancialBreakdownService $financialBreakdownService;
     protected ActiveProyekService $activeProyekService;
+    protected TagihanAllocationService $tagihanAllocationService;
 
-    public function __construct(?ActiveProyekService $activeProyekService = null)
+    public function __construct(?ActiveProyekService $activeProyekService = null, ?BaseConnection $db = null)
     {
+        $this->db = $db ?? \Config\Database::connect();
         $this->notif = new NotifikasiService();
-        $this->keuRepo = new KeuanganRepository();
-        $this->kavRepo = new KavlingRepository();
-        $this->mkdtModel = new MkdtModel();
-        $this->lpModel = new LogPembayaranRepository();
-        $this->summaryRepo = new PaymentSummaryRepository();
-        $this->ledgerService = new FinanceLedgerService();
-        $this->db = \Config\Database::connect();
+        $this->keuRepo = new KeuanganRepository($this->db);
+        $this->kavRepo = new KavlingRepository($this->db);
+        $this->mkdtModel = new MkdtModel($this->db);
+        $this->lpModel = new LogPembayaranRepository($this->db);
+        $this->summaryRepo = new PaymentSummaryRepository($this->db);
+        $this->ledgerService = new FinanceLedgerService($this->db);
         $this->bookingService = new BookingPaymentService($this->db);
         $this->settlementService = new MkdtSettlementService($this->db);
         $this->financialBreakdownService = new MkdtFinancialBreakdownService($this->db);
         $this->activeProyekService = $activeProyekService ?? new ActiveProyekService();
+        $this->tagihanAllocationService = new TagihanAllocationService($this->db);
+    }
+
+    protected function getTagihanAllocationService(): TagihanAllocationService
+    {
+        if (! isset($this->tagihanAllocationService)) {
+            $this->tagihanAllocationService = new TagihanAllocationService($this->db);
+        }
+
+        return $this->tagihanAllocationService;
+    }
+
+    protected function currentUserId(): ?int
+    {
+        if (! function_exists('user_id')) {
+            return null;
+        }
+
+        $uid = user_id();
+        return $uid !== null ? (int) $uid : null;
     }
 
     public function findProjectIdByMkdt(int $idMkdt): ?int
@@ -152,6 +174,7 @@ class PembayaranService
             return [
                 'token' => csrf_hash(),
                 'status' => false,
+                'http_status' => 422,
                 'message' => 'Nominal pembayaran tidak boleh 0!',
             ];
         }
@@ -159,50 +182,126 @@ class PembayaranService
             return [
                 'token' => csrf_hash(),
                 'status' => false,
+                'http_status' => 422,
                 'message' => 'Alokasi dana harus sama dengan nominal pembayaran!',
             ];
         }
 
-        // Form untuk table log_pembayaran
+        $rawMode = strtolower(trim((string) $get('allocation_mode', 'auto')));
+        $allocationMode = $rawMode === 'manual' ? 'manual' : 'auto';
+
+        $rawTagihanAllocations = $get('tagihan_allocations');
+        $manualAllocations = [];
+        $hasManualAllocationsInput = false;
+        if (is_string($rawTagihanAllocations)) {
+            $trimmedAlloc = trim($rawTagihanAllocations);
+            if ($trimmedAlloc !== '') {
+                $decodedAlloc = json_decode($trimmedAlloc, true);
+                if (json_last_error() !== JSON_ERROR_NONE || ! is_array($decodedAlloc)) {
+                    return [
+                        'token' => csrf_hash(),
+                        'status' => false,
+                        'http_status' => 422,
+                        'message' => 'Format rincian alokasi tagihan tidak valid.',
+                    ];
+                }
+                $manualAllocations = $decodedAlloc;
+                $hasManualAllocationsInput = $manualAllocations !== [];
+            }
+        } elseif (is_array($rawTagihanAllocations)) {
+            $manualAllocations = $rawTagihanAllocations;
+            $hasManualAllocationsInput = $manualAllocations !== [];
+        }
+
+        // Form untuk table log_pembayaran & preferred IDs dari bt-for
         $id_keus = $get('bt-for');
         $id_keu = '';
+        $preferredIds = [];
         if (is_array($id_keus)) {
             foreach ($id_keus as $id) {
                 $id_keu .= $id . ';';
+                $intId = (int) trim((string) $id);
+                if ($intId > 0) {
+                    $preferredIds[] = $intId;
+                }
             }
         } elseif (! empty($id_keus)) {
             $id_keu = (string) $id_keus;
+            foreach (preg_split('/[;,]+/', $id_keu, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+                $intId = (int) trim((string) $part);
+                if ($intId > 0) {
+                    $preferredIds[] = $intId;
+                }
+            }
         }
+        $preferredIds = array_values(array_unique($preferredIds));
+
+        $actorId = $this->currentUserId();
 
         $form['id_keuangan'] = $id_keu;
         $form['id_mkdt'] = $get('id_mkdt');
         $form['nominal'] = $nominalBayar;
-        $form['payment_type'] = $get('text_um');
+        $form['payment_type'] = (string) ($get('text_um') ?? '');
         $form['keterangan'] = $get('bt-berita_acara_um');
         $form['tanggal_bayar'] = $get('bt-tanggal_bayar_um');
         $form['created_at'] = date('Y-m-d H:i:s');
         $form['updated_at'] = date('Y-m-d H:i:s');
-        $form['add_by'] = user_id();
-        $form['edit_by'] = user_id();
-
-        if ($this->lpModel->hasRecentDuplicate((int) $form['id_mkdt'], (string) $form['id_keuangan'], $form['nominal'], (string) $form['tanggal_bayar'], (string) $form['payment_type'])) {
-            return [
-                'token' => csrf_hash(),
-                'status' => false,
-                'message' => 'Pembayaran dengan nominal dan tanggal yang sama baru saja disimpan. Silakan cek Riwayat Pembayaran sebelum mengulang.',
-            ];
-        }
+        $form['add_by'] = $actorId;
+        $form['edit_by'] = $actorId;
 
         $db = $this->db;
         try {
             $db->transException(true)->transBegin();
 
-            $this->bookingService->assertManualAllocationAllowed((int) $form['id_mkdt'], $pembayaran);
+            $idMkdt = (int) $form['id_mkdt'];
+            $this->bookingService->assertManualAllocationAllowed($idMkdt, $pembayaran);
             $discrepancies = $this->financialBreakdownService->validatePaymentAllocation(
-                (int) $form['id_mkdt'],
+                $idMkdt,
                 $pembayaran,
                 (float) $form['nominal']
             );
+
+            $allocations = [];
+            $hasAllocationTable = $db->tableExists('log_pembayaran_tagihan');
+
+            if ($hasManualAllocationsInput || $allocationMode === 'manual') {
+                $allocations = $this->getTagihanAllocationService()->resolveAllocations(
+                    $idMkdt,
+                    $nominalBayar,
+                    $manualAllocations,
+                    $preferredIds,
+                    'manual'
+                );
+            } elseif ($hasAllocationTable) {
+                $activeBills = array_values(array_filter(
+                    $this->getTagihanAllocationService()->getTagihanWithBalances($idMkdt),
+                    static fn (array $row): bool => (int) ($row['is_void'] ?? 0) === 0
+                ));
+                if ($activeBills !== []) {
+                    $allocations = $this->getTagihanAllocationService()->resolveAllocations(
+                        $idMkdt,
+                        $nominalBayar,
+                        [],
+                        $preferredIds,
+                        'auto'
+                    );
+                }
+            }
+
+            if ($allocations !== []) {
+                $form['id_keuangan'] = implode(';', array_map(
+                    static fn (array $item): string => (string) $item['id_keuangan'],
+                    $allocations
+                )) . ';';
+                $form['payment_type'] = implode(';', array_map(
+                    static fn (array $item): string => (string) $item['berita_acara'],
+                    $allocations
+                )) . ';';
+            }
+
+            if ($this->lpModel->hasRecentDuplicate($idMkdt, (string) $form['id_keuangan'], $form['nominal'], (string) $form['tanggal_bayar'], (string) $form['payment_type'])) {
+                throw new \DomainException('Pembayaran dengan nominal dan tanggal yang sama baru saja disimpan. Silakan cek Riwayat Pembayaran sebelum mengulang.');
+            }
 
             $id_pembayaran = $this->lpModel->insert($form);
             if (! $id_pembayaran) {
@@ -216,8 +315,8 @@ class PembayaranService
                     'nominal' => $v['nominal'],
                     'created_at' => date('Y-m-d H:i:s'),
                     'updated_at' => date('Y-m-d H:i:s'),
-                    'add_by' => user_id(),
-                    'edit_by' => user_id(),
+                    'add_by' => $actorId,
+                    'edit_by' => $actorId,
                     'booking_is_installment' => ($kategoriMap[$v['id']] === 'BO' ? 1 : 0),
                 ];
                 $r = $this->lpModel->insertDetail($form_pembayaran);
@@ -226,9 +325,18 @@ class PembayaranService
                 }
             }
 
-            $this->ledgerService->recordIncomeFromLogPembayaran((int) $id_pembayaran, user_id());
-            (new BookingPaymentRepository($db))->recalculate((int) $form['id_mkdt']);
-            $this->settlementService->synchronize((int) $form['id_mkdt']);
+            if ($allocations !== [] && $hasAllocationTable) {
+                $this->getTagihanAllocationService()->persistAllocations(
+                    (int) $id_pembayaran,
+                    $idMkdt,
+                    $allocations,
+                    $actorId
+                );
+            }
+
+            $this->ledgerService->recordIncomeFromLogPembayaran((int) $id_pembayaran, $actorId);
+            (new BookingPaymentRepository($db))->recalculate($idMkdt);
+            $this->settlementService->synchronize($idMkdt);
 
             if ($db->transStatus() === false) {
                 throw new \RuntimeException('Transaksi gagal');
@@ -236,7 +344,7 @@ class PembayaranService
             $db->transCommit();
 
             if (! empty($discrepancies)) {
-                $kavlingData = $this->kavRepo->getKavlingByIdMkdt((int) $form['id_mkdt']);
+                $kavlingData = $this->kavRepo->getKavlingByIdMkdt($idMkdt);
                 if ($kavlingData) {
                     $itemNames = array_map(static function ($v) use ($allKategori) {
                         foreach ($allKategori as $kat) {
@@ -260,7 +368,7 @@ class PembayaranService
                     $this->notif->tambah_notif(
                         '4',
                         $pesan,
-                        user_id(),
+                        $actorId,
                         $kavlingData['id_kavling'] ?? null,
                         $kavlingData['id_konsumen'] ?? null,
                         \App\Enums\NotificationEvent::REKONSILIASI_KEUANGAN,
@@ -274,7 +382,9 @@ class PembayaranService
                 'token' => csrf_hash(),
                 'status' => true,
                 'message' => 'Pembayaran berhasil',
+                'id_pembayaran' => (int) $id_pembayaran,
                 'data' => $pembayaran,
+                'tagihan_allocations' => $allocations,
             ];
         } catch (\Throwable $e) {
             $db->transRollback();
@@ -282,6 +392,7 @@ class PembayaranService
             return [
                 'token' => csrf_hash(),
                 'status' => false,
+                'http_status' => 422,
                 'message' => $e instanceof \DomainException ? $e->getMessage() : 'Gagal menambahkan pembayaran',
             ];
         }
@@ -294,6 +405,7 @@ class PembayaranService
         }
 
         (new BookingPaymentRepository($this->db))->recalculate((int) $id_mkdt);
+        $this->getTagihanAllocationService()->syncSudahDibayar((int) $id_mkdt);
     }
 
     public function recalculateAllSummaries(): int
@@ -351,7 +463,8 @@ class PembayaranService
             $this->bookingService->assertMayDelete((int) $idPembayaran);
             // Soft delete log pembayaran
             $idMkdt = $this->lpModel->softDeleteAndReturnIdMkdt($idPembayaran);
-            $this->ledgerService->voidByLogPembayaran((int) $idPembayaran, user_id());
+            $this->ledgerService->voidByLogPembayaran((int) $idPembayaran, $this->currentUserId());
+            $this->getTagihanAllocationService()->removeAllocationsByPembayaran((int) $idPembayaran, (int) $idMkdt);
             // Recalculate summary
             $this->recalculateSummary($idMkdt);
             $this->settlementService->synchronize((int) $idMkdt);
@@ -367,10 +480,12 @@ class PembayaranService
             return $response;
         } catch (DataNotFoundException $e) {
             $db->transRollback();
+            $response['http_status'] = 404;
             $response['messages'] = $e->getMessage();
             return $response;
         } catch (\Throwable $e) {
             $db->transRollback();
+            $response['http_status'] = 422;
             $response['messages'] = $e->getMessage();
             log_message('error', $e->getMessage());
             return $response;

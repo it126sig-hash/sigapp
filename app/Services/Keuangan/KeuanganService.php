@@ -6,6 +6,7 @@ use App\Models\KeuanganModel;
 use CodeIgniter\Database\BaseConnection;
 use App\Repositories\Keuangan\KeuanganRepository;
 use App\Repositories\Keuangan\LogPembayaranRepository;
+use App\Repositories\Keuangan\LogPembayaranTagihanRepository;
 use App\Services\Notifikasi\NotifikasiService;
 use App\Services\Mkdt\MkdtSettlementService;
 use App\Repositories\Transaksi\KavlingRepository;
@@ -40,23 +41,71 @@ class KeuanganService
     protected KonsumenService $konsumenService;
     protected StorageService $storageService;
     protected BookingPaymentService $bookingService;
+    protected TagihanAllocationService $tagihanAllocationService;
     protected ?TransaksiService $mkdtService = null;
 
-    public function __construct()
+    public function __construct(?BaseConnection $db = null)
     {
-        $this->model = model(KeuanganModel::class);
-        $this->db = \Config\Database::connect();
-        $this->pembayaranRepo = new LogPembayaranRepository();
+        $this->db = $db ?? \Config\Database::connect();
+        $this->model = $db !== null ? new KeuanganModel($this->db) : model(KeuanganModel::class);
+        $this->pembayaranRepo = new LogPembayaranRepository($this->db);
         // $this->mkdtService = new TransaksiService();
-        $this->mkdtModel = new MkdtModel();
-        $this->keuRepo = new KeuanganRepository();
+        $this->mkdtModel = new MkdtModel($this->db);
+        $this->keuRepo = new KeuanganRepository($this->db);
         $this->settlementService = new MkdtSettlementService($this->db);
         $this->spptbRepo = new SpptbRepository($this->db);
         $this->konsumenService = new KonsumenService();
         $this->storageService = new StorageService();
         $this->bookingService = new BookingPaymentService($this->db);
+        $this->tagihanAllocationService = new TagihanAllocationService($this->db);
 
         $this->notif = new NotifikasiService();
+    }
+
+    protected function getTagihanAllocationService(): TagihanAllocationService
+    {
+        if (! isset($this->tagihanAllocationService)) {
+            $this->tagihanAllocationService = new TagihanAllocationService($this->db);
+        }
+
+        return $this->tagihanAllocationService;
+    }
+
+    protected function getLogPembayaranTagihanRepo(): LogPembayaranTagihanRepository
+    {
+        return new LogPembayaranTagihanRepository($this->db);
+    }
+
+    /**
+     * Hitung nominal_terbayar, sisa_tagihan, status_bayar, dan sudah_dibayar secara konsisten.
+     *
+     * @return array{nominal_terbayar: float, sisa_tagihan: float, status_bayar: string, sudah_dibayar: int}
+     */
+    private function computeTagihanBalance(float $nominal, int $isVoid, int $rawSudahDibayar, float $paid): array
+    {
+        $nominal = round($nominal, 2);
+        $nominalTerbayar = $isVoid === 1 ? 0.0 : round($paid, 2);
+        $sisaTagihan = $isVoid === 1 ? 0.0 : round(max(0.0, $nominal - $nominalTerbayar), 2);
+        $sudahDibayar = ($isVoid === 0 && $nominal > 0 && $nominalTerbayar >= $nominal - 0.01)
+            ? 1
+            : $rawSudahDibayar;
+
+        if ($isVoid === 1) {
+            $statusBayar = 'void';
+        } elseif ($sisaTagihan <= 0.01 || ($nominal > 0 && $nominalTerbayar >= $nominal - 0.01)) {
+            $statusBayar = 'lunas';
+        } elseif ($nominalTerbayar > 0.009) {
+            $statusBayar = 'parsial';
+        } else {
+            $statusBayar = 'belum';
+        }
+
+        return [
+            'nominal_terbayar' => $nominalTerbayar,
+            'sisa_tagihan'     => $sisaTagihan,
+            'status_bayar'     => $statusBayar,
+            'sudah_dibayar'    => $sudahDibayar,
+        ];
     }
 
     public function simpanIsiTagihan($request, int $actorId): array
@@ -101,6 +150,7 @@ class KeuanganService
                 $this->syncTagihanStatus($idMkdt, 'BB', $this->buildTagihanRows($request, '_bb', 'BB'), $actorId);
             }
 
+            $this->getTagihanAllocationService()->syncSudahDibayar($idMkdt);
             $this->settlementService->synchronize($idMkdt);
 
             $db->transComplete();
@@ -405,9 +455,13 @@ class KeuanganService
         // Hapus yang tidak dikirim lagi
         $toDelete = array_diff($existingIds, $incomingIds);
         if (!empty($toDelete)) {
+            foreach ($toDelete as $deleteId) {
+                $this->getTagihanAllocationService()->assertKeuanganMutable((int) $deleteId);
+            }
             $this->model->whereIn('id_keuangan', $toDelete)->delete();
         }
 
+        $this->getTagihanAllocationService()->syncSudahDibayar($idMkdt);
         $this->settlementService->synchronize($idMkdt);
     }
 
@@ -727,43 +781,80 @@ class KeuanganService
     
     public function getListTagihanJatuhTempoDetail(int $idMkdt): array
     {
-        return array_map(static function ($row) {
-            return [
-                'id_keuangan'   => (int) ($row->id_keuangan ?? 0),
-                'berita_acara'  => $row->berita_acara ?? '',
-                'jatuh_tempo_tgl' => $row->jatuh_tempo_tgl ?? null,
-                'nominal'       => (float) ($row->nominal ?? 0),
-                'sudah_dibayar' => (int) ($row->sudah_dibayar ?? 0),
-                'status'        => $row->status ?? '',
-                'is_void'       => (int) ($row->is_void ?? 0),
-                'void_reason'   => $row->void_reason ?? '',
-            ];
-        }, $this->keuRepo->getListTagihanJatuhTempoDetailById($idMkdt));
+        return $this->formatTagihanDetailRows($this->keuRepo->getListTagihanJatuhTempoDetailById($idMkdt));
     }
 
     public function getListTagihanDetail(int $idMkdt, $statusLunas = null): array
     {
-        $data = $statusLunas === 'jatuh_tempo' 
+        $data = $statusLunas === 'jatuh_tempo'
             ? $this->keuRepo->getListTagihanJatuhTempoDetailById($idMkdt)
             : $this->keuRepo->getListTagihanDetailById($idMkdt);
 
-        return array_map(static function ($row) {
+        return $this->formatTagihanDetailRows($data);
+    }
+
+    /**
+     * @param array<int, object> $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function formatTagihanDetailRows(array $rows): array
+    {
+        if ($rows === []) {
+            return [];
+        }
+
+        $ids = array_map(static fn ($row): int => (int) ($row->id_keuangan ?? 0), $rows);
+        $paidMap = $this->getLogPembayaranTagihanRepo()->getPaidByKeuanganIds($ids);
+
+        return array_map(function ($row) use ($paidMap): array {
+            $idKeuangan = (int) ($row->id_keuangan ?? 0);
+            $nominal = (float) ($row->nominal ?? 0);
+            $isVoid = (int) ($row->is_void ?? 0);
+            $rawSudahDibayar = (int) ($row->sudah_dibayar ?? 0);
+            $paid = (float) ($paidMap[$idKeuangan] ?? 0.0);
+            $balance = $this->computeTagihanBalance($nominal, $isVoid, $rawSudahDibayar, $paid);
+
             return [
-                'id_keuangan'   => (int) ($row->id_keuangan ?? 0),
-                'berita_acara'  => $row->berita_acara ?? '',
-                'jatuh_tempo_tgl' => $row->jatuh_tempo_tgl ?? null,
-                'nominal'       => (float) ($row->nominal ?? 0),
-                'sudah_dibayar' => (int) ($row->sudah_dibayar ?? 0),
-                'status'        => $row->status ?? '',
-                'is_void'       => (int) ($row->is_void ?? 0),
-                'void_reason'   => $row->void_reason ?? '',
+                'id_keuangan'      => $idKeuangan,
+                'berita_acara'     => $row->berita_acara ?? '',
+                'jatuh_tempo_tgl'  => $row->jatuh_tempo_tgl ?? null,
+                'nominal'          => $nominal,
+                'nominal_terbayar' => $balance['nominal_terbayar'],
+                'sisa_tagihan'     => $balance['sisa_tagihan'],
+                'status_bayar'     => $balance['status_bayar'],
+                'sudah_dibayar'    => $balance['sudah_dibayar'],
+                'status'           => $row->status ?? '',
+                'is_void'          => $isVoid,
+                'void_reason'      => $row->void_reason ?? '',
             ];
-        }, $data);
+        }, $rows);
     }
 
     public function getTagihanById($id_mkdt, $isTurunKPR = false)
     {
-        return $this->keuRepo->getTagihanById($id_mkdt, $isTurunKPR);
+        $rows = $this->keuRepo->getTagihanById($id_mkdt, $isTurunKPR);
+        if (! is_array($rows) || $rows === []) {
+            return $rows;
+        }
+
+        $ids = array_map(static fn ($row): int => (int) ($row->id_keuangan ?? 0), $rows);
+        $paidMap = $this->getLogPembayaranTagihanRepo()->getPaidByKeuanganIds($ids);
+
+        foreach ($rows as $row) {
+            $idKeuangan = (int) ($row->id_keuangan ?? 0);
+            $nominal = (float) ($row->nominal ?? 0);
+            $isVoid = (int) ($row->is_void ?? 0);
+            $rawSudahDibayar = (int) ($row->sudah_dibayar ?? 0);
+            $paid = (float) ($paidMap[$idKeuangan] ?? 0.0);
+            $balance = $this->computeTagihanBalance($nominal, $isVoid, $rawSudahDibayar, $paid);
+
+            $row->nominal_terbayar = $balance['nominal_terbayar'];
+            $row->sisa_tagihan = $balance['sisa_tagihan'];
+            $row->status_bayar = $balance['status_bayar'];
+            $row->sudah_dibayar = $balance['sudah_dibayar'];
+        }
+
+        return $rows;
     }
     public function getRiwayatBayarById($id_mkdt)
     {
@@ -787,8 +878,13 @@ class KeuanganService
             $detailByPayment[$detail['id_pembayaran']][] = $detail;
         }
 
+        $paymentIds = array_map(static fn ($row): int => (int) ($row->id_pembayaran ?? 0), $log);
+        $allocationsByPayment = $this->getLogPembayaranTagihanRepo()->getAllocationsByPaymentIds($paymentIds);
+
         foreach ($log as $key => $value) {
-            $log[$key]->detail = $detailByPayment[$value->id_pembayaran] ?? [];
+            $pid = (int) ($value->id_pembayaran ?? 0);
+            $log[$key]->detail = $detailByPayment[$pid] ?? [];
+            $log[$key]->tagihan_allocations = $allocationsByPayment[$pid] ?? [];
         }
         return $log;
     }
@@ -972,10 +1068,15 @@ class KeuanganService
 
         $deleteIds = array_diff($existingIds, $incomingIds);
         if ($deleteIds !== []) {
+            foreach ($deleteIds as $deleteId) {
+                $this->getTagihanAllocationService()->assertKeuanganMutable((int) $deleteId);
+            }
             if (! $this->model->whereIn('id_keuangan', $deleteIds)->delete()) {
                 throw new \RuntimeException('Gagal menghapus tagihan lama');
             }
         }
+
+        $this->getTagihanAllocationService()->syncSudahDibayar($idMkdt);
     }
 
     private function hasPaidTagihan(int $idMkdt, array $existingTagihan): bool
@@ -1020,6 +1121,12 @@ class KeuanganService
             return ['success' => false, 'message' => 'Tagihan sudah di-void'];
         }
 
+        try {
+            $this->getTagihanAllocationService()->assertKeuanganMutable($idKeuangan);
+        } catch (\DomainException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+
         $this->db->transException(true)->transBegin();
         try {
             if (! $this->model->delete($idKeuangan)) {
@@ -1051,6 +1158,12 @@ class KeuanganService
         }
         if (trim($reason) === '') {
             return ['success' => false, 'message' => 'Alasan void wajib diisi'];
+        }
+
+        try {
+            $this->getTagihanAllocationService()->assertKeuanganMutable($idKeuangan);
+        } catch (\DomainException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
         }
 
         $this->db->transException(true)->transBegin();
@@ -1095,6 +1208,7 @@ class KeuanganService
             ])) {
                 throw new \RuntimeException('Gagal membatalkan void tagihan');
             }
+            $this->getTagihanAllocationService()->syncSudahDibayar((int) $row->id_mkdt);
             $this->settlementService->synchronize((int) $row->id_mkdt);
             $this->db->transCommit();
 
@@ -1157,6 +1271,12 @@ class KeuanganService
         }
 
         try {
+            $this->getTagihanAllocationService()->assertKeuanganMutable((int) $id);
+        } catch (\DomainException $e) {
+            return ['success' => false, 'message' => $e->getMessage(), 'deletedId' => $id];
+        }
+
+        try {
             $db->transException(true)->transBegin();
 
             $deleted = $this->delete($id);
@@ -1188,12 +1308,13 @@ class KeuanganService
         $nominal = $this->num($data->nominal);
         $jatuh_tempo_tgl = $data->jatuh_tempo;
         $berita_acara = $data->berita_acara;
+        $actorId = function_exists('user_id') ? user_id() : null;
         $kpr = [
             'berita_acara' => $berita_acara,
             'jatuh_tempo_tgl' => $jatuh_tempo_tgl,
             'nominal' => $nominal,
             'status' => "BB",
-            'add_by' => user_id(),
+            'add_by' => $actorId,
             'id_mkdt' => $id_mkdt,
         ];
         $db = $this->db;
@@ -1226,9 +1347,10 @@ class KeuanganService
                 throw new \RuntimeException('Gagal memperbarui nilai Turun KPR');
             }
 
+            $this->getTagihanAllocationService()->syncSudahDibayar((int) $id_mkdt);
             $this->settlementService->synchronize((int) $id_mkdt);
 
-            $this->notif->tambah_notif("3;4;9", $pesanNotif, user_id(), $id_kavling, $id_konsumen, \App\Enums\NotificationEvent::TAGIHAN_KPR, null, "siteplan/view?id_kavling=" . $id_kavling . "&tab=keuangan");
+            $this->notif->tambah_notif("3;4;9", $pesanNotif, $actorId, $id_kavling, $id_konsumen, \App\Enums\NotificationEvent::TAGIHAN_KPR, null, "siteplan/view?id_kavling=" . $id_kavling . "&tab=keuangan");
 
             if ($db->transStatus() === false) {
                 throw new \RuntimeException('Transaksi gagal');
@@ -1236,7 +1358,7 @@ class KeuanganService
             $db->transCommit();
 
             $resp['data'] = [
-                'add_by' => user_id(),
+                'add_by' => $actorId,
                 'berita_acara' => $berita_acara,
                 "jatuh_tempo_tgl" => $jatuh_tempo_tgl,
                 "id_keuangan" => $this->model->getInsertID()
@@ -1433,7 +1555,7 @@ class KeuanganService
 
         if (!empty($mkdtIds)) {
             $detailData = $this->keuRepo->select([
-                'keuangan.id_mkdt', 'keuangan.berita_acara', 'keuangan.jatuh_tempo_tgl',
+                'keuangan.id_keuangan', 'keuangan.id_mkdt', 'keuangan.berita_acara', 'keuangan.jatuh_tempo_tgl',
                 'keuangan.nominal', 'keuangan.sudah_dibayar', 'keuangan.status', 'keuangan.is_void'
             ])
             ->whereIn('keuangan.id_mkdt', $mkdtIds)
@@ -1441,6 +1563,9 @@ class KeuanganService
             ->where('keuangan.jatuh_tempo_tgl <=', $today)
             ->orderBy('keuangan.jatuh_tempo_tgl', 'ASC')
             ->findAll();
+
+            $detailIds = array_map(static fn ($d): int => (int) ($d->id_keuangan ?? 0), $detailData);
+            $paidMap = $this->getLogPembayaranTagihanRepo()->getPaidByKeuanganIds($detailIds);
 
             // Group detail by mkdt
             $groupedDetail = [];
@@ -1455,10 +1580,21 @@ class KeuanganService
                     foreach ($groupedDetail[$parent->id_mkdt] as $child) {
                         $diffTimeD = strtotime($today) - strtotime($child->jatuh_tempo_tgl);
                         $diffDaysD = floor($diffTimeD / (60 * 60 * 24));
-                        
+
+                        $idKeuChild = (int) ($child->id_keuangan ?? 0);
+                        $nominalChild = (float) ($child->nominal ?? 0);
+                        $actualPaid = $child->is_void == 1
+                            ? 0.0
+                            : (float) ($paidMap[$idKeuChild] ?? ($child->sudah_dibayar == 1 ? $nominalChild : 0.0));
+
                         $statusPembayaran = 'BELUM LUNAS';
-                        if ($child->is_void == 1) $statusPembayaran = 'VOID';
-                        else if ($child->sudah_dibayar == 1) $statusPembayaran = 'LUNAS';
+                        if ($child->is_void == 1) {
+                            $statusPembayaran = 'VOID';
+                        } elseif ($child->sudah_dibayar == 1 || ($nominalChild > 0 && $actualPaid >= $nominalChild - 0.01)) {
+                            $statusPembayaran = 'LUNAS';
+                        } elseif ($actualPaid > 0.009) {
+                            $statusPembayaran = 'PARSIAL';
+                        }
 
                         $sheetDetail->setCellValue('A' . $rowNumD, $noD++);
                         $sheetDetail->setCellValue('B' . $rowNumD, $parent->nama_konsumen);
@@ -1476,9 +1612,8 @@ class KeuanganService
                         $sheetDetail->setCellValue('I' . $rowNumD, $diffDaysD);
                         $sheetDetail->setCellValue('J' . $rowNumD, $child->status);
                         
-                        $sheetDetail->setCellValue('K' . $rowNumD, (float)$child->nominal);
-                        // Note: The detail query doesn't have partial payment amount historically on child row unless mapped. We use 0 as specified in example if not available
-                        $sheetDetail->setCellValue('L' . $rowNumD, (float)($child->sudah_dibayar == 1 ? $child->nominal : 0));
+                        $sheetDetail->setCellValue('K' . $rowNumD, $nominalChild);
+                        $sheetDetail->setCellValue('L' . $rowNumD, $actualPaid);
                         
                         $sheetDetail->getStyle('K'.$rowNumD.':L'.$rowNumD)->getNumberFormat()->setFormatCode('#,##0');
                         
@@ -2340,9 +2475,10 @@ class KeuanganService
         $paged = $this->paginateRawBuilder($builder, $request, ['c.nama_konsumen', 'k.no_kavling', 'j.nama_jalan', 'lp.payment_type', 'u.username'], $params);
         $paymentIds = array_map(static fn ($row): int => (int) ($row->id_pembayaran ?? 0), $paged['rows']);
         $detailsByPayment = $this->pembayaranRepo->getDetailsByPaymentIds($paymentIds);
+        $allocationsByPayment = $this->getLogPembayaranTagihanRepo()->getAllocationsByPaymentIds($paymentIds);
         $canManage = function_exists('in_groups') && in_groups(['1', '3']);
 
-        $items = array_map(static function ($row) use ($detailsByPayment, $canManage): array {
+        $items = array_map(static function ($row) use ($detailsByPayment, $allocationsByPayment, $canManage): array {
             $idPembayaran = (int) ($row->id_pembayaran ?? 0);
 
             return [
@@ -2361,6 +2497,7 @@ class KeuanganService
                 'payment_type' => (string) ($row->payment_type ?? ''),
                 'keterangan' => (string) ($row->keterangan ?? ''),
                 'detail_items' => $detailsByPayment[$idPembayaran] ?? [],
+                'tagihan_allocations' => $allocationsByPayment[$idPembayaran] ?? [],
                 'detail_items_text' => (string) ($row->detail_items ?? ''),
                 'username' => (string) ($row->username ?? ''),
                 'created_at' => $row->created_at ?? null,
