@@ -266,7 +266,7 @@ class ModuleCatalog
             ],
             'Keuangan' => [
                 'name' => 'Keuangan',
-                'description' => 'Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operasional, SPP, bank KPR, pajak, dan ledger kas.',
+                'description' => 'Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operasional, SPP, bank KPR, dan ledger kas.',
                 'controllers' => [
                     'Web/Keuangan/TagihanController.php',
                     'Api/Keuangan/TagihanController.php',
@@ -277,7 +277,6 @@ class ModuleCatalog
                     'Web/Keuangan/PencairanAkadController.php',
                     'Api/Keuangan/PencairanAkadController.php',
                     'Api/Keuangan/DanaJaminanController.php',
-                    'Api/Keuangan/PajakController.php',
                     'Api/Keuangan/CashOutController.php',
                     'Web/Keuangan/Cashout/CashoutKavlingController.php',
                     'Api/Keuangan/Cashout/CashoutKavlingController.php',
@@ -306,7 +305,6 @@ class ModuleCatalog
                 'services' => [
                     'Keuangan/KeuanganService.php',
                     'Keuangan/PembayaranService.php',
-                    'Keuangan/PajakService.php',
                     'Keuangan/FinanceLedgerService.php',
                     'Keuangan/BankKprDisbursementService.php',
                     'Keuangan/BankService.php',
@@ -327,6 +325,7 @@ class ModuleCatalog
                     'Keuangan/SumberPembayaran/SourceAdapterInterface.php',
                     'Keuangan/SumberPembayaran/ProduksiSourceAdapter.php',
                     'Keuangan/SumberPembayaran/SubkonSourceAdapter.php',
+                    'Keuangan/SumberPembayaran/PajakSourceAdapter.php',
                     'Keuangan/SumberPembayaran/SumberPembayaranService.php',
                 ],
                 'repositories' => [
@@ -334,7 +333,6 @@ class ModuleCatalog
                     'Keuangan/LogPembayaranRepository.php',
                     'Keuangan/PaymentSummaryRepository.php',
                     'Keuangan/FinanceLedgerRepository.php',
-                    'Keuangan/PajakRepository.php',
                     'Keuangan/BookingPaymentRepository.php',
                     'Keuangan/PencairanAkadListRepository.php',
                     'Keuangan/CashOutRepository.php',
@@ -353,7 +351,6 @@ class ModuleCatalog
                 ],
                 'shims' => [
                     'app/Controllers/Keuangan.php',
-                    'app/Controllers/Pajak.php',
                     'app/Controllers/Direksi.php',
                     'app/Controllers/Tagihan.php',
                     'app/Controllers/Pembayaran.php',
@@ -373,7 +370,6 @@ class ModuleCatalog
                     'app/Controllers/Api/HasilAkadReportController.php',
                     'app/Services/KeuanganService.php',
                     'app/Services/PembayaranService.php',
-                    'app/Services/PajakService.php',
                     'app/Services/FinanceLedgerService.php',
                     'app/Services/BankKprDisbursementService.php',
                     'app/Services/BankService.php',
@@ -389,7 +385,6 @@ class ModuleCatalog
                     'app/Repositories/LogPembayaranRepository.php',
                     'app/Repositories/PaymentSummaryRepository.php',
                     'app/Repositories/FinanceLedgerRepository.php',
-                    'app/Repositories/PajakRepository.php',
                     'app/Repositories/BookingPaymentRepository.php',
                     'app/Repositories/PencairanAkadListRepository.php',
                     'app/Repositories/CashOutRepository.php',
@@ -421,6 +416,7 @@ class ModuleCatalog
                 ],
                 'views' => [
                     'keuangan',
+                    'keuangan/partials',
                     'keuangan/coa',
                     'keuangan/sumber_pembayaran',
                     'keuangan/cashout',
@@ -435,10 +431,10 @@ class ModuleCatalog
                 ],
                 'assets_js' => [
                     'siteplan/keuangan.js',
-                    'siteplan/pajak.js',
                     'siteplan/cashout_subkon.js',
                     'tagihan-bayar-modal.js',
                     'pencairan-akad-modal.js',
+                    'hasil-akad.js',
                     'keuangan/penagihan.js',
                     'keuangan/booking-verified.js',
                     'keuangan-coa.js',
@@ -452,6 +448,7 @@ class ModuleCatalog
                 ],
                 'assets_css' => [
                     'booking-fee.css',
+                    'hasil-akad.css',
                     'keuangan-coa.css',
                     'keuangan-sumber-pembayaran.css',
                     'keuangan-cashout.css',
@@ -482,6 +479,7 @@ class ModuleCatalog
                     'dana_akad',
                     'pencairan_akad_plan',
                     'pencairan_akad_item',
+                    'pencairan_akad_batch',
                     'pencairan_akad_pengajuan',
                     'pencairan_akad_pengajuan_detail',
                     'pencairan_akad_payment',
@@ -491,6 +489,35 @@ class ModuleCatalog
                     'mkdt_booking_payment',
                 ],
                 'shared_tables' => ['mkdt', 'kavling'],
+            ],
+            'Pajak' => [
+                'name' => 'Pajak',
+                'description' => 'Pengelolaan perpajakan properti (PPh Final 4(2) & PPN): perhitungan tarif, faktur, NTPN/billing, sinkronisasi siteplan, dan integrasi pengajuan cashout pajak.',
+                'controllers' => [
+                    'Web/Pajak/PajakController.php',
+                    'Api/Pajak/PajakController.php',
+                ],
+                'services' => [
+                    'Pajak/PajakService.php',
+                ],
+                'repositories' => [
+                    'Pajak/PajakRepository.php',
+                ],
+                'models' => [],
+                'shims' => [
+                    'app/Controllers/Web/Keuangan/PajakController.php',
+                    'app/Controllers/Api/Keuangan/PajakController.php',
+                    'app/Controllers/Pajak.php',
+                    'app/Services/Keuangan/PajakService.php',
+                    'app/Services/PajakService.php',
+                    'app/Repositories/Keuangan/PajakRepository.php',
+                    'app/Repositories/PajakRepository.php',
+                ],
+                'views' => ['pajak'],
+                'assets_js' => ['pajak.js', 'siteplan/pajak.js'],
+                'assets_css' => ['pajak.css'],
+                'owner_tables' => ['pajak', 'pph', 'ppn'],
+                'shared_tables' => ['kavling', 'mkdt', 'konsumen', 'proyek', 'cluster', 'jalan', 'cashout', 'cashout_source', 'list_cashout'],
             ],
             'Legal' => [
                 'name' => 'Legal',

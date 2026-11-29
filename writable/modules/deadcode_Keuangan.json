@@ -1,5 +1,15 @@
 [
     {
+        "layer": "Controller",
+        "file": "PrintController.php",
+        "name": "kuitansi"
+    },
+    {
+        "layer": "Controller",
+        "file": "CashoutReportController.php",
+        "name": "transaksi"
+    },
+    {
         "layer": "Service",
         "file": "KeuanganService.php",
         "name": "simpanIsiTagihan"
@@ -38,10 +48,5 @@
         "layer": "Service",
         "file": "KeuanganService.php",
         "name": "getTotalBayarById"
-    },
-    {
-        "layer": "Service",
-        "file": "KeuanganService.php",
-        "name": "getPaidItemSummaryById"
     }
 ]

@@ -4,8 +4,11 @@ namespace App\Services\Siteplan;
 
 use App\Repositories\Keuangan\CashOutRepository;
 use App\Repositories\Keuangan\Cashout\CashoutKavlingRepo;
+use App\Repositories\Keuangan\CashoutSourceRepository;
+use App\Repositories\Pajak\PajakRepository;
 use App\Repositories\Siteplan\SiteplanRepository;
 use App\Services\FileAccessService;
+use App\Services\Keuangan\FinanceLedgerService;
 use App\Services\PencairanAkadService;
 
 /**
@@ -18,19 +21,25 @@ class SiteplanDetailService
     protected CashoutKavlingRepo $cashoutKavlingRepo;
     protected PencairanAkadService $pencairanAkadService;
     protected FileAccessService $fileAccessService;
+    protected PajakRepository $pajakRepository;
+    protected CashoutSourceRepository $cashoutSourceRepository;
 
     public function __construct(
         ?SiteplanRepository $siteplanRepository = null,
         ?CashOutRepository $cashOutRepository = null,
         ?CashoutKavlingRepo $cashoutKavlingRepo = null,
         ?PencairanAkadService $pencairanAkadService = null,
-        ?FileAccessService $fileAccessService = null
+        ?FileAccessService $fileAccessService = null,
+        ?PajakRepository $pajakRepository = null,
+        ?CashoutSourceRepository $cashoutSourceRepository = null
     ) {
-        $this->siteplanRepository   = $siteplanRepository ?? new SiteplanRepository();
-        $this->cashOutRepository    = $cashOutRepository ?? new CashOutRepository();
-        $this->cashoutKavlingRepo   = $cashoutKavlingRepo ?? new CashoutKavlingRepo();
-        $this->pencairanAkadService = $pencairanAkadService ?? new PencairanAkadService();
-        $this->fileAccessService    = $fileAccessService ?? new FileAccessService();
+        $this->siteplanRepository      = $siteplanRepository ?? new SiteplanRepository();
+        $this->cashOutRepository       = $cashOutRepository ?? new CashOutRepository();
+        $this->cashoutKavlingRepo      = $cashoutKavlingRepo ?? new CashoutKavlingRepo();
+        $this->pencairanAkadService    = $pencairanAkadService ?? new PencairanAkadService();
+        $this->fileAccessService       = $fileAccessService ?? new FileAccessService();
+        $this->pajakRepository         = $pajakRepository ?? new PajakRepository();
+        $this->cashoutSourceRepository = $cashoutSourceRepository ?? new CashoutSourceRepository();
     }
 
     /**
@@ -130,6 +139,8 @@ class SiteplanDetailService
             'file_upload',
             $userId
         );
+
+        $d['pajak'] = $this->buildPajakSummary($idKavling);
 
         $d['cashout']       = $this->enrichCashoutLampiranUrls(
             $this->cashOutRepository->getRiwayatBayarCashOutByIDKavling($idKavling),
@@ -608,5 +619,149 @@ class SiteplanDetailService
         }
 
         return 0.0;
+    }
+
+    /**
+     * Ringkasan data Pajak kavling beserta label tarif dan status coverage CashOut V2.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function buildPajakSummary(int $idKavling): ?array
+    {
+        if ($idKavling <= 0) {
+            return null;
+        }
+
+        $bundle = $this->pajakRepository->getPajakBundleByKavling($idKavling);
+        $row    = $bundle['pajak'] ?? null;
+
+        if (! $row || empty($row->id)) {
+            return null;
+        }
+
+        $idPajak       = (int) $row->id;
+        $pph42TarifId  = ! empty($row->pph42_tarif) ? (int) $row->pph42_tarif : null;
+        $ppnTarifId    = ! empty($row->ppn_tarif) ? (int) $row->ppn_tarif : null;
+        $pph42Nilai    = (float) ($row->pph42_nilai ?? 0);
+        $ppnNilai      = (float) ($row->ppn_nilai ?? 0);
+
+        $pphTarifInfo  = $this->resolveTarifInfo($this->pajakRepository->getTarifPph(), $pph42TarifId);
+        $ppnTarifInfo  = $this->resolveTarifInfo($this->pajakRepository->getTarifPpn(), $ppnTarifId);
+
+        $cashoutPph42  = $this->resolvePajakCashoutStatus(FinanceLedgerService::SOURCE_PAJAK_PPH42, $idPajak, $pph42Nilai);
+        $cashoutPpn    = $this->resolvePajakCashoutStatus(FinanceLedgerService::SOURCE_PAJAK_PPN, $idPajak, $ppnNilai);
+
+        return [
+            'id'                 => $idPajak,
+            'id_mkdt'            => ! empty($row->id_mkdt) ? (int) $row->id_mkdt : null,
+            'pph42_tarif'        => $pph42TarifId,
+            'pph42_tarif_persen' => $pphTarifInfo['persen'],
+            'pph42_tarif_label'  => $pphTarifInfo['label'],
+            'pph42_nilai'        => $pph42Nilai,
+            'pph42_id_billing'   => $this->normalizeNullableText($row->pph42_id_billing ?? null),
+            'pph42_ntpn'         => $this->normalizeNullableText($row->pph42_ntpn ?? null),
+            'pph42_tgl_bayar'    => $this->normalizeNullableDate($row->pph42_tgl_bayar ?? null),
+            'pph42_keterangan'   => $this->normalizeNullableText($row->pph42_keterangan ?? null),
+            'ppn_tarif'          => $ppnTarifId,
+            'ppn_tarif_persen'   => $ppnTarifInfo['persen'],
+            'ppn_tarif_label'    => $ppnTarifInfo['label'],
+            'ppn_nilai'          => $ppnNilai,
+            'ppn_id_billing'     => $this->normalizeNullableText($row->ppn_id_billing ?? null),
+            'ppn_no_faktur'      => $this->normalizeNullableText($row->ppn_no_faktur ?? null),
+            'ppn_ntpn'           => $this->normalizeNullableText($row->ppn_ntpn ?? null),
+            'ppn_tgl_bayar'      => $this->normalizeNullableDate($row->ppn_tgl_bayar ?? null),
+            'ppn_keterangan'     => $this->normalizeNullableText($row->ppn_keterangan ?? null),
+            'cashout'            => [
+                'pph42' => $cashoutPph42,
+                'ppn'   => $cashoutPpn,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $tarifRows
+     * @return array{persen: ?float, label: ?string}
+     */
+    private function resolveTarifInfo(array $tarifRows, ?int $tarifId): array
+    {
+        if ($tarifId === null || $tarifId <= 0) {
+            return ['persen' => null, 'label' => null];
+        }
+
+        foreach ($tarifRows as $item) {
+            if ((int) ($item['id'] ?? 0) !== $tarifId) {
+                continue;
+            }
+
+            $persen = isset($item['besar']) ? (float) $item['besar'] : null;
+            $ket    = trim((string) ($item['ket'] ?? ''));
+            $label  = $persen !== null ? rtrim(rtrim(number_format($persen, 2, '.', ''), '0'), '.') . '%' : null;
+            if ($label !== null && $ket !== '') {
+                $label .= ' (' . $ket . ')';
+            }
+
+            return [
+                'persen' => $persen,
+                'label'  => $label,
+            ];
+        }
+
+        return ['persen' => null, 'label' => null];
+    }
+
+    /**
+     * @return array{status: string, total_covered: float, cashout_count: int, linked_cashouts: array<int, array<string, mixed>>}
+     */
+    private function resolvePajakCashoutStatus(string $sourceType, int $idPajak, float $nominalPajak): array
+    {
+        $default = [
+            'status'          => 'belum_cashout',
+            'total_covered'   => 0.0,
+            'cashout_count'   => 0,
+            'linked_cashouts' => [],
+        ];
+
+        try {
+            $summaryMap = $this->cashoutSourceRepository->getCoveredSummaryBySources($sourceType, [$idPajak]);
+            $entry      = $summaryMap[$idPajak] ?? null;
+
+            if (! $entry || (int) ($entry['cashout_count'] ?? 0) <= 0) {
+                return $default;
+            }
+
+            $totalCovered = round((float) ($entry['total_covered'] ?? 0), 2);
+            $status       = 'belum_cashout';
+
+            if ($totalCovered > 0) {
+                if ($nominalPajak > 0 && ($totalCovered + 0.005) < $nominalPajak) {
+                    $status = 'sebagian';
+                } else {
+                    $status = 'lunas_cashout';
+                }
+            }
+
+            return [
+                'status'          => $status,
+                'total_covered'   => $totalCovered,
+                'cashout_count'   => (int) ($entry['cashout_count'] ?? 0),
+                'linked_cashouts' => $entry['linked_cashouts'] ?? [],
+            ];
+        } catch (\Throwable) {
+            return $default;
+        }
+    }
+
+    private function normalizeNullableDate(mixed $value): ?string
+    {
+        $trimmed = trim((string) ($value ?? ''));
+
+        return ($trimmed === '' || $trimmed === '0000-00-00') ? null : $trimmed;
+    }
+
+    private function normalizeNullableText(mixed $value): ?string
+    {
+        $trimmed = trim((string) ($value ?? ''));
+
+        return $trimmed === '' ? null : $trimmed;
     }
 }

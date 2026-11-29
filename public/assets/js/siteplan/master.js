@@ -5696,16 +5696,52 @@ Date.prototype.toDateInputValue = (function() {
                     hapus_seleksi();
                     editdtt.push(sh);
                     drawBorderEdit(sh);
-                    detail_kavling(sh, id_kavling);
-                    
+
+                    const $modalDetail = $('#modal_detail');
+                    $modalDetail.off('shown.bs.modal.notifDeepLink');
+
                     if (tab) {
-                        setTimeout(function() {
-                            const tabTarget = $('#modal_detail .nav-tabs a[href="#detail-panel-' + tab + '"]');
-                            if (tabTarget.length) {
-                                tabTarget.tab('show');
+                        $modalDetail.one('shown.bs.modal.notifDeepLink', function() {
+                            if (typeof dr === 'undefined' || !dr) return;
+
+                            const normalizedTab = tab === 'pajak' ? 'legal' : tab;
+                            let tabTarget = $modalDetail.find(
+                                '.nav-tabs a[href="#dt-' + normalizedTab + '"], .nav-pills a[href="#dt-' + normalizedTab + '"]'
+                            ).first();
+                            if (!tabTarget.length) {
+                                tabTarget = $modalDetail.find(
+                                    '.nav-tabs a[href="#detail-panel-' + normalizedTab + '"], .nav-pills a[href="#detail-panel-' + normalizedTab + '"]'
+                                ).first();
                             }
-                        }, 500); // Wait for modal and content to render
+
+                            const openLegalPajakAccordion = function() {
+                                if ((tab === 'pajak' || tab === 'legal') && $('#detail-legal-pajak').length) {
+                                    $('#detail-legal-pajak').collapse('show');
+                                }
+                            };
+
+                            if (tabTarget.length) {
+                                const $navList = tabTarget.closest('.nav-tabs, .nav-pills');
+                                $navList.find('.nav-link').not(tabTarget).attr('aria-selected', 'false');
+
+                                if (tabTarget.hasClass('active')) {
+                                    tabTarget.attr('aria-selected', 'true');
+                                    openLegalPajakAccordion();
+                                } else {
+                                    tabTarget.off('shown.bs.tab.notifDeepLink').one('shown.bs.tab.notifDeepLink', function() {
+                                        $navList.find('.nav-link').not(tabTarget).removeClass('active').attr('aria-selected', 'false');
+                                        tabTarget.attr('aria-selected', 'true');
+                                        openLegalPajakAccordion();
+                                    });
+                                    tabTarget.tab('show');
+                                }
+                            } else {
+                                openLegalPajakAccordion();
+                            }
+                        });
                     }
+
+                    detail_kavling(sh, id_kavling);
                 }
             }, 300);
         }

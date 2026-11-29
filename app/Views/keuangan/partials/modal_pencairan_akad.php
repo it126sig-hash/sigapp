@@ -1,285 +1,6 @@
-<style>
-    .swal2-container {
-        z-index: 2000 !important;
-    }
-
-    #pencairan_akad_modal .keu-pa-layout {
-        display: flex;
-        flex-wrap: nowrap;
-        gap: 1rem;
-        min-width: 0;
-    }
-
-    #pencairan_akad_modal .keu-pa-sidebar {
-        align-self: flex-start;
-        flex: 0 0 320px;
-        max-height: calc(100vh - 8rem);
-        max-width: 320px;
-        overflow-y: auto;
-        position: sticky;
-        top: 0;
-        z-index: 2;
-    }
-
-    #pencairan_akad_modal .keu-pa-content {
-        flex: 1 1 auto;
-        max-width: calc(100% - 336px);
-        min-width: 0;
-    }
-
-    #pencairan_akad_modal .card {
-        border: 1px solid #e5e7eb;
-        border-radius: 8px;
-        box-shadow: none;
-        margin-bottom: 1rem;
-        overflow: hidden;
-    }
-
-    #pencairan_akad_modal .card-body {
-        padding: 1rem;
-    }
-
-    #pencairan_akad_modal .bg-primary {
-        background: linear-gradient(145deg, #2057a3 0%, #1f7a8c 100%) !important;
-    }
-
-    #pencairan_akad_modal .keu-pa-summary-row {
-        align-items: center;
-        border-bottom: 1px solid #eef2f7;
-        display: flex;
-        gap: .75rem;
-        justify-content: space-between;
-        padding: .45rem 0;
-    }
-
-    #pencairan_akad_modal .keu-pa-summary-row:last-child {
-        border-bottom: 0;
-    }
-
-    #pencairan_akad_modal .keu-pa-summary-row span {
-        color: #6b7280;
-        font-size: .78rem;
-        font-weight: 700;
-    }
-
-    #pencairan_akad_modal .keu-pa-summary-row strong {
-        color: #111827;
-        font-size: .9rem;
-        text-align: right;
-    }
-
-    #pencairan_akad_modal .nav-tabs {
-        border-bottom: 1px solid #d8dde3;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-    }
-
-    #pencairan_akad_modal .nav-tabs .nav-link {
-        border-radius: 6px 6px 0 0;
-        color: #4b5563;
-        font-weight: 700;
-        white-space: nowrap;
-    }
-
-    #pencairan_akad_modal .nav-tabs .nav-link.active {
-        color: #2057a3;
-    }
-
-    #pencairan_akad_modal .table thead th {
-        background: #f8fafc;
-        border-bottom: 1px solid #e5e7eb;
-        color: #374151;
-        font-size: .78rem;
-        font-weight: 700;
-        white-space: nowrap;
-    }
-
-    #pencairan_akad_modal .table tbody td {
-        font-size: .84rem;
-        vertical-align: middle;
-    }
-
-    #pencairan_akad_modal .pa-history-timeline {
-        position: relative;
-        padding-left: 50px;
-    }
-
-    #pencairan_akad_modal .pa-history-timeline .timeline-item {
-        position: relative;
-    }
-
-    #pencairan_akad_modal .pa-history-timeline .timeline-item::before {
-        background: #e5e7eb;
-        content: "";
-        height: calc(100% - 30px);
-        left: -32px;
-        position: absolute;
-        top: 40px;
-        width: 2px;
-    }
-
-    #pencairan_akad_modal .pa-history-timeline .timeline-item:last-child::before {
-        display: none;
-    }
-
-    #pencairan_akad_modal .pa-history-timeline .timeline-icon {
-        align-items: center;
-        border-radius: 50%;
-        box-shadow: 0 4px 6px rgba(15, 23, 42, .12);
-        color: #fff;
-        display: flex;
-        height: 40px;
-        justify-content: center;
-        left: -50px;
-        position: absolute;
-        width: 40px;
-        z-index: 1;
-    }
-
-    @media (max-width: 1199.98px) {
-        #pencairan_akad_modal .keu-pa-layout {
-            flex-wrap: wrap;
-        }
-
-        #pencairan_akad_modal .keu-pa-sidebar,
-        #pencairan_akad_modal .keu-pa-content {
-            flex: 0 0 100%;
-            max-width: 100%;
-        }
-
-        #pencairan_akad_modal .keu-pa-sidebar {
-            max-height: none;
-            overflow-y: visible;
-            position: static;
-        }
-    }
-
-    #pencairan_akad_modal .dropzone {
-        position: relative;
-        border: 2px dashed #ced4da;
-        border-radius: .75rem;
-        background: #fff;
-        transition: .15s border-color, .15s background;
-    }
-
-    #pencairan_akad_modal .dropzone-lg {
-        min-height: 90px;
-    }
-
-    #pencairan_akad_modal .dz-input {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        opacity: 0;
-        cursor: pointer;
-    }
-
-    #pencairan_akad_modal .dz-inner {
-        height: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        padding: 1rem;
-    }
-
-    #pencairan_akad_modal .dz-placeholder {
-        pointer-events: none;
-    }
-
-    #pencairan_akad_modal .dz-preview {
-        display: none;
-        width: 100%;
-    }
-
-    #pencairan_akad_modal .pa-kpi-icon {
-        align-items: center;
-        border-radius: 10px;
-        display: flex;
-        flex: 0 0 40px;
-        height: 40px;
-        justify-content: center;
-        width: 40px;
-    }
-
-    #pencairan_akad_modal .pa-kpi-icon-sm {
-        flex: 0 0 30px;
-        height: 30px;
-        width: 30px;
-    }
-
-    #pencairan_akad_modal .pa-kpi-icon i {
-        font-size: 1rem;
-    }
-
-    #pencairan_akad_modal .pa-kpi-icon-sm i {
-        font-size: .8rem;
-    }
-
-    #pencairan_akad_modal .pa-kpi-bank-box {
-        align-items: center;
-        background: #eef2ff;
-        border-radius: 8px;
-        display: flex;
-        gap: .5rem;
-        padding: .5rem .75rem;
-    }
-
-    #pencairan_akad_modal .pa-kpi-item {
-        margin-bottom: 1rem;
-    }
-
-    #pencairan_akad_modal .pa-kpi-progress {
-        background: #f1f5f9;
-        border-radius: 999px;
-        height: 6px;
-        overflow: hidden;
-    }
-
-    #pencairan_akad_modal .pa-kpi-progress-bar {
-        border-radius: 999px;
-        height: 100%;
-        transition: width .4s ease;
-        width: 0%;
-    }
-
-    #pencairan_akad_modal .pa-kpi-footer {
-        background: #f8fafc;
-        border-radius: 8px;
-        padding: .85rem;
-    }
-
-    #pencairan_akad_modal .pa-kpi-footer-col {
-        padding: 0 .5rem;
-    }
-
-    #pencairan_akad_modal .pa-kpi-footer-col-border {
-        border-left: 1px solid #e5e7eb;
-    }
-
-    #pencairan_akad_modal .pa-kpi-note {
-        color: #6b7280;
-        font-size: .72rem;
-        margin-top: .85rem;
-    }
-
-    @media (max-width: 767.98px) {
-        #pencairan_akad_modal .modal-dialog {
-            max-width: calc(100vw - 12px);
-            margin: .5rem auto;
-        }
-
-        #pencairan_akad_modal .keu-pa-body {
-            max-height: calc(100vh - 5.5rem);
-            padding: .75rem;
-        }
-
-        #pencairan_akad_modal .card-body {
-            padding: .85rem;
-        }
-    }
-</style>
+<?php if (empty($GLOBALS['sigapp_hasil_akad_css_loaded'])): $GLOBALS['sigapp_hasil_akad_css_loaded'] = true; ?>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/hasil-akad.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/hasil-akad.css') ?>">
+<?php endif; ?>
 
 <!-- ################################## Pencairan Akad ##########################################-->
 <div class="modal fade text-left" id="pencairan_akad_modal" role="dialog"
@@ -287,14 +8,19 @@
     <div class="modal-dialog modal-dialog-scrollable modal-xl" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="pencairan_akad_modal_label">Pencairan Akad</h5>
+                <h5 class="modal-title" id="pencairan_akad_modal_label">
+                    <span class="detail-title-icon" aria-hidden="true">
+                        <i class="fas fa-file-invoice-dollar"></i>
+                    </span>
+                    <span>Pencairan Akad</span>
+                </h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
             <div class="modal-body keu-pa-body">
                 <div class="keu-pa-layout">
-                    <aside class="col-md-4">
+                    <aside class="keu-pa-sidebar">
                         <div class="card">
                             <div class="card-body bg-primary text-light">
                                 <p class="modal-title label_alamat" id="pa-label-alamat"></p>
@@ -412,9 +138,30 @@
                             </div>
                         </div>
                     </aside>
-                    <section class="col-md-8">
+                    <section class="keu-pa-content">
                         <div class="card">
                             <div class="card-body pb-0">
+                                <div class="pa-stepper mb-1" id="pa-workflow-stepper" role="navigation" aria-label="Alur 4 Langkah Hasil Akad">
+                                    <button type="button" class="pa-step is-active" data-step="1" data-tab="#pa-retensi-tab">
+                                        <span class="pa-step-num">1</span>
+                                        <span class="pa-step-label">1. Retensi</span>
+                                    </button>
+                                    <span class="pa-step-sep" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>
+                                    <button type="button" class="pa-step is-pending" data-step="2" data-tab="#pa-tenor-tab">
+                                        <span class="pa-step-num">2</span>
+                                        <span class="pa-step-label">2. Termin</span>
+                                    </button>
+                                    <span class="pa-step-sep" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>
+                                    <button type="button" class="pa-step is-pending" data-step="3" data-tab="#pa-pengajuan-pencairan-tab" data-subaction="pengajuan">
+                                        <span class="pa-step-num">3</span>
+                                        <span class="pa-step-label">3. Pengajuan</span>
+                                    </button>
+                                    <span class="pa-step-sep" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>
+                                    <button type="button" class="pa-step is-pending" data-step="4" data-tab="#pa-pengajuan-pencairan-tab" data-subaction="pencairan">
+                                        <span class="pa-step-num">4</span>
+                                        <span class="pa-step-label">4. Pencairan</span>
+                                    </button>
+                                </div>
                                 <ul class="nav nav-tabs mb-1" role="tablist">
                                     <li class="nav-item">
                                         <a class="nav-link active" id="pa-retensi-tab" data-toggle="tab"
@@ -467,9 +214,14 @@
                                                 <tbody id="pa-retensi_here"></tbody>
                                             </table>
                                         </div>
-                                        <button type="button" class="btn btn-primary mt-1" onclick="savePencairanAkadRetensi(); return false;">
-                                            Simpan Retensi
-                                        </button>
+                                        <div class="d-flex flex-wrap align-items-center justify-content-between mt-1" style="gap: .5rem;">
+                                            <button type="button" class="btn btn-primary" id="pa-btn-save-retensi" onclick="savePencairanAkadRetensi(); return false;">
+                                                <i class="fas fa-save mr-25"></i> Simpan Retensi
+                                            </button>
+                                            <button type="button" class="btn btn-outline-primary" id="pa-btn-next-to-tenor">
+                                                Lanjut ke Langkah 2: Atur Termin <i class="fas fa-arrow-right ml-25"></i>
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -477,10 +229,14 @@
                                 <div class="card mb-0">
                                     <div class="card-body">
                                         <div class="divider divider-left">
-                                            <div class="divider-text">Termin Pencairan Dana Akad Bersih (manual, total tidak boleh melebihi Dana Akad Bersih)</div>
+                                            <div class="divider-text">Termin Pencairan Dana Akad Bersih (Preset 100%, 30/60/10, atau Manual)</div>
                                         </div>
                                         <div class="alert alert-light-primary py-1 mb-1" id="pa-tenor-sisa-box">
                                             Sisa Dana Akad Bersih: <strong id="pa-tenor-sisa-label">Rp 0</strong>
+                                        </div>
+                                        <div class="alert alert-warning py-1 mb-1" id="pa-tenor-mismatch-alert" style="display: none;">
+                                            <i class="fas fa-exclamation-triangle mr-25"></i>
+                                            <span id="pa-tenor-mismatch-text">Total termin melebihi Dana Akad Bersih saat ini.</span>
                                         </div>
                                         <div class="table-responsive mb-1">
                                             <table class="table table-bordered table-striped mb-0" id="pa-tenor-table">
@@ -495,12 +251,27 @@
                                                 <tbody id="pa-tenor_here"></tbody>
                                             </table>
                                         </div>
-                                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="addPencairanAkadTenorRow()">
-                                            <i class="fas fa-plus"></i> Tambah Termin
-                                        </button>
-                                        <button type="button" class="btn btn-primary btn-sm" onclick="savePencairanAkadTenor(); return false;">
-                                            Simpan
-                                        </button>
+                                        <div class="d-flex flex-wrap align-items-center justify-content-between mt-1" style="gap: .5rem;">
+                                            <div class="d-flex flex-wrap align-items-center" style="gap: .4rem;">
+                                                <button type="button" class="btn btn-outline-primary btn-sm" id="pa-btn-preset-100" onclick="applyPencairanAkadTenorBreakdown('100')">
+                                                    <i class="fas fa-check-circle mr-25"></i> Preset 100%
+                                                </button>
+                                                <button type="button" class="btn btn-outline-primary btn-sm" id="pa-btn-preset-306010" onclick="applyPencairanAkadTenorBreakdown('30-60-10')">
+                                                    <i class="fas fa-layer-group mr-25"></i> Preset 30 / 60 / 10
+                                                </button>
+                                                <button type="button" class="btn btn-outline-secondary btn-sm" id="pa-btn-add-tenor-manual" onclick="addPencairanAkadTenorRow()">
+                                                    <i class="fas fa-plus mr-25"></i> Tambah Manual
+                                                </button>
+                                            </div>
+                                            <div class="d-flex flex-wrap align-items-center" style="gap: .4rem;">
+                                                <button type="button" class="btn btn-primary btn-sm" id="pa-btn-save-tenor" onclick="savePencairanAkadTenor(); return false;">
+                                                    <i class="fas fa-save mr-25"></i> Simpan
+                                                </button>
+                                                <button type="button" class="btn btn-outline-primary btn-sm" id="pa-btn-next-to-pengajuan">
+                                                    Lanjut ke Pengajuan <i class="fas fa-arrow-right ml-25"></i>
+                                                </button>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -538,13 +309,13 @@
                                                             <label>Tanggal Pengajuan</label>
                                                             <input type="date" class="form-control" name="tanggal_pengajuan" required>
                                                         </div>
-                                                        <div class="form-group" style="display:none;">
-                                                            <label>Tanggal Rencana Cair</label>
+                                                        <div class="form-group">
+                                                            <label>Tanggal Rencana Cair (Opsional)</label>
                                                             <input type="date" class="form-control" name="tanggal_rencana_cair">
                                                         </div>
-                                                        <div class="form-group" style="display:none;">
+                                                        <div class="form-group">
                                                             <label>Lampiran Surat (PDF/Gambar, opsional)</label>
-                                                            <div class="dropzone dropzone-lg custom-file" id="pa-dz-lampiran">
+                                                            <div class="dropzone pa-dropzone dropzone-lg custom-file" id="pa-dz-lampiran">
                                                                 <input type="file" class="custom-file-input dz-input" id="pa-lampiran-input"
                                                                     name="lampiran_surat" accept="application/pdf,image/*">
                                                                 <div class="dz-inner">
@@ -615,6 +386,7 @@
                                                         <th class="text-right">Total</th>
                                                         <th class="text-right">Cair</th>
                                                         <th>Status</th>
+                                                        <th>Lampiran</th>
                                                         <th>PIC</th>
                                                         <th>Aksi</th>
                                                     </tr>

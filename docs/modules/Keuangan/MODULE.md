@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-28 07:58:34` @ `7c0dd4c`  
+**Last Synced:** `2026-11-29 17:14:32` @ `93007a4`  
 
 ## Purpose
 Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operasional, SPP, bank KPR, pajak, dan ledger kas.
@@ -39,6 +39,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `dana_akad` *(akses tulis eksklusif hanya untuk modul Keuangan)*
 - `pencairan_akad_plan` *(akses tulis eksklusif hanya untuk modul Keuangan)*
 - `pencairan_akad_item` *(akses tulis eksklusif hanya untuk modul Keuangan)*
+- `pencairan_akad_batch` *(akses tulis eksklusif hanya untuk modul Keuangan)*
 - `pencairan_akad_pengajuan` *(akses tulis eksklusif hanya untuk modul Keuangan)*
 - `pencairan_akad_pengajuan_detail` *(akses tulis eksklusif hanya untuk modul Keuangan)*
 - `pencairan_akad_payment` *(akses tulis eksklusif hanya untuk modul Keuangan)*
@@ -72,12 +73,21 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 | `POST` | `/tagihan/list/detail` | `Explicit` | `TagihanController::getListTagihanDetail` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/tagihan/list/export-excel` | `Explicit` | `TagihanController::exportExcelTagihan` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/tagihan/list/ambil-riwayat-surat` | `Explicit` | `TagihanController::getListRiwayatSurat` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `GET` | `/api/tagihan/meta` | `Explicit` | `TagihanController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/tagihan/export-excel` | `Explicit` | `TagihanController::exportExcelTagihan` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/tagihan/save` | `Explicit` | `TagihanController::save` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/tagihan/hapus` | `Explicit` | `TagihanController::hapus` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/tagihan/turunkpr` | `Explicit` | `TagihanController::tambahTurunKPR` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/tagihan/hapusturunkpr` | `Explicit` | `TagihanController::hapusTurunKPR` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/tagihan/void` | `Explicit` | `TagihanController::voidTagihan` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/tagihan/unvoid` | `Explicit` | `TagihanController::unvoidTagihan` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/danaakad/list/ambilsatu` | `Explicit` | `\App\Controllers\Api\Keuangan\TagihanController::getListTagihan` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/keuangan/tagihan/meta` | `Explicit` | `TagihanController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `GET` | `/api/pembayaran/meta` | `Explicit` | `PembayaranController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/pembayaran/simpan` | `Explicit` | `PembayaranController::save` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/pembayaran/hapus` | `Explicit` | `PembayaranController::removeLP` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/pembayaran/recalculate/(:num)` | `Explicit` | `PembayaranController::recalculateSummary/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/pembayaran/recalculate` | `Explicit` | `PembayaranController::recalculateSummary` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/pembayaran/simpan` | `Explicit` | `\App\Controllers\Api\Keuangan\PembayaranController::save` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/pembayaran/hapus` | `Explicit` | `\App\Controllers\Api\Keuangan\PembayaranController::removeLP` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/keuangan/pembayaran/meta` | `Explicit` | `PembayaranController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
@@ -87,6 +97,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 | `GET` | `/pembayaran/kuitansi/cetak` | `Explicit` | `\App\Controllers\Web\Keuangan\PrintController::printPembayaran` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/pembayaran/kuitansi-um/cetak` | `Explicit` | `\App\Controllers\Web\Keuangan\PrintController::printPembayaranUm` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/keuangan/print_tagihan` | `Explicit` | `\App\Controllers\Web\Keuangan\PrintController::printTagihan` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `GET` | `/api/keuangan/hasil-akad/export-template` | `Explicit` | `PrintController::exportTemplateHasilAkad` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/keuangan/jatuhtempo/get` | `Explicit` | `\App\Controllers\Api\Keuangan\BankKprDisbursementController::getJatuhTempo` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/keuangan/pencairan-bank/get` | `Explicit` | `\App\Controllers\Api\Keuangan\BankKprDisbursementController::getData` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/keuangan/pencairan-bank/save` | `Explicit` | `\App\Controllers\Api\Keuangan\BankKprDisbursementController::save` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
@@ -96,6 +107,18 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 | `GET` | `/keuangan/hasil-akad/export-template` | `Explicit` | `\App\Controllers\Web\Keuangan\PencairanAkadController::exportTemplate` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/keuangan/hasil-akad/import` | `Explicit` | `\App\Controllers\Web\Keuangan\PencairanAkadController::importForm` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/keuangan/pencairan-akad/meta` | `Explicit` | `PencairanAkadController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/hasil-akad/import` | `Explicit` | `PencairanAkadController::import` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/pencairan-akad/plan/save-retensi` | `Explicit` | `PencairanAkadController::saveRetensi` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/pencairan-akad/plan/save-tenor` | `Explicit` | `PencairanAkadController::saveTenor` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/pencairan-akad/pengajuan/store` | `Explicit` | `PencairanAkadController::storePengajuan` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/pencairan-akad/pencairan/store` | `Explicit` | `PencairanAkadController::cairkan` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/pencairan-akad/payment/void` | `Explicit` | `PencairanAkadController::voidPayment` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/pencairan-akad/void` | `Explicit` | `PencairanAkadController::void` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `GET` | `/api/keuangan/pencairan-akad/history/(:num)` | `Explicit` | `PencairanAkadController::history/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/pencairan-akad/batch/pengajuan/store` | `Explicit` | `PencairanAkadController::postStoreBatchPengajuan` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/pencairan-akad/batch/pencairan/store` | `Explicit` | `PencairanAkadController::postCairkanBatch` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/pencairan-akad/batch/void` | `Explicit` | `PencairanAkadController::postVoidBatch` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `GET` | `/api/keuangan/pencairan-akad/batch/history/(:num)` | `Explicit` | `PencairanAkadController::getBatchHistory/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/keuangan/pencairan-akad/get` | `Explicit` | `\App\Controllers\Api\Keuangan\PencairanAkadController::get` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/keuangan/pencairan-akad/plan/save-retensi` | `Explicit` | `\App\Controllers\Api\Keuangan\PencairanAkadController::saveRetensi` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/keuangan/pencairan-akad/plan/save-tenor` | `Explicit` | `\App\Controllers\Api\Keuangan\PencairanAkadController::saveTenor` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
@@ -126,35 +149,32 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 | `GET` | `/pencairan/history/(:num)` | `Explicit` | `DanaJaminanController::history/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/pencairan/toggle/(:num)` | `Explicit` | `DanaJaminanController::toggleStatus/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/pencairan/download/(:num)` | `Explicit` | `DanaJaminanController::download/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `GET` | `/api/keuangan/pajak/meta` | `Explicit` | `PajakController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/pajak/getOne` | `Explicit` | `\App\Controllers\Api\Keuangan\PajakController::getOne` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/pajak/save` | `Explicit` | `\App\Controllers\Api\Keuangan\PajakController::save` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/keuangan/cashout/ambil` | `Explicit` | `\App\Controllers\Api\Keuangan\CashOutController::getByIDKavling` | 🟡 DEPRECATED / SHIM | RBAC `[1, 3]`; pengganti: `GET /api/keuangan/cashout-v2/kavling/(:num)` / `GET\|POST /api/keuangan/cashout-v2/list` |
-| `POST` | `/keuangan/cashout/listitem/ambil` | `Explicit` | `\App\Controllers\Api\Keuangan\CashOutController::getListItem` | 🟡 DEPRECATED / SHIM | RBAC `[1, 3]`; pengganti: `GET /api/keuangan/cashout-v2/meta` |
-| `POST` | `/keuangan/cashout/delete` | `Explicit` | `\App\Controllers\Api\Keuangan\CashOutController::delete` | 🟡 DEPRECATED / SHIM | RBAC `[1, 3]`; pengganti: `POST /api/keuangan/cashout-v2/void/(:num)` |
-| `POST` | `/keuangan/cashout/save` | `Explicit` | `\App\Controllers\Api\Keuangan\CashOutController::insert` | 🟡 DEPRECATED / SHIM | RBAC `[1, 3]`; pengganti: `POST /api/keuangan/cashout-v2/save` |
-| `GET` | `/api/keuangan/cashout/meta` | `Explicit` | `CashOutController::meta` | 🟡 DEPRECATED / SHIM | RBAC `[1, 3]`; pengganti: `GET /api/keuangan/cashout-v2/meta` |
+| `POST` | `/keuangan/cashout/ambil` | `Explicit` | `\App\Controllers\Api\Keuangan\CashOutController::getByIDKavling` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/keuangan/cashout/listitem/ambil` | `Explicit` | `\App\Controllers\Api\Keuangan\CashOutController::getListItem` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/keuangan/cashout/delete` | `Explicit` | `\App\Controllers\Api\Keuangan\CashOutController::delete` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/keuangan/cashout/save` | `Explicit` | `\App\Controllers\Api\Keuangan\CashOutController::insert` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `GET` | `/api/keuangan/cashout/meta` | `Explicit` | `CashOutController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/cashout/kavling` | `Explicit` | `\App\Controllers\Web\Keuangan\Cashout\CashoutKavlingController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/keuangan/cashout-kavling/meta` | `Explicit` | `Cashout\CashoutKavlingController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/cashout/kavling/list` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutKavlingController::getDataTables` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/cashout/kavling/detail-list` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutKavlingController::getDetailList` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/cashout/subkon` | `Explicit` | `\App\Controllers\Web\Keuangan\Cashout\CashoutSubkonController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `GET` | `/api/keuangan/cashout-subkon/meta` | `Explicit` | `Cashout\CashoutSubkonController::meta` | 🟢 MIGRATED | Full JSON; `permissions`, `statuses`, `termin_statuses`, & `queue_counts` |
-| `POST` | `/api/keuangan/cashout-subkon/kontrabon` | `Explicit` | `Cashout\CashoutSubkonController::catatKontrabon` | 🟢 MIGRATED | Full JSON; RBAC `[1, 3]` (Keuangan), catat jatuh tempo single/batch |
-| `POST` | `/api/keuangan/cashout-subkon/ajukan-spp` | `Explicit` | `Cashout\CashoutSubkonController::ajukanSppBatch` | 🟢 MIGRATED | Full JSON; RBAC `[1, 7]` (Produksi), ajukan SPP single/batch |
-| `POST` | `/api/keuangan/cashout-subkon/ajukan-direksi` | `Explicit` | `Cashout\CashoutSubkonController::ajukanDireksi` | 🟢 MIGRATED | Full JSON; RBAC `[1, 3]` (Keuangan), Zero Re-Typing ke status Siap Cair |
-| `POST` | `/api/keuangan/cashout-subkon/revert-status` | `Explicit` | `Cashout\CashoutSubkonController::revertStatus` | 🟢 MIGRATED | Full JSON; Undo 1 langkah (`1→0`, `2→1`, `3→2`) dengan guard RBAC & `cashout_source` |
-| `POST` | `/api/keuangan/cashout-subkon/close` | `Explicit` | `Cashout\CashoutSubkonController::closeContract` | 🟢 MIGRATED | Full JSON; RBAC `[1, 3, 7]`, auto `Void (3)` / `Selesai Sebagian (2)` + unlock kavling |
-| `POST` | `/api/keuangan/cashout-subkon/replace-subkon` | `Explicit` | `Cashout\CashoutSubkonController::replaceSubkon` | 🟢 MIGRATED | Full JSON; RBAC `[1, 3, 7]`, transaksi atomik tutup kontrak lama & buat SPK subkon baru (`replaced_from_id`) |
+| `GET` | `/api/keuangan/cashout-subkon/meta` | `Explicit` | `Cashout\CashoutSubkonController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/cashout-subkon/kontrabon` | `Explicit` | `Cashout\CashoutSubkonController::catatKontrabon` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/cashout-subkon/ajukan-spp` | `Explicit` | `Cashout\CashoutSubkonController::ajukanSppBatch` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/cashout-subkon/ajukan-direksi` | `Explicit` | `Cashout\CashoutSubkonController::ajukanDireksi` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/cashout-subkon/revert-status` | `Explicit` | `Cashout\CashoutSubkonController::revertStatus` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/cashout-subkon/close` | `Explicit` | `Cashout\CashoutSubkonController::closeContract` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/cashout-subkon/replace-subkon` | `Explicit` | `Cashout\CashoutSubkonController::replaceSubkon` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/cashout/subkon/list` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutSubkonController::getDataTables` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/cashout/subkon/detail-list` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutSubkonController::getDetailList` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/cashout/subkon/ambil` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutSubkonController::get` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/cashout/subkon/save` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutSubkonController::save` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/cashout/subkon/turun-jatuh-tempo` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutSubkonController::turunJatuhTempo` | 🟢 MIGRATED | Zero-Downtime delegator ke `catatKontrabon()` |
-| `POST` | `/cashout/subkon/ajukan-spp` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutSubkonController::ajukanSPP` | 🟢 MIGRATED | Zero-Downtime delegator ke `ajukanSppBatch()` |
+| `POST` | `/cashout/subkon/turun-jatuh-tempo` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutSubkonController::turunJatuhTempo` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/cashout/subkon/ajukan-spp` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutSubkonController::ajukanSPP` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/cashout/subkon/history` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutSubkonController::getHistory` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/cashout/subkon/ajukan-pencairan` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutSubkonController::ajukanPencairan` | 🟢 MIGRATED | Zero-Downtime delegator ke `ajukanDireksi()` |
-| `POST` | `/cashout/subkon/pembayaran` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutSubkonController::pembayaran` | 🟡 DEPRECATED / SHIM | Cut-off Opsi A: ditolak HTTP 422 + `redirect_url` prefill ke Cashout V2 (`POST /api/keuangan/cashout-v2/save`) |
+| `POST` | `/cashout/subkon/ajukan-pencairan` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutSubkonController::ajukanPencairan` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/cashout/subkon/pembayaran` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutSubkonController::pembayaran` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/list_bank/index` | `Explicit` | `\App\Controllers\Web\Keuangan\BankController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/list_bank` | `Explicit` | `\App\Controllers\Web\Keuangan\BankController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/listbank` | `Explicit` | `\App\Controllers\Web\Keuangan\BankController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
@@ -164,6 +184,8 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 | `POST` | `/api/bank/ambilsatu` | `Explicit` | `BankController::ambilSatu` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/bank/simpan` | `Explicit` | `BankController::simpan` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/bank/hapus` | `Explicit` | `BankController::hapus` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/booking/verifikasi` | `Explicit` | `BookingPaymentController::verify` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/booking/batal-verifikasi` | `Explicit` | `BookingPaymentController::unverify` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/tagihan/booking/verifikasi` | `Explicit` | `BookingPaymentController::verify` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/tagihan/booking/batal-verifikasi` | `Explicit` | `BookingPaymentController::unverify` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/tagihan/booking/terverifikasi` | `Explicit` | `BookingPaymentController::verifiedList` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
@@ -193,6 +215,13 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 | `GET` | `/keuangan/doPrint` | `Explicit` | `\App\Controllers\Web\Keuangan\PenagihanController::doPrint` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/keuangan/doPrint` | `Explicit` | `\App\Controllers\Web\Keuangan\PenagihanController::doPrint` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/keuangan/penagihan/meta` | `Explicit` | `PenagihanController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/penagihan/isi-tagihan` | `Explicit` | `PenagihanController::isi_tagihan` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/penagihan/save-sb` | `Explicit` | `PenagihanController::save_sb` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/penagihan/save` | `Explicit` | `PenagihanController::save` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/penagihan/simpan` | `Explicit` | `PenagihanController::simpan_penagihan` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/penagihan/update-status` | `Explicit` | `PenagihanController::update_status_penagihan` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/kopsurat/simpan` | `Explicit` | `PenagihanController::simpan_kopsurat` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/kopsurat/hapus` | `Explicit` | `PenagihanController::hapus_kopsurat` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/keuangan/isi_tagihan` | `Explicit` | `\App\Controllers\Api\Keuangan\PenagihanController::isi_tagihan` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/keuangan/save_sb` | `Explicit` | `\App\Controllers\Api\Keuangan\PenagihanController::save_sb` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/keuangan/save` | `Explicit` | `\App\Controllers\Api\Keuangan\PenagihanController::save` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
@@ -265,26 +294,23 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `simpanPenagihan($request, int $actorId)`
 - `updateStatusPenagihan($request, int $actorId)`
 - `getListItemKeuangan()`
+- `getClusterJalanOptions(?int $idProyek)`
 - `getTagihanBundle(int $idMkdt, bool $includeLog = true)`
 - `formatBiayaMkdt($mkdt)`
 - `saveTagihan($request, int $actorId)`
 - `getJatuhTempoByProyek(?int $idProyek = null)`
-- `getListTagihanRaw($request, $status = null)`
-- `getListTagihanGroupedRaw($request)`
-- `getRiwayatBayarRaw($request)`
-- `getListRiwayatSuratRaw($request)`
+- `getListTagihanRaw($request, $status = null, ?array $input = null)`
+- `getListTagihanGroupedRaw($request, ?array $input = null)`
+- `getRiwayatBayarRaw($request, ?array $input = null)`
+- `getListRiwayatSuratRaw($request, ?array $input = null)`
 - `setTanggalKirim($no_inv)`
 #### `PembayaranService.php`
+- `findProjectIdByMkdt(int $idMkdt)`
+- `findProjectIdByPembayaran(int $idPembayaran)`
 - `simpan($data)`
 - `recalculateSummary($id_mkdt)`
 - `recalculateAllSummaries()`
 - `removeLP($request)`
-#### `PajakService.php`
-- `getMetaPayload(?int $activeProjectId = null)`
-- `getOneBundle(int $idKavling, ?int $actorId = null)`
-- `savePajakData(array $postData, array $uploadedFiles, int $actorId)`
-- `insertPajak(array $fields, int $idKavling, int $actorId)`
-- `updatePajak(int $idPajak, array $fields, int $actorId)`
 #### `FinanceLedgerService.php`
 - `recordIncomeFromLogPembayaran(int $idPembayaran, ?int $actorId = null)`
 - `voidByLogPembayaran(int $idPembayaran, ?int $actorId = null)`
@@ -335,7 +361,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `getData(int $idMkdt, int $idKavling)`
 - `saveRetensi(array $post, int $actorId)`
 - `saveTenor(array $post, int $actorId)`
-- `storePengajuan($request, int $actorId)`
+- `storePengajuan($request, int $actorId, $lampiranFile = null)`
 - `cairkan($request, int $actorId)`
 - `listPayment(int $idPengajuan)`
 - `voidPayment(int $idPayment, string $reason, int $actorId)`
@@ -349,9 +375,11 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `getHistory(int $idKavling)`
 - `findLockedMismatch(array $row, object $item)`
 - `getListDajam()`
-- `getMetaPayload()`
+- `getClusterJalanOptions(int $idProyek)`
+- `getMetaPayload(int $idProyek = 0)`
 - `generateBatchNumber()`
 - `syncBatchStatus(?int $idBatch, int $actorId)`
+- `syncPlanStatus(?int $idPlan, int $actorId)`
 - `getEligibleBatchKavling(array $idKavlings = [], int $idProyek = 0)`
 - `storeBatchPengajuan(array $data, $lampiranFile, int $actorId)`
 - `getBatchList($request)`
@@ -419,6 +447,9 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `printKuitansi($var)`
 - `printKuitansiUm($var)`
 - `printTagihan(string $noInv, int $actorId)`
+- `renderKuitansiBinary(int $idPembayaran, ?int $idMkdt = null, ?int $idProyek = null)`
+- `renderKuitansiUmBinary(int $idPembayaran, ?int $idMkdt = null, ?int $idProyek = null)`
+- `renderTagihanBinary(string $noInv, int $actorId, ?int $idMkdt = null)`
 - `exportPBataloskonPdf($id_proyek, $id_cluster, $id_jalan, ?string $progressToken = null)`
 - `exportPoskonPdf($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)`
 - `exportPoskonXlsx($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)`
@@ -458,7 +489,11 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `simpanKopsurat(array $postData, $fileKop = null)`
 - `hapusKopsurat(int $id)`
 - `streamDownloadPenagihan(string $noInv)`
+- `renderPenagihanBinary(string $noInv)`
 - `streamDoPrintPdf(array $input, int $actorId)`
+- `getPost(?string $index = null)`
+- `getGet(?string $index = null)`
+- `getVar(?string $index = null)`
 #### `CoaService.php`
 - `getMetaPayload(?int $idProyek = null)`
 - `listCoa(int $idProyek, array $filters = [])`
@@ -494,6 +529,14 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `fetchList(array $filters = [])`
 - `findOne(int $sourceId)`
 - `findMany(array $sourceIds)`
+#### `PajakSourceAdapter.php`
+- `getSourceType()`
+- `getDepartmentCode()`
+- `getDepartmentLabel()`
+- `getSourceLabel()`
+- `fetchList(array $filters = [])`
+- `findOne(int $sourceId)`
+- `findMany(array $sourceIds)`
 #### `SumberPembayaranService.php`
 - `getAdapter(string $sourceType)`
 - `getMetaPayload(?int $idProyek = null)`
@@ -504,14 +547,14 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 ## File Inventory
 ### Controllers (33)
 - `app/Controllers/Web/Keuangan/TagihanController.php` (36 baris, 2 public methods: `listTagihan()`, `riwayatBayarIndex()`)
-- `app/Controllers/Api/Keuangan/TagihanController.php` (382 baris, 16 public methods: `meta()`, `getByID()`, `getRiwayatByID()`, `hapusTurunKPR()`, `tambahTurunKPR()`, `hapus()`, `voidTagihan()`, `unvoidTagihan()`, `save()`, `getListTagihan($status = null)`, `getListTagihanGrouped()`, `exportExcelTagihan()`, `getListTagihanDetail()`, `getRiwayatBayar()`, `getListRiwayatSurat()`, `getAllJatuhTempo()`)
-- `app/Controllers/Api/Keuangan/PembayaranController.php` (97 baris, 4 public methods: `meta()`, `save()`, `removeLP()`, `recalculateSummary()`)
+- `app/Controllers/Api/Keuangan/TagihanController.php` (386 baris, 16 public methods: `meta()`, `getByID()`, `getRiwayatByID()`, `hapusTurunKPR()`, `tambahTurunKPR()`, `hapus()`, `voidTagihan()`, `unvoidTagihan()`, `save()`, `getListTagihan($status = null)`, `getListTagihanGrouped()`, `exportExcelTagihan()`, `getListTagihanDetail()`, `getRiwayatBayar()`, `getListRiwayatSurat()`, `getAllJatuhTempo()`)
+- `app/Controllers/Api/Keuangan/PembayaranController.php` (295 baris, 5 public methods: `meta()`, `getByID($idMkdt = null)`, `save()`, `removeLP()`, `recalculateSummary($idMkdt = null)`)
 - `app/Controllers/Web/Keuangan/PrintController.php` (124 baris, 5 public methods: `printSpptb()`, `printKuitansi()`, `printPembayaran()`, `printPembayaranUm()`, `printTagihan()`)
+- `app/Controllers/Api/Keuangan/PrintController.php` (265 baris, 5 public methods: `kuitansi($id = null)`, `kuitansiUm($id = null)`, `tagihan($id = null)`, `penagihan(...$segments)`, `exportTemplateHasilAkad()`)
 - `app/Controllers/Api/Keuangan/BankKprDisbursementController.php` (121 baris, 5 public methods: `meta()`, `getJatuhTempo()`, `getData()`, `save()`, `void($id = null)`)
 - `app/Controllers/Web/Keuangan/PencairanAkadController.php` (60 baris, 3 public methods: `listHasilAkad()`, `importForm()`, `exportTemplate()`)
-- `app/Controllers/Api/Keuangan/PencairanAkadController.php` (332 baris, 20 public methods: `meta()`, `get()`, `saveRetensi()`, `saveTenor()`, `storePengajuan()`, `cairkan()`, `listPayment()`, `voidPayment()`, `void()`, `history($id_kavling = null)`, `getListGrouped()`, `getListDetail()`, `import()`, `postBatchList()`, `postEligibleKavling()`, `postStoreBatchPengajuan()`, `postBatchDetail()`, `postCairkanBatch()`, `postVoidBatch()`, `getBatchHistory($id = null)`)
+- `app/Controllers/Api/Keuangan/PencairanAkadController.php` (348 baris, 20 public methods: `meta()`, `get()`, `saveRetensi()`, `saveTenor()`, `storePengajuan()`, `cairkan()`, `listPayment()`, `voidPayment()`, `void()`, `history($id_kavling = null)`, `getListGrouped()`, `getListDetail()`, `import()`, `postBatchList()`, `postEligibleKavling()`, `postStoreBatchPengajuan()`, `postBatchDetail()`, `postCairkanBatch()`, `postVoidBatch()`, `getBatchHistory($id = null)`)
 - `app/Controllers/Api/Keuangan/DanaJaminanController.php` (172 baris, 11 public methods: `meta()`, `index()`, `list($id_kavling = null)`, `store()`, `cairkan($id_pengajuan = null)`, `history($id_kavling = null)`, `toggleStatus($id_pengajuan = null)`, `download($id_pengajuan = null)`, `getByID()`, `getDanaAkad()`, `saveDanaAkad()`)
-- `app/Controllers/Api/Keuangan/PajakController.php` (109 baris, 3 public methods: `meta()`, `getOne()`, `save()`)
 - `app/Controllers/Api/Keuangan/CashOutController.php` (221 baris, 6 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `meta()`, `getListItem()`, `getByIDKavling()`, `insert()`, `delete($id = null)`)
 - `app/Controllers/Web/Keuangan/Cashout/CashoutKavlingController.php` (49 baris, 2 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `index()`)
 - `app/Controllers/Api/Keuangan/Cashout/CashoutKavlingController.php` (94 baris, 4 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `meta()`, `getDataTables()`, `getDetailList()`)
@@ -527,7 +570,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Controllers/Web/Keuangan/DireksiController.php` (35 baris, 2 public methods: `tagihan()`, `export_xlsx()`)
 - `app/Controllers/Api/Keuangan/DireksiController.php` (174 baris, 8 public methods: `meta()`, `get_data_by_id($st = null)`, `save()`, `get_pending_tagihan()`, `get_my_signature()`, `sign_tagihan()`, `get_history_tagihan()`, `reject_tagihan()`)
 - `app/Controllers/Web/Keuangan/PenagihanController.php` (56 baris, 3 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `download_penagihan()`, `doPrint()`)
-- `app/Controllers/Api/Keuangan/PenagihanController.php` (229 baris, 13 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `meta()`, `isi_tagihan()`, `save_sb()`, `save()`, `get_tagihan($id = null)`, `get_riwayat_tagihan()`, `simpan_penagihan()`, `update_status_penagihan()`, `get_kopsurat_list()`, `get_kopsurat_detail()`, `simpan_kopsurat()`, `hapus_kopsurat()`)
+- `app/Controllers/Api/Keuangan/PenagihanController.php` (285 baris, 13 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `meta()`, `isi_tagihan()`, `save_sb()`, `save()`, `get_tagihan($id = null)`, `get_riwayat_tagihan()`, `simpan_penagihan()`, `update_status_penagihan()`, `get_kopsurat_list()`, `get_kopsurat_detail()`, `simpan_kopsurat()`, `hapus_kopsurat()`)
 - `app/Controllers/Web/Keuangan/CoaController.php` (48 baris, 1 public methods: `index()`)
 - `app/Controllers/Api/Keuangan/CoaController.php` (236 baris, 7 public methods: `meta()`, `list()`, `save()`, `toggleActive()`, `importPreview()`, `importCommit()`, `saveItemDefault()`)
 - `app/Controllers/Web/Keuangan/SumberPembayaranController.php` (48 baris, 1 public methods: `index()`)
@@ -538,42 +581,41 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Controllers/Api/Keuangan/CashoutReportController.php` (210 baris, 6 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `meta()`, `perCoa()`, `kavlingVsUmum()`, `belumDicashout()`, `transaksi()`)
 
 ### Services (24)
-- `app/Services/Keuangan/KeuanganService.php` (2470 baris, 43 public methods)
-- `app/Services/Keuangan/PembayaranService.php` (294 baris, 4 public methods)
-- `app/Services/Keuangan/PajakService.php` (289 baris, 5 public methods)
-- `app/Services/Keuangan/FinanceLedgerService.php` (698 baris, 19 public methods)
+- `app/Services/Keuangan/KeuanganService.php` (2675 baris, 44 public methods)
+- `app/Services/Keuangan/PembayaranService.php` (389 baris, 6 public methods)
+- `app/Services/Keuangan/FinanceLedgerService.php` (719 baris, 19 public methods)
 - `app/Services/Keuangan/BankKprDisbursementService.php` (419 baris, 5 public methods)
 - `app/Services/Keuangan/BankService.php` (52 baris, 5 public methods)
 - `app/Services/Keuangan/BookingPaymentService.php` (483 baris, 10 public methods)
 - `app/Services/Keuangan/BookingFeeMigrationService.php` (234 baris, 2 public methods)
-- `app/Services/Keuangan/PencairanAkadService.php` (2315 baris, 28 public methods)
-- `app/Services/Keuangan/CashOutService.php` (1598 baris, 15 public methods)
+- `app/Services/Keuangan/PencairanAkadService.php` (2677 baris, 30 public methods)
+- `app/Services/Keuangan/CashOutService.php` (1653 baris, 15 public methods)
 - `app/Services/Keuangan/Cashout/CashoutKavlingService.php` (361 baris, 5 public methods)
-- `app/Services/Keuangan/Cashout/CashoutSubkonService.php` (2293 baris, 22 public methods)
+- `app/Services/Keuangan/Cashout/CashoutSubkonService.php` (2362 baris, 22 public methods)
 - `app/Services/Keuangan/CashInReportService.php` (212 baris, 4 public methods)
 - `app/Services/Keuangan/HasilAkadReportService.php` (199 baris, 3 public methods)
-- `app/Services/Keuangan/PrintService.php` (831 baris, 7 public methods)
+- `app/Services/Keuangan/PrintService.php` (1064 baris, 10 public methods)
 - `app/Services/Keuangan/DanaJaminanService.php` (776 baris, 11 public methods)
 - `app/Services/Keuangan/DireksiService.php` (393 baris, 9 public methods)
-- `app/Services/Keuangan/PenagihanService.php` (1019 baris, 14 public methods)
+- `app/Services/Keuangan/PenagihanService.php` (1199 baris, 18 public methods)
 - `app/Services/Keuangan/CoaService.php` (744 baris, 7 public methods)
 - `app/Services/Keuangan/CashoutReportService.php` (375 baris, 5 public methods)
 - `app/Services/Keuangan/SumberPembayaran/SourceAdapterInterface.php` (19 baris, 6 public methods)
 - `app/Services/Keuangan/SumberPembayaran/ProduksiSourceAdapter.php` (205 baris, 6 public methods)
 - `app/Services/Keuangan/SumberPembayaran/SubkonSourceAdapter.php` (720 baris, 6 public methods)
-- `app/Services/Keuangan/SumberPembayaran/SumberPembayaranService.php` (365 baris, 5 public methods)
+- `app/Services/Keuangan/SumberPembayaran/PajakSourceAdapter.php` (392 baris, 7 public methods)
+- `app/Services/Keuangan/SumberPembayaran/SumberPembayaranService.php` (393 baris, 5 public methods)
 
-### Repositories (20)
-- `app/Repositories/Keuangan/KeuanganRepository.php` (571 baris, 13 public methods: `getTagihanById(int $idMkdt)`, `getTagihanTurunKPRById(int $idMkdt)`, `getAllJatuhTempo($id_proyek)`, `getLIKeu()`, `getBelumLunasQuery()`, `getBelumLunasGroupedQuery()`, `getAllGroupedQuery()`, `getLunasGroupedQuery()`, `getListTagihanJatuhTempoDetailById(int $idMkdt)`, `getListTagihanDetailById(int $idMkdt)`, `getTagihanOnlyByID(int $idMkdt)`, `getJatuhTempoByProyek(?int $idProyek = null)`, `getRiwayatSuratQuery(int $idProyek, $idCluster = null, $idJalan = null)`)
-- `app/Repositories/Keuangan/LogPembayaranRepository.php` (228 baris, 11 public methods: `getRiwayatBayarById(int $idMkdt)`, `getRiwayatBayarQuery($id_proyek, $id_cluster = null, $id_jalan = null)`, `softDeleteAndReturnIdMkdt($idPembayaran)`, `getRiwayatBayarByIdPembayran($id)`, `getDetailRiwayatBayarById(int $id_Pembayaran)`, `getTotalBayarByIdMkdt(int $id_Mkdt)`, `getPaidItemSummaryByIdMkdt(int $id_Mkdt)`, `getDetailRiwayatBayarByIdMkdt(int $id_Mkdt)`, `insertDetail($data)`, `hasRecentDuplicate(int $idMkdt, string $idKeuangan, $nominal, string $tanggalBayar, string $paymentType, int $seconds = 30)`, `getDistinctActiveMkdtIds()`)
+### Repositories (19)
+- `app/Repositories/Keuangan/KeuanganRepository.php` (662 baris, 14 public methods: `getTagihanById(int $idMkdt)`, `getTagihanTurunKPRById(int $idMkdt)`, `getAllJatuhTempo($id_proyek)`, `getLIKeu()`, `getClusterJalanOptions(int $idProyek)`, `getBelumLunasQuery()`, `getBelumLunasGroupedQuery()`, `getAllGroupedQuery()`, `getLunasGroupedQuery()`, `getListTagihanJatuhTempoDetailById(int $idMkdt)`, `getListTagihanDetailById(int $idMkdt)`, `getTagihanOnlyByID(int $idMkdt)`, `getJatuhTempoByProyek(?int $idProyek = null)`, `getRiwayatSuratQuery(int $idProyek, $idCluster = null, $idJalan = null, $statusTagihan = null)`)
+- `app/Repositories/Keuangan/LogPembayaranRepository.php` (344 baris, 13 public methods: `getRiwayatBayarById(int $idMkdt)`, `getRiwayatBayarQuery($id_proyek, $id_cluster = null, $id_jalan = null)`, `getRiwayatBayarRawQuery($id_proyek, $id_cluster = null, $id_jalan = null, $tanggal_mulai = null, $tanggal_selesai = null)`, `getDetailsByPaymentIds(array $paymentIds)`, `softDeleteAndReturnIdMkdt($idPembayaran)`, `getRiwayatBayarByIdPembayran($id)`, `getDetailRiwayatBayarById(int $id_Pembayaran)`, `getTotalBayarByIdMkdt(int $id_Mkdt)`, `getPaidItemSummaryByIdMkdt(int $id_Mkdt)`, `getDetailRiwayatBayarByIdMkdt(int $id_Mkdt)`, `insertDetail($data)`, `hasRecentDuplicate(int $idMkdt, string $idKeuangan, $nominal, string $tanggalBayar, string $paymentType, int $seconds = 30)`, `getDistinctActiveMkdtIds()`)
 - `app/Repositories/Keuangan/PaymentSummaryRepository.php` (74 baris, 3 public methods: `updateCategory(int $idMkdt, string $kategori, float $amount)`, `setToZero(int $id_mkdt)`, `setCategory(int $idMkdt, string $kategori, float $value)`)
 - `app/Repositories/Keuangan/FinanceLedgerRepository.php` (137 baris, 6 public methods: `findBySource(string $sourceType, int $sourceId)`, `upsertBySource(array $payload)`, `voidBySource(string $sourceType, int $sourceId, ?int $actorId = null)`, `voidBySourceDetail(string $sourceType, int $sourceDetailId, ?int $actorId = null)`, `sumIncome(array $filters = [])`, `sumExpense(array $filters = [])`)
-- `app/Repositories/Keuangan/PajakRepository.php` (154 baris, 6 public methods: `linkKavling(int $idKavling, int $idPajak)`, `getPajakBundleByKavling(int $idKavling)`, `getLatestFilesByCategories(int $idKavling, array $categories, ?int $idGroup = null)`, `insertFileUpload(array $data)`, `getTarifPph()`, `getTarifPpn()`)
 - `app/Repositories/Keuangan/BookingPaymentRepository.php` (306 baris, 17 public methods: `findProjectIdByMkdt(int $idMkdt)`, `clearVerification(int $idMkdt)`, `findUsernameById(?int $userId)`, `getVerifiedList(int $idProyek, array $filters = [])`, `mkdt(int $id, bool $lock = false)`, `link(int $id, bool $lock = false)`, `owners(int $payment)`, `payment(int $id)`, `details(int $payment)`, `bookingRows(int $id, bool $deleted = false)`, `item(string $category, ?string $name = null)`, `write(string $table, array $data, array $where = [])`, `saveLink(int $id, ?int $payment, array $extra = [])`, `separateBookingSql(string $detail = 'lpd', string $item = 'kl')`, `effectiveCategorySql(string $detail = 'lpd', string $item = 'kl')`, `installmentSummary(int $id)`, `recalculate(int $id)`)
-- `app/Repositories/Keuangan/PencairanAkadListRepository.php` (157 baris, 2 public methods: `buildListQuery(array $filters)`, `getSummary(array $filters, string $search = '')`)
+- `app/Repositories/Keuangan/PencairanAkadListRepository.php` (183 baris, 2 public methods: `buildListQuery(array $filters)`, `getSummary(array $filters, string $search = '')`)
 - `app/Repositories/Keuangan/CashOutRepository.php` (839 baris, 17 public methods: `getDb()`, `getListItem(string $search = '')`, `getListItemSelect2(string $search = '')`, `getKavlingDetail(int $idKavling)`, `hasKonsumenForKavling(int $idKavling)`, `getRiwayatBayarCashOutByIDKavling(int $id_kavling)`, `insertHeader(array $payload)`, `findRawById(int $id)`, `markVoid(int $id, array $payload)`, `getListV2(array $filters = [])`, `findHeaderDetail(int $id)`, `getSourcesSummaryByCashoutIds(array $idCashouts)`, `getKavlingOptions(int $idProyek, array $filters = [])`, `getClusterJalanOptions(int $idProyek)`, `generateNextVoucherNumber(string $tanggalBayar)`, `resolveProjectIdByKavling(int $idKavling)`, `resolveProjectIdsByKavlings(array $idKavlings)`)
-- `app/Repositories/Keuangan/Cashout/CashoutKavlingRepo.php` (435 baris, 3 public methods: `getDataTables(array $var)`, `getDetailList(int $idKavling)`, `getCashoutRowsByKavling(int $idKavling)`)
-- `app/Repositories/Keuangan/Cashout/CashoutSubkonRepo.php` (1128 baris, 29 public methods: `getSubkonByID(int $id_subkon)`, `getDataTables(array $var)`, `getQueueCounts(?int $idProyek = null)`, `getDetailsByCashoutSubkonIds(array $ids)`, `getDetailsByIds(array $detailIds)`, `hasActiveCashoutLink(int $idDetail)`, `getListCashoutKavling(array $id_kavlings, ?int $statusFilter = null)`, `findActiveContractConflictsByKavlings(array $idKavlings, ?int $excludeContractId = null)`, `getRelatedContractsByKavlings(array $idKavlings)`, `getContractChainInfo(int $idCashoutSubkon, ?int $replacedFromId = null)`, `getCashoutSubkonByID(int $id_cashout_subkon)`, `getKavlingSubkonByID(int $id_cashout_subkon)`, `getListItemDetailByIDCashoutsubkon(int $id_cashout_subkon)`, `upsertSubkon($id_subkon, array $data)`, `saveCashoutSubkon(array $data)`, `updateContract(int $id_cashout_subkon, array $data)`, `saveCashoutSubkonDetail(array $data, ?int $syncContractId = null)`, `getKavlingBySubkonId(int $id_cashout_subkon)`, `getDetailByID(int $id_detail)`, `updateDetail(int $id_detail, array $data)`, `saveHistory(int $id_cashout_subkon, string $keterangan, int $status, ?string $action = null, array $extraMetadata = [], ?int $actorId = null)`, `getDetailByCashoutSubkonID(int $id_cashout_subkon)`, `sortDetailsByTermin(array $rows)`, `syncAutomaticDetailAllocations(int $id_cashout_subkon, array $id_kavlings)`, `rebalanceDetailAllocationsForNominal(int $idDetail, float $newNominal, array $fallbackKavlingIds = [], ?int $actorId = null)`, `getAllocationsByDetailID(int $id_cashout_subkon_detail)`, `updateCashoutSubkonStatus(int $id_cashout_subkon, int $status)`, `saveCashoutSubkonKavling(array $data)`, `getHistoryByIDCashoutSubkon($id_cashout_subkon)`)
+- `app/Repositories/Keuangan/Cashout/CashoutKavlingRepo.php` (582 baris, 3 public methods: `getDataTables(array $var)`, `getDetailList(int $idKavling)`, `getCashoutRowsByKavling(int $idKavling)`)
+- `app/Repositories/Keuangan/Cashout/CashoutSubkonRepo.php` (1172 baris, 29 public methods: `getSubkonByID(int $id_subkon)`, `getDataTables(array $var)`, `getQueueCounts(?int $idProyek = null)`, `getDetailsByCashoutSubkonIds(array $ids)`, `getDetailsByIds(array $detailIds)`, `hasActiveCashoutLink(int $idDetail)`, `getListCashoutKavling(array $id_kavlings, ?int $statusFilter = null)`, `findActiveContractConflictsByKavlings(array $idKavlings, ?int $excludeContractId = null)`, `getRelatedContractsByKavlings(array $idKavlings)`, `getContractChainInfo(int $idCashoutSubkon, ?int $replacedFromId = null)`, `getCashoutSubkonByID(int $id_cashout_subkon)`, `getKavlingSubkonByID(int $id_cashout_subkon)`, `getListItemDetailByIDCashoutsubkon(int $id_cashout_subkon)`, `upsertSubkon($id_subkon, array $data)`, `saveCashoutSubkon(array $data)`, `updateContract(int $id_cashout_subkon, array $data)`, `saveCashoutSubkonDetail(array $data, ?int $syncContractId = null)`, `getKavlingBySubkonId(int $id_cashout_subkon)`, `getDetailByID(int $id_detail)`, `updateDetail(int $id_detail, array $data)`, `saveHistory(int $id_cashout_subkon, string $keterangan, int $status, ?string $action = null, array $extraMetadata = [], ?int $actorId = null)`, `getDetailByCashoutSubkonID(int $id_cashout_subkon)`, `sortDetailsByTermin(array $rows)`, `syncAutomaticDetailAllocations(int $id_cashout_subkon, array $id_kavlings)`, `rebalanceDetailAllocationsForNominal(int $idDetail, float $newNominal, array $fallbackKavlingIds = [], ?int $actorId = null)`, `getAllocationsByDetailID(int $id_cashout_subkon_detail)`, `updateCashoutSubkonStatus(int $id_cashout_subkon, int $status)`, `saveCashoutSubkonKavling(array $data)`, `getHistoryByIDCashoutSubkon($id_cashout_subkon)`)
 - `app/Repositories/Keuangan/CashInReportRepository.php` (233 baris, 4 public methods: `getAvailableYearBounds(int $idProyek)`, `getMonthlyPaymentTotals(int $idProyek, array $years)`, `getMonthlyAkadTotals(int $idProyek, array $years)`, `getDetailRows(int $idProyek, int $year, int $month, string $category, array $dataTable)`)
 - `app/Repositories/Keuangan/HasilAkadReportRepository.php` (363 baris, 5 public methods: `getAvailableYearBounds(int $idProyek)`, `getMonthlyAkadTotals(int $idProyek, array $years)`, `getMonthlyPengajuanTotals(int $idProyek, array $years)`, `getMonthlyPaymentTotals(int $idProyek, array $years)`, `getDetailRows(int $idProyek, int $year, int $month, string $category, array $dataTable)`)
 - `app/Repositories/Keuangan/SpptbRepository.php` (35 baris, 2 public methods: `getLatestByMkdtId(int $idMkdt, int $limit = 3)`, `insertFile(int $idMkdt, string $lokasi, int $actorId)`)
@@ -607,8 +649,9 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Models/CashoutAlokasiModel.php`
 - `app/Models/CashoutSourceModel.php`
 
-### Views (12 folder)
+### Views (13 folder)
 - `app/Views/keuangan` (4 file: `list-hasil-akad.php`, `list-tagihan.php`, `pencairan-akad-import.php`, `riwayat-bayar.php`)
+- `app/Views/keuangan/partials` (6 file: `modal_batch_history.php`, `modal_batch_pencairan.php`, `modal_batch_pengajuan.php`, `modal_bayar_tagihan.php`, `modal_penagihan.php`, `modal_pencairan_akad.php`)
 - `app/Views/keuangan/coa` (1 file: `index.php`)
 - `app/Views/keuangan/sumber_pembayaran` (1 file: `index.php`)
 - `app/Views/keuangan/cashout` (1 file: `index.php`)
@@ -623,24 +666,23 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 
 ### JavaScript (15 file)
 - `public/assets/js/siteplan/keuangan.js` (3559 baris)
-- `public/assets/js/siteplan/pajak.js` (257 baris)
-- `public/assets/js/siteplan/cashout_subkon.js` (2771 baris)
+- `public/assets/js/siteplan/cashout_subkon.js` (3441 baris)
 - `public/assets/js/tagihan-bayar-modal.js` (1627 baris)
-- `public/assets/js/pencairan-akad-modal.js` (1266 baris)
+- `public/assets/js/pencairan-akad-modal.js` (1576 baris)
+- `public/assets/js/hasil-akad.js` (1485 baris)
 - `public/assets/js/keuangan/penagihan.js` (1041 baris)
 - `public/assets/js/keuangan/booking-verified.js` (410 baris)
 - `public/assets/js/keuangan-coa.js` (1163 baris)
 - `public/assets/js/keuangan-sumber-pembayaran.js` (1016 baris)
 - `public/assets/js/keuangan-cashout.js` (2868 baris)
-- `public/assets/js/keuangan-cashout-subkon.js` (1804 baris)
+- `public/assets/js/keuangan-cashout-subkon.js` (1990 baris)
 - `public/assets/js/keuangan-laporan-cashout.js` (1524 baris)
 - `public/assets/js/cashout_kavling/index.js` (273 baris)
 - `public/assets/js/laporan-cash-in.js` (473 baris)
 - `public/assets/js/laporan-hasil-akad.js` (721 baris)
 
-### Zero-Downtime Shims (44 file)
+### Zero-Downtime Shims (41 file)
 - `app/Controllers/Keuangan.php`
-- `app/Controllers/Pajak.php`
 - `app/Controllers/Direksi.php`
 - `app/Controllers/Tagihan.php`
 - `app/Controllers/Pembayaran.php`
@@ -660,7 +702,6 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Controllers/Api/HasilAkadReportController.php`
 - `app/Services/KeuanganService.php`
 - `app/Services/PembayaranService.php`
-- `app/Services/PajakService.php`
 - `app/Services/FinanceLedgerService.php`
 - `app/Services/BankKprDisbursementService.php`
 - `app/Services/BankService.php`
@@ -676,7 +717,6 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Repositories/LogPembayaranRepository.php`
 - `app/Repositories/PaymentSummaryRepository.php`
 - `app/Repositories/FinanceLedgerRepository.php`
-- `app/Repositories/PajakRepository.php`
 - `app/Repositories/BookingPaymentRepository.php`
 - `app/Repositories/PencairanAkadListRepository.php`
 - `app/Repositories/CashOutRepository.php`
@@ -689,23 +729,26 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
   - `listTagihan()`: Merender halaman utama daftar tagihan (`keuangan/list-tagihan`) dengan preload daftar item keuangan (`li_keu`) dari `KeuanganService::getListItemKeuangan()`.
   - `riwayatBayarIndex()`: Merender halaman riwayat pembayaran (`keuangan/riwayat-bayar`).
 - **Controller (`app/Controllers/Api/Keuangan/TagihanController.php`):**
-  - `meta()`: Mengembalikan metadata `active_project`, `list_item_keuangan`, dan `permissions` (`can_view`, `can_create_tagihan`, `can_pay`, `can_void`, `can_delete`, `can_verify_booking`, `can_unverify_booking`).
+  - `meta()`: Mengembalikan metadata `active_project`, `list_item_keuangan`, `cluster_options`, `jalan_options` (dengan `id_cluster`), dan `permissions` (`can_view`, `can_create_tagihan`, `can_pay`, `can_void`, `can_delete`, `can_verify_booking`, `can_unverify_booking`).
   - `getByID()`, `getRiwayatByID()`: Mengambil bundle lengkap tagihan MKDT (`getTagihanBundle()`) dan detail log pembayaran (`getRiwayatBayarWithDetailById()`), mendukung dual-mode `?format=raw`.
   - `tambahTurunKPR()`, `hapusTurunKPR()`, `hapus()`, `voidTagihan()`, `unvoidTagihan()`, `save()`: Mutasi tagihan MKDT dan item Turun KPR yang didelegasikan ke `KeuanganService` (termasuk `saveTagihan()`), mendukung dual-mode `?format=raw`.
-  - `getListTagihan()`, `getListTagihanGrouped()`, `getListTagihanDetail()`, `getRiwayatBayar()`, `getListRiwayatSurat()`, `exportExcelTagihan()`, `getAllJatuhTempo()`: Query DataTables/daftar tagihan, riwayat bayar, riwayat surat penagihan, export Excel, dan jatuh tempo proyek dengan dukungan dual-mode `?format=raw`.
+  - `getListTagihan()`, `getListTagihanGrouped()`, `getListTagihanDetail()`, `getRiwayatBayar()`, `getListRiwayatSurat()`, `exportExcelTagihan()`, `getAllJatuhTempo()`: Query DataTables/daftar tagihan, riwayat bayar, riwayat surat penagihan, export Excel, dan jatuh tempo proyek dengan dukungan dual-mode `?format=raw` (meneruskan `$this->readRequestData()`).
 - **Controller (`app/Controllers/Api/Keuangan/PembayaranController.php`):**
   - `meta()`: Mengembalikan metadata `active_project`, `list_item_keuangan`, dan `permissions` (`can_view`, `can_pay`, `can_delete`, `can_recalculate`).
-  - `save()`, `removeLP()`, `recalculateSummary()`: Menyimpan pembayaran (`PembayaranService::simpan()`), menghapus/void pembayaran (`PembayaranService::removeLP()`), dan menghitung ulang seluruh summary pembayaran aktif (`PembayaranService::recalculateAllSummaries()`), dengan dukungan dual-mode `?format=raw`.
+  - `getByID($idMkdt = null)`: Endpoint `?format=raw` untuk mengambil bundle pembayaran unit (`mkdt`, `biaya_mkdt`, `tagihan`, `log_pembayaran`, `booking`, `angsuran`, `list_item_keuangan`, `permissions`).
+  - `save()`, `removeLP()`, `recalculateSummary($idMkdt = null)`: Menyimpan pembayaran (`PembayaranService::simpan()`), menghapus/void pembayaran (`PembayaranService::removeLP()`), dan menghitung ulang summary pembayaran (`recalculateSummary($idMkdt)` / `recalculateAllSummaries()`), dilengkapi guard RBAC `authorizeMutation()` (`403` JSON) dan dukungan dual-mode `?format=raw`.
 - **Controller (`app/Controllers/Web/Keuangan/PrintController.php`):**
   - `printSpptb()`, `printKuitansi()`, `printPembayaran()`, `printPembayaranUm()`, `printTagihan()`: Merender PDF SPPTB, kuitansi pembayaran, kuitansi uang muka, dan surat tagihan/invoice via `PrintService`, dengan penanganan `\DomainException` (`403`/`404`) pada `handleKuitansiPrint()` dan `printTagihan()`.
+- **Controller (`app/Controllers/Api/Keuangan/PrintController.php`):**
+  - `kuitansi($id = null)`, `kuitansiUm($id = null)`, `tagihan($id = null)`, `penagihan(...$segments)`, `exportTemplateHasilAkad()`: Endpoint cetak PDF & export template CSV CORS-safe untuk SPA/Mobile (0 `exit;`, seluruh output via `ResponseInterface` berbasis `Mpdf_lib::renderBinary()` dan error via JSON `422`/`403`/`404`/`500`; `penagihan` mendukung `no_inv` berslash via `(:any)` + `rawurldecode` & fallback query/body).
 - **Controller (`app/Controllers/Api/Keuangan/BankKprDisbursementController.php`):**
   - `meta()`: Mengembalikan metadata `active_project`, daftar `banks`, `statuses` (`draft`, `cair`, `void`), dan `permissions.can_manage`.
   - `getJatuhTempo()`, `getData()`, `save()`, `void($id = null)`: Mengambil data jatuh tempo per proyek (`KeuanganService::getJatuhTempoByProyek()`) serta orkestrasi CRUD/void pencairan bank KPR via `BankKprDisbursementService` dengan dukungan dual-mode `?format=raw`.
 - **Controller (`app/Controllers/Web/Keuangan/PencairanAkadController.php`):**
   - `listHasilAkad()`, `importForm()`, `exportTemplate()`: Merender halaman list hasil akad (`keuangan/list-hasil-akad`), form import pencairan (`keuangan/pencairan-akad-import` dengan pembatasan grup `[1, 3]`), serta mengunduh template CSV dari `PencairanAkadService::exportTemplate()`.
 - **Controller (`app/Controllers/Api/Keuangan/PencairanAkadController.php`):**
-  - `meta()`: Mengembalikan metadata `active_project`, `list_dajam`, `template_columns`, `statuses`, dan `permissions` (`can_view`, `can_manage`, `can_import`, `can_export`, `can_cairkan`, `can_void`).
-  - `get()`, `saveRetensi()`, `saveTenor()`, `storePengajuan()`, `cairkan()`, `listPayment()`, `voidPayment()`, `void()`, `history($id_kavling = null)`: Orkestrasi pencairan akad per kavling dengan RBAC `checkKeuanganAccess()` dan dukungan dual-mode `?format=raw` via `respondDual()`.
+  - `meta()`: Mengembalikan metadata `active_project`, `cluster_options`, `jalan_options` (dengan `id_cluster`), `list_dajam`, `template_columns`, `statuses`, dan `permissions` (`can_view`, `can_manage`, `can_import`, `can_export`, `can_cairkan`, `can_void`).
+  - `get()`, `saveRetensi()`, `saveTenor()`, `storePengajuan()`, `cairkan()`, `listPayment()`, `voidPayment()`, `void()`, `history($id_kavling = null)`: Orkestrasi pencairan akad per kavling dengan RBAC `checkKeuanganAccess()`, unifikasi input `$this->readRequestData()`, dan dukungan dual-mode `?format=raw` via `respondDual()`.
   - `getListGrouped()`, `getListDetail()`, `import()`: Daftar grouped hasil akad (dual-mode `getListGroupedRaw()` vs DataTables), detail per `id_mkdt`, dan import tanggal cair CSV + lampiran surat.
   - `postBatchList()`, `postEligibleKavling()`, `postStoreBatchPengajuan()`, `postBatchDetail()`, `postCairkanBatch()`, `postVoidBatch()`, `getBatchHistory($id = null)`: Manajemen pencairan akad berbasis batch (dual-mode `getBatchListRaw()` vs DataTables).
 - **Controller (`app/Controllers/Api/Keuangan/DanaJaminanController.php`):**
@@ -752,22 +795,22 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
   - `doPrint()`: Menerima payload JSON maupun form/query input (`getJSON(true)` / `getVar()`) dan men-stream PDF surat tagihan via `PenagihanService::streamDoPrintPdf()`.
 - **Controller (`app/Controllers/Api/Keuangan/PenagihanController.php`):**
   - `meta()`: Mengembalikan metadata `active_project_id`, `status_tagihan_options`, `ukuran_kertas_options`, `kopsurat_options`, dan `permissions`.
-  - `isi_tagihan()`, `save_sb()`, `save()`, `get_tagihan($id = null)`, `get_riwayat_tagihan()`, `simpan_penagihan()`, `update_status_penagihan()`, `get_kopsurat_list()`, `get_kopsurat_detail()`, `simpan_kopsurat()`, `hapus_kopsurat()`: Orkestrasi penagihan, pembayaran legacy/refund, riwayat surat, dan master kop surat via `PenagihanService`, mendukung dual-mode `?format=raw` (preservasi singular `'message'` pada `simpan_kopsurat`/`hapus_kopsurat` dan plural `'messages'` pada `isi_tagihan`/`save_sb`/`save`/`simpan_penagihan`/`update_status_penagihan`).
+  - `isi_tagihan()`, `save_sb()`, `save()`, `get_tagihan($id = null)`, `get_riwayat_tagihan()`, `simpan_penagihan()`, `update_status_penagihan()`, `get_kopsurat_list()`, `get_kopsurat_detail()`, `simpan_kopsurat()`, `hapus_kopsurat()`: Orkestrasi penagihan, pembayaran legacy/refund, riwayat surat, dan master kop surat via `PenagihanService`, membaca payload melalui `$this->readRequestData()`, `respondMutationResult()` (perbaikan envelope error 3-arg), pagination/search/filter pada mode `?format=raw` (`get_riwayat_tagihan`, `get_kopsurat_list`), HTTP `422`/`404` pada `get_kopsurat_detail()`, dan preservasi singular `'message'` vs plural `'messages'` pada mode legacy.
 - **Controller Shim Helper (`app/Controllers/Keuangan.php`):**
   - `initDelegate(\CodeIgniter\Controller $controller): \CodeIgniter\Controller`: Menginisialisasi controller delegasi lintas `Web\Keuangan\*` dan `Api\Keuangan\*` (yang mewarisi `BaseApiController` / `CodeIgniter\Controller`) tanpa `TypeError`.
 - **Service (`app/Services/Keuangan/KeuanganService.php`):**
   - `saveTagihan($request, int $actorId)`: Orkestrasi transaksional simpan/perbarui data konsumen & MKDT, sinkronisasi rincian tagihan (`syncTagihan()`), unggah berkas SPPTB & surat kuasa via `SpptbRepository::insertFile()`, serta pengiriman notifikasi booking/perubahan data konsumen.
-  - `getTagihanBundle(int $idMkdt, bool $includeLog = true)` & `formatBiayaMkdt($mkdt)`: Menyusun bundel lengkap transaksi MKDT, komponen biaya, daftar tagihan, ringkasan angsuran/booking, serta riwayat pembayaran.
+  - `getTagihanBundle(int $idMkdt, bool $includeLog = true)` & `formatBiayaMkdt($mkdt)`: Menyusun bundel lengkap transaksi MKDT (diperkaya `enrichMkdtKavlingInfo($mkdt, $idMkdt)`: `nama_jalan`, `no_kavling`, `nama_cluster`, `tipe_pricelist`, `tipe_rumah` prioritas Harga Jual), komponen biaya, daftar tagihan (`id_keuangan`), ringkasan angsuran/booking, serta riwayat pembayaran.
   - `getListItemKeuangan()` & `getJatuhTempoByProyek(?int $idProyek = null)`: Mengambil daftar item keuangan aktif (`KeuanganRepository::getLIKeu()`) dan daftar jatuh tempo konsumen per proyek (`KeuanganRepository::getJatuhTempoByProyek()`).
-  - `getListTagihanRaw($request, $status = null)`, `getListTagihanGroupedRaw($request)`, `getRiwayatBayarRaw($request)`, `getListRiwayatSuratRaw($request)`: Varian JSON terstruktur (`items` + `meta` paginasi) untuk kontrak Dual-Mode `?format=raw`, dilengkapi guard internal `ensureDataTableRequestDefaults($request)` agar parameter `columns` & `search` DataTables aman ketika endpoint dipanggil tanpa payload DataTables standar.
+  - `getListTagihanRaw($request, $status = null)`, `getListTagihanGroupedRaw($request)`, `getRiwayatBayarRaw($request)`, `getListRiwayatSuratRaw($request)`: Varian JSON terstruktur (`items` + `meta` paginasi) untuk kontrak Dual-Mode `?format=raw` via `readRawInput()`, mencakup `detail_items` array + `detail_items_text` + `permissions` pada `getRiwayatBayarRaw()` (memakai `LogPembayaranRepository::getRiwayatBayarRawQuery()` & `getDetailsByPaymentIds()`) serta `is_signed_direktur_status` (`0|1|2`), `tagihan_nominal`/`total_nominal`, & `download_api_url` pada `getListRiwayatSuratRaw()`, dilengkapi guard internal `ensureDataTableRequestDefaults($request)`.
   - `simpanIsiTagihan($request, int $actorId)`, `simpanDanaAkad($request, int $actorId)`, `simpanInvoice($request, int $actorId)`, `updateSudahDibayar($request)`, `syncTagihan(int $idMkdt, array $um, int $actorId)`, `simpanPenagihan($request, int $actorId)` (Validasi kop surat, item tagihan, nomor surat duplikat, dan persistensi invoice log berstatus draft/publish), `updateStatusPenagihan($request, int $actorId)` (Transisi status tagihan dan pencatatan audit trail status log), `setTanggalKirim($no_inv)`.
 - **Service (`app/Services/Keuangan/PembayaranService.php`):**
-  - `simpan($data)`: Validasi nominal pembayaran (`> 0`), validasi kecocokan total alokasi per item (`abs($total - $nominalBayar) <= 0.001`), deteksi duplikat terbaru, validasi alokasi booking/breakdown MKDT, persistensi `log_pembayaran` + detail, pencatatan income di `FinanceLedgerService`, hitung ulang summary, sinkronisasi lunas, serta notifikasi rekonsiliasi jika ditemukan selisih.
-  - `recalculateAllSummaries()`: Menghitung ulang ringkasan pembayaran seluruh `id_mkdt` aktif dari `LogPembayaranRepository::getDistinctActiveMkdtIds()`.
-  - `recalculateSummary($id_mkdt)`, `removeLP($request)`.
+  - `simpan($data)`: Guard RBAC `in_groups(['1', '3'])` + `ActiveProyekService::userCanAccess()`, validasi nominal pembayaran (`> 0`), validasi kecocokan total alokasi per item (`abs($total - $nominalBayar) <= 0.001`), deteksi duplikat terbaru, validasi alokasi booking/breakdown MKDT, persistensi `log_pembayaran` + detail, pencatatan income di `FinanceLedgerService`, hitung ulang summary, sinkronisasi lunas, serta notifikasi rekonsiliasi jika ditemukan selisih.
+  - `recalculateAllSummaries()`: Menghitung ulang ringkasan pembayaran seluruh `id_mkdt` aktif dari `LogPembayaranRepository::getDistinctActiveMkdtIds()` (dengan guard RBAC `[1, 3]`).
+  - `recalculateSummary($id_mkdt)`, `removeLP($request)` (dengan guard RBAC `[1, 3]` + akses proyek).
 - **Service (`app/Services/Keuangan/PajakService.php`):** `getMetaPayload(?int $activeProjectId = null)`, `getOneBundle(int $idKavling, ?int $actorId = null)`, `savePajakData(array $postData, array $uploadedFiles, int $actorId)` (transaksi DB simpan pajak, unggah 5 kategori berkas via `FileAccessService`, sinkronisasi `FinanceLedgerService::syncExpensesFromPajak()`, dan notifikasi `NotificationEvent::PAJAK_PPH`/`PAJAK_PPN`), `insertPajak(array $fields, int $idKavling, int $actorId)`, `updatePajak(int $idPajak, array $fields, int $actorId)`.
 - **Service (`app/Services/Keuangan/DireksiService.php`):** `getMetaPayload(?int $activeProjectId = null)`, `getDiskresiData(int $idKavling, ?int $actorId = null)`, `saveDiskresi(int $idKavling, array $postData, int $actorId)` (simpan diskresi harga kavling + notifikasi `NotificationEvent::DISKRESI_HARGA`), `exportXlsx(string $tableHtml)`, `getPendingTagihan()`, `getHistoryTagihan()`, `getMySignature(int $userId)`, `signTagihan(...)` (verifikasi password Myth/Auth + signature profile/canvas via `ProfileSignatureService`), `rejectTagihan(...)` (transaksi DB penolakan + audit trail `invoice_status_log` + notifikasi ke Keuangan).
-- **Service (`app/Services/Keuangan/PenagihanService.php`):** `getMetaPayload(?int $activeProjectId = null)`, `isiTagihan($request, ?int $actorId)`, `saveSudahDibayar($request)`, `saveLegacyPayment(array $input, ?int $actorId)`, `getTagihanBundle(int $idMkdt, ?string $mode = null)`, `getRiwayatTagihan(?int $idMkdt = null, ?string $noInv = null)`, `simpanPenagihan(array $input, int $actorId)`, `updateStatusPenagihan(array $input, int $actorId)`, `getKopsuratList()`, `getKopsuratDetail(int $id)`, `simpanKopsurat(array $postData, $fileKop = null)`, `hapusKopsurat(int $id)`, `streamDownloadPenagihan(string $noInv)`, `streamDoPrintPdf(array $input, int $actorId)` (deteksi MIME kop surat dinamis via `mime_content_type`/`\finfo`/extension map, normalisasi `tanggal_surat_tagihan` ke `Y-m-d` atau `'-'`, serta render PDF Dompdf view `pdf/tagihan_keuangan`).
+- **Service (`app/Services/Keuangan/PenagihanService.php`):** `getMetaPayload(?int $activeProjectId = null)`, `isiTagihan($request, ?int $actorId)` & `saveSudahDibayar($request)` (menerima `array` JSON maupun `RequestInterface`), `saveLegacyPayment(array $input, ?int $actorId)`, `getTagihanBundle(int $idMkdt, ?string $mode = null)`, `getRiwayatTagihan(?int $idMkdt = null, ?string $noInv = null)`, `simpanPenagihan(array $input, int $actorId)`, `updateStatusPenagihan(array $input, int $actorId)`, `getKopsuratList()`, `getKopsuratDetail(int $id)`, `simpanKopsurat(array $postData, $fileKop = null)`, `hapusKopsurat(int $id)`, `streamDownloadPenagihan(string $noInv)`, `renderPenagihanBinary(string $noInv)` (render PDF binary murni bebas `exit;`), `streamDoPrintPdf(array $input, int $actorId)`, plus upgrade URL kop surat ke `FileAccessService::signedUrl('kop_surat', ...)` & injeksi `download_api_url` (`/api/keuangan/print/penagihan/{no_inv}`).
 - **Service (`app/Services/Keuangan/FinanceLedgerService.php`):** `recordIncomeFromLogPembayaran(int $idPembayaran, ?int $actorId = null)`, `voidByLogPembayaran(int $idPembayaran, ?int $actorId = null)`, `recordIncomeFromDanaJaminan(int $idDanaAkad, int $idMkdt, ?int $actorId = null)`, `voidByDanaJaminan(int $idDanaAkad, ?int $actorId = null)`, `recordIncomeFromBankKprDisbursement(int $idDisbursement, ?int $actorId = null)`, `recordExpenseFromCashout(int $idCashout, ?int $actorId = null)` (mencatat expense ke `finance_ledger` dengan `source_type = 'cashout_alokasi'`, 1 baris per alokasi beserta `id_proyek`), `voidByCashout(int $idCashout, ?int $actorId = null)`.
 - **Service (`app/Services/Keuangan/BankKprDisbursementService.php`):** `getData(int $idMkdt, int $idKavling)`, `save($request, int $actorId)`, `void(int $id, $request, int $actorId)`, `getBanksList()` (ekspos daftar bank untuk endpoint `/meta`), `canUserManage()` (validasi hak akses kelola pencairan bank untuk endpoint `/meta`).
 - **Service (`app/Services/Keuangan/BankService.php`):** `getAllActive()`, `getList(?string $search = null)`, `getOne(int $id)`, `simpan(array $data, ?int $id = null)`, `hapus(int $id)`
@@ -777,7 +820,13 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
   - `getVerifiedList(int $idProyek, array $filters, bool $canManage)`: Mengembalikan daftar booking terverifikasi Pure JSON (`items`, `recordsTotal`, `recordsFiltered`, `meta`) beserta flag `is_promo`, `shared_owners_count`, `can_unverify`, dan `unverify_blocked_reason`.
   - `getBooking(int $idMkdt)` & `getInstallment(int $idMkdt)`: Ringkasan booking (diperkaya `verified_by_name`, `can_unverify`, `unverify_blocked_reason`) dan summary angsuran terpisah.
 - **Service (`app/Services/Keuangan/BookingFeeMigrationService.php`):** `run()`, `snapshot()`
-- **Service (`app/Services/Keuangan/PencairanAkadService.php`):** `getData(int $idMkdt, int $idKavling)`, `saveRetensi(array $post, int $actorId)`, `saveTenor(array $post, int $actorId)`, `storePengajuan($request, int $actorId)`, `cairkan($request, int $actorId)`, `listPayment(int $idPengajuan)`, `voidPayment(int $idPayment, string $reason, int $actorId)`, `void(int $idPengajuan, string $reason, int $actorId)` (dibungkus DB transaction untuk pembaruan status void dan sinkronisasi status batch), `getListDajam()`, `getMetaPayload()`, `getListGrouped($request)`, `getListGroupedRaw($request)` (payload JSON terstruktur + paginasi untuk `?format=raw`), `buildBatchListQuery($request)`, `getBatchList($request)`, `getBatchListRaw($request)` (payload JSON terstruktur + paginasi batch untuk `?format=raw`), `exportTemplate(array $filter)`, `importTanggalCair(string $csvPath, $lampiranFile, int $actorId)`, `getEligibleBatchKavling(array $idKavlings = [], int $idProyek = 0)`, `storeBatchPengajuan(array $data, $lampiranFile, int $actorId)`, `getBatchDetail(int $idBatch)`, `cairkanBatch(array $post, int $actorId)`, `voidBatch(int $idBatch, string $reason, int $actorId)`, `getBatchHistory(int $idBatch)`.
+- **Service (`app/Services/Keuangan/PencairanAkadService.php`):**
+  - `getData(int $idMkdt, int $idKavling)`: Mengembalikan bundle kelola hasil akad; memperkaya payload secara additive dengan `nama_konsumen` (top-level, `mkdt`, `plan` via `getMkdtContext()`) serta `nomor_batch`, `access_url`, dan `download_url` (`FileAccessService`) pada setiap baris `list_pengajuan[]` (`listPengajuan()`).
+  - `getEligibleBatchKavling(array $idKavlings = [], int $idProyek = 0)`: 100% **read-only** (tidak lagi melakukan auto-`INSERT` termin 100% yang memblokir langkah retensi), mengembalikan `kavlings` (dengan flag `needs_setup`), `needs_setup_kavlings`, `total_needs_setup`, `grand_total_available`, dan `suggested_nomor_batch`.
+  - `syncPlanStatus(?int $idPlan, int $actorId)`: Menyelaraskan status `pencairan_akad_plan` (`draft`/`diajukan`/`partial`/`paid`) setiap kali pengajuan/pencairan/void terjadi (`storePengajuanCore`, `storeBatchPengajuan`, `cairkanCore`, `voidCore`, `voidPayment`).
+  - `cairkanBatch(array $post, int $actorId)` & `voidBatch(int $idBatch, string $reason, int $actorId)`: Eksekusi pencairan/void batch dalam **single outer atomic transaction** tanpa nested `transStart()` (melalui flag `$manageTransaction` pada `cairkanCore()` & `voidCore()`).
+  - `cleanNumeric()`: Sanitasi nilai nominal finansial dari format lokal/string sebelum validasi dan kalkulasi DB.
+  - Operasi inti & query lainnya: `saveRetensi(array $post, int $actorId)`, `saveTenor(array $post, int $actorId)`, `storePengajuan($request, int $actorId)`, `cairkan($request, int $actorId)`, `listPayment(int $idPengajuan)`, `voidPayment(int $idPayment, string $reason, int $actorId)`, `void(int $idPengajuan, string $reason, int $actorId)`, `syncBatchStatus(?int $idBatch, int $actorId)`, `getListDajam()`, `getMetaPayload()`, `getListGrouped($request)`, `getListGroupedRaw($request)`, `buildBatchListQuery($request)`, `getBatchList($request)`, `getBatchListRaw($request)`, `exportTemplate(array $filter)`, `importTanggalCair(string $csvPath, $lampiranFile, int $actorId)`, `storeBatchPengajuan(array $data, $lampiranFile, int $actorId)`, `getBatchDetail(int $idBatch)`, `getBatchHistory(int $idBatch)` *(seluruh endpoint/method Cash In kini mendukung `readRawInput()` JSON+POST+GET serta Signed URL `signedUrl()` pada `listPengajuan()` & `signedPathUrl()` pada `getBatchListRaw()` / `getBatchDetail()`)*.
 - **Service (`app/Services/Keuangan/CashOutService.php`):** `getMetaV2(?int $idProyek = null)`, `getListV2(array $filters = [], ?int $actorId = null)`, `getDetailV2(int $id, ?int $actorId = null)`, `getKavlingOptions(int $idProyek, array $filters = [])`, `getKavlingContext(int $idKavling, ?int $actorId = null, ?bool $canAccessLampiran = null)` (mengembalikan `{ kavling, konsumen, biaya_mkdt, riwayat_bayar, sumber_tersedia, can_manage }` dengan Signed URL `cashout_lampiran` ber-guard role `[1, 2, 3, 9]` via private `canCurrentUserAccessLampiran(?int $actorId = null)` dan daftar sumber departemen `sumber_tersedia` terfilter `id_kavling` dengan `nominal_sisa > 0`), `saveCashOutV2(array $input, ?UploadedFile $lampiranFile = null, ?int $userId = null)` (orkestrasi transaksional `direct`/`auto_equal`/`manual`/`umum`, validasi sumber subkon di `prepareSourceLinks()` wajib kontrak `Berjalan` & termin `status=3` serta blokir sumber multi-kavling pada direct single-kavling, validasi keberadaan & kepemilikan proyek kavling via `getKavlingDetail()`, auto-split pembulatan baris akhir, snapshot sumber departemen & lampiran `FileAccessService`, pencatatan expense per alokasi ke `FinanceLedgerService`, serta sinkronisasi lunas termin subkon via `CashoutSubkonService::syncDetailPaymentFromCashout()`), `voidCashOut(int $id, string $reason, ?int $userId = null)` (void transaksi, alokasi, tautan sumber, ledger, serta sinkronisasi balik termin/kontrak subkon via `CashoutSubkonService::syncDetailRevertFromVoidCashout()`), serta 7 method shim V1 `@deprecated` (`getListItem`, `getListItemSelect2`, `getMetaPayload`, `getByIDKavling`, `konsumenExistsForKavling`, `saveCashOut`, `deleteCashOut`) dan `formatBiayaMkdt(?object $mkdt)`. *(Orphan dead methods `insert`, `delete`, `num`, `format_tgl`, `is_active` telah dihapus pada Fase A `2026-11-26`).*
 - **Service (`app/Services/Keuangan/Cashout/CashoutKavlingService.php`):** `getIndexData(?int $idProyek)` (data halaman rekap termasuk `proyek`, `pph`, `ppn`, dan checklist subitems terotorisasi), `getMetaPayload(?int $idProyek)`, `getDataTables(array $var)`, `getDataTablesRaw(array $var)` (payload JSON terstruktur + paginasi & permissions untuk `?format=raw`), `getDetailList(int $idKavling, ?int $actorId = null, ?bool $canAccessLampiran = null)` (diperkaya metadata Cashout V2 `no_voucher`, `coa_*`, `coa_kas_*`, `penerima`, `allocation_type`, `total_header`, `kavling_count`, serta Signed URL `cashout_lampiran` kondisional dengan guard role `[1, 2, 3, 9]` melalui private `canCurrentUserAccessLampiran(?int $actorId = null)`).
 - **Service Adapter (`app/Services/Keuangan/SumberPembayaran/ProduksiSourceAdapter.php`):** `fetchList(array $filters = [])` (mendukung filter `id_proyek`, `id_cluster`, `id_jalan`, `id_kavling`, rentang tanggal, & `search`), `findOne(int $sourceId)`, `findMany(array $sourceIds)`.
@@ -789,11 +838,11 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
   - Delegator & method `@deprecated`: `pembayaran()` (Cut-off Opsi A: HTTP 422 + `redirect_url` prefill Cashout V2), `turunJatuhTempo()`, `ajukanSPP()`, `ajukanPencairan()`, `num()`.
 - **Service (`app/Services/Keuangan/CashInReportService.php`):** `getAvailableYears(int $idProyek)`, `getSummary(int $idProyek, int $yearA, ?int $yearB = null)`, `getDetail(int $idProyek, array $request)`, `monthLabel(int $month)`
 - **Service (`app/Services/Keuangan/HasilAkadReportService.php`):** `getAvailableYears(int $idProyek)`, `getSummary(int $idProyek, int $yearA, ?int $yearB = null)`, `getDetail(int $idProyek, array $request)`. Mendukung kategori aktif `'akad'` berdampingan dengan backward-compatibility `'penjualan'`, `'pengajuan'`, dan `'cair'`; kalkulasi key finansial `total_hasil_akad` (akumulasi `m.harga_kpr_acc` dari `mkdt`), `total_akad`, dan `total_penjualan` pada payload summary bulanan & total tahunan via helper `assignAkadRow()` dan `emptyAmounts()`; normalisasi parameter request dan whitelist ordering column DataTables detail (`konsumen`, `kavling`, `tipe_rumah`, `total_hasil_akad`, `nominal`, `booking_tgl`, `akad_tgl`, `harga_jual`, `total_sudah_cair`, `tanggal_pengajuan`, `tanggal_cair`) via `normalizeDataTableRequest()`.
-- **Service (`app/Services/Keuangan/PrintService.php`):** `printSpptb(int $idKavling, int $idMkdt, int $idProyek)` (merender PDF `pdf/spptb-new` menggunakan `TransaksiRepository::getSpptbData()`, termasuk kolom `konsumen.status_pernikahan`), `printKuitansi($var)`, `printKuitansiUm($var)`, `printTagihan(string $noInv, int $actorId)` (Render PDF invoice/surat penagihan via mPDF dengan validasi `invoice_log` dan `kopsurat`, melempar `\DomainException` jika data tidak ditemukan), `exportPBataloskonPdf($id_proyek, $id_cluster, $id_jalan, ?string $progressToken = null)`, `exportPoskonPdf($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)`, `exportPoskonXlsx($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)` (orkestrasi ekspor PDF/XLSX Posisi Konsumen menggunakan filter penuh via `buildPoskonExportRows()`, resolusi judul proyek aman `resolvePoskonProjectName()`, pelaporan progress batch per baris `reportRowIterationProgress()`, dan guard `0` baris).
+- **Service (`app/Services/Keuangan/PrintService.php`):** `printSpptb(int $idKavling, int $idMkdt, int $idProyek)` (merender PDF `pdf/spptb-new` menggunakan `TransaksiRepository::getSpptbData()`, termasuk kolom `konsumen.status_pernikahan`), `printKuitansi($var)`, `printKuitansiUm($var)`, `printTagihan(string $noInv, int $actorId)` (Render PDF invoice/surat penagihan via mPDF dengan validasi `invoice_log` dan `kopsurat`, melempar `\DomainException` jika data tidak ditemukan), `renderKuitansiBinary($var)`, `renderKuitansiUmBinary($var)`, `renderTagihanBinary(string $noInv, int $actorId)`, `preparePenagihanPdfPayload(string $noInv, int $actorId)` (render PDF binary murni via `Mpdf_lib::renderBinary()` tanpa `exit;` untuk `Api\Keuangan\PrintController`), `exportPBataloskonPdf($id_proyek, $id_cluster, $id_jalan, ?string $progressToken = null)`, `exportPoskonPdf($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)`, `exportPoskonXlsx($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)` (orkestrasi ekspor PDF/XLSX Posisi Konsumen menggunakan filter penuh via `buildPoskonExportRows()`, resolusi judul proyek aman `resolvePoskonProjectName()`, pelaporan progress batch per baris `reportRowIterationProgress()`, dan guard `0` baris).
 - **Service (`app/Services/Keuangan/DanaJaminanService.php`):** `getData(int $idMkdt, int $idKavling)`, `saveDanaAkad($request, int $actorId)`, `listPengajuan(int $idKavling)`, `storePengajuan($request, int $actorId)`, `cairkanPengajuan(int $idPengajuan, $request, int $actorId)`, `getHistory(int $idKavling)`, `rejectLegacyToggle()`, `getListDajam()`, `getMetaPayload()`, `getDownloadFile(int $idPengajuan)` (resolusi path lampiran dan signed download URL via `FileAccessService`), `getDanaAkadDetail(int $idMkdt, int $idKavling = 0)` (konsolidasi detail MKDT, konsumen, `list_dajam`, `dana_akad`, dan `list_pengajuan`).
 - **Repository (`app/Repositories/Keuangan/BankRepository.php`):** `getAllBanks(?string $search = null)`, `getActiveBanks()`, `getBankById(int $id)`, `insertBank(array $data)`, `updateBank(int $id, array $data)`, `deleteBank(int $id)`
-- **Repository (`app/Repositories/Keuangan/KeuanganRepository.php`):** `getTagihanById(int $idMkdt)`, `getTagihanTurunKPRById(int $idMkdt)`, `getAllJatuhTempo($id_proyek)`, `getLIKeu()`, `getBelumLunasQuery()`, `getJatuhTempoByProyek(?int $idProyek = null)` (query daftar konsumen/kavling belum lunas per proyek untuk jatuh tempo KPR), `getRiwayatSuratQuery(int $idProyek, $idCluster = null, $idJalan = null)` (builder query riwayat surat penagihan `invoice_log` per proyek/cluster/jalan)
-- **Repository (`app/Repositories/Keuangan/LogPembayaranRepository.php`):** `getRiwayatBayarById(int $idMkdt)`, `getRiwayatBayarQuery($id_proyek, $id_cluster = null, $id_jalan = null)`, `softDeleteAndReturnIdMkdt($idPembayaran)`, `getRiwayatBayarByIdPembayran($id)`, `getDetailRiwayatBayarById(int $id_Pembayaran)`, `getDistinctActiveMkdtIds()` (daftar unik `id_mkdt` aktif dari `log_pembayaran` untuk batch recalculation summary)
+- **Repository (`app/Repositories/Keuangan/KeuanganRepository.php`):** `getTagihanById(int $idMkdt)`, `getTagihanTurunKPRById(int $idMkdt)`, `getAllJatuhTempo($id_proyek)`, `getLIKeu()`, `getClusterJalanOptions(int $idProyek)` (opsi filter cluster & jalan dengan `id_cluster`), `getBelumLunasQuery()`, `getBelumLunasGroupedQuery()`, `getAllGroupedQuery()`, `getLunasGroupedQuery()` (`cl.nama_cluster` + proyeksi `tipe_rumah` prioritas Harga Jual via `CAST` join `hargajual.id_tipe` + `k.tipe_manual`), `getListTagihanDetailById(int $idMkdt)` (`id_keuangan`), `getJatuhTempoByProyek(?int $idProyek = null)` (query daftar konsumen/kavling belum lunas per proyek untuk jatuh tempo KPR), `getRiwayatSuratQuery(int $idProyek, $idCluster = null, $idJalan = null, $statusTagihan = null)` (builder query riwayat surat penagihan `invoice_log` per proyek/cluster/jalan + filter `status_tagihan`)
+- **Repository (`app/Repositories/Keuangan/LogPembayaranRepository.php`):** `getRiwayatBayarById(int $idMkdt)`, `getRiwayatBayarQuery($id_proyek, $id_cluster = null, $id_jalan = null)` (14-kolom DataTables legacy utuh untuk `Hermawan\DataTables`), `getRiwayatBayarRawQuery($id_proyek, $id_cluster = null, $id_jalan = null, $tanggal_mulai = null, $tanggal_selesai = null)` (query khusus SPA `?format=raw` dengan `nama_cluster`, `tipe_pricelist`, `tipe_rumah` prioritas Harga Jual, & filter tanggal), `getDetailsByPaymentIds(array $paymentIds)` (batch anti-N+1), `softDeleteAndReturnIdMkdt($idPembayaran)`, `getRiwayatBayarByIdPembayran($id)`, `getDetailRiwayatBayarById(int $id_Pembayaran)`, `getDistinctActiveMkdtIds()` (daftar unik `id_mkdt` aktif dari `log_pembayaran` untuk batch recalculation summary)
 - **Repository (`app/Repositories/Keuangan/PaymentSummaryRepository.php`):** `updateCategory(int $idMkdt, string $kategori, float $amount)`, `setToZero(int $id_mkdt)`, `setCategory(int $idMkdt, string $kategori, float $value)`
 - **Repository (`app/Repositories/Keuangan/FinanceLedgerRepository.php`):** `findBySource(string $sourceType, int $sourceId)`, `upsertBySource(array $payload)`, `voidBySource(string $sourceType, int $sourceId, ?int $actorId = null)`, `sumIncome(array $filters = [])`
 - **Repository (`app/Repositories/Keuangan/PajakRepository.php`):** `linkKavling(int $idKavling, int $idPajak)`, `getPajakBundleByKavling(int $idKavling)` (join `kavling`, `mkdt`, `konsumen`, `legal`, `pajak`, `users` + `file_ajb`/`file`/`file_ppn`), `getLatestFilesByCategories(int $idKavling, array $categories, ?int $idGroup = null)`, `insertFileUpload(array $data)`, `getTarifPph()`, `getTarifPpn()`.
@@ -805,7 +854,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
   - `findUsernameById(?int $userId)`: Lookup nama pengguna (`users.username`) untuk metadata verifier booking.
   - `getVerifiedList(int $idProyek, array $filters = [])`: Query paginasi daftar booking fee terverifikasi (`verified_at IS NOT NULL`, `COALESCE(cl.id_proyek, m.id_proyek) = $idProyek`) termasuk NUP tanpa kavling, promo Rp 0, `Lunas`, `Akad`, serta jumlah `shared_owners_count` lewat helper privat `buildVerifiedQuery()`.
   - Operasi inti booking & rekonsiliasi: `mkdt(int $id, bool $lock = false)`, `link(int $id, bool $lock = false)`, `owners(int $payment)`, `payment(int $id)`, `details(int $payment)`, `bookingRows(int $id, bool $deleted = false)`, `item(string $category, ?string $name = null)`, `write(string $table, array $data, array $where = [])`, `saveLink(int $id, ?int $payment, array $extra = [])`, `separateBookingSql()`, `effectiveCategorySql()`, `installmentSummary(int $id)`, `recalculate(int $id)`.
-- **Repository (`app/Repositories/Keuangan/PencairanAkadListRepository.php`):** `buildListQuery(array $filters)`, `getSummary(array $filters, string $search = '')`
+- **Repository (`app/Repositories/Keuangan/PencairanAkadListRepository.php`):** `buildListQuery(array $filters)` (`nama_cluster` & proyeksi `tipe_rumah` prioritas Harga Jual via `CAST` join `hargajual.id_tipe` + `k.tipe_manual`), `getSummary(array $filters, string $search = '')`
 - **Repository (`app/Repositories/Keuangan/CashOutRepository.php`):** `getListItem(string $search = '')`, `getListItemSelect2(string $search = '')`, `getKavlingDetail(int $idKavling)` (mengambil detail kavling beserta `id_proyek`, `nama_proyek`, `id_cluster`, `nama_cluster`, `kavling_label`, `luas_kavling`, `nama_tipe`, dan `id_mkdt`), `getRiwayatBayarCashOutByIDKavling(int $id_kavling)` (diperkaya metadata V2: `id_coa`, `coa_no_akun`, `coa_nama_akun`, `id_coa_kas`, `coa_kas_no_akun`, `coa_kas_nama_akun`, `penerima`, `lampiran_path`/`name`, `total_header`, `allocation_type`, `target_scope`, serta ringkasan batch `kavling_count` & `sources_count`). *(Orphan dead method `softDelete()` telah dihapus pada Fase A `2026-11-26`).*
 - **Repository (`app/Repositories/Keuangan/Cashout/CashoutKavlingRepo.php`):** `getDataTables(array $var)` (memisahkan `cashout_alokasi` yang terhubung sumber `cashout_subkon_detail` ke kolom `total_subkon` bersama historis `cashout_subkon_allocation` agar 0 double-counting dengan `total_cashout_keu`), `getDetailList(int $idKavling)` (gabungan cashout keuangan + subkon V2 + pajak terurut tanggal terbaru dengan metadata V2 lengkap), `getCashoutRowsByKavling(int $idKavling)` (query `cashout_alokasi` + `cashout` + `coa` biaya/kas + `cashout_source` penanda `departemen='Subkon'`, `source_type='cashout_subkon_v2'`).
 - **Repository (`app/Repositories/Keuangan/Cashout/CashoutSubkonRepo.php`):** `getSubkonByID()`, `dataTablesBaseQuery()` / `getDataTables()` & `getQueueCounts(?int $idProyek)` (kompatibel penuh MySQL 8 strict mode `tanggal_jatuh_tempo > '1000-01-01'` & `MAX(...)` + full `groupBy` `ONLY_FULL_GROUP_BY`, agregat coverage aktif `cashout_source` + `cashout` memakai ANSI `CASE WHEN` untuk menghitung pencairan parsial Cashout V2 ke `total_sudah_cair`, mengurangi `total_hutang`, dan menyaring `tanggal_hutang_list` hanya untuk termin bersisa > 0, filter `queue_filter`/`termin_status`/`overdue` via `EXISTS` anti-duplikasi, serta pengecualian termin `status=5`), `sortDetailsByTermin(array $rows)` (pengurutan deterministik natural numeric pada pola `/\btermin\s*(\d+)/i` lalu tie-breaker `id_cashout_subkon_detail ASC` untuk nama termin bebas; diterapkan bersama `orderBy('id_cashout_subkon_detail', 'ASC')` pada `getListItemDetailByIDCashoutsubkon()`, `getDetailByCashoutSubkonID()`, & `getDetailsByCashoutSubkonIds()` agar urutan termin di `#modal-cashout-subkon` & child row selalu konsisten pasca mutasi status), `getDetailsByIds()`, `hasActiveCashoutLink()`, `findActiveContractConflictsByKavlings()` (`status = 0`), `getRelatedContractsByKavlings()` & `getContractChainInfo()` (`related_contracts`, `replaced_from`, `replaced_by`), `rebalanceDetailAllocationsForNominal()`, `syncAutomaticDetailAllocations()` (dilindungi dari penimpaan bila kontrak memiliki `cashout_source`/ledger aktif), `saveHistory()`, `getListCashoutKavling()`, `getCashoutSubkonByID()`.
@@ -839,6 +888,10 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
   - **JS (`public/assets/js/keuangan-cashout-subkon.js` & `public/assets/js/siteplan/cashout_subkon.js`):** Halaman `/cashout/subkon` memakai `permissions` & live `queue_counts` dari `GET /api/keuangan/cashout-subkon/meta`, DataTables `?format=raw`, Action Queue Pills, progress stepper 5-step, batch toolbar Kontrabon/SPP/Direksi/Cairkan ke Cashout V2, Zero Re-Typing Direksi, & Undo 1 langkah. Modal `#modal-cashout-subkon` (`siteplan/cashout_subkon.js`, mempertahankan signature global `window.openCOSubkon(...)`) mendukung form termin dinamis (tambah/edit/hapus + preset 6 termin), tab *Riwayat Perubahan Status*, switcher kontrak historis (`related_contracts`, `replaced_from`, `replaced_by`), dokumen SPK via `FileAccessService`, handoff *"Cairkan di Cashout"*, dan modal `#modal-subkon-close-replace` (`window.openSubkonCloseReplaceModal()`).
   - **Views (`app/Views/cashout_subkon/index.php`, `app/Views/cashout_subkon/partials/close_replace_modal.php`, & `app/Views/siteplan/cashout_subkon.php`):** Bebas inline `<style>`/`<script>` panjang (memakai `filemtime()`), mencakup modal Hentikan/Void Kontrak & Ganti Subkon atomik (`#modal-subkon-close-replace` dengan prediksi otomatis `Void` vs `Selesai Sebagian`, auto-fill sisa nominal, & preset 6 termin).
   - **Integrasi Multi-Kavling Subkon (`app/Views/keuangan/cashout/partials/form_modal.php`, `public/assets/js/keuangan-cashout.js`, `keuangan-sumber-pembayaran.js`, `keuangan-laporan-cashout.js`, `siteplan/keuangan.js`):** Auto-prefill multi-kavling dari `?prefill_sources=` maupun Source Picker (`computeSourceKavlingBreakdown`, `applySourcesPrefillMetadataAndAllocations`, auto-isi Penerima & Item `Pembayaran Subkon` + COA default, mode `manual` selisih Rp 0), badge `Subkon / Kontraktor` & `Multi-Kavling`, rincian alokasi kavling `#ksmb-detail-alloc-card` di Sumber Pembayaran, serta guard blokir pencairan subkon multi-kavling di `#modal-cashout-keu` (`siteplan/keuangan.js`).
+- **Hasil Akad / Pencairan Akad — Modal Batch & Workflow 4-Langkah (`2026-11-28`):**
+  - **Views (`app/Views/keuangan/list-hasil-akad.php`, `app/Views/keuangan/partials/modal_batch_pengajuan.php`, `modal_batch_pencairan.php`, `modal_pencairan_akad.php`):** Bebas inline `<style>` & `<script>` (memuat `assets/css/hasil-akad.css` & `assets/js/hasil-akad.js` dengan `?v=<?= filemtime(...) ?>` serta guard PHP `$GLOBALS['sigapp_hasil_akad_css_loaded']` pada partial `modal_pencairan_akad.php` untuk pemanggil lintas halaman `siteplan/keuangan.php` & `laporan/hasil-akad.php`). Modal batch memakai `<form class="modal-content">` (direct flex children `.modal-header`/`.modal-body`/`.modal-footer` untuk `.modal-dialog-scrollable`), standar header modal `sigapp-ui-acuan`, kontras `#batch-modal-grand-total` (`#163f78` tanpa `text-white`), dan kotak collapsible `#batch-needs-setup-box`. Modal kelola single dilengkapi stepper 4-langkah `#pa-workflow-stepper`, 3 tombol cepat Termin (`#pa-btn-preset-100`, `#pa-btn-preset-306010`, `#pa-btn-add-tenor-manual`), input `tanggal_rencana_cair` & dropzone `lampiran_surat`, serta 9 kolom `#tbl-pencairan-akad-pengajuan`.
+  - **CSS (`public/assets/css/hasil-akad.css`):** Stylesheet eksternal ter-scope penuh (`.list-hasil-akad-page`, `#modal-filter`, `#modal_batch_pengajuan`, `#modal_batch_pencairan`, `#pencairan_akad_modal`, `.swal2-container { z-index: 12000 !important; }`).
+  - **JS (`public/assets/js/hasil-akad.js` & `public/assets/js/pencairan-akad-modal.js`):** Script halaman `/keuangan/hasil-akad/list` dengan `window.initModalListener` + bypass `.data('isConfirmedClose', true)` pada `#modal_batch_pengajuan` & `#modal_batch_pencairan`, handler `needs_setup_kavlings` (pintas *"Atur Retensi/Termin"*), serta listener `$(document).on('pencairanAkad:updated', ...)`. Script modal single menangani stepper 4 langkah, preset Termin tanpa popup/overwrite baris terkunci, auto-fill tanggal hari ini, validasi nominal cair client-side, resolusi `#pa-label-konsumen`, rendering `nomor_batch` & Signed URL `access_url`, serta broadcast event `pencairanAkad:updated`.
 
 ## Deprecated & Legacy Shims
 ### Zero-Downtime Class Shims (44 file — Fase 1 s/d Fase 5 `2026-11-13`)
@@ -944,7 +997,7 @@ _Jalankan `php spark module:deadcode Keuangan` untuk mengaudit dead code kandida
   - `KeuanganService`: `App\Services\Transaksi\TransaksiService` (via shim `App\Services\KeuanganService`).
   - `BookingPaymentService`: `App\Controllers\Mkdt`, `App\Services\Mkdt\NupService`, `App\Services\Transaksi\TransaksiService` (via shim `App\Services\BookingPaymentService`).
   - `FinanceLedgerService`: `App\Services\Produksi\ProduksiService` (via shim), serta CLI command `App\Commands\FinanceLedgerBackfillIncome`.
-  - `PencairanAkadService`: `App\Services\Siteplan\SiteplanDetailService` (via shim).
+  - `PencairanAkadService`: `App\Services\Siteplan\SiteplanDetailService` (via shim); partial modal `keuangan/partials/modal_pencairan_akad` & `pencairan-akad-modal.js` turut dikonsumsi oleh `app/Views/siteplan/keuangan.php` dan `app/Views/laporan/hasil-akad.php`.
   - `PrintService`: `App\Services\Mkdt\PosisiKonsumenService` (via shim).
   - `BookingFeeMigrationService`: CLI command `App\Commands\MigrateBookingFee`.
   - **Repository Kanonis & Shims Lintas Modul:** `App\Services\Mkdt\MkdtFinancialBreakdownService`, `App\Services\Mkdt\MkdtFinancialReconciliationService`, `App\Services\Mkdt\MkdtSettlementService` (`BookingPaymentRepository`); `App\Services\Siteplan\SiteplanDetailService` (`App\Repositories\Keuangan\CashOutRepository` kanonis & `App\Repositories\Keuangan\Cashout\CashoutKavlingRepo`); `App\Services\Siteplan\SiteplanService` (`KeuanganRepository`); `App\Services\Transaksi\TransaksiService` (`KeuanganRepository`, `LogPembayaranRepository`, `SpptbRepository`).
@@ -996,6 +1049,14 @@ _Jalankan `php spark module:deadcode Keuangan` untuk mengaudit dead code kandida
   - `POST /api/tagihan/booking/terverifikasi` (`Api\Keuangan\BookingPaymentController::verifiedList`) mengembalikan Pure JSON tanpa HTML untuk seluruh booking terverifikasi di proyek aktif (termasuk `Lunas`, `Akad`, `Promo Rp 0`, dan `NUP` tanpa kavling), mendukung payload DataTables server-side default maupun `?format=raw` (`{ success, messages, data: { items, meta }, token }`).
   - `POST /api/tagihan/booking/batal-verifikasi` (`Api\Keuangan\BookingPaymentController::unverify`) mensyaratkan group `['1', '3']`, akses proyek via `ActiveProyekService::userCanAccess()`, dan `reason` 3–500 karakter; memblokir transaksi `Batal` (`status_mkdt === 'Batal'`, `is_batal == 1`, atau `refund_paid == 1`); mengosongkan `verified_by` dan `verified_at` pada `mkdt_booking_payment` tanpa menghapus `log_pembayaran`, `finance_ledger`, maupun `mkdt_payment_summary`; serta mencatat audit trail ke `history_log` melalui `App\Services\AuditTrail\HistoryService::log('keuangan', ...)` (`action: 'batal_verifikasi_booking'`, didukung `HistoryRepository::__construct(?BaseConnection $db = null)`).
   - Rincian alur bisnis dan debugging terekam pada [docs/modul-booking-fee.md](../../modul-booking-fee.md) dan [docs/debug-batal-verifikasi-booking-fee.md](../../debug-batal-verifikasi-booking-fee.md).
+- **Kontrak Additive & Workflow Pencairan Akad (`2026-11-28`):**
+  - `POST /keuangan/pencairan-akad/batch/eligible-kavling` (`PencairanAkadService::getEligibleBatchKavling`) kini 100% **read-only** (menghapus auto-`INSERT` termin 100%) dan menambahkan field additive `needs_setup_kavlings`, `total_needs_setup`, `grand_total_available`, `suggested_nomor_batch`, dan `needs_setup` per kavling.
+  - `POST /keuangan/pencairan-akad/get` (`PencairanAkadService::getData`) menambahkan `nama_konsumen` (top-level, `mkdt`, `plan`) serta `nomor_batch`, `access_url`, dan `download_url` (`FileAccessService`) pada setiap baris `list_pengajuan[]`.
+  - Tabel `pencairan_akad_batch` resmi didaftarkan pada `owner_tables` di `ModuleCatalog.php` dan `MODULE.md` (menutup temuan poin 5 audit `2026-11-22`).
+- **Kontrak SPA/Mobile Cash In API Bridge (`2026-11-28` — `a9a00a7f`..`93007a48`):**
+  - **Alias Rute `/api/*` CSRF-Free SPA (`filter: login`):** `/api/tagihan/*`, `/api/pembayaran/*` (termasuk `unit/(:num)` & `get-by-id` -> `PembayaranController::getByID`), `/api/keuangan/booking/{verifikasi,batal-verifikasi,terverifikasi}`, `/api/keuangan/penagihan/*`, `/api/keuangan/kopsurat/*`, `/api/keuangan/hasil-akad/*`, `/api/keuangan/pencairan-akad/*`, serta `/api/keuangan/print/*` & `hasil-akad/export-template`.
+  - **Cetak PDF & CSV CORS-Safe (`Api\Keuangan\PrintController`):** `kuitansi`, `kuitansiUm`, `tagihan`, `penagihan` (`(:any)` + `rawurldecode` untuk `no_inv` berslash), dan `exportTemplateHasilAkad()` seluruhnya merespons via `ResponseInterface` bebas `exit;` berbasis `Mpdf_lib::renderBinary()` dan Full JSON error (`422`/`403`/`404`/`500`).
+  - **RBAC, Signed URL, & Kompatibilitas Legacy:** Guard RBAC `[1, 3]` + `ActiveProyekService::userCanAccess()` pada `PembayaranController`/`PembayaranService`; Signed URL kop surat (`signedUrl('kop_surat', ...)`) & lampiran pengajuan/batch akad (`signedUrl()`/`signedPathUrl()`); `LogPembayaranRepository::getRiwayatBayarRawQuery()` dipisah dari `getRiwayatBayarQuery()` agar DataTables 14-kolom legacy bebas regresi; `KeuanganService::enrichMkdtKavlingInfo()` memperkaya `getTagihanBundle()`; serta proyeksi `tipe_rumah` prioritas Harga Jual via `CAST(t_hj.id_tipe AS CHAR) = TRIM(hj.id_tipe)` + `k.tipe_manual`.
 
 ### Audit Verifikasi Migrasi (2026-11-22)
 - **Ringkasan Status:** `REFACTORED` (Readiness Score `100/100`, `147` rute eksplisit modular di `app/Config/Routes.php`, `0` autoroutes, `0` non-modular/missing files, `0` controller violations). Ledger ditetapkan ke **`COMPLETED (Catatan Minor)`**.
@@ -1021,6 +1082,39 @@ _Jalankan `php spark module:deadcode Keuangan` untuk mengaudit dead code kandida
   - 6 Service lain (`PembayaranService`, `PajakService`, `CashOutService`, `CashoutSubkonService`, `DireksiService`, `PenagihanService`) hanya memakai `db_connect()` untuk transaksi DB tanpa `->table()`/`->query()` langsung.
 
 ## Change Log
+### [2026-11-28] [API_BRIDGE/FEATURE/BUGFIX] — Cash In API Bridge (Tagihan, Riwayat Bayar, Penagihan, Hasil Akad, & Print CORS-Safe)
+- **Ringkasan Fase (Fase A1–A5 + Fase 3B-1, Commits `a9a00a7f`, `50994cf1`, `73ac066a`, `8ba5a012`, `d7bdc874`, `93007a48`, QA Independen `PASS`):**
+  - **Routes & Public Contracts (`app/Config/Routes.php`, `app/Libraries/ModuleManager/ModuleCatalog.php`):**
+    - Menambahkan grup alias Zero-Downtime CSRF-free (`filter: login`) untuk SPA/Mobile (`sigapp-vue`): `/api/tagihan/*`, `/api/pembayaran/*` (`meta`, `unit/(:num)`, `get-by-id`, `simpan`, `hapus`, `recalculate/*`), `/api/keuangan/booking/*` (`verifikasi`, `batal-verifikasi`, `terverifikasi`), `/api/keuangan/penagihan/*`, `/api/keuangan/kopsurat/*`, `/api/keuangan/hasil-akad/{list,detail,export-template,import}`, `/api/keuangan/pencairan-akad/*`, serta `/api/keuangan/print/{kuitansi,kuitansi-um,tagihan,penagihan}`.
+    - Mendaftarkan `app/Controllers/Api/Keuangan/PrintController.php` di `ModuleCatalog.php`.
+  - **Controller / Service / Repository / Test:**
+    - `Api\Keuangan\PrintController` *(NEW)*, `PrintService` (`renderKuitansiBinary`, `renderKuitansiUmBinary`, `renderTagihanBinary`, `preparePenagihanPdfPayload`), & `PenagihanService::renderPenagihanBinary`: Cetak PDF kuitansi, tagihan, penagihan (`no_inv` berslash via `(:any)` + `rawurldecode`), dan export CSV template hasil akad secara CORS-safe melalui `ResponseInterface` berbasis `Mpdf_lib::renderBinary()` (0 `exit;`, error JSON `422`/`403`/`404`/`500`).
+    - `Api\Keuangan\TagihanController`, `KeuanganRepository`, `LogPembayaranRepository`, & `KeuanganService`: Menambah `cluster_options`/`jalan_options` di `meta()`, `readRawInput()`/`readRequestData()`, `id_keuangan` pada detail, `detail_items` array + `detail_items_text` + `permissions` pada `getRiwayatBayarRaw()`, status direksi `0|1|2` + `download_api_url` pada `getListRiwayatSuratRaw()`, proyeksi `tipe_rumah` prioritas Harga Jual via `CAST(t_hj.id_tipe AS CHAR) = TRIM(hj.id_tipe)` + `k.tipe_manual`, pemisahan `LogPembayaranRepository::getRiwayatBayarRawQuery()` (menjaga `getRiwayatBayarQuery()` 14-kolom DataTables legacy bebas regresi), & `KeuanganService::enrichMkdtKavlingInfo()` pada `getTagihanBundle()`.
+    - `Api\Keuangan\PembayaranController` & `PembayaranService`: Menambah `getByID($idMkdt = null)` (`?format=raw`), `authorizeMutation()`, serta guard RBAC `in_groups(['1', '3'])` + `ActiveProyekService::userCanAccess()`.
+    - `Api\Keuangan\PenagihanController` & `PenagihanService`: Menambah `$this->readRequestData()`, `respondMutationResult()` (perbaikan error 3-arg), pagination/filter mode `?format=raw`, `422`/`404` pada `get_kopsurat_detail()`, serta Signed URL `FileAccessService::signedUrl('kop_surat', ...)`.
+    - `Api\Keuangan\PencairanAkadController`, `PencairanAkadListRepository`, & `PencairanAkadService`: Menambah `cluster_options`/`jalan_options` di `meta()`, `readRawInput()`/`readRequestData()`, `nama_cluster` & proyeksi `tipe_rumah` prioritas Harga Jual, serta Signed URL `signedUrl()` & `signedPathUrl()` pada `listPengajuan()`, `getBatchListRaw()`, & `getBatchDetail()`.
+    - `tests/unit/Keuangan/KeuanganCashInApiBridgeTest.php` *(NEW)*: 11 unit test / 54 assertions PASS (serta suite PHPUnit Tagihan/Booking/Pencairan Akad terkait PASS).
+  - **View / CSS / JS:** Tidak ada perubahan pada view legacy CI4 (100% Zero-Downtime).
+  - **Deprecations:** Tidak ada.
+### [2026-11-28] [BUGFIX/FEATURE/UI_REPORT] — Perbaikan Modal Pengajuan Batch & Workflow 4-Langkah Kelola Hasil Akad
+- **Ringkasan Fase (Fase A–D1 + QA Independen `PASS`, Work Doc `docs/2026-11-28-perbaikan-modal-dan-workflow-hasil-akad.md`):**
+  - **Routes & Public Contracts:**
+    - Tidak ada route baru/dihapus (seluruh 27 rute hasil-akad / pencairan-akad utuh).
+    - Kontrak `POST /keuangan/pencairan-akad/batch/eligible-kavling` (`PencairanAkadService::getEligibleBatchKavling`) diubah menjadi 100% **read-only** (menghapus side-effect auto-`INSERT` termin 100%) serta menambahkan field additive `needs_setup_kavlings`, `total_needs_setup`, `grand_total_available`, `suggested_nomor_batch`, dan flag `needs_setup` per kavling.
+    - Kontrak `POST /keuangan/pencairan-akad/get` (`PencairanAkadService::getData`) menambahkan `nama_konsumen` (top-level, `mkdt`, `plan`) serta `nomor_batch`, `access_url`, dan `download_url` (`FileAccessService`) pada setiap item `list_pengajuan[]`.
+    - Public PHP Service Method baru: `PencairanAkadService::syncPlanStatus(?int $idPlan, int $actorId): void`.
+  - **Controller / Service / Repo / Model / Test:**
+    - `app/Services/Keuangan/PencairanAkadService.php`: `getEligibleBatchKavling()` read-only + `needs_setup_kavlings`, `getData()` & `getMkdtContext()` tambah `nama_konsumen`, `listPengajuan()` tambah `nomor_batch` & Signed URL `FileAccessService`, tambah `syncPlanStatus()` (`draft`/`diajukan`/`partial`/`paid`), sanitasi `cleanNumeric()`, serta single outer atomic transaction tanpa nested `transStart()` pada `cairkanBatch()`/`cairkanCore()` & `voidBatch()`/`voidCore()`.
+    - `tests/unit/PencairanAkadBatchServiceTest.php`: Menambahkan unit test untuk read-only `getEligibleBatchKavling()`, additive payload `getData()`, single outer transaction (`transDepth === 1`) + atomic rollback pada `cairkanBatch()`, dan sinkronisasi status `pencairan_akad_plan` saat `voidBatch()` (19 tests, 76 assertions PASS).
+    - Catalog & Sync: `app/Libraries/ModuleManager/ModuleCatalog.php` mendaftarkan `pencairan_akad_batch` pada `owner_tables`, `keuangan/partials` pada `views`, `hasil-akad.js` pada `assets_js`, dan `hasil-akad.css` pada `assets_css`, lalu disinkronkan via `php spark module:sync Keuangan`.
+  - **View / CSS / JS:**
+    - `app/Views/keuangan/partials/modal_batch_pengajuan.php` & `modal_batch_pencairan.php`: Struktur `<form class="modal-content">` direct flex children untuk `.modal-dialog-scrollable`, standar header modal `sigapp-ui-acuan`, hapus `text-white` pada `#batch-modal-grand-total` (kontras `#163f78`), serta kotak collapsible `#batch-needs-setup-box`.
+    - `app/Views/keuangan/partials/modal_pencairan_akad.php`: Ekstraksi seluruh inline `<style>` ke `hasil-akad.css` dengan guard PHP `$GLOBALS['sigapp_hasil_akad_css_loaded']`, stepper interaktif 4 langkah (`#pa-workflow-stepper`), 3 tombol cepat Termin (`#pa-btn-preset-100`, `#pa-btn-preset-306010`, `#pa-btn-add-tenor-manual`), input `tanggal_rencana_cair` & dropzone `lampiran_surat`, serta 9 kolom `#tbl-pencairan-akad-pengajuan`.
+    - `app/Views/keuangan/list-hasil-akad.php`: Menghapus seluruh inline `<style>` & `<script>` dan memuat `assets/css/hasil-akad.css` & `assets/js/hasil-akad.js` dengan `?v=<?= filemtime(...) ?>`.
+    - `public/assets/css/hasil-akad.css` *(NEW)*: CSS scoped penuh (`.list-hasil-akad-page`, `#modal-filter`, `#modal_batch_pengajuan`, `#modal_batch_pencairan`, `#pencairan_akad_modal`, `.swal2-container { z-index: 12000 !important; }`).
+    - `public/assets/js/hasil-akad.js` *(NEW)*: Script halaman hasil akad dengan `window.initModalListener` + bypass `isConfirmedClose` pada `#modal_batch_pengajuan` & `#modal_batch_pencairan`, handler `needs_setup_kavlings` (*"Atur Retensi/Termin"*), dan listener `pencairanAkad:updated`.
+    - `public/assets/js/pencairan-akad-modal.js`: Stepper 4 langkah, preset 100% / 30-60-10 / tambah manual tanpa popup, auto-fill tanggal hari ini, validasi client-side nominal cair, rendering `nomor_batch` & `access_url` lampiran, resolusi `#pa-label-konsumen`, dan emit event `pencairanAkad:updated`.
+  - **Deprecations:** Tidak ada.
 ### [2026-11-27] [BUGFIX] — Pengurutan Tetap Per Termin pada Modal Subkon (`#modal-cashout-subkon`)
 - **Ringkasan Fase (Commit `4d98bd68` + QA Fase I2 `PASS`):**
   - **Routes & Public Contracts:** Tidak ada perubahan rute HTTP maupun kontrak API.
@@ -1288,5 +1382,10 @@ _Jalankan `php spark module:deadcode Keuangan` untuk mengaudit dead code kandida
     - Menyelesaikan runtime database error "Unknown column 'status_tagihan' in 'field list'" saat submit draft surat penagihan via `KeuanganService::simpanPenagihan`.
   - **View / CSS / JS:** Tidak berubah.
   - **Deprecations:** Tidak ada.
+
+- **2026-11-29 [`REFACTOR`] — Pemisahan Modul Pajak dari Keuangan:**
+  - **Routes & Public Contracts:** Sub-domain pajak (`/keuangan/pajak`, `/api/keuangan/pajak/*`) dipindahkan ke modul mandiri `Pajak` (dengan menyediakan 7 Zero-Downtime Shims dan rute alias kompatibilitas mundur).
+  - **Database Tables:** Tabel `pajak`, `pph`, `ppn` dipindahkan kepemilikannya (Owner Tables) ke modul `Pajak`.
+  - **Controller / Service / Repo:** Kelas-kelas `Pajak` lama di namespace `Keuangan` kini bertindak sebagai Zero-Downtime Shims, sementara logika bisnis dan data access utama dipusatkan di namespace `Pajak`.
 
 - **2026-11-04** [`SYNC`]

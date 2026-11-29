@@ -240,7 +240,7 @@ class SiteplanService
                 'can_edit_produksi'          => $this->userInGroups(['1', '7']),
                 'can_edit_mkdt'              => $this->userInGroups(['1', '4']),
                 'can_edit_keuangan'          => $this->userInGroups(['1', '3']),
-                'can_edit_pajak'             => $this->userInGroups(['1', '10']),
+                'can_edit_pajak'             => $this->userInGroups(['1', '3', '10']),
                 'can_edit_sales'             => $this->userInGroups(['1', '8']),
                 'can_edit_direksi'           => $this->userInGroups(['1', '9']),
                 'can_manage_target'          => $this->userInGroups(['1', '4', '11']),

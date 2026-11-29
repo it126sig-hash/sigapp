@@ -38,6 +38,8 @@ class SumberPembayaranService
             $adapters = [
                 new ProduksiSourceAdapter($this->db),
                 new SubkonSourceAdapter($this->db),
+                new PajakSourceAdapter($this->db, PajakSourceAdapter::SOURCE_TYPE_PPH42),
+                new PajakSourceAdapter($this->db, PajakSourceAdapter::SOURCE_TYPE_PPN),
             ];
         }
 
@@ -129,14 +131,36 @@ class SumberPembayaranService
             ], $jalan);
         }
 
-        $departemenList = [];
+        $departemenMap  = [];
+        $sourceTypeList = [];
         foreach ($this->adapters as $adapter) {
-            $departemenList[] = [
-                'code'        => $adapter->getDepartmentCode(),
-                'label'       => $adapter->getDepartmentLabel(),
-                'source_type' => $adapter->getSourceType(),
+            $deptCode   = $adapter->getDepartmentCode();
+            $deptLabel  = $adapter->getDepartmentLabel();
+            $sourceType = $adapter->getSourceType();
+
+            if (! isset($departemenMap[$deptCode])) {
+                $departemenMap[$deptCode] = [
+                    'code'         => $deptCode,
+                    'label'        => $deptLabel,
+                    'source_type'  => $sourceType,
+                    'source_types' => [$sourceType],
+                ];
+            } else {
+                $departemenMap[$deptCode]['source_types'][] = $sourceType;
+            }
+
+            $sourceLabel = method_exists($adapter, 'getSourceLabel')
+                ? (string) $adapter->getSourceLabel()
+                : $deptLabel;
+
+            $sourceTypeList[] = [
+                'source_type'      => $sourceType,
+                'label'            => $sourceLabel,
+                'departemen_code'  => $deptCode,
+                'departemen_label' => $deptLabel,
             ];
         }
+        $departemenList = array_values($departemenMap);
 
         $statusOptions = [
             ['value' => 'belum_dicashout', 'label' => 'Belum Dicashout'],
@@ -158,13 +182,14 @@ class SumberPembayaranService
         }
 
         return [
-            'active_project'  => $activeProject,
-            'proyek_list'     => $proyekList,
-            'cluster_options' => $clusterOptions,
-            'jalan_options'   => $jalanOptions,
-            'departemen_list' => $departemenList,
-            'status_options'  => $statusOptions,
-            'permissions'     => [
+            'active_project'   => $activeProject,
+            'proyek_list'      => $proyekList,
+            'cluster_options'  => $clusterOptions,
+            'jalan_options'    => $jalanOptions,
+            'departemen_list'  => $departemenList,
+            'source_type_list' => $sourceTypeList,
+            'status_options'   => $statusOptions,
+            'permissions'      => [
                 'can_view'           => $canView,
                 'can_create_cashout' => $canCreateCashout,
             ],
@@ -183,7 +208,10 @@ class SumberPembayaranService
             if ($filterSourceType !== '' && $adapter->getSourceType() !== $filterSourceType) {
                 continue;
             }
-            if ($filterDepartemen !== '' && strtolower($adapter->getDepartmentCode()) !== $filterDepartemen) {
+            if ($filterDepartemen !== ''
+                && strtolower($adapter->getDepartmentCode()) !== $filterDepartemen
+                && strtolower($adapter->getSourceType()) !== $filterDepartemen
+            ) {
                 continue;
             }
 

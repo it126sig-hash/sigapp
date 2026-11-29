@@ -46,7 +46,7 @@ class CashoutKavlingService
         helper('auth');
         $canKeuangan = function_exists('in_groups') && in_groups(['1', '3']);
         $canProduksi = function_exists('in_groups') && in_groups(['1', '7']);
-        $canPajak = function_exists('in_groups') && in_groups(['1', '10']);
+        $canPajak = function_exists('in_groups') && in_groups(['1', '3', '10']);
 
         $proyek = $idProyek ? $this->getProyekModel()->find($idProyek) : null;
 
@@ -73,7 +73,7 @@ class CashoutKavlingService
         $var = $this->normalizeDataTablesParams($var);
         $canKeuangan = in_groups(['1', '3']);
         $canProduksi = in_groups(['1', '7']);
-        $canPajak = in_groups(['1', '10']);
+        $canPajak = in_groups(['1', '3', '10']);
 
         $result = $this->repo->getDataTables($var);
         $rows = [];
@@ -139,7 +139,7 @@ class CashoutKavlingService
         $var = $this->normalizeDataTablesParams($var);
         $canKeuangan = function_exists('in_groups') && in_groups(['1', '3']);
         $canProduksi = function_exists('in_groups') && in_groups(['1', '7']);
-        $canPajak = function_exists('in_groups') && in_groups(['1', '10']);
+        $canPajak = function_exists('in_groups') && in_groups(['1', '3', '10']);
 
         $result = $this->repo->getDataTables($var);
         $items = [];
@@ -207,7 +207,7 @@ class CashoutKavlingService
             'data' => array_map(function ($row) use ($allowLampiran, $actorId) {
                 $idCashout    = isset($row->id_cashout) && (int) $row->id_cashout > 0 ? (int) $row->id_cashout : null;
                 $lampiranPath = trim((string) ($row->lampiran_path ?? ''));
-                $hasLampiran  = ($row->source_type ?? null) === 'cashout_keuangan'
+                $hasLampiran  = in_array($row->source_type ?? null, ['cashout_keuangan', 'cashout_subkon_v2', 'cashout_pajak_v2'], true)
                     && $lampiranPath !== ''
                     && $idCashout !== null;
 

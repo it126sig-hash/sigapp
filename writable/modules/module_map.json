@@ -1,6 +1,6 @@
 {
-    "scanned_at": "2026-11-27T21:11:10+07:00",
-    "total_modules": 19,
+    "scanned_at": "2026-11-29T17:03:53+07:00",
+    "total_modules": 20,
     "modules": {
         "Proyek": {
             "name": "Proyek",
@@ -179,7 +179,7 @@
                 {
                     "relative_path": "app/Services/Proyek/TipeService.php",
                     "filename": "TipeService.php",
-                    "line_count": 527,
+                    "line_count": 531,
                     "public_methods": [
                         "getAll(array $params)",
                         "getDataTables(array $params)",
@@ -746,7 +746,7 @@
                 {
                     "relative_path": "app/Services/Siteplan/SiteplanDetailService.php",
                     "filename": "SiteplanDetailService.php",
-                    "line_count": 613,
+                    "line_count": 768,
                     "public_methods": [
                         "getDetail(int $idKavling, ?int $idMkdt = null, ?int $idHargaJual = null, ?int $idLegal = null, ?int $userId = null)"
                     ]
@@ -1106,7 +1106,7 @@
                 {
                     "path": "public/assets/js/siteplan/master.js",
                     "filename": "master.js",
-                    "line_count": 5732
+                    "line_count": 5768
                 },
                 {
                     "path": "public/assets/js/siteplan/composite-shape.js",
@@ -1131,7 +1131,7 @@
                 {
                     "path": "public/assets/js/siteplan-detail-modal.js",
                     "filename": "siteplan-detail-modal.js",
-                    "line_count": 2596
+                    "line_count": 2733
                 },
                 {
                     "path": "public/assets/js/siteplan/target.js",
@@ -3414,7 +3414,7 @@
         },
         "Keuangan": {
             "name": "Keuangan",
-            "description": "Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operasional, SPP, bank KPR, pajak, dan ledger kas.",
+            "description": "Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operasional, SPP, bank KPR, dan ledger kas.",
             "status": "REFACTORED",
             "readiness_score": 100,
             "readiness_checklist": {
@@ -3450,6 +3450,7 @@
                 "dana_akad",
                 "pencairan_akad_plan",
                 "pencairan_akad_item",
+                "pencairan_akad_batch",
                 "pencairan_akad_pengajuan",
                 "pencairan_akad_pengajuan_detail",
                 "pencairan_akad_payment",
@@ -3476,7 +3477,7 @@
                 {
                     "relative_path": "app/Controllers/Api/Keuangan/TagihanController.php",
                     "filename": "TagihanController.php",
-                    "line_count": 382,
+                    "line_count": 386,
                     "public_methods": [
                         "meta()",
                         "getByID()",
@@ -3500,12 +3501,13 @@
                 {
                     "relative_path": "app/Controllers/Api/Keuangan/PembayaranController.php",
                     "filename": "PembayaranController.php",
-                    "line_count": 97,
+                    "line_count": 295,
                     "public_methods": [
                         "meta()",
+                        "getByID($idMkdt = null)",
                         "save()",
                         "removeLP()",
-                        "recalculateSummary()"
+                        "recalculateSummary($idMkdt = null)"
                     ],
                     "violations": []
                 },
@@ -3519,6 +3521,19 @@
                         "printPembayaran()",
                         "printPembayaranUm()",
                         "printTagihan()"
+                    ],
+                    "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Api/Keuangan/PrintController.php",
+                    "filename": "PrintController.php",
+                    "line_count": 265,
+                    "public_methods": [
+                        "kuitansi($id = null)",
+                        "kuitansiUm($id = null)",
+                        "tagihan($id = null)",
+                        "penagihan(...$segments)",
+                        "exportTemplateHasilAkad()"
                     ],
                     "violations": []
                 },
@@ -3549,7 +3564,7 @@
                 {
                     "relative_path": "app/Controllers/Api/Keuangan/PencairanAkadController.php",
                     "filename": "PencairanAkadController.php",
-                    "line_count": 332,
+                    "line_count": 348,
                     "public_methods": [
                         "meta()",
                         "get()",
@@ -3590,17 +3605,6 @@
                         "getByID()",
                         "getDanaAkad()",
                         "saveDanaAkad()"
-                    ],
-                    "violations": []
-                },
-                {
-                    "relative_path": "app/Controllers/Api/Keuangan/PajakController.php",
-                    "filename": "PajakController.php",
-                    "line_count": 109,
-                    "public_methods": [
-                        "meta()",
-                        "getOne()",
-                        "save()"
                     ],
                     "violations": []
                 },
@@ -3789,7 +3793,7 @@
                 {
                     "relative_path": "app/Controllers/Api/Keuangan/PenagihanController.php",
                     "filename": "PenagihanController.php",
-                    "line_count": 229,
+                    "line_count": 285,
                     "public_methods": [
                         "initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)",
                         "meta()",
@@ -3904,7 +3908,7 @@
                 {
                     "relative_path": "app/Services/Keuangan/KeuanganService.php",
                     "filename": "KeuanganService.php",
-                    "line_count": 2470,
+                    "line_count": 2675,
                     "public_methods": [
                         "simpanIsiTagihan($request, int $actorId)",
                         "simpanDanaAkad($request, int $actorId)",
@@ -3940,22 +3944,25 @@
                         "simpanPenagihan($request, int $actorId)",
                         "updateStatusPenagihan($request, int $actorId)",
                         "getListItemKeuangan()",
+                        "getClusterJalanOptions(?int $idProyek)",
                         "getTagihanBundle(int $idMkdt, bool $includeLog = true)",
                         "formatBiayaMkdt($mkdt)",
                         "saveTagihan($request, int $actorId)",
                         "getJatuhTempoByProyek(?int $idProyek = null)",
-                        "getListTagihanRaw($request, $status = null)",
-                        "getListTagihanGroupedRaw($request)",
-                        "getRiwayatBayarRaw($request)",
-                        "getListRiwayatSuratRaw($request)",
+                        "getListTagihanRaw($request, $status = null, ?array $input = null)",
+                        "getListTagihanGroupedRaw($request, ?array $input = null)",
+                        "getRiwayatBayarRaw($request, ?array $input = null)",
+                        "getListRiwayatSuratRaw($request, ?array $input = null)",
                         "setTanggalKirim($no_inv)"
                     ]
                 },
                 {
                     "relative_path": "app/Services/Keuangan/PembayaranService.php",
                     "filename": "PembayaranService.php",
-                    "line_count": 294,
+                    "line_count": 389,
                     "public_methods": [
+                        "findProjectIdByMkdt(int $idMkdt)",
+                        "findProjectIdByPembayaran(int $idPembayaran)",
                         "simpan($data)",
                         "recalculateSummary($id_mkdt)",
                         "recalculateAllSummaries()",
@@ -3963,21 +3970,9 @@
                     ]
                 },
                 {
-                    "relative_path": "app/Services/Keuangan/PajakService.php",
-                    "filename": "PajakService.php",
-                    "line_count": 289,
-                    "public_methods": [
-                        "getMetaPayload(?int $activeProjectId = null)",
-                        "getOneBundle(int $idKavling, ?int $actorId = null)",
-                        "savePajakData(array $postData, array $uploadedFiles, int $actorId)",
-                        "insertPajak(array $fields, int $idKavling, int $actorId)",
-                        "updatePajak(int $idPajak, array $fields, int $actorId)"
-                    ]
-                },
-                {
                     "relative_path": "app/Services/Keuangan/FinanceLedgerService.php",
                     "filename": "FinanceLedgerService.php",
-                    "line_count": 698,
+                    "line_count": 719,
                     "public_methods": [
                         "recordIncomeFromLogPembayaran(int $idPembayaran, ?int $actorId = null)",
                         "voidByLogPembayaran(int $idPembayaran, ?int $actorId = null)",
@@ -4053,12 +4048,12 @@
                 {
                     "relative_path": "app/Services/Keuangan/PencairanAkadService.php",
                     "filename": "PencairanAkadService.php",
-                    "line_count": 2315,
+                    "line_count": 2677,
                     "public_methods": [
                         "getData(int $idMkdt, int $idKavling)",
                         "saveRetensi(array $post, int $actorId)",
                         "saveTenor(array $post, int $actorId)",
-                        "storePengajuan($request, int $actorId)",
+                        "storePengajuan($request, int $actorId, $lampiranFile = null)",
                         "cairkan($request, int $actorId)",
                         "listPayment(int $idPengajuan)",
                         "voidPayment(int $idPayment, string $reason, int $actorId)",
@@ -4072,9 +4067,11 @@
                         "getHistory(int $idKavling)",
                         "findLockedMismatch(array $row, object $item)",
                         "getListDajam()",
-                        "getMetaPayload()",
+                        "getClusterJalanOptions(int $idProyek)",
+                        "getMetaPayload(int $idProyek = 0)",
                         "generateBatchNumber()",
                         "syncBatchStatus(?int $idBatch, int $actorId)",
+                        "syncPlanStatus(?int $idPlan, int $actorId)",
                         "getEligibleBatchKavling(array $idKavlings = [], int $idProyek = 0)",
                         "storeBatchPengajuan(array $data, $lampiranFile, int $actorId)",
                         "getBatchList($request)",
@@ -4088,7 +4085,7 @@
                 {
                     "relative_path": "app/Services/Keuangan/CashOutService.php",
                     "filename": "CashOutService.php",
-                    "line_count": 1598,
+                    "line_count": 1653,
                     "public_methods": [
                         "getListItem(string $search = '')",
                         "getListItemSelect2(string $search = '')",
@@ -4122,7 +4119,7 @@
                 {
                     "relative_path": "app/Services/Keuangan/Cashout/CashoutSubkonService.php",
                     "filename": "CashoutSubkonService.php",
-                    "line_count": 2293,
+                    "line_count": 2362,
                     "public_methods": [
                         "getIndexData()",
                         "getMetaPayload(?int $idProyek = null)",
@@ -4172,12 +4169,15 @@
                 {
                     "relative_path": "app/Services/Keuangan/PrintService.php",
                     "filename": "PrintService.php",
-                    "line_count": 831,
+                    "line_count": 1064,
                     "public_methods": [
                         "printSpptb(int $idKavling, int $idMkdt, int $idProyek)",
                         "printKuitansi($var)",
                         "printKuitansiUm($var)",
                         "printTagihan(string $noInv, int $actorId)",
+                        "renderKuitansiBinary(int $idPembayaran, ?int $idMkdt = null, ?int $idProyek = null)",
+                        "renderKuitansiUmBinary(int $idPembayaran, ?int $idMkdt = null, ?int $idProyek = null)",
+                        "renderTagihanBinary(string $noInv, int $actorId, ?int $idMkdt = null)",
                         "exportPBataloskonPdf($id_proyek, $id_cluster, $id_jalan, ?string $progressToken = null)",
                         "exportPoskonPdf($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)",
                         "exportPoskonXlsx($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)"
@@ -4220,7 +4220,7 @@
                 {
                     "relative_path": "app/Services/Keuangan/PenagihanService.php",
                     "filename": "PenagihanService.php",
-                    "line_count": 1019,
+                    "line_count": 1199,
                     "public_methods": [
                         "getMetaPayload(?int $activeProjectId = null)",
                         "isiTagihan($request, ?int $actorId)",
@@ -4235,7 +4235,11 @@
                         "simpanKopsurat(array $postData, $fileKop = null)",
                         "hapusKopsurat(int $id)",
                         "streamDownloadPenagihan(string $noInv)",
-                        "streamDoPrintPdf(array $input, int $actorId)"
+                        "renderPenagihanBinary(string $noInv)",
+                        "streamDoPrintPdf(array $input, int $actorId)",
+                        "getPost(?string $index = null)",
+                        "getGet(?string $index = null)",
+                        "getVar(?string $index = null)"
                     ]
                 },
                 {
@@ -4304,9 +4308,23 @@
                     ]
                 },
                 {
+                    "relative_path": "app/Services/Keuangan/SumberPembayaran/PajakSourceAdapter.php",
+                    "filename": "PajakSourceAdapter.php",
+                    "line_count": 392,
+                    "public_methods": [
+                        "getSourceType()",
+                        "getDepartmentCode()",
+                        "getDepartmentLabel()",
+                        "getSourceLabel()",
+                        "fetchList(array $filters = [])",
+                        "findOne(int $sourceId)",
+                        "findMany(array $sourceIds)"
+                    ]
+                },
+                {
                     "relative_path": "app/Services/Keuangan/SumberPembayaran/SumberPembayaranService.php",
                     "filename": "SumberPembayaranService.php",
-                    "line_count": 365,
+                    "line_count": 393,
                     "public_methods": [
                         "getAdapter(string $sourceType)",
                         "getMetaPayload(?int $idProyek = null)",
@@ -4320,12 +4338,13 @@
                 {
                     "relative_path": "app/Repositories/Keuangan/KeuanganRepository.php",
                     "filename": "KeuanganRepository.php",
-                    "line_count": 571,
+                    "line_count": 662,
                     "public_methods": [
                         "getTagihanById(int $idMkdt)",
                         "getTagihanTurunKPRById(int $idMkdt)",
                         "getAllJatuhTempo($id_proyek)",
                         "getLIKeu()",
+                        "getClusterJalanOptions(int $idProyek)",
                         "getBelumLunasQuery()",
                         "getBelumLunasGroupedQuery()",
                         "getAllGroupedQuery()",
@@ -4334,16 +4353,18 @@
                         "getListTagihanDetailById(int $idMkdt)",
                         "getTagihanOnlyByID(int $idMkdt)",
                         "getJatuhTempoByProyek(?int $idProyek = null)",
-                        "getRiwayatSuratQuery(int $idProyek, $idCluster = null, $idJalan = null)"
+                        "getRiwayatSuratQuery(int $idProyek, $idCluster = null, $idJalan = null, $statusTagihan = null)"
                     ]
                 },
                 {
                     "relative_path": "app/Repositories/Keuangan/LogPembayaranRepository.php",
                     "filename": "LogPembayaranRepository.php",
-                    "line_count": 228,
+                    "line_count": 344,
                     "public_methods": [
                         "getRiwayatBayarById(int $idMkdt)",
                         "getRiwayatBayarQuery($id_proyek, $id_cluster = null, $id_jalan = null)",
+                        "getRiwayatBayarRawQuery($id_proyek, $id_cluster = null, $id_jalan = null, $tanggal_mulai = null, $tanggal_selesai = null)",
+                        "getDetailsByPaymentIds(array $paymentIds)",
                         "softDeleteAndReturnIdMkdt($idPembayaran)",
                         "getRiwayatBayarByIdPembayran($id)",
                         "getDetailRiwayatBayarById(int $id_Pembayaran)",
@@ -4379,19 +4400,6 @@
                     ]
                 },
                 {
-                    "relative_path": "app/Repositories/Keuangan/PajakRepository.php",
-                    "filename": "PajakRepository.php",
-                    "line_count": 154,
-                    "public_methods": [
-                        "linkKavling(int $idKavling, int $idPajak)",
-                        "getPajakBundleByKavling(int $idKavling)",
-                        "getLatestFilesByCategories(int $idKavling, array $categories, ?int $idGroup = null)",
-                        "insertFileUpload(array $data)",
-                        "getTarifPph()",
-                        "getTarifPpn()"
-                    ]
-                },
-                {
                     "relative_path": "app/Repositories/Keuangan/BookingPaymentRepository.php",
                     "filename": "BookingPaymentRepository.php",
                     "line_count": 306,
@@ -4418,7 +4426,7 @@
                 {
                     "relative_path": "app/Repositories/Keuangan/PencairanAkadListRepository.php",
                     "filename": "PencairanAkadListRepository.php",
-                    "line_count": 157,
+                    "line_count": 183,
                     "public_methods": [
                         "buildListQuery(array $filters)",
                         "getSummary(array $filters, string $search = '')"
@@ -4451,7 +4459,7 @@
                 {
                     "relative_path": "app/Repositories/Keuangan/Cashout/CashoutKavlingRepo.php",
                     "filename": "CashoutKavlingRepo.php",
-                    "line_count": 435,
+                    "line_count": 582,
                     "public_methods": [
                         "getDataTables(array $var)",
                         "getDetailList(int $idKavling)",
@@ -4461,7 +4469,7 @@
                 {
                     "relative_path": "app/Repositories/Keuangan/Cashout/CashoutSubkonRepo.php",
                     "filename": "CashoutSubkonRepo.php",
-                    "line_count": 1082,
+                    "line_count": 1172,
                     "public_methods": [
                         "getSubkonByID(int $id_subkon)",
                         "getDataTables(array $var)",
@@ -4485,6 +4493,7 @@
                         "updateDetail(int $id_detail, array $data)",
                         "saveHistory(int $id_cashout_subkon, string $keterangan, int $status, ?string $action = null, array $extraMetadata = [], ?int $actorId = null)",
                         "getDetailByCashoutSubkonID(int $id_cashout_subkon)",
+                        "sortDetailsByTermin(array $rows)",
                         "syncAutomaticDetailAllocations(int $id_cashout_subkon, array $id_kavlings)",
                         "rebalanceDetailAllocationsForNominal(int $idDetail, float $newNominal, array $fallbackKavlingIds = [], ?int $actorId = null)",
                         "getAllocationsByDetailID(int $id_cashout_subkon_detail)",
@@ -4790,7 +4799,6 @@
             ],
             "shims": [
                 "app/Controllers/Keuangan.php",
-                "app/Controllers/Pajak.php",
                 "app/Controllers/Direksi.php",
                 "app/Controllers/Tagihan.php",
                 "app/Controllers/Pembayaran.php",
@@ -4810,7 +4818,6 @@
                 "app/Controllers/Api/HasilAkadReportController.php",
                 "app/Services/KeuanganService.php",
                 "app/Services/PembayaranService.php",
-                "app/Services/PajakService.php",
                 "app/Services/FinanceLedgerService.php",
                 "app/Services/BankKprDisbursementService.php",
                 "app/Services/BankService.php",
@@ -4826,7 +4833,6 @@
                 "app/Repositories/LogPembayaranRepository.php",
                 "app/Repositories/PaymentSummaryRepository.php",
                 "app/Repositories/FinanceLedgerRepository.php",
-                "app/Repositories/PajakRepository.php",
                 "app/Repositories/BookingPaymentRepository.php",
                 "app/Repositories/PencairanAkadListRepository.php",
                 "app/Repositories/CashOutRepository.php",
@@ -4843,6 +4849,18 @@
                         "list-tagihan.php",
                         "pencairan-akad-import.php",
                         "riwayat-bayar.php"
+                    ]
+                },
+                {
+                    "folder": "app/Views/keuangan/partials",
+                    "file_count": 6,
+                    "files": [
+                        "modal_batch_history.php",
+                        "modal_batch_pencairan.php",
+                        "modal_batch_pengajuan.php",
+                        "modal_bayar_tagihan.php",
+                        "modal_penagihan.php",
+                        "modal_pencairan_akad.php"
                     ]
                 },
                 {
@@ -4949,14 +4967,9 @@
                     "line_count": 3559
                 },
                 {
-                    "path": "public/assets/js/siteplan/pajak.js",
-                    "filename": "pajak.js",
-                    "line_count": 257
-                },
-                {
                     "path": "public/assets/js/siteplan/cashout_subkon.js",
                     "filename": "cashout_subkon.js",
-                    "line_count": 2771
+                    "line_count": 3441
                 },
                 {
                     "path": "public/assets/js/tagihan-bayar-modal.js",
@@ -4966,7 +4979,12 @@
                 {
                     "path": "public/assets/js/pencairan-akad-modal.js",
                     "filename": "pencairan-akad-modal.js",
-                    "line_count": 1266
+                    "line_count": 1576
+                },
+                {
+                    "path": "public/assets/js/hasil-akad.js",
+                    "filename": "hasil-akad.js",
+                    "line_count": 1485
                 },
                 {
                     "path": "public/assets/js/keuangan/penagihan.js",
@@ -4996,7 +5014,7 @@
                 {
                     "path": "public/assets/js/keuangan-cashout-subkon.js",
                     "filename": "keuangan-cashout-subkon.js",
-                    "line_count": 1804
+                    "line_count": 1990
                 },
                 {
                     "path": "public/assets/js/keuangan-laporan-cashout.js",
@@ -5157,6 +5175,38 @@
                     "notes": "Endpoint terstruktur di Api/Web"
                 },
                 {
+                    "http_method": "GET",
+                    "uri": "/api/tagihan/meta",
+                    "type": "Explicit",
+                    "handler": "TagihanController::meta",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/tagihan/export-excel",
+                    "type": "Explicit",
+                    "handler": "TagihanController::exportExcelTagihan",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/tagihan/save",
+                    "type": "Explicit",
+                    "handler": "TagihanController::save",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/tagihan/hapus",
+                    "type": "Explicit",
+                    "handler": "TagihanController::hapus",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
                     "http_method": "POST",
                     "uri": "/api/tagihan/turunkpr",
                     "type": "Explicit",
@@ -5201,6 +5251,46 @@
                     "uri": "/api/keuangan/tagihan/meta",
                     "type": "Explicit",
                     "handler": "TagihanController::meta",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/pembayaran/meta",
+                    "type": "Explicit",
+                    "handler": "PembayaranController::meta",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/pembayaran/simpan",
+                    "type": "Explicit",
+                    "handler": "PembayaranController::save",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/pembayaran/hapus",
+                    "type": "Explicit",
+                    "handler": "PembayaranController::removeLP",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/pembayaran/recalculate/(:num)",
+                    "type": "Explicit",
+                    "handler": "PembayaranController::recalculateSummary/$1",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/pembayaran/recalculate",
+                    "type": "Explicit",
+                    "handler": "PembayaranController::recalculateSummary",
                     "status": "\ud83d\udfe2 MIGRATED",
                     "notes": "Endpoint terstruktur di Api/Web"
                 },
@@ -5277,6 +5367,14 @@
                     "notes": "Endpoint terstruktur di Api/Web"
                 },
                 {
+                    "http_method": "GET",
+                    "uri": "/api/keuangan/hasil-akad/export-template",
+                    "type": "Explicit",
+                    "handler": "PrintController::exportTemplateHasilAkad",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
                     "http_method": "POST",
                     "uri": "/keuangan/jatuhtempo/get",
                     "type": "Explicit",
@@ -5345,6 +5443,102 @@
                     "uri": "/api/keuangan/pencairan-akad/meta",
                     "type": "Explicit",
                     "handler": "PencairanAkadController::meta",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/hasil-akad/import",
+                    "type": "Explicit",
+                    "handler": "PencairanAkadController::import",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/pencairan-akad/plan/save-retensi",
+                    "type": "Explicit",
+                    "handler": "PencairanAkadController::saveRetensi",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/pencairan-akad/plan/save-tenor",
+                    "type": "Explicit",
+                    "handler": "PencairanAkadController::saveTenor",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/pencairan-akad/pengajuan/store",
+                    "type": "Explicit",
+                    "handler": "PencairanAkadController::storePengajuan",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/pencairan-akad/pencairan/store",
+                    "type": "Explicit",
+                    "handler": "PencairanAkadController::cairkan",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/pencairan-akad/payment/void",
+                    "type": "Explicit",
+                    "handler": "PencairanAkadController::voidPayment",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/pencairan-akad/void",
+                    "type": "Explicit",
+                    "handler": "PencairanAkadController::void",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/keuangan/pencairan-akad/history/(:num)",
+                    "type": "Explicit",
+                    "handler": "PencairanAkadController::history/$1",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/pencairan-akad/batch/pengajuan/store",
+                    "type": "Explicit",
+                    "handler": "PencairanAkadController::postStoreBatchPengajuan",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/pencairan-akad/batch/pencairan/store",
+                    "type": "Explicit",
+                    "handler": "PencairanAkadController::postCairkanBatch",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/pencairan-akad/batch/void",
+                    "type": "Explicit",
+                    "handler": "PencairanAkadController::postVoidBatch",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/keuangan/pencairan-akad/batch/history/(:num)",
+                    "type": "Explicit",
+                    "handler": "PencairanAkadController::getBatchHistory/$1",
                     "status": "\ud83d\udfe2 MIGRATED",
                     "notes": "Endpoint terstruktur di Api/Web"
                 },
@@ -5585,30 +5779,6 @@
                     "uri": "/pencairan/download/(:num)",
                     "type": "Explicit",
                     "handler": "DanaJaminanController::download/$1",
-                    "status": "\ud83d\udfe2 MIGRATED",
-                    "notes": "Endpoint terstruktur di Api/Web"
-                },
-                {
-                    "http_method": "GET",
-                    "uri": "/api/keuangan/pajak/meta",
-                    "type": "Explicit",
-                    "handler": "PajakController::meta",
-                    "status": "\ud83d\udfe2 MIGRATED",
-                    "notes": "Endpoint terstruktur di Api/Web"
-                },
-                {
-                    "http_method": "POST",
-                    "uri": "/pajak/getOne",
-                    "type": "Explicit",
-                    "handler": "\\App\\Controllers\\Api\\Keuangan\\PajakController::getOne",
-                    "status": "\ud83d\udfe2 MIGRATED",
-                    "notes": "Endpoint terstruktur di Api/Web"
-                },
-                {
-                    "http_method": "POST",
-                    "uri": "/pajak/save",
-                    "type": "Explicit",
-                    "handler": "\\App\\Controllers\\Api\\Keuangan\\PajakController::save",
                     "status": "\ud83d\udfe2 MIGRATED",
                     "notes": "Endpoint terstruktur di Api/Web"
                 },
@@ -5894,6 +6064,22 @@
                 },
                 {
                     "http_method": "POST",
+                    "uri": "/api/keuangan/booking/verifikasi",
+                    "type": "Explicit",
+                    "handler": "BookingPaymentController::verify",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/booking/batal-verifikasi",
+                    "type": "Explicit",
+                    "handler": "BookingPaymentController::unverify",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
                     "uri": "/api/tagihan/booking/verifikasi",
                     "type": "Explicit",
                     "handler": "BookingPaymentController::verify",
@@ -6121,6 +6307,62 @@
                     "uri": "/api/keuangan/penagihan/meta",
                     "type": "Explicit",
                     "handler": "PenagihanController::meta",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/penagihan/isi-tagihan",
+                    "type": "Explicit",
+                    "handler": "PenagihanController::isi_tagihan",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/penagihan/save-sb",
+                    "type": "Explicit",
+                    "handler": "PenagihanController::save_sb",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/penagihan/save",
+                    "type": "Explicit",
+                    "handler": "PenagihanController::save",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/penagihan/simpan",
+                    "type": "Explicit",
+                    "handler": "PenagihanController::simpan_penagihan",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/penagihan/update-status",
+                    "type": "Explicit",
+                    "handler": "PenagihanController::update_status_penagihan",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/kopsurat/simpan",
+                    "type": "Explicit",
+                    "handler": "PenagihanController::simpan_kopsurat",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/kopsurat/hapus",
+                    "type": "Explicit",
+                    "handler": "PenagihanController::hapus_kopsurat",
                     "status": "\ud83d\udfe2 MIGRATED",
                     "notes": "Endpoint terstruktur di Api/Web"
                 },
@@ -6441,28 +6683,24 @@
                     "simpanPenagihan($request, int $actorId)",
                     "updateStatusPenagihan($request, int $actorId)",
                     "getListItemKeuangan()",
+                    "getClusterJalanOptions(?int $idProyek)",
                     "getTagihanBundle(int $idMkdt, bool $includeLog = true)",
                     "formatBiayaMkdt($mkdt)",
                     "saveTagihan($request, int $actorId)",
                     "getJatuhTempoByProyek(?int $idProyek = null)",
-                    "getListTagihanRaw($request, $status = null)",
-                    "getListTagihanGroupedRaw($request)",
-                    "getRiwayatBayarRaw($request)",
-                    "getListRiwayatSuratRaw($request)",
+                    "getListTagihanRaw($request, $status = null, ?array $input = null)",
+                    "getListTagihanGroupedRaw($request, ?array $input = null)",
+                    "getRiwayatBayarRaw($request, ?array $input = null)",
+                    "getListRiwayatSuratRaw($request, ?array $input = null)",
                     "setTanggalKirim($no_inv)"
                 ],
                 "PembayaranService.php": [
+                    "findProjectIdByMkdt(int $idMkdt)",
+                    "findProjectIdByPembayaran(int $idPembayaran)",
                     "simpan($data)",
                     "recalculateSummary($id_mkdt)",
                     "recalculateAllSummaries()",
                     "removeLP($request)"
-                ],
-                "PajakService.php": [
-                    "getMetaPayload(?int $activeProjectId = null)",
-                    "getOneBundle(int $idKavling, ?int $actorId = null)",
-                    "savePajakData(array $postData, array $uploadedFiles, int $actorId)",
-                    "insertPajak(array $fields, int $idKavling, int $actorId)",
-                    "updatePajak(int $idPajak, array $fields, int $actorId)"
                 ],
                 "FinanceLedgerService.php": [
                     "recordIncomeFromLogPembayaran(int $idPembayaran, ?int $actorId = null)",
@@ -6519,7 +6757,7 @@
                     "getData(int $idMkdt, int $idKavling)",
                     "saveRetensi(array $post, int $actorId)",
                     "saveTenor(array $post, int $actorId)",
-                    "storePengajuan($request, int $actorId)",
+                    "storePengajuan($request, int $actorId, $lampiranFile = null)",
                     "cairkan($request, int $actorId)",
                     "listPayment(int $idPengajuan)",
                     "voidPayment(int $idPayment, string $reason, int $actorId)",
@@ -6533,9 +6771,11 @@
                     "getHistory(int $idKavling)",
                     "findLockedMismatch(array $row, object $item)",
                     "getListDajam()",
-                    "getMetaPayload()",
+                    "getClusterJalanOptions(int $idProyek)",
+                    "getMetaPayload(int $idProyek = 0)",
                     "generateBatchNumber()",
                     "syncBatchStatus(?int $idBatch, int $actorId)",
+                    "syncPlanStatus(?int $idPlan, int $actorId)",
                     "getEligibleBatchKavling(array $idKavlings = [], int $idProyek = 0)",
                     "storeBatchPengajuan(array $data, $lampiranFile, int $actorId)",
                     "getBatchList($request)",
@@ -6609,6 +6849,9 @@
                     "printKuitansi($var)",
                     "printKuitansiUm($var)",
                     "printTagihan(string $noInv, int $actorId)",
+                    "renderKuitansiBinary(int $idPembayaran, ?int $idMkdt = null, ?int $idProyek = null)",
+                    "renderKuitansiUmBinary(int $idPembayaran, ?int $idMkdt = null, ?int $idProyek = null)",
+                    "renderTagihanBinary(string $noInv, int $actorId, ?int $idMkdt = null)",
                     "exportPBataloskonPdf($id_proyek, $id_cluster, $id_jalan, ?string $progressToken = null)",
                     "exportPoskonPdf($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)",
                     "exportPoskonXlsx($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)"
@@ -6651,7 +6894,11 @@
                     "simpanKopsurat(array $postData, $fileKop = null)",
                     "hapusKopsurat(int $id)",
                     "streamDownloadPenagihan(string $noInv)",
-                    "streamDoPrintPdf(array $input, int $actorId)"
+                    "renderPenagihanBinary(string $noInv)",
+                    "streamDoPrintPdf(array $input, int $actorId)",
+                    "getPost(?string $index = null)",
+                    "getGet(?string $index = null)",
+                    "getVar(?string $index = null)"
                 ],
                 "CoaService.php": [
                     "getMetaPayload(?int $idProyek = null)",
@@ -6693,6 +6940,15 @@
                     "findOne(int $sourceId)",
                     "findMany(array $sourceIds)"
                 ],
+                "PajakSourceAdapter.php": [
+                    "getSourceType()",
+                    "getDepartmentCode()",
+                    "getDepartmentLabel()",
+                    "getSourceLabel()",
+                    "fetchList(array $filters = [])",
+                    "findOne(int $sourceId)",
+                    "findMany(array $sourceIds)"
+                ],
                 "SumberPembayaranService.php": [
                     "getAdapter(string $sourceType)",
                     "getMetaPayload(?int $idProyek = null)",
@@ -6702,6 +6958,290 @@
                 ]
             },
             "doc_path": "docs/modules/Keuangan/MODULE.md"
+        },
+        "Pajak": {
+            "name": "Pajak",
+            "description": "Pengelolaan perpajakan properti (PPh Final 4(2) & PPN): perhitungan tarif, faktur, NTPN/billing, sinkronisasi siteplan, dan integrasi pengajuan cashout pajak.",
+            "status": "REFACTORED",
+            "readiness_score": 80,
+            "readiness_checklist": {
+                "has_service": true,
+                "has_repository": true,
+                "has_web_api_split": true,
+                "has_explicit_routes": true,
+                "zero_controller_violations": true,
+                "has_documentation": false
+            },
+            "controller_violations": [],
+            "owner_tables": [
+                "pajak",
+                "pph",
+                "ppn"
+            ],
+            "shared_tables": [
+                "kavling",
+                "mkdt",
+                "konsumen",
+                "proyek",
+                "cluster",
+                "jalan",
+                "cashout",
+                "cashout_source",
+                "list_cashout"
+            ],
+            "controllers": [
+                {
+                    "relative_path": "app/Controllers/Web/Pajak/PajakController.php",
+                    "filename": "PajakController.php",
+                    "line_count": 104,
+                    "public_methods": [
+                        "index()"
+                    ],
+                    "violations": []
+                },
+                {
+                    "relative_path": "app/Controllers/Api/Pajak/PajakController.php",
+                    "filename": "PajakController.php",
+                    "line_count": 294,
+                    "public_methods": [
+                        "initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)",
+                        "meta()",
+                        "list()",
+                        "getOne()",
+                        "save()",
+                        "createCashout()"
+                    ],
+                    "violations": []
+                }
+            ],
+            "services": [
+                {
+                    "relative_path": "app/Services/Pajak/PajakService.php",
+                    "filename": "PajakService.php",
+                    "line_count": 1115,
+                    "public_methods": [
+                        "getMetaPayload(?int $activeProjectId = null)",
+                        "getKelolaPajakMeta(?int $proyekId = null)",
+                        "getTarifList()",
+                        "getKelolaPajakList(array $filters = [])",
+                        "getPajakData(int $idKavling, ?int $actorId = null)",
+                        "getKavlingDetailBundle(int $idKavling, ?int $actorId = null)",
+                        "getOneBundle(int $idKavling, ?int $actorId = null)",
+                        "createCashoutFromPajak(array $postData, int $actorId)",
+                        "savePajakData(array $postData, array $uploadedFiles, int $actorId)",
+                        "insertPajak(array $fields, int $idKavling, int $actorId)",
+                        "updatePajak(int $idPajak, array $fields, int $actorId, ?int $idKavling = null)",
+                        "cleanNumeric(mixed $value)",
+                        "normalizeDate(mixed $value)",
+                        "normalizeNullableInt(mixed $value)",
+                        "normalizeNullableString(mixed $value)"
+                    ]
+                }
+            ],
+            "repositories": [
+                {
+                    "relative_path": "app/Repositories/Pajak/PajakRepository.php",
+                    "filename": "PajakRepository.php",
+                    "line_count": 757,
+                    "public_methods": [
+                        "linkKavling(int $idKavling, int $idPajak)",
+                        "updateTglBayarIfEmpty(int $idPajak, string $column, string $tanggalBayar, ?int $actorId = null)",
+                        "getPajakBundleByKavling(int $idKavling)",
+                        "getLatestFilesByCategories(int $idKavling, array $categories, ?int $idGroup = null)",
+                        "insertFileUpload(array $data)",
+                        "getTarifPph()",
+                        "getTarifPpn()",
+                        "getProyekList()",
+                        "getClustersByProyek(int $proyekId)",
+                        "getJalanByCluster(int $clusterId)",
+                        "getJalanByProyek(int $proyekId)",
+                        "getDefaultPajakCashoutItems()",
+                        "getPajakWithKavlingById(int $idPajak)",
+                        "getKelolaPajakRows(array $filters = [])"
+                    ]
+                }
+            ],
+            "models": [],
+            "shims": [
+                "app/Controllers/Web/Keuangan/PajakController.php",
+                "app/Controllers/Api/Keuangan/PajakController.php",
+                "app/Controllers/Pajak.php",
+                "app/Services/Keuangan/PajakService.php",
+                "app/Services/PajakService.php",
+                "app/Repositories/Keuangan/PajakRepository.php",
+                "app/Repositories/PajakRepository.php"
+            ],
+            "views": [
+                {
+                    "folder": "app/Views/pajak",
+                    "file_count": 1,
+                    "files": [
+                        "index.php"
+                    ]
+                }
+            ],
+            "assets_js": [
+                {
+                    "path": "public/assets/js/pajak.js",
+                    "filename": "pajak.js",
+                    "line_count": 933
+                },
+                {
+                    "path": "public/assets/js/siteplan/pajak.js",
+                    "filename": "pajak.js",
+                    "line_count": 525
+                }
+            ],
+            "routes": [
+                {
+                    "http_method": "GET",
+                    "uri": "/keuangan/pajak",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Web\\Pajak\\PajakController::index",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/pajak",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Web\\Pajak\\PajakController::index",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/keuangan/pajak/meta",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Api\\Pajak\\PajakController::meta",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/keuangan/pajak/list",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Api\\Pajak\\PajakController::list",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/pajak/list",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Api\\Pajak\\PajakController::list",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/pajak/get-one",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Api\\Pajak\\PajakController::getOne",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/pajak/save",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Api\\Pajak\\PajakController::save",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/keuangan/pajak/create-cashout",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Api\\Pajak\\PajakController::createCashout",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/pajak/getOne",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Api\\Pajak\\PajakController::getOne",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/pajak/save",
+                    "type": "Explicit",
+                    "handler": "\\App\\Controllers\\Api\\Pajak\\PajakController::save",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/pajak/meta",
+                    "type": "Explicit",
+                    "handler": "PajakController::meta",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "GET",
+                    "uri": "/api/pajak/list",
+                    "type": "Explicit",
+                    "handler": "PajakController::list",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/pajak/list",
+                    "type": "Explicit",
+                    "handler": "PajakController::list",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/pajak/get-one",
+                    "type": "Explicit",
+                    "handler": "PajakController::getOne",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/pajak/save",
+                    "type": "Explicit",
+                    "handler": "PajakController::save",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                },
+                {
+                    "http_method": "POST",
+                    "uri": "/api/pajak/create-cashout",
+                    "type": "Explicit",
+                    "handler": "PajakController::createCashout",
+                    "status": "\ud83d\udfe2 MIGRATED",
+                    "notes": "Endpoint terstruktur di Api/Web"
+                }
+            ],
+            "service_contracts": {
+                "PajakService.php": [
+                    "getMetaPayload(?int $activeProjectId = null)",
+                    "getKelolaPajakMeta(?int $proyekId = null)",
+                    "getTarifList()",
+                    "getKelolaPajakList(array $filters = [])",
+                    "getPajakData(int $idKavling, ?int $actorId = null)",
+                    "getKavlingDetailBundle(int $idKavling, ?int $actorId = null)",
+                    "getOneBundle(int $idKavling, ?int $actorId = null)",
+                    "createCashoutFromPajak(array $postData, int $actorId)",
+                    "savePajakData(array $postData, array $uploadedFiles, int $actorId)",
+                    "insertPajak(array $fields, int $idKavling, int $actorId)",
+                    "updatePajak(int $idPajak, array $fields, int $actorId, ?int $idKavling = null)",
+                    "cleanNumeric(mixed $value)",
+                    "normalizeDate(mixed $value)",
+                    "normalizeNullableInt(mixed $value)",
+                    "normalizeNullableString(mixed $value)"
+                ]
+            },
+            "doc_path": "docs/modules/Pajak/MODULE.md"
         },
         "Legal": {
             "name": "Legal",
@@ -11827,7 +12367,7 @@
                 {
                     "relative_path": "app/Services/AuditTrail/HistoryService.php",
                     "filename": "HistoryService.php",
-                    "line_count": 251,
+                    "line_count": 252,
                     "public_methods": [
                         "hasTable()",
                         "log(string $module, array $fields)",

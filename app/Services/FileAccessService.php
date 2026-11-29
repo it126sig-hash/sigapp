@@ -465,7 +465,7 @@ class FileAccessService
             case 'file_upload':
                 $row = $this->db->table('file_upload')->where('id', $id)->get()->getRow();
                 $this->assertRow($row);
-                $roles = ((int) $row->id_group === 10) ? [1, 9, 10] : [1, 5, 9];
+                $roles = ((int) $row->id_group === 10) ? [1, 3, 9, 10] : [1, 5, 9];
                 return $this->fileMeta($row->lokasi, $row->file_name ?: $row->default_filename, $roles, $row);
 
             case 'file_produksi':

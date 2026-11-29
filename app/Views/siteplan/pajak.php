@@ -238,6 +238,90 @@
         margin: 1rem 0;
     }
 
+    #modal_divisi10 .pajak-cashout-summary-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .75rem;
+    }
+
+    #modal_divisi10 .pajak-cashout-summary-item {
+        background: #f9fafb;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        padding: .65rem .8rem;
+    }
+
+    #modal_divisi10 .pajak-cashout-summary-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .5rem;
+        margin-bottom: .35rem;
+    }
+
+    #modal_divisi10 .pajak-cashout-summary-title {
+        color: #111827;
+        font-size: .82rem;
+        font-weight: 700;
+    }
+
+    #modal_divisi10 .pajak-co-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: .25rem;
+        padding: .15rem .5rem;
+        border-radius: 999px;
+        font-size: .7rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    #modal_divisi10 .pajak-co-badge--success {
+        background: #ecfdf3;
+        color: #166534;
+        border: 1px solid #15803d;
+    }
+
+    #modal_divisi10 .pajak-co-badge--warning {
+        background: #fff7ed;
+        color: #9a3412;
+        border: 1px solid #d97706;
+    }
+
+    #modal_divisi10 .pajak-co-badge--danger {
+        background: #fef2f2;
+        color: #991b1b;
+        border: 1px solid #dc2626;
+    }
+
+    #modal_divisi10 .pajak-co-badge--muted {
+        background: #f3f4f6;
+        color: #4b5563;
+        border: 1px solid #9ca3af;
+    }
+
+    #modal_divisi10 .pajak-co-vouchers {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .3rem;
+        color: #6b7280;
+        font-size: .74rem;
+    }
+
+    #modal_divisi10 .pajak-co-voucher-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: .25rem;
+        padding: .12rem .45rem;
+        border-radius: 6px;
+        background: #edf4ff;
+        border: 1px solid #c7dcfb;
+        color: #2057a3;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: .71rem;
+        font-weight: 700;
+    }
+
     #modal_divisi10 .modal-footer {
         background: #fff;
         border-top: 1px solid #e5e7eb;
@@ -247,6 +331,7 @@
     .dark-layout #modal_divisi10 .modal-header,
     .dark-layout #modal_divisi10 .card,
     .dark-layout #modal_divisi10 .pajak-meta-card,
+    .dark-layout #modal_divisi10 .pajak-cashout-summary-item,
     .dark-layout #modal_divisi10 .modal-footer,
     .dark-layout #modal_divisi10 .pajak-file-tile {
         background: #283046 !important;
@@ -255,6 +340,7 @@
 
     .dark-layout #modal_divisi10 .modal-title,
     .dark-layout #modal_divisi10 .divider .divider-text,
+    .dark-layout #modal_divisi10 .pajak-cashout-summary-title,
     .dark-layout #modal_divisi10 .pajak-file-title {
         color: #f8fafc;
     }
@@ -295,8 +381,17 @@
         #modal_divisi10 .card-body {
             padding: .85rem;
         }
+
+        #modal_divisi10 .pajak-cashout-summary-grid {
+            grid-template-columns: 1fr;
+        }
     }
 </style>
+
+<?php
+$pphList = is_iterable($pph ?? null) ? $pph : [];
+$ppnList = is_iterable($ppn ?? null) ? $ppn : [];
+?>
 
 <!-- ################################## Pajak ##########################################-->
 <div class="modal fade text-left" id="modal_divisi10" tabindex="-1" role="dialog" aria-labelledby="modal_divisi10_label" aria-hidden="true">
@@ -372,6 +467,30 @@
                         <input type="hidden" class="form-control" id="id_mkdt" name="id_mkdt" value="" />
                         <input type="hidden" class="form-control" id="pajak-id_pajak" name="id" value="" />
 
+                        <div class="card" id="pajak-cashout-summary">
+                            <div class="card-body py-75">
+                                <div class="divider divider-left mt-0 mb-50">
+                                    <div class="divider-text">Status CashOut Pajak</div>
+                                </div>
+                                <div class="pajak-cashout-summary-grid">
+                                    <div class="pajak-cashout-summary-item">
+                                        <div class="pajak-cashout-summary-head">
+                                            <span class="pajak-cashout-summary-title">PPh Final 4(2)</span>
+                                            <span id="pajak-cashout-pph42-status" class="pajak-co-badge pajak-co-badge--muted">Belum Ada Nominal</span>
+                                        </div>
+                                        <div id="pajak-cashout-pph42-vouchers" class="pajak-co-vouchers">Belum tercatat di CashOut</div>
+                                    </div>
+                                    <div class="pajak-cashout-summary-item">
+                                        <div class="pajak-cashout-summary-head">
+                                            <span class="pajak-cashout-summary-title">PPN</span>
+                                            <span id="pajak-cashout-ppn-status" class="pajak-co-badge pajak-co-badge--muted">Belum Ada Nominal</span>
+                                        </div>
+                                        <div id="pajak-cashout-ppn-vouchers" class="pajak-co-vouchers">Belum tercatat di CashOut</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="card">
                             <div class="card-body pb-0">
                                 <ul class="nav nav-pills pajak-tax-tabs" role="tablist">
@@ -397,11 +516,9 @@
                                                 <div class="form-group">
                                                     <label>Tarif PPH 4(2)</label>
                                                     <select name="pph42_tarif" class="form-control" id="pajak-pph42_tarif">
-                                                        <?php
-                                                        foreach ($pph as $p) {
-                                                            echo "<option data-ket='$p->ket' value='$p->id'>$p->besar%</option>";
-                                                        }
-                                                        ?>
+                                                        <?php foreach ($pphList as $p): ?>
+                                                            <option data-ket="<?= esc($p->ket ?? '') ?>" data-besar="<?= esc($p->besar ?? '') ?>" value="<?= esc($p->id ?? '') ?>"><?= esc($p->besar ?? '') ?>%</option>
+                                                        <?php endforeach; ?>
                                                     </select>
                                                 </div>
                                                 <div class="form-group">
@@ -439,7 +556,7 @@
                                                 <div class="form-group">
                                                     <label for="pph42_file-ebilling">Unggah E-billing</label>
                                                     <div class="custom-file">
-                                                        <input type="file" class="custom-file-input" name="pph42_file-ebilling" accept="application/pdf" id="pph42_file-ebilling" />
+                                                        <input type="file" class="custom-file-input" name="pph42_file-ebilling" accept=".pdf,.jpg,.jpeg,.png" id="pph42_file-ebilling" />
                                                         <label class="custom-file-label" id="pph42_file-ebilling-label" for="pph42_file-ebilling">Pilih Berkas</label>
                                                     </div>
                                                 </div>
@@ -458,7 +575,7 @@
                                                 <div class="form-group">
                                                     <label for="pph42_file-bpn">Unggah Bukti Penerimaan Negara (BPN)</label>
                                                     <div class="custom-file">
-                                                        <input type="file" class="custom-file-input" name="pph42_file-bpn" accept="application/pdf" id="pph42_file-bpn" />
+                                                        <input type="file" class="custom-file-input" name="pph42_file-bpn" accept=".pdf,.jpg,.jpeg,.png" id="pph42_file-bpn" />
                                                         <label class="custom-file-label" id="pph42_file-bpn-label" for="pph42_file-bpn">Pilih Berkas</label>
                                                     </div>
                                                 </div>
@@ -485,11 +602,9 @@
                                                 <div class="form-group">
                                                     <label>Tarif PPN</label>
                                                     <select name="ppn_tarif" class="form-control" id="pajak-ppn_tarif">
-                                                        <?php
-                                                        foreach ($ppn as $p) {
-                                                            echo "<option value='$p->id'>$p->besar%</option>";
-                                                        }
-                                                        ?>
+                                                        <?php foreach ($ppnList as $p): ?>
+                                                            <option data-besar="<?= esc($p->besar ?? '') ?>" value="<?= esc($p->id ?? '') ?>"><?= esc($p->besar ?? '') ?>%</option>
+                                                        <?php endforeach; ?>
                                                     </select>
                                                 </div>
                                                 <div class="form-group">
@@ -531,7 +646,7 @@
                                                 <div class="form-group">
                                                     <label for="ppn_file-ebilling">Unggah E-Billing</label>
                                                     <div class="custom-file">
-                                                        <input type="file" class="custom-file-input" name="ppn_file-ebilling" accept="application/pdf" id="ppn_file-ebilling" />
+                                                        <input type="file" class="custom-file-input" name="ppn_file-ebilling" accept=".pdf,.jpg,.jpeg,.png" id="ppn_file-ebilling" />
                                                         <label class="custom-file-label" id="ppn_file-ebilling-label" for="ppn_file-ebilling">Pilih Berkas</label>
                                                     </div>
                                                 </div>
@@ -550,7 +665,7 @@
                                                 <div class="form-group">
                                                     <label for="ppn_file-bpn">Unggah BPN</label>
                                                     <div class="custom-file">
-                                                        <input type="file" class="custom-file-input" name="ppn_file-bpn" accept="application/pdf" id="ppn_file-bpn" />
+                                                        <input type="file" class="custom-file-input" name="ppn_file-bpn" accept=".pdf,.jpg,.jpeg,.png" id="ppn_file-bpn" />
                                                         <label class="custom-file-label" id="ppn_file-bpn-label" for="ppn_file-bpn">Pilih Berkas</label>
                                                     </div>
                                                 </div>
@@ -569,7 +684,7 @@
                                                 <div class="form-group">
                                                     <label for="ppn_file-faktur">Unggah Faktur Pajak</label>
                                                     <div class="custom-file">
-                                                        <input type="file" class="custom-file-input" name="ppn_file-faktur" accept="application/pdf" id="ppn_file-faktur" />
+                                                        <input type="file" class="custom-file-input" name="ppn_file-faktur" accept=".pdf,.jpg,.jpeg,.png" id="ppn_file-faktur" />
                                                         <label class="custom-file-label" id="ppn_file-faktur-label" for="ppn_file-faktur">Pilih Berkas</label>
                                                     </div>
                                                 </div>
@@ -601,4 +716,3 @@
 </div>
 
 <script src="<?= base_url() ?>assets/js/siteplan/pajak.js?v=<?= filemtime(FCPATH.'assets/js/siteplan/pajak.js') ?>"></script>
-</script>

@@ -2159,15 +2159,16 @@
                                         </div>
                                     </div>
                                     <div class="tab-pane" id="dt-pajak" aria-labelledby="dt-pajak-tab" role="tabpanel">
+                                        <div id="dt-pajak-summary-wrap" class="mb-1"></div>
                                         <div class="row">
                                             <div class="col-md-6">
-                                                <div class="divider">
+                                                <div class="divider divider-left">
                                                     <div class="divider-text">Bukti Pembayaran PPH</div>
                                                 </div>
                                                 <div id="dt-file_pph42-here"></div>
                                             </div>
                                             <div class="col-md-6">
-                                                <div class="divider">
+                                                <div class="divider divider-left">
                                                     <div class="divider-text">Bukti Pembayaran PPn</div>
                                                 </div>
                                                 <div id="dt-file_ppn-here"></div>

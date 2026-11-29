@@ -53,6 +53,8 @@ class CashoutKavlingRepo
         $hasAlokasi = $this->db->tableExists('cashout_alokasi');
         $hasSource  = $this->db->tableExists('cashout_source');
         $subkonType = $this->db->escape(self::SUBKON_SOURCE_TYPE);
+        $pajakTypes = implode(', ', array_map(fn (string $t): string => $this->db->escape($t), self::PAJAK_LEDGER_SOURCES));
+        $excludedKeuTypes = $subkonType . ', ' . $pajakTypes;
 
         if ($hasAlokasi && $hasSource) {
             $coSubquery = "(SELECT ca.id_kavling, SUM(ca.nominal) AS total "
@@ -61,8 +63,8 @@ class CashoutKavlingRepo
                 . "WHERE ca.target_type = 'kavling' AND ca.id_kavling IS NOT NULL "
                 . "AND c.is_deleted = 0 AND (c.status IS NULL OR c.status != 'void') "
                 . "AND NOT EXISTS ("
-                . "SELECT 1 FROM cashout_source cs_sub "
-                . "WHERE cs_sub.id_cashout = c.id AND cs_sub.source_type = {$subkonType}"
+                . "SELECT 1 FROM cashout_source cs_excl "
+                . "WHERE cs_excl.id_cashout = c.id AND cs_excl.source_type IN ({$excludedKeuTypes})"
                 . ") "
                 . "GROUP BY ca.id_kavling) co";
 
@@ -76,6 +78,17 @@ class CashoutKavlingRepo
                 . "WHERE cs_sub.id_cashout = c.id AND cs_sub.source_type = {$subkonType}"
                 . ") "
                 . "GROUP BY ca.id_kavling) sk_v2";
+
+            $pjV2Subquery = "(SELECT ca.id_kavling, SUM(ca.nominal) AS total "
+                . "FROM cashout_alokasi ca "
+                . "JOIN cashout c ON c.id = ca.id_cashout "
+                . "WHERE ca.target_type = 'kavling' AND ca.id_kavling IS NOT NULL "
+                . "AND c.is_deleted = 0 AND (c.status IS NULL OR c.status != 'void') "
+                . "AND EXISTS ("
+                . "SELECT 1 FROM cashout_source cs_pj "
+                . "WHERE cs_pj.id_cashout = c.id AND cs_pj.source_type IN ({$pajakTypes})"
+                . ") "
+                . "GROUP BY ca.id_kavling) pj_v2";
         } elseif ($hasAlokasi) {
             $coSubquery = "(SELECT ca.id_kavling, SUM(ca.nominal) AS total "
                 . "FROM cashout_alokasi ca "
@@ -84,14 +97,20 @@ class CashoutKavlingRepo
                 . "AND c.is_deleted = 0 AND (c.status IS NULL OR c.status != 'void') "
                 . "GROUP BY ca.id_kavling) co";
             $skV2Subquery = null;
+            $pjV2Subquery = null;
         } else {
             $coSubquery   = '(SELECT id_kavling, SUM(nominal) AS total FROM cashout WHERE is_deleted = 0 GROUP BY id_kavling) co';
             $skV2Subquery = null;
+            $pjV2Subquery = null;
         }
 
         $totalSubkonSelect = $skV2Subquery !== null
             ? '(COALESCE(sk.total, 0) + COALESCE(sk_v2.total, 0)) AS total_subkon'
             : 'COALESCE(sk.total, 0) AS total_subkon';
+
+        $totalPajakSelect = $pjV2Subquery !== null
+            ? '(COALESCE(pj.total, 0) + COALESCE(pj_v2.total, 0)) AS total_pajak'
+            : 'COALESCE(pj.total, 0) AS total_pajak';
 
         $builder = $this->db->table('kavling k')
             ->select("
@@ -107,7 +126,7 @@ class CashoutKavlingRepo
                 COALESCE(pr.total, 0) AS total_produksi,
                 {$totalSubkonSelect},
                 COALESCE(mgm.total, 0) AS total_mgm,
-                COALESCE(pj.total, 0) AS total_pajak
+                {$totalPajakSelect}
             ", false)
             ->join('jalan j', 'j.id_jalan = k.id_jalan')
             ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
@@ -138,6 +157,15 @@ class CashoutKavlingRepo
             $builder->join(
                 $skV2Subquery,
                 'sk_v2.id_kavling = k.id_kavling',
+                'left',
+                false
+            );
+        }
+
+        if ($pjV2Subquery !== null) {
+            $builder->join(
+                $pjV2Subquery,
+                'pj_v2.id_kavling = k.id_kavling',
                 'left',
                 false
             );
@@ -180,7 +208,7 @@ class CashoutKavlingRepo
         usort($rows, static fn ($a, $b) => strcmp((string) $b->tanggal_transaksi, (string) $a->tanggal_transaksi));
 
         return array_map(static function ($row) {
-            $hasCashoutV2Meta = in_array($row->source_type ?? '', ['cashout_keuangan', 'cashout_subkon_v2'], true);
+            $hasCashoutV2Meta = in_array($row->source_type ?? '', ['cashout_keuangan', 'cashout_subkon_v2', 'cashout_pajak_v2'], true);
 
             return (object) [
                 'tanggal'           => $row->tanggal_transaksi,
@@ -265,6 +293,7 @@ class CashoutKavlingRepo
 
             $kavlingCountMap = [];
             $subkonCashoutMap = [];
+            $pajakCashoutMap  = [];
             if ($cashoutIds !== []) {
                 $countRows = $this->db->table('cashout_alokasi')
                     ->select('id_cashout, COUNT(*) AS kavling_count', false)
@@ -283,11 +312,19 @@ class CashoutKavlingRepo
                     foreach ($sourceRepo->getCashoutIdsBySourceType(self::SUBKON_SOURCE_TYPE, $cashoutIds) as $subCid) {
                         $subkonCashoutMap[$subCid] = true;
                     }
+                    foreach (self::PAJAK_LEDGER_SOURCES as $pajakSourceType) {
+                        foreach ($sourceRepo->getCashoutIdsBySourceType($pajakSourceType, $cashoutIds) as $pjCid) {
+                            $pajakCashoutMap[$pjCid] = true;
+                        }
+                    }
                 }
             }
 
             foreach ($cashoutRows as $row) {
-                $cid            = (int) ($row->id ?? 0);
+                $cid = (int) ($row->id ?? 0);
+                if (isset($pajakCashoutMap[$cid])) {
+                    continue;
+                }
                 $isSubkonSource = isset($subkonCashoutMap[$cid]);
                 $totalHeader    = round((float) ($row->total_header ?? 0), 2);
                 $coaNoAkun      = $this->nullableString($row->coa_no_akun ?? null)
@@ -401,21 +438,131 @@ class CashoutKavlingRepo
 
     private function getPajakRowsByKavling(int $idKavling): array
     {
-        if (!$this->db->tableExists('finance_ledger')) {
+        if ($idKavling <= 0) {
             return [];
         }
 
-        $rows = $this->db->table('finance_ledger')
-            ->select('nominal, tanggal_transaksi, label, keterangan, source_type')
-            ->where('id_kavling', $idKavling)
-            ->where('direction', 'expense')
-            ->whereIn('source_type', self::PAJAK_LEDGER_SOURCES)
-            ->where('status', 'active')
-            ->where('is_deleted', 0)
-            ->get()->getResult();
+        $rows = [];
 
-        foreach ($rows as $row) {
-            $row->departemen = 'Pajak';
+        if ($this->db->tableExists('finance_ledger')) {
+            $ledgerRows = $this->db->table('finance_ledger')
+                ->select('nominal, tanggal_transaksi, label, keterangan, source_type')
+                ->where('id_kavling', $idKavling)
+                ->where('direction', 'expense')
+                ->whereIn('source_type', self::PAJAK_LEDGER_SOURCES)
+                ->where('status', 'active')
+                ->where('is_deleted', 0)
+                ->get()->getResult();
+
+            foreach ($ledgerRows as $row) {
+                $row->departemen = 'Pajak';
+                $rows[] = $row;
+            }
+        }
+
+        if ($this->db->tableExists('cashout_alokasi') && $this->db->tableExists('cashout_source')) {
+            $pajakTypes = implode(', ', array_map(fn (string $t): string => $this->db->escape($t), self::PAJAK_LEDGER_SOURCES));
+            $select = [
+                'c.id',
+                'c.id AS id_cashout',
+                'ca.nominal',
+                'c.total AS total_header',
+                'c.tanggal_bayar',
+                'c.keterangan',
+                'c.no_voucher',
+                'c.id_coa',
+                'c.coa_no_akun',
+                'c.coa_nama_akun',
+                'c.id_coa_kas',
+                'c.penerima',
+                'c.lampiran_path',
+                'c.lampiran_name',
+                'ca.allocation_type',
+                'lc.item',
+            ];
+
+            $builder = $this->db->table('cashout_alokasi ca')
+                ->join('cashout c', 'c.id = ca.id_cashout')
+                ->join('list_cashout lc', 'lc.id = c.id_item_cashout', 'left');
+
+            if ($this->db->tableExists('coa')) {
+                $builder
+                    ->join('coa coa', 'coa.id = c.id_coa', 'left')
+                    ->join('coa ck', 'ck.id = c.id_coa_kas', 'left');
+                $select[] = 'coa.no_akun AS master_coa_no_akun';
+                $select[] = 'coa.nama_akun AS master_coa_nama_akun';
+                $select[] = 'ck.no_akun AS coa_kas_no_akun';
+                $select[] = 'ck.nama_akun AS coa_kas_nama_akun';
+            }
+
+            $pajakCashoutRows = $builder
+                ->select($select)
+                ->where('ca.target_type', 'kavling')
+                ->where('ca.id_kavling', $idKavling)
+                ->where('c.is_deleted', 0)
+                ->groupStart()
+                    ->where('c.status', null)
+                    ->orWhere('c.status !=', 'void')
+                ->groupEnd()
+                ->where(
+                    "EXISTS (SELECT 1 FROM cashout_source cs_pj WHERE cs_pj.id_cashout = c.id AND cs_pj.source_type IN ({$pajakTypes}))",
+                    null,
+                    false
+                )
+                ->get()
+                ->getResult();
+
+            $cashoutIds = array_values(array_unique(array_filter(
+                array_map(static fn (object $r): int => (int) ($r->id ?? 0), $pajakCashoutRows),
+                static fn (int $id): bool => $id > 0
+            )));
+
+            $kavlingCountMap = [];
+            if ($cashoutIds !== []) {
+                $countRows = $this->db->table('cashout_alokasi')
+                    ->select('id_cashout, COUNT(*) AS kavling_count', false)
+                    ->whereIn('id_cashout', $cashoutIds)
+                    ->where('target_type', 'kavling')
+                    ->groupBy('id_cashout')
+                    ->get()
+                    ->getResultArray();
+
+                foreach ($countRows as $cr) {
+                    $kavlingCountMap[(int) $cr['id_cashout']] = (int) $cr['kavling_count'];
+                }
+            }
+
+            foreach ($pajakCashoutRows as $row) {
+                $cid         = (int) ($row->id ?? 0);
+                $totalHeader = round((float) ($row->total_header ?? 0), 2);
+                $coaNoAkun   = $this->nullableString($row->coa_no_akun ?? null)
+                    ?? $this->nullableString($row->master_coa_no_akun ?? null);
+                $coaNamaAkun = $this->nullableString($row->coa_nama_akun ?? null)
+                    ?? $this->nullableString($row->master_coa_nama_akun ?? null);
+
+                $rows[] = (object) [
+                    'id_cashout'        => $cid,
+                    'nominal'           => $row->nominal,
+                    'total_header'      => $totalHeader > 0 ? $totalHeader : round((float) $row->nominal, 2),
+                    'tanggal_transaksi' => $row->tanggal_bayar,
+                    'tanggal_bayar'     => $row->tanggal_bayar,
+                    'label'             => $row->item ?: 'Pembayaran Pajak',
+                    'item'              => $row->item ?: 'Pembayaran Pajak',
+                    'keterangan'        => $row->keterangan,
+                    'source_type'       => 'cashout_pajak_v2',
+                    'departemen'        => 'Pajak',
+                    'no_voucher'        => $this->nullableString($row->no_voucher ?? null),
+                    'coa_no_akun'       => $coaNoAkun,
+                    'coa_nama_akun'     => $coaNamaAkun,
+                    'coa_kas_no_akun'   => $this->nullableString($row->coa_kas_no_akun ?? null),
+                    'coa_kas_nama_akun' => $this->nullableString($row->coa_kas_nama_akun ?? null),
+                    'penerima'          => $this->nullableString($row->penerima ?? null),
+                    'allocation_type'   => $this->nullableString($row->allocation_type ?? null) ?? 'direct',
+                    'kavling_count'     => $kavlingCountMap[$cid] ?? 1,
+                    'lampiran_path'     => $this->nullableString($row->lampiran_path ?? null),
+                    'lampiran_name'     => $this->nullableString($row->lampiran_name ?? null),
+                ];
+            }
         }
 
         return $rows;

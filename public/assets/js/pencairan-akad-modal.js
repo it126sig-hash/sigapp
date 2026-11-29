@@ -1,6 +1,7 @@
 let pencairanAkadState = {
   idKavling: null,
   idMkdt: null,
+  namaKonsumen: "",
   sh: null,
   mkdt: {},
   plan: null,
@@ -9,12 +10,39 @@ let pencairanAkadState = {
   pengajuan: [],
 };
 
+let paPendingStepSubaction = null;
+
 function paMoney(value) {
   return num_format(parseFloat(value || 0));
 }
 
+function paParseMoney(value) {
+  const num = parseFloat(String(value || "0").replace(/,/g, ""));
+  return Number.isFinite(num) ? num : 0;
+}
+
 function paEscape(value) {
   return $("<div>").text(value === null || value === undefined ? "" : value).html();
+}
+
+function paEscapeAttr(value) {
+  return paEscape(value).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function paTodayIso() {
+  const now = new Date();
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+function paTriggerUpdated() {
+  $(document).trigger("pencairanAkad:updated", [{
+    id_mkdt: pencairanAkadState.idMkdt,
+    id_kavling: pencairanAkadState.idKavling,
+  }]);
 }
 
 function paStatusBadge(status) {
@@ -32,14 +60,26 @@ function openPencairanAkadModal(row) {
   pencairanAkadState = {
     idKavling: row.id_kavling,
     idMkdt: row.id_mkdt,
-    sh: { data: { nama_jalan: row.nama_jalan, no_kavling: row.no_kavling } },
+    namaKonsumen: row.nama_konsumen || "",
+    sh: {
+      data: {
+        nama_jalan: row.nama_jalan || "",
+        no_kavling: row.no_kavling || "",
+        nama_konsumen: row.nama_konsumen || "",
+      },
+    },
     mkdt: {},
     plan: null,
     items: [],
     listDajam: [],
     pengajuan: [],
   };
+  paPendingStepSubaction = null;
   $("#pa-pengajuan-form-wrap, #pa-pencairan-form-wrap").hide();
+  if ($("#pa-retensi-tab").length && !$("#pa-retensi-tab").hasClass("active")) {
+    paTabSwitchingConfirmed = true;
+    $("#pa-retensi-tab").tab("show");
+  }
   loadPencairanAkadData(true);
 }
 
@@ -71,6 +111,11 @@ function loadPencairanAkadData(openModal) {
       st.items = r.items || [];
       st.listDajam = r.list_dajam || [];
       st.pengajuan = r.list_pengajuan || [];
+      st.namaKonsumen = r.nama_konsumen
+        || (st.mkdt && st.mkdt.nama_konsumen)
+        || (st.plan && st.plan.nama_konsumen)
+        || st.namaKonsumen
+        || "";
 
       if (parseInt(st.mkdt.is_kpr) === 1 && parseFloat(st.mkdt.harga_kpr_acc || 0) <= 0) {
         swal("warning", "Nominal Plafon KPR Disetujui 0", "Hubungi MKDT untuk memastikan nominal Plafon KPR Disetujui sebelum membuat plan pencairan.");
@@ -87,6 +132,7 @@ function loadPencairanAkadData(openModal) {
       renderPencairanAkadPengajuanItemPicker();
       renderPencairanAkadPengajuanTable();
       renderPencairanAkadCairSelect();
+      renderPencairanAkadStepper();
     },
     error: function (a, b, c) {
       $("#loading").addClass("hidden");
@@ -96,13 +142,92 @@ function loadPencairanAkadData(openModal) {
 }
 
 function renderPencairanAkadHeader() {
-  const sh = pencairanAkadState.sh;
+  const sh = pencairanAkadState.sh || {};
+  const shData = sh.data || {};
+  const namaKonsumen = pencairanAkadState.namaKonsumen
+    || (pencairanAkadState.mkdt && pencairanAkadState.mkdt.nama_konsumen)
+    || (pencairanAkadState.plan && pencairanAkadState.plan.nama_konsumen)
+    || (sh.data2 && sh.data2.nama_konsumen)
+    || shData.nama_konsumen
+    || "-";
+
   $("#pa-pengajuan-id_plan").val(pencairanAkadState.plan ? pencairanAkadState.plan.id : "");
   $("#pa-label-alamat").html(
-    dt_proyek.nama_proyek + "<br/>" + sh.data.nama_jalan + ", No." + sh.data.no_kavling,
+    paEscape(dt_proyek.nama_proyek || "") + "<br/>" + paEscape(shData.nama_jalan || "-") + ", No." + paEscape(shData.no_kavling || "-"),
   );
-  $("#pa-label-konsumen").text((sh.data2 && sh.data2.nama_konsumen) || sh.data.nama_konsumen || "-");
+  $("#pa-label-konsumen").text(namaKonsumen);
   $("#pa-status-mkdt").text(pencairanAkadState.mkdt.status_mkdt || "-");
+}
+
+function renderPencairanAkadStepper() {
+  const $stepper = $("#pa-workflow-stepper");
+  if (!$stepper.length) return;
+
+  const nonVoid = (pencairanAkadState.pengajuan || []).filter(function (row) {
+    return row.status !== "void";
+  });
+
+  const doneMap = {
+    1: !!(pencairanAkadState.plan && pencairanAkadState.plan.id) || paItemsByJenis("retensi").length > 0,
+    2: paItemsByJenis("tenor").length > 0,
+    3: nonVoid.length > 0,
+    4: nonVoid.some(function (row) { return parseFloat(row.total_cair || 0) > 0; }),
+  };
+
+  const activeTabHref = $("#pencairan_akad_modal .nav-tabs .nav-link.active").attr("href") || "#pa-retensi-pane";
+  let activeStep = 1;
+  if (activeTabHref === "#pa-retensi-pane") {
+    activeStep = 1;
+  } else if (activeTabHref === "#pa-tenor-pane") {
+    activeStep = 2;
+  } else if (activeTabHref === "#pa-pengajuan-pencairan-pane") {
+    if ($("#pa-pencairan-form-wrap").is(":visible")) {
+      activeStep = 4;
+    } else if ($("#pa-pengajuan-form-wrap").is(":visible")) {
+      activeStep = 3;
+    } else {
+      activeStep = nonVoid.length > 0 ? 4 : 3;
+    }
+  } else {
+    activeStep = 0;
+  }
+
+  $stepper.find(".pa-step").each(function () {
+    const $step = $(this);
+    const stepNum = parseInt($step.data("step"), 10);
+    const isDone = !!doneMap[stepNum];
+    const isActive = stepNum === activeStep;
+
+    $step
+      .toggleClass("is-done", isDone)
+      .toggleClass("is-active", isActive)
+      .toggleClass("is-pending", !isDone && !isActive);
+
+    if (isActive) {
+      $step.attr("aria-current", "step");
+    } else {
+      $step.removeAttr("aria-current");
+    }
+  });
+}
+
+function paRunStepSubaction(subaction) {
+  if (subaction === "pengajuan") {
+    paOpenPengajuanForm();
+  } else if (subaction === "pencairan") {
+    paOpenPencairanForm();
+  } else if (subaction === "pengajuan-if-ready") {
+    const hasReadyItems = (pencairanAkadState.items || []).some(function (item) {
+      return parseFloat(item.sisa || 0) > 0.01;
+    });
+    if (hasReadyItems) {
+      paOpenPengajuanForm();
+    } else {
+      renderPencairanAkadStepper();
+    }
+  } else {
+    renderPencairanAkadStepper();
+  }
 }
 
 function paRp(value) {
@@ -236,6 +361,7 @@ function paRetensiTotalInForm() {
 
 function paClampRetensiInput(el) {
   const $input = $(el);
+  if ($input.prop("disabled")) return;
   const accKpr = parseFloat((pencairanAkadState.mkdt || {}).harga_kpr_acc || 0);
   const totalTenor = paTenorTotalInForm();
   let otherRetensi = 0;
@@ -354,6 +480,7 @@ function savePencairanAkadRetensi(callback) {
       if (r.token) csrfHash = r.token;
       if (r.success === true) {
         swal("success", r.messages || r.message || "Retensi berhasil disimpan");
+        paTriggerUpdated();
         loadPencairanAkadData(false);
         if (typeof callback === "function") callback(true);
       } else {
@@ -386,7 +513,7 @@ function paTenorRowHtml(idItem, nominal, catatan, isLocked, sudahCair, sisa) {
   }
 
   return `
-    <tr class="pa-tenor-row" data-id="${idItem || ""}">
+    <tr class="pa-tenor-row" data-id="${idItem || ""}" data-locked="${isLocked ? "1" : "0"}">
       <td>
         <div class="input-group input-group-sm">
           <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
@@ -406,7 +533,7 @@ function serializeTenorFormData() {
   $("#pa-tenor_here .pa-tenor-row").each(function () {
     rows.push({
       id: $(this).data("id") || "",
-      nominal: parseFloat(String($(this).find(".pa-tenor-nominal").val() || "0").replace(/,/g, "")),
+      nominal: paParseMoney($(this).find(".pa-tenor-nominal").val()),
       catatan: $(this).find(".pa-tenor-catatan").val() || ""
     });
   });
@@ -434,7 +561,12 @@ function addPencairanAkadTenorRow() {
     return swal("warning", "Sisa Tagihan Habis", "Sisa Dana Akad Bersih sudah Rp 0. Tidak dapat menambahkan termin baru.");
   }
 
-  showPencairanAkadTenorBreakdownModal();
+  $("#pa-tenor_here tr:not(.pa-tenor-row)").remove();
+  const $row = $(paTenorRowHtml(null, 0, "", false, 0, 0));
+  $("#pa-tenor_here").append($row);
+  $row.find(".num").keyup();
+  updatePencairanAkadTenorSisa();
+  $row.find(".pa-tenor-nominal").focus().select();
 }
 
 function showPencairanAkadTenorBreakdownModal() {
@@ -502,58 +634,73 @@ function applyPencairanAkadTenorBreakdown(type) {
   const typeStr = String(type);
   const hasilAkad = paHasilAkadValue();
 
-  if (typeStr === 'manual') {
-    if (getPencairanAkadTenorSisa() <= 0.01) {
-      return swal("warning", "Sisa Tagihan Habis", "Sisa Dana Akad Bersih sudah Rp 0.");
-    }
-    if ($("#pa-tenor_here tr.pa-tenor-row").length === 0) {
-      $("#pa-tenor_here").empty();
-    }
-    $("#pa-tenor_here").append(paTenorRowHtml(null, 0, "", false, 0, 0));
-    $("#pa-tenor_here .num").keyup();
-    updatePencairanAkadTenorSisa();
+  if (typeStr === "manual") {
+    addPencairanAkadTenorRow();
     return;
   }
 
-  const hasLocked = $("#pa-tenor_here .pa-tenor-row").filter(function () {
-    return $(this).find(".pa-tenor-nominal").prop("disabled") && $(this).data("id");
-  }).length > 0 && pencairanAkadState.items.some(function (i) { return i.jenis === "tenor" && i.is_locked; });
-
-  if (hasLocked) {
-    return swal("warning", "Termin Terkunci", "Sebagian termin sudah diajukan ke bank dan tidak dapat diubah otomatis dengan template. Silakan gunakan opsi Manual.");
+  if (hasilAkad <= 0) {
+    return swal("warning", "Peringatan", "Dana Akad Bersih belum tersedia atau Rp 0.");
   }
 
-  const existingRowsCount = $("#pa-tenor_here tr.pa-tenor-row").length;
+  let lockedTotal = 0;
+  let lockedCount = 0;
+  $("#pa-tenor_here .pa-tenor-row").each(function () {
+    if (String($(this).attr("data-locked")) === "1") {
+      lockedCount++;
+      lockedTotal += paParseMoney($(this).find(".pa-tenor-nominal").val());
+    }
+  });
+
+  const remaining = Math.max(0, hasilAkad - lockedTotal);
+  if (remaining <= 0.01) {
+    return swal("warning", "Sisa Dana Habis", "Seluruh Dana Akad Bersih sudah teralokasi pada termin yang terkunci.");
+  }
+
+  const $unlockedRows = $("#pa-tenor_here .pa-tenor-row").filter(function () {
+    return String($(this).attr("data-locked")) !== "1";
+  });
+  const hasFilledUnlocked = $unlockedRows.filter(function () {
+    return paParseMoney($(this).find(".pa-tenor-nominal").val()) > 0;
+  }).length > 0;
 
   function doApply() {
-    $("#pa-tenor_here").empty();
-    if (typeStr === '30-60-10') {
-      const n30 = Math.round(hasilAkad * 0.3);
-      const n60 = Math.round(hasilAkad * 0.6);
-      const n10 = Math.max(0, hasilAkad - n30 - n60);
+    $("#pa-tenor_here tr:not(.pa-tenor-row)").remove();
+    $unlockedRows.remove();
+
+    if (typeStr === "30-60-10") {
+      const n30 = Math.round(remaining * 0.3);
+      const n60 = Math.round(remaining * 0.6);
+      const n10 = Math.max(0, Math.round(remaining - n30 - n60));
 
       $("#pa-tenor_here").append(paTenorRowHtml(null, n30, "30%", false, 0, n30));
       $("#pa-tenor_here").append(paTenorRowHtml(null, n60, "60%", false, 0, n60));
       $("#pa-tenor_here").append(paTenorRowHtml(null, n10, "10%", false, 0, n10));
-    } else if (typeStr === '100') {
-      $("#pa-tenor_here").append(paTenorRowHtml(null, hasilAkad, "100%", false, 0, hasilAkad));
+    } else if (typeStr === "100") {
+      const fullVal = Math.round(remaining);
+      const note = lockedCount > 0 ? "Sisa 100%" : "100%";
+      $("#pa-tenor_here").append(paTenorRowHtml(null, fullVal, note, false, 0, fullVal));
     }
+
     $("#pa-tenor_here .num").keyup();
     updatePencairanAkadTenorSisa();
   }
 
-  if (existingRowsCount > 0) {
+  if (hasFilledUnlocked) {
+    const confirmText = lockedCount > 0
+      ? "Baris termin yang belum terkunci akan digantikan dengan preset baru (termin terkunci tetap dipertahankan). Lanjutkan?"
+      : "Baris termin saat ini akan digantikan dengan preset baru. Lanjutkan?";
     Swal.fire({
-      title: 'Konfirmasi Template',
-      text: 'Daftar termin saat ini akan digantikan dengan template baru. Lanjutkan?',
-      icon: 'question',
+      title: "Konfirmasi Preset Termin",
+      text: confirmText,
+      icon: "question",
       showCancelButton: true,
-      confirmButtonText: 'Ya, Terapkan',
-      cancelButtonText: 'Batal',
-      confirmButtonColor: '#2057a3',
-      cancelButtonColor: '#82868b'
+      confirmButtonText: "Ya, Terapkan",
+      cancelButtonText: "Batal",
+      confirmButtonColor: "#2057a3",
+      cancelButtonColor: "#82868b",
     }).then(function (result) {
-      if (result.isConfirmed) {
+      if (result.isConfirmed || result.value) {
         doApply();
       }
     });
@@ -565,7 +712,7 @@ function applyPencairanAkadTenorBreakdown(type) {
 function removePencairanAkadTenorRow(btn) {
   $(btn).closest(".pa-tenor-row").remove();
   if ($("#pa-tenor_here tr.pa-tenor-row").length === 0) {
-    $("#pa-tenor_here").html('<tr><td colspan="4" class="text-center text-muted py-2">Belum ada termin. Klik Tambah Termin.</td></tr>');
+    $("#pa-tenor_here").html('<tr><td colspan="4" class="text-center text-muted py-2">Belum ada termin. Gunakan Preset 100%, Preset 30/60/10, atau Tambah Manual.</td></tr>');
   }
   updatePencairanAkadTenorSisa();
 }
@@ -576,7 +723,7 @@ function renderPencairanAkadTenor() {
   tenor.forEach(function (item) {
     html += paTenorRowHtml(item.id, item.nominal, item.catatan, !!item.is_locked, item.sudah_cair, item.sisa);
   });
-  $("#pa-tenor_here").html(html || '<tr><td colspan="4" class="text-center text-muted py-2">Belum ada termin. Klik Tambah Termin.</td></tr>');
+  $("#pa-tenor_here").html(html || '<tr><td colspan="4" class="text-center text-muted py-2">Belum ada termin. Gunakan Preset 100%, Preset 30/60/10, atau Tambah Manual.</td></tr>');
   $("#pa-tenor_here .num").keyup();
   updatePencairanAkadTenorSisa();
   pencairanAkadState.savedTenorSnapshot = serializeTenorFormData();
@@ -585,16 +732,32 @@ function renderPencairanAkadTenor() {
 function paTenorTotalInForm() {
   let total = 0;
   $("#pa-tenor_here .pa-tenor-row .pa-tenor-nominal").each(function () {
-    total += parseFloat(String($(this).val() || "0").replace(/,/g, "")) || 0;
+    total += paParseMoney($(this).val());
   });
   return total;
 }
 
 function updatePencairanAkadTenorSisa() {
   const hasilAkad = paHasilAkadValue();
-  const sisa = hasilAkad - paTenorTotalInForm();
+  const totalTenor = paTenorTotalInForm();
+  const sisa = hasilAkad - totalTenor;
   $("#pa-tenor-sisa-label").text("Rp " + paMoney(sisa));
-  $("#pa-tenor-sisa-box").toggleClass("alert-light-danger", sisa < 0).toggleClass("alert-light-primary", sisa >= 0);
+  $("#pa-tenor-sisa-box")
+    .toggleClass("alert-light-danger", sisa < -0.01)
+    .toggleClass("alert-light-primary", sisa >= -0.01);
+
+  const $mismatch = $("#pa-tenor-mismatch-alert");
+  if ($mismatch.length) {
+    if (sisa < -0.01) {
+      const selisih = Math.abs(sisa);
+      $("#pa-tenor-mismatch-text").text(
+        "Total termin (Rp " + paMoney(totalTenor) + ") melebihi Dana Akad Bersih saat ini (Rp " + paMoney(hasilAkad) + ") sebesar Rp " + paMoney(selisih) + ". Silakan sesuaikan nominal termin sebelum menyimpan.",
+      );
+      $mismatch.show();
+    } else {
+      $mismatch.hide();
+    }
+  }
 }
 
 function paParsePercentInput(rawValue, hasilAkad) {
@@ -607,6 +770,7 @@ function paParsePercentInput(rawValue, hasilAkad) {
 
 function paClampTenorInput(el) {
   const $input = $(el);
+  if ($input.prop("disabled")) return;
   const hasilAkad = paHasilAkadValue();
   let othersTotal = 0;
   $("#pa-tenor_here .pa-tenor-row .pa-tenor-nominal").not($input).each(function () {
@@ -693,12 +857,16 @@ $(document).on("show.bs.tab", "#pencairan_akad_modal .nav-tabs a[data-toggle='ta
           if (success) {
             paTabSwitchingConfirmed = true;
             targetTab.tab("show");
+          } else {
+            paPendingStepSubaction = null;
           }
         });
       } else if (result.isDenied) {
         renderPencairanAkadTenor();
         paTabSwitchingConfirmed = true;
         targetTab.tab("show");
+      } else {
+        paPendingStepSubaction = null;
       }
     });
   } else if (activeTabHref === "#pa-retensi-pane" && targetHref !== "#pa-retensi-pane" && isPencairanAkadRetensiDirty()) {
@@ -722,14 +890,60 @@ $(document).on("show.bs.tab", "#pencairan_akad_modal .nav-tabs a[data-toggle='ta
           if (success) {
             paTabSwitchingConfirmed = true;
             targetTab.tab("show");
+          } else {
+            paPendingStepSubaction = null;
           }
         });
       } else if (result.isDenied) {
         renderPencairanAkadRetensi();
         paTabSwitchingConfirmed = true;
         targetTab.tab("show");
+      } else {
+        paPendingStepSubaction = null;
       }
     });
+  }
+});
+
+$(document).on("shown.bs.tab", "#pencairan_akad_modal .nav-tabs a[data-toggle='tab']", function (e) {
+  const targetHref = $(e.target).attr("href");
+  if (targetHref === "#pa-tenor-pane") {
+    updatePencairanAkadTenorSisa();
+  }
+  if (paPendingStepSubaction) {
+    const subaction = paPendingStepSubaction;
+    paPendingStepSubaction = null;
+    paRunStepSubaction(subaction);
+  } else {
+    renderPencairanAkadStepper();
+  }
+});
+
+$(document).on("click", "#pa-workflow-stepper .pa-step", function () {
+  const tabSelector = $(this).data("tab");
+  const subaction = $(this).data("subaction") || null;
+  const $tab = $(tabSelector);
+  if (!$tab.length) return;
+
+  if ($tab.hasClass("active")) {
+    paRunStepSubaction(subaction);
+  } else {
+    paPendingStepSubaction = subaction;
+    $tab.tab("show");
+  }
+});
+
+$(document).on("click", "#pa-btn-next-to-tenor", function () {
+  $("#pa-tenor-tab").tab("show");
+});
+
+$(document).on("click", "#pa-btn-next-to-pengajuan", function () {
+  const $tab = $("#pa-pengajuan-pencairan-tab");
+  if ($tab.hasClass("active")) {
+    paRunStepSubaction("pengajuan-if-ready");
+  } else {
+    paPendingStepSubaction = "pengajuan-if-ready";
+    $tab.tab("show");
   }
 });
 
@@ -836,6 +1050,7 @@ function savePencairanAkadTenor(callback) {
       if (r.token) csrfHash = r.token;
       if (r.success === true) {
         swal("success", r.messages || r.message || "Termin berhasil disimpan");
+        paTriggerUpdated();
         loadPencairanAkadData(false);
         if (typeof callback === "function") callback(true);
       } else {
@@ -894,18 +1109,46 @@ function renderPencairanAkadPengajuanItemPicker() {
   `);
 }
 
-$("#pa-btn-show-pengajuan").on("click", function () {
+function paOpenPengajuanForm() {
   $("#pa-pencairan-form-wrap").hide();
   $("#pa-pengajuan-form-wrap").show();
-});
+  const $tglPengajuan = $("#form-pencairan-akad-pengajuan [name=tanggal_pengajuan]");
+  if ($tglPengajuan.length && !$tglPengajuan.val()) {
+    $tglPengajuan.val(paTodayIso());
+  }
+  renderPencairanAkadStepper();
+}
 
-$("#pa-btn-show-pencairan").on("click", function () {
+function paOpenPencairanForm() {
   $("#pa-pengajuan-form-wrap").hide();
   $("#pa-pencairan-form-wrap").show();
+  const $tglCair = $("#form-pencairan-akad-cair [name=tanggal_cair]");
+  if ($tglCair.length && !$tglCair.val()) {
+    $tglCair.val(paTodayIso());
+  }
+  renderPencairanAkadStepper();
+}
+
+$(document).on("click", "#pa-btn-show-pengajuan", function () {
+  paOpenPengajuanForm();
+});
+
+$(document).on("click", "#pa-btn-show-pencairan", function () {
+  paOpenPencairanForm();
 });
 
 $(document).on("click", ".pa-form-close", function () {
   $($(this).data("target")).hide();
+  renderPencairanAkadStepper();
+});
+
+$(document).on("dragover dragenter", "#pa-dz-lampiran", function (e) {
+  e.preventDefault();
+  $(this).addClass("is-dragging");
+});
+
+$(document).on("dragleave dragend drop", "#pa-dz-lampiran", function () {
+  $(this).removeClass("is-dragging");
 });
 
 $(document).on("change", "#form-pencairan-akad-pengajuan [name=tanggal_pengajuan]", function () {
@@ -955,6 +1198,12 @@ document.addEventListener("paste", function (e) {
 
 $(document).on("submit", "#form-pencairan-akad-pengajuan", function (e) {
   e.preventDefault();
+
+  const checkedItems = $(this).find('input[name="items[]"]:checked').length;
+  if (checkedItems === 0) {
+    return swal("warning", "Pilih Item", "Silakan pilih minimal satu item retensi atau termin untuk diajukan.");
+  }
+
   const fd = new FormData(this);
   fd.append(csrfName, csrfHash);
 
@@ -975,6 +1224,7 @@ $(document).on("submit", "#form-pencairan-akad-pengajuan", function (e) {
         swal("success", r.messages || r.message || "Pengajuan berhasil disimpan");
         $("#form-pencairan-akad-pengajuan")[0].reset();
         paLampiranPreview(null);
+        paTriggerUpdated();
         loadPencairanAkadData(false);
       } else {
         swal("error", "Terjadi kesalahan", r.messages || r.message || "Terjadi kesalahan");
@@ -989,10 +1239,12 @@ $(document).on("submit", "#form-pencairan-akad-pengajuan", function (e) {
 
 function renderPencairanAkadPengajuanTable() {
   const tb = document.querySelector("#tbl-pencairan-akad-pengajuan tbody");
+  if (!tb) return;
+  const colCount = $("#tbl-pencairan-akad-pengajuan thead th").length || 9;
   tb.innerHTML = "";
 
   if (!pencairanAkadState.pengajuan.length) {
-    tb.innerHTML = '<tr><td colspan="10" class="text-center text-muted">Belum ada pengajuan.</td></tr>';
+    tb.innerHTML = `<tr><td colspan="${colCount}" class="text-center text-muted">Belum ada pengajuan.</td></tr>`;
     return;
   }
 
@@ -1008,15 +1260,23 @@ function renderPencairanAkadPengajuanTable() {
         return `${label}: Rp ${paMoney(d.nominal_pengajuan)}${catatan}`;
       })
       .join("<br>") || "-";
+    const tglText = row.tanggal_pengajuan ? format_date(row.tanggal_pengajuan) : "-";
+    const batchBadge = row.nomor_batch
+      ? `<div class="mt-25"><span class="badge badge-light-primary pa-batch-badge">${paEscape(row.nomor_batch)}</span></div>`
+      : "";
+    const lampiranHtml = row.access_url
+      ? `<a href="${paEscapeAttr(row.access_url)}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-xs pa-btn-lihat-lampiran"><i class="fas fa-paperclip mr-25"></i>Lihat</a>`
+      : '<span class="text-muted">-</span>';
 
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${i + 1}</td>
-      <td>${row.tanggal_pengajuan ? format_date(row.tanggal_pengajuan) : "-"}</td>
+      <td>${tglText}${batchBadge}</td>
       <td>${itemList}</td>
       <td class="text-right">Rp ${paMoney(row.total_pengajuan)}</td>
       <td class="text-right">Rp ${paMoney(row.total_cair)}</td>
       <td>${paStatusBadge(row.status)}</td>
+      <td class="text-center">${lampiranHtml}</td>
       <td>${paEscape(row.add_by_name || "-")}</td>
       <td>${action}</td>
     `;
@@ -1027,7 +1287,7 @@ function renderPencairanAkadPengajuanTable() {
 function voidPencairanAkad(id) {
   Swal.fire({
     title: "Void pengajuan ini?",
-    type: "warning",
+    icon: "warning",
     showCancelButton: true,
     confirmButtonText: "Ya, void",
     cancelButtonText: "Batal",
@@ -1035,7 +1295,7 @@ function voidPencairanAkad(id) {
     cancelButtonClass: "btn btn-outline-secondary ml-1",
     buttonsStyling: false,
   }).then(function (result) {
-    if (!result.value) return;
+    if (!result.isConfirmed && !result.value) return;
 
     $.ajax({
       url: base_url + "keuangan/pencairan-akad/void",
@@ -1050,6 +1310,7 @@ function voidPencairanAkad(id) {
         if (r.token) csrfHash = r.token;
         if (r.success === true) {
           swal("success", r.messages || r.message || "Pengajuan berhasil di-void");
+          paTriggerUpdated();
           loadPencairanAkadData(false);
         } else {
           swal("error", "Terjadi kesalahan", r.messages || r.message || "Terjadi kesalahan");
@@ -1101,7 +1362,7 @@ function voidPayment(idPayment) {
     title: "Batalkan pencairan ini?",
     text: "Jurnal keuangan akan di-rollback. Masukkan alasan:",
     input: 'text',
-    type: "warning",
+    icon: "warning",
     showCancelButton: true,
     confirmButtonText: "Ya, Void",
     cancelButtonText: "Batal",
@@ -1127,6 +1388,7 @@ function voidPayment(idPayment) {
         if (r.success === true) {
           swal("success", "Sukses", "Pencairan berhasil dibatalkan");
           Swal.close();
+          paTriggerUpdated();
           loadPencairanAkadData(false);
         } else {
           swal("error", "Gagal", r.messages || r.message || "Terjadi kesalahan");
@@ -1151,7 +1413,8 @@ function renderPencairanAkadCairSelect() {
     .forEach(function (row) {
       const itemSummary = paPengajuanItemSummaryText(row);
       const itemText = itemSummary ? " — " + itemSummary : "";
-      options += `<option value="${row.id}">#${row.id} - ${row.tanggal_pengajuan} - Rp ${paMoney(row.total_pengajuan)} (${row.status})${itemText}</option>`;
+      const batchLabel = row.nomor_batch ? ` [${paEscape(row.nomor_batch)}]` : "";
+      options += `<option value="${row.id}">#${row.id}${batchLabel} - ${row.tanggal_pengajuan} - Rp ${paMoney(row.total_pengajuan)} (${row.status})${itemText}</option>`;
     });
   $("#pa-cair-select_pengajuan").html(options);
   $("#pa-cair-detail_here").html("");
@@ -1163,6 +1426,11 @@ function renderPencairanAkadCairForm() {
   if (!id) {
     $("#pa-cair-detail_here").html("");
     return;
+  }
+
+  const $tglCair = $("#form-pencairan-akad-cair [name=tanggal_cair]");
+  if ($tglCair.length && !$tglCair.val()) {
+    $tglCair.val(paTodayIso());
   }
 
   const row = pencairanAkadState.pengajuan.find(function (r) { return parseInt(r.id) === parseInt(id); });
@@ -1177,7 +1445,7 @@ function renderPencairanAkadCairForm() {
       <div class="form-row align-items-end mb-1">
         <div class="col-md-6">${label} (sisa Rp ${paMoney(sisa)})</div>
         <div class="col-md-6">
-          <input type="text" class="form-control form-control-sm num" name="details[${d.id}][nominal_cair]" value="${sisa}" placeholder="Nominal cair">
+          <input type="text" class="form-control form-control-sm num pa-cair-nominal-input" name="details[${d.id}][nominal_cair]" value="${sisa}" data-sisa="${sisa}" data-label="${paEscapeAttr(label)}" placeholder="Nominal cair">
         </div>
       </div>`;
   });
@@ -1187,6 +1455,47 @@ function renderPencairanAkadCairForm() {
 
 $(document).on("submit", "#form-pencairan-akad-cair", function (e) {
   e.preventDefault();
+
+  const idPengajuan = $("#pa-cair-id_pengajuan").val();
+  if (!idPengajuan) {
+    return swal("warning", "Pilih Pengajuan", "Silakan pilih pengajuan yang akan dicairkan terlebih dahulu.");
+  }
+
+  const tanggalCair = $(this).find("[name=tanggal_cair]").val();
+  if (!tanggalCair) {
+    return swal("warning", "Tanggal Cair Wajib Diisi", "Silakan isi tanggal pencairan dana.");
+  }
+
+  let totalCair = 0;
+  let positiveCount = 0;
+  let validationError = null;
+
+  $(this).find(".pa-cair-nominal-input").each(function () {
+    const rawStr = String($(this).val() || "0").replace(/,/g, "").trim();
+    const val = parseFloat(rawStr);
+    const maxSisa = parseFloat($(this).data("sisa") || 0);
+    const label = $(this).data("label") || "Item";
+
+    if (Number.isNaN(val) || val < 0) {
+      validationError = "Nominal cair untuk " + label + " tidak boleh bernilai negatif.";
+      return false;
+    }
+    if (val > maxSisa + 0.01) {
+      validationError = "Nominal cair untuk " + label + " (Rp " + paMoney(val) + ") melebihi sisa pengajuan (Rp " + paMoney(maxSisa) + ").";
+      return false;
+    }
+    if (val > 0) {
+      positiveCount++;
+      totalCair += val;
+    }
+  });
+
+  if (validationError) {
+    return swal("warning", "Validasi Gagal", validationError);
+  }
+  if (positiveCount === 0 || totalCair <= 0) {
+    return swal("warning", "Validasi Gagal", "Minimal 1 item harus memiliki nominal cair lebih besar dari Rp 0.");
+  }
 
   $.ajax({
     url: base_url + "keuangan/pencairan-akad/pencairan/store",
@@ -1202,6 +1511,7 @@ $(document).on("submit", "#form-pencairan-akad-cair", function (e) {
       if (r.success === true) {
         swal("success", r.messages || r.message || "Pencairan berhasil disimpan");
         $("#form-pencairan-akad-cair")[0].reset();
+        paTriggerUpdated();
         loadPencairanAkadData(false);
       } else {
         swal("error", "Terjadi kesalahan", r.messages || r.message || "Terjadi kesalahan");

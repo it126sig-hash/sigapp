@@ -1,28 +1,30 @@
 <!-- Modal Buat Pengajuan Batch -->
 <div class="modal fade text-left" id="modal_batch_pengajuan" role="dialog" aria-labelledby="modal_batch_pengajuan_label" aria-hidden="true">
     <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
-        <div class="modal-content">
-            <div class="modal-header bg-primary">
-                <h5 class="modal-title text-white" id="modal_batch_pengajuan_label">
-                    <i class="fas fa-layer-group mr-50"></i> Buat Pengajuan Pencairan Batch
+        <form class="modal-content" id="form-batch-pengajuan" enctype="multipart/form-data" autocomplete="off">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modal_batch_pengajuan_label">
+                    <span class="detail-title-icon" aria-hidden="true">
+                        <i class="fas fa-layer-group"></i>
+                    </span>
+                    <span>Buat Pengajuan Pencairan Batch</span>
                 </h5>
-                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
-            <form id="form-batch-pengajuan" enctype="multipart/form-data" autocomplete="off">
-                <div class="modal-body">
-                    <div class="alert alert-primary py-1 mb-1">
-                        <div class="d-flex align-items-center justify-content-between">
-                            <div>
-                                <i class="fas fa-info-circle mr-50"></i>
-                                <span>Kavling Terpilih: <strong id="batch-modal-kavling-count">0</strong> Kavling</span>
-                            </div>
-                            <div>
-                                <span>Total Pengajuan: <strong id="batch-modal-grand-total" class="text-white" style="font-size: 1.05rem;">Rp 0</strong></span>
-                            </div>
+            <div class="modal-body">
+                <div class="alert alert-primary py-1 mb-1">
+                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: .5rem;">
+                        <div>
+                            <i class="fas fa-info-circle mr-50"></i>
+                            <span>Kavling Terpilih: <strong id="batch-modal-kavling-count">0</strong> Kavling</span>
+                        </div>
+                        <div>
+                            <span>Total Pengajuan: <strong id="batch-modal-grand-total">Rp 0</strong></span>
                         </div>
                     </div>
+                </div>
 
                     <div class="divider divider-left mb-1">
                         <div class="divider-text font-weight-bold text-uppercase" style="font-size: 0.8rem;">
@@ -40,6 +42,23 @@
                                 <option value="">-- Pilih Kavling untuk Diajukan --</option>
                             </select>
                             <small class="text-muted d-block mt-25">Pilih kavling untuk melihat item termin / retensi yang belum diajukan.</small>
+                        </div>
+
+                        <!-- Info kavling Akad KPR yang belum diatur Retensi/Termin -->
+                        <div id="batch-needs-setup-box" class="batch-needs-setup-box mt-75" style="display: none;">
+                            <div class="batch-needs-setup-header d-flex align-items-center justify-content-between flex-wrap" style="gap: .4rem;">
+                                <div class="batch-needs-setup-title">
+                                    <i class="fas fa-exclamation-triangle mr-25"></i>
+                                    <span id="batch-needs-setup-summary">0 kavling Akad KPR belum diatur Retensi/Termin.</span>
+                                </div>
+                                <button type="button" class="btn btn-xs btn-outline-warning" id="btn-toggle-batch-needs-setup" aria-expanded="true">
+                                    Sembunyikan Daftar
+                                </button>
+                            </div>
+                            <p id="batch-needs-setup-guide" class="batch-needs-setup-guide mb-50 mt-25" style="display: none;">
+                                Belum ada kavling yang siap diajukan. Silakan atur Retensi &amp; Termin terlebih dahulu melalui tombol <strong>Atur Retensi/Termin</strong> di bawah ini.
+                            </p>
+                            <div id="batch-needs-setup-list" class="batch-needs-setup-list mt-50"></div>
                         </div>
 
                         <!-- Item Picker for Selected Kavling -->
@@ -145,7 +164,6 @@
                         </button>
                     </div>
                 </div>
-            </form>
-        </div>
+        </form>
     </div>
 </div>

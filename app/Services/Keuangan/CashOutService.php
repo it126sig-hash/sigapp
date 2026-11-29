@@ -10,6 +10,7 @@ use App\Repositories\Keuangan\CashoutSourceRepository;
 use App\Repositories\Keuangan\CoaRepository;
 use App\Services\FileAccessService;
 use App\Services\Keuangan\Cashout\CashoutSubkonService;
+use App\Services\Keuangan\SumberPembayaran\PajakSourceAdapter;
 use App\Services\Keuangan\SumberPembayaran\SubkonSourceAdapter;
 use App\Services\Keuangan\SumberPembayaran\SumberPembayaranService;
 use App\Services\Mkdt\KonsumenService;
@@ -601,6 +602,15 @@ class CashOutService
         $idCoaKas      = ($idCoaKasRaw !== null && $idCoaKasRaw !== '' && (int) $idCoaKasRaw > 0) ? (int) $idCoaKasRaw : null;
         $penerima      = trim((string) ($input['penerima'] ?? ''));
         $keterangan    = trim((string) ($input['keterangan'] ?? ''));
+        $customVoucher = trim((string) ($input['no_voucher'] ?? ''));
+
+        if ($customVoucher !== '' && mb_strlen($customVoucher) > 50) {
+            return $this->failResult('Nomor voucher maksimal 50 karakter.');
+        }
+
+        if ($customVoucher !== '' && $this->voucherNumberExists($customVoucher)) {
+            return $this->failResult("Nomor voucher {$customVoucher} sudah digunakan.");
+        }
 
         if ($idProyek <= 0 || ! $this->coaRepo->proyekExists($idProyek)) {
             return $this->failResult('Proyek wajib dipilih dan valid.');
@@ -704,7 +714,7 @@ class CashOutService
         try {
             $this->db->transBegin();
 
-            $noVoucher     = $this->repo->generateNextVoucherNumber($tanggalBayar);
+            $noVoucher     = $customVoucher !== '' ? $customVoucher : $this->repo->generateNextVoucherNumber($tanggalBayar);
             $headerPayload = [
                 'id_kavling'      => $headerIdKavling,
                 'id_item_cashout' => $idItemCashout,
@@ -751,6 +761,8 @@ class CashOutService
                         );
                     }
                 }
+
+                $this->syncPajakLedgerFromLinks($linksToInsert, $actorId);
             }
 
             if ($this->db->transStatus() === false) {
@@ -963,6 +975,14 @@ class CashOutService
                             $actorId
                         );
                     }
+                }
+
+                $pajakLinks = array_merge(
+                    $this->sourceRepo->getByCashoutIdAndSourceType($id, PajakSourceAdapter::SOURCE_TYPE_PPH42),
+                    $this->sourceRepo->getByCashoutIdAndSourceType($id, PajakSourceAdapter::SOURCE_TYPE_PPN)
+                );
+                if ($pajakLinks !== []) {
+                    $this->syncPajakLedgerFromLinks($pajakLinks, $actorId);
                 }
             }
 
@@ -1313,6 +1333,15 @@ class CashOutService
                 }
             }
 
+            if (in_array($sourceType, [PajakSourceAdapter::SOURCE_TYPE_PPH42, PajakSourceAdapter::SOURCE_TYPE_PPN], true)) {
+                $nominalPajak = round((float) ($detail['nominal'] ?? 0), 2);
+                if ($nominalPajak <= 0) {
+                    return $this->failResult(
+                        "Nominal pajak untuk sumber {$sourceType} #{$sourceId} belum diisi atau bernilai 0."
+                    );
+                }
+            }
+
             if (! empty($detail['id_proyek']) && (int) $detail['id_proyek'] !== $idProyek) {
                 return $this->failResult("Sumber pembayaran {$sourceType} #{$sourceId} bukan milik proyek yang dipilih.");
             }
@@ -1578,6 +1607,32 @@ class CashOutService
         }
 
         return $this->menuAccessService;
+    }
+
+    private function syncPajakLedgerFromLinks(array $links, ?int $actorId = null): void
+    {
+        $pajakIds = [];
+        foreach ($links as $link) {
+            $sourceType = (string) ($link['source_type'] ?? '');
+            if (! in_array($sourceType, [PajakSourceAdapter::SOURCE_TYPE_PPH42, PajakSourceAdapter::SOURCE_TYPE_PPN], true)) {
+                continue;
+            }
+            $sourceId = (int) ($link['source_id'] ?? 0);
+            if ($sourceId > 0) {
+                $pajakIds[$sourceId] = true;
+            }
+        }
+
+        foreach (array_keys($pajakIds) as $pajakId) {
+            $this->ledgerService->syncExpensesFromPajak((int) $pajakId, $actorId);
+        }
+    }
+
+    private function voucherNumberExists(string $noVoucher): bool
+    {
+        return $this->db->table('cashout')
+            ->where('no_voucher', $noVoucher)
+            ->countAllResults() > 0;
     }
 
     private function getCashoutSubkonService(): CashoutSubkonService

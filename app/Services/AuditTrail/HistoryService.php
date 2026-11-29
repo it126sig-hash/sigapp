@@ -11,6 +11,7 @@ class HistoryService
         'mkdt'            => 'MKDT / Kavling',
         'produksi'        => 'Produksi',
         'keuangan'        => 'Keuangan',
+        'pajak'           => 'Pajak',
         'dana_jaminan'    => 'Dana Jaminan',
         'pencairan_akad'  => 'Pencairan Akad',
         'target_siteplan' => 'Target Siteplan',

@@ -579,8 +579,10 @@ class FinanceLedgerService
     protected function getPajak(int $idPajak): ?object
     {
         return $this->db->table('pajak p')
-            ->select('p.*, kavling.id_kavling')
+            ->select('p.*, kavling.id_kavling, cluster.id_proyek')
             ->join('kavling', 'kavling.id_pajak = p.id', 'left')
+            ->join('jalan', 'jalan.id_jalan = kavling.id_jalan', 'left')
+            ->join('cluster', 'cluster.id_cluster = jalan.id_cluster', 'left')
             ->where('p.id', $idPajak)
             ->get()
             ->getRow();
@@ -588,10 +590,11 @@ class FinanceLedgerService
 
     protected function syncPajakExpense(object $row, string $sourceType, ?int $actorId = null): int
     {
-        $isPph42 = $sourceType === self::SOURCE_PAJAK_PPH42;
-        $nominal = $this->num($isPph42 ? ($row->pph42_nilai ?? 0) : ($row->ppn_nilai ?? 0));
+        $isPph42  = $sourceType === self::SOURCE_PAJAK_PPH42;
+        $nominal  = $this->num($isPph42 ? ($row->pph42_nilai ?? 0) : ($row->ppn_nilai ?? 0));
+        $tglBayar = $this->validLedgerDate($isPph42 ? ($row->pph42_tgl_bayar ?? null) : ($row->ppn_tgl_bayar ?? null));
 
-        if ($nominal <= 0) {
+        if ($nominal <= 0 || $tglBayar === null || $this->isPajakCoveredByPaidCashout($sourceType, (int) $row->id)) {
             $this->ledgerRepo->voidBySource($sourceType, (int) $row->id, $actorId);
             return 0;
         }
@@ -608,8 +611,9 @@ class FinanceLedgerService
             'source_detail_id' => null,
             'id_mkdt' => $row->id_mkdt ? (int) $row->id_mkdt : null,
             'id_kavling' => $row->id_kavling ? (int) $row->id_kavling : null,
+            'id_proyek' => ! empty($row->id_proyek) ? (int) $row->id_proyek : null,
             'nominal' => $nominal,
-            'tanggal_transaksi' => $this->validLedgerDate($isPph42 ? ($row->pph42_tgl_bayar ?? null) : ($row->ppn_tgl_bayar ?? null)),
+            'tanggal_transaksi' => $tglBayar,
             'label' => $isPph42 ? 'Pajak PPh4(2)' : 'Pajak PPN',
             'keterangan' => $this->pajakExpenseDescription($row, $isPph42),
             'status' => 'active',
@@ -621,6 +625,23 @@ class FinanceLedgerService
             'edit_by' => $editBy,
             'updated_at' => $row->updated_at ?: $now,
         ]);
+    }
+
+    protected function isPajakCoveredByPaidCashout(string $sourceType, int $idPajak): bool
+    {
+        if ($idPajak <= 0 || ! $this->db->tableExists('cashout_source') || ! $this->db->tableExists('cashout')) {
+            return false;
+        }
+
+        $count = $this->db->table('cashout_source cs')
+            ->join('cashout c', 'c.id = cs.id_cashout')
+            ->where('cs.source_type', $sourceType)
+            ->where('cs.source_id', $idPajak)
+            ->where('c.status', 'paid')
+            ->where('c.is_deleted', 0)
+            ->countAllResults();
+
+        return $count > 0;
     }
 
     protected function cashoutSubkonExpenseDescription(object $detail): string

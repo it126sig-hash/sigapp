@@ -622,6 +622,7 @@ $routes->get('keuangan/cashout', '\App\Controllers\Web\Keuangan\Cashout\CashoutC
 $routes->get('keuangan/coa', '\App\Controllers\Web\Keuangan\CoaController::index', ['filter' => 'login']);
 $routes->get('keuangan/sumber-pembayaran', '\App\Controllers\Web\Keuangan\SumberPembayaranController::index', ['filter' => 'login']);
 $routes->get('keuangan/laporan-cashout', '\App\Controllers\Web\Keuangan\CashoutReportController::index', ['filter' => 'login']);
+$routes->get('keuangan/pajak', '\App\Controllers\Web\Pajak\PajakController::index', ['filter' => 'login']);
 
 $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', 'filter' => 'login'], function ($routes) {
     $routes->get('tagihan/meta', 'TagihanController::meta');
@@ -645,7 +646,12 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
     $routes->post('cashout-subkon/revert-status', 'Cashout\CashoutSubkonController::revertStatus');
     $routes->post('cashout-subkon/close', 'Cashout\CashoutSubkonController::closeContract');
     $routes->post('cashout-subkon/replace-subkon', 'Cashout\CashoutSubkonController::replaceSubkon');
-    $routes->get('pajak/meta', 'PajakController::meta');
+    $routes->get('pajak/meta', '\App\Controllers\Api\Pajak\PajakController::meta');
+    $routes->get('pajak/list', '\App\Controllers\Api\Pajak\PajakController::list');
+    $routes->post('pajak/list', '\App\Controllers\Api\Pajak\PajakController::list');
+    $routes->post('pajak/get-one', '\App\Controllers\Api\Pajak\PajakController::getOne');
+    $routes->post('pajak/save', '\App\Controllers\Api\Pajak\PajakController::save');
+    $routes->post('pajak/create-cashout', '\App\Controllers\Api\Pajak\PajakController::createCashout');
     $routes->get('direksi/meta', 'DireksiController::meta');
     $routes->get('penagihan/meta', 'PenagihanController::meta');
     $routes->post('penagihan/isi-tagihan', 'PenagihanController::isi_tagihan');
@@ -710,8 +716,18 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
 
 // Pajak modular explicit routes
 $routes->group('pajak', ['filter' => 'login'], function ($routes) {
-    $routes->post('getOne', '\App\Controllers\Api\Keuangan\PajakController::getOne');
-    $routes->post('save', '\App\Controllers\Api\Keuangan\PajakController::save');
+    $routes->get('/', '\App\Controllers\Web\Pajak\PajakController::index');
+    $routes->post('getOne', '\App\Controllers\Api\Pajak\PajakController::getOne');
+    $routes->post('save', '\App\Controllers\Api\Pajak\PajakController::save');
+});
+
+$routes->group('api/pajak', ['namespace' => 'App\Controllers\Api\Pajak', 'filter' => 'login'], function ($routes) {
+    $routes->get('meta', 'PajakController::meta');
+    $routes->get('list', 'PajakController::list');
+    $routes->post('list', 'PajakController::list');
+    $routes->post('get-one', 'PajakController::getOne');
+    $routes->post('save', 'PajakController::save');
+    $routes->post('create-cashout', 'PajakController::createCashout');
 });
 
 // Direksi modular explicit routes

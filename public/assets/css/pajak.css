@@ -1,0 +1,639 @@
+/* ==========================================================================
+   MODUL: PAJAK - KELOLA PAJAK (PPh Final 4(2) & PPN)
+   Scope: .pajak-page, #modal_pajak_cashout
+   ========================================================================== */
+
+.pajak-page {
+    --kpjk-primary: #2057a3;
+    --kpjk-primary-dark: #163f78;
+    --kpjk-primary-soft: #edf4ff;
+    --kpjk-info: #1f7a8c;
+    --kpjk-info-soft: #ecfeff;
+    --kpjk-success: #15803d;
+    --kpjk-success-soft: #ecfdf3;
+    --kpjk-warning: #d97706;
+    --kpjk-warning-soft: #fff7ed;
+    --kpjk-danger: #dc2626;
+    --kpjk-danger-soft: #fef2f2;
+    --kpjk-border: #e5e7eb;
+    --kpjk-input-border: #d8dde3;
+    --kpjk-text: #111827;
+    --kpjk-text-secondary: #374151;
+    --kpjk-muted: #6b7280;
+    --kpjk-bg-subtle: #f3f5f7;
+}
+
+.pajak-page [hidden],
+#modal_pajak_cashout [hidden] {
+    display: none !important;
+}
+
+.swal2-container {
+    z-index: 12000 !important;
+}
+
+/* Header & Actions */
+.pajak-page .kpjk-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: .95rem;
+}
+
+.pajak-page .kpjk-page-subtitle {
+    margin: .2rem 0 0;
+    color: var(--kpjk-muted);
+    font-size: .88rem;
+}
+
+.pajak-page .kpjk-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+/* Cards */
+.pajak-page .card {
+    border: 1px solid var(--kpjk-border);
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+.pajak-page .card-header {
+    background: #fff;
+    border-bottom: 1px solid var(--kpjk-border);
+    padding: .95rem 1.25rem;
+    gap: .75rem;
+}
+
+/* KPI Summary Cards */
+.pajak-page .kpjk-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: .8rem;
+    margin-bottom: 1rem;
+}
+
+.pajak-page .kpjk-kpi-card {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    padding: .9rem 1rem;
+    background: #fff;
+    border: 1px solid var(--kpjk-border);
+    border-radius: 10px;
+    min-width: 0;
+}
+
+.pajak-page .kpjk-kpi-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: 2.4rem;
+    height: 2.4rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: .65rem;
+    background: var(--kpjk-primary-soft);
+    color: var(--kpjk-primary);
+    font-size: .95rem;
+}
+
+.pajak-page .kpjk-kpi-icon--info {
+    background: var(--kpjk-info-soft);
+    color: var(--kpjk-info);
+}
+
+.pajak-page .kpjk-kpi-icon--success {
+    background: var(--kpjk-success-soft);
+    color: var(--kpjk-success);
+}
+
+.pajak-page .kpjk-kpi-icon--warning {
+    background: var(--kpjk-warning-soft);
+    color: var(--kpjk-warning);
+}
+
+.pajak-page .kpjk-kpi-icon--danger {
+    background: var(--kpjk-danger-soft);
+    color: var(--kpjk-danger);
+}
+
+.pajak-page .kpjk-kpi-body {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.pajak-page .kpjk-kpi-label {
+    color: var(--kpjk-muted);
+    font-size: .73rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.pajak-page .kpjk-kpi-value {
+    margin-top: .18rem;
+    color: var(--kpjk-text);
+    font-size: 1.12rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pajak-page .kpjk-kpi-sub {
+    margin-top: .22rem;
+    color: var(--kpjk-muted);
+    font-size: .72rem;
+    line-height: 1.35;
+}
+
+.pajak-page .kpjk-kpi-sub strong {
+    color: var(--kpjk-text-secondary);
+}
+
+/* Filter Bar */
+.pajak-page .kpjk-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: 1rem 1.25rem;
+    background: #f8fafc;
+    border-bottom: 1px solid var(--kpjk-border);
+}
+
+.pajak-page .kpjk-filter-fields {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .65rem;
+}
+
+.pajak-page .kpjk-filter-group {
+    flex: 1 1 155px;
+    min-width: 145px;
+}
+
+.pajak-page .kpjk-filter-group--search {
+    flex: 1.6 1 220px;
+    min-width: 200px;
+}
+
+.pajak-page .kpjk-filter-group label {
+    display: block;
+    margin-bottom: .25rem;
+    color: var(--kpjk-muted);
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+.pajak-page .kpjk-filter-bar .form-control {
+    border-color: var(--kpjk-input-border);
+    border-radius: 8px;
+    font-size: .84rem;
+}
+
+.pajak-page .kpjk-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem;
+}
+
+/* Loading Bar */
+.pajak-page .kpjk-loading-bar {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    padding: .75rem 1.25rem;
+    background: var(--kpjk-primary-soft);
+    border-bottom: 1px solid #dbeafe;
+    color: var(--kpjk-primary);
+    font-size: .83rem;
+    font-weight: 600;
+}
+
+/* DataTable Styling */
+.pajak-page .kpjk-table-wrap {
+    padding: .25rem 0 1rem;
+}
+
+.pajak-page #tbl-kelola-pajak {
+    margin-bottom: 0;
+    width: 100% !important;
+}
+
+.pajak-page #tbl-kelola-pajak thead th {
+    background: #f8fafc;
+    border-top: 0;
+    border-bottom: 1px solid var(--kpjk-border);
+    color: var(--kpjk-muted);
+    font-size: .73rem;
+    font-weight: 700;
+    letter-spacing: .01em;
+    padding: .75rem .85rem;
+    white-space: nowrap;
+}
+
+.pajak-page #tbl-kelola-pajak tbody td {
+    color: var(--kpjk-text);
+    font-size: .83rem;
+    padding: .75rem .85rem;
+    vertical-align: top;
+}
+
+.pajak-page .kpjk-cell-title {
+    color: var(--kpjk-text);
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.pajak-page .kpjk-cell-sub {
+    color: var(--kpjk-muted);
+    font-size: .74rem;
+    line-height: 1.35;
+    margin-top: .15rem;
+}
+
+.pajak-page .kpjk-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .74rem;
+}
+
+.pajak-page .kpjk-nominal {
+    color: var(--kpjk-text);
+    font-size: .86rem;
+    font-weight: 700;
+}
+
+.pajak-page .kpjk-nop-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    margin-top: .25rem;
+    padding: .12rem .45rem;
+    border-radius: 6px;
+    background: #f3f4f6;
+    border: 1px solid #e5e7eb;
+    color: #374151;
+    font-size: .7rem;
+    font-weight: 600;
+}
+
+/* Status Badges */
+.pajak-page .kpjk-badge,
+#modal_pajak_cashout .kpjk-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .28rem;
+    padding: .18rem .52rem;
+    border-radius: 999px;
+    font-size: .7rem;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.pajak-page .kpjk-badge--success,
+#modal_pajak_cashout .kpjk-badge--success {
+    background: var(--kpjk-success-soft, #ecfdf3);
+    color: #166534;
+    border: 1px solid #15803d;
+}
+
+.pajak-page .kpjk-badge--warning,
+#modal_pajak_cashout .kpjk-badge--warning {
+    background: var(--kpjk-warning-soft, #fff7ed);
+    color: #9a3412;
+    border: 1px solid #d97706;
+}
+
+.pajak-page .kpjk-badge--danger,
+#modal_pajak_cashout .kpjk-badge--danger {
+    background: var(--kpjk-danger-soft, #fef2f2);
+    color: #991b1b;
+    border: 1px solid #dc2626;
+}
+
+.pajak-page .kpjk-badge--primary,
+#modal_pajak_cashout .kpjk-badge--primary {
+    background: var(--kpjk-primary-soft, #edf4ff);
+    color: #2057a3;
+    border: 1px solid #2057a3;
+}
+
+.pajak-page .kpjk-badge--muted,
+#modal_pajak_cashout .kpjk-badge--muted {
+    background: #f3f4f6;
+    color: #4b5563;
+    border: 1px solid #9ca3af;
+}
+
+.pajak-page .kpjk-voucher-list {
+    display: flex;
+    flex-direction: column;
+    gap: .22rem;
+    margin-top: .3rem;
+}
+
+.pajak-page .kpjk-voucher-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .28rem;
+    width: fit-content;
+    padding: .14rem .45rem;
+    border-radius: 6px;
+    background: var(--kpjk-primary-soft);
+    border: 1px solid #c7dcfb;
+    color: var(--kpjk-primary);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .71rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.pajak-page a.kpjk-voucher-chip:hover {
+    background: var(--kpjk-primary);
+    border-color: var(--kpjk-primary);
+    color: #fff;
+    text-decoration: none;
+}
+
+.pajak-page .kpjk-voucher-chip--readonly {
+    background: #f3f4f6;
+    border-color: #d8dde3;
+    color: var(--kpjk-text-secondary);
+}
+
+.pajak-page .kpjk-action-stack {
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+    min-width: 132px;
+}
+
+.pajak-page .kpjk-action-stack .btn {
+    border-radius: 6px;
+    font-size: .76rem;
+    font-weight: 700;
+    padding: .34rem .6rem;
+    white-space: nowrap;
+}
+
+/* Modal Quick CashOut Pajak (#modal_pajak_cashout) - Baseline #modal_detail */
+#modal_pajak_cashout .modal-dialog {
+    margin: 1rem auto;
+    max-width: min(860px, calc(100vw - 24px));
+}
+
+#modal_pajak_cashout .modal-content {
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    box-shadow: 0 18px 42px rgba(15, 23, 42, .18);
+    overflow: hidden;
+}
+
+#modal_pajak_cashout .modal-header {
+    align-items: center;
+    background: #fff;
+    border-bottom: 1px solid #e5e7eb;
+    padding: .9rem 1.25rem;
+}
+
+#modal_pajak_cashout .modal-title {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    color: #111827;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+#modal_pajak_cashout .detail-title-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: .65rem;
+    background: #edf4ff;
+    color: #2057a3;
+    flex: 0 0 auto;
+}
+
+#modal_pajak_cashout .kpjk-modal-subtitle {
+    display: block;
+    color: #6b7280;
+    font-size: .76rem;
+    font-weight: 500;
+    margin-top: .1rem;
+}
+
+#modal_pajak_cashout .modal-body {
+    background: #f3f5f7;
+    max-height: calc(100vh - 8rem);
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+#modal_pajak_cashout .card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: none;
+    margin-bottom: .95rem;
+}
+
+#modal_pajak_cashout .card:last-child {
+    margin-bottom: 0;
+}
+
+#modal_pajak_cashout .divider-left {
+    border-left-color: #2057a3;
+    margin-bottom: .8rem;
+    padding-left: .7rem;
+}
+
+#modal_pajak_cashout .divider .divider-text {
+    color: #111827;
+    font-size: .88rem;
+    font-weight: 700;
+}
+
+#modal_pajak_cashout .info-row {
+    background: #f9fafb;
+    border: 1px solid #edf0f2;
+    border-radius: 6px;
+    margin-bottom: .45rem;
+    padding: .45rem .6rem;
+}
+
+#modal_pajak_cashout .info-label {
+    color: #6b7280;
+    font-size: .74rem;
+    font-weight: 700;
+}
+
+#modal_pajak_cashout .info-value {
+    color: #111827;
+    font-size: .86rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+#modal_pajak_cashout .kpjk-tax-type-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .65rem;
+    margin-bottom: .75rem;
+}
+
+#modal_pajak_cashout .kpjk-tax-option {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    padding: .7rem .85rem;
+    background: #fff;
+    border: 1.5px solid #d8dde3;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease;
+    margin-bottom: 0;
+}
+
+#modal_pajak_cashout .kpjk-tax-option input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+#modal_pajak_cashout .kpjk-tax-option.is-selected {
+    background: #edf4ff;
+    border-color: #2057a3;
+}
+
+#modal_pajak_cashout .kpjk-tax-option.is-disabled {
+    background: #f9fafb;
+    border-color: #e5e7eb;
+    opacity: .68;
+    cursor: not-allowed;
+}
+
+#modal_pajak_cashout .kpjk-tax-option-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem;
+    color: #111827;
+    font-size: .85rem;
+    font-weight: 700;
+}
+
+#modal_pajak_cashout .kpjk-tax-option-meta {
+    color: #6b7280;
+    font-size: .74rem;
+}
+
+#modal_pajak_cashout .form-group label {
+    color: #374151;
+    font-size: .76rem;
+    font-weight: 700;
+    margin-bottom: .28rem;
+}
+
+#modal_pajak_cashout .form-control {
+    border-color: #d8dde3;
+    border-radius: 6px;
+    font-size: .85rem;
+}
+
+#modal_pajak_cashout .select2-container--default .select2-selection--single {
+    border-color: #d8dde3;
+    border-radius: 6px;
+    height: 36px;
+}
+
+#modal_pajak_cashout .select2-container--default .select2-selection--single .select2-selection__rendered {
+    line-height: 34px;
+    font-size: .84rem;
+}
+
+#modal_pajak_cashout .select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 34px;
+}
+
+#modal_pajak_cashout .modal-footer {
+    background: #fff;
+    border-top: 1px solid #e5e7eb;
+    padding: .85rem 1.25rem;
+}
+
+/* Dark Layout Support */
+.dark-layout .pajak-page .kpjk-kpi-card,
+.dark-layout .pajak-page .card,
+.dark-layout #modal_pajak_cashout .modal-header,
+.dark-layout #modal_pajak_cashout .modal-footer,
+.dark-layout #modal_pajak_cashout .card {
+    background: #283046 !important;
+    border-color: rgba(255, 255, 255, .08) !important;
+}
+
+.dark-layout .pajak-page .kpjk-filter-bar,
+.dark-layout .pajak-page #tbl-kelola-pajak thead th,
+.dark-layout #modal_pajak_cashout .modal-body {
+    background: #1e2638 !important;
+    border-color: rgba(255, 255, 255, .08) !important;
+}
+
+.dark-layout .pajak-page .kpjk-kpi-value,
+.dark-layout .pajak-page .kpjk-cell-title,
+.dark-layout .pajak-page .kpjk-nominal,
+.dark-layout #modal_pajak_cashout .modal-title,
+.dark-layout #modal_pajak_cashout .divider .divider-text,
+.dark-layout #modal_pajak_cashout .info-value {
+    color: #f8fafc;
+}
+
+/* Responsiveness */
+@media (max-width: 1359.98px) {
+    .pajak-page .kpjk-kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 991.98px) {
+    .pajak-page .kpjk-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .pajak-page .kpjk-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .pajak-page .kpjk-filter-bar {
+        padding: .85rem;
+    }
+
+    #modal_pajak_cashout .modal-dialog {
+        margin: .5rem auto;
+        max-width: calc(100vw - 12px);
+    }
+
+    #modal_pajak_cashout .modal-body {
+        max-height: calc(100vh - 6rem);
+        padding: .75rem;
+    }
+
+    #modal_pajak_cashout .kpjk-tax-type-grid {
+        grid-template-columns: 1fr;
+    }
+}

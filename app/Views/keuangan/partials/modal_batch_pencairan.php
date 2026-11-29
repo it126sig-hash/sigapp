@@ -1,47 +1,48 @@
 <!-- Modal Pencairan Dana Batch -->
 <div class="modal fade text-left" id="modal_batch_pencairan" role="dialog" aria-labelledby="modal_batch_pencairan_label" aria-hidden="true">
     <div class="modal-dialog modal-dialog-scrollable modal-xl" role="document">
-        <div class="modal-content">
-            <div class="modal-header bg-success">
-                <h5 class="modal-title text-white" id="modal_batch_pencairan_label">
-                    <i class="fas fa-money-bill-wave mr-50"></i> Pencairan Dana Hasil Akad (Batch)
+        <form class="modal-content" id="form-batch-pencairan" autocomplete="off">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modal_batch_pencairan_label">
+                    <span class="detail-title-icon" aria-hidden="true">
+                        <i class="fas fa-money-bill-wave"></i>
+                    </span>
+                    <span>Pencairan Dana Hasil Akad (Batch)</span>
                 </h5>
-                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
-            <form id="form-batch-pencairan" autocomplete="off">
+            <div class="modal-body">
                 <input type="hidden" id="cair-batch-id" name="id_batch" value="">
                 <input type="hidden" id="cair-batch-mode" name="mode" value="all">
-
-                <div class="modal-body">
-                    <!-- Batch Overview Cards -->
-                    <div class="row mb-1">
-                        <div class="col-md-3">
-                            <div class="card bg-light border mb-0 p-1">
-                                <span class="text-muted small font-weight-bold d-block">NOMOR BATCH</span>
-                                <strong id="cair-batch-nomor" class="text-dark" style="font-size: 0.95rem;">-</strong>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="card bg-light border mb-0 p-1">
-                                <span class="text-muted small font-weight-bold d-block">TOTAL PENGAJUAN</span>
-                                <strong id="cair-batch-total-pengajuan" class="text-primary" style="font-size: 0.95rem;">Rp 0</strong>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="card bg-light border mb-0 p-1">
-                                <span class="text-muted small font-weight-bold d-block">SUDAH CAIR</span>
-                                <strong id="cair-batch-total-cair" class="text-success" style="font-size: 0.95rem;">Rp 0</strong>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="card bg-light border mb-0 p-1">
-                                <span class="text-muted small font-weight-bold d-block">SISA BELUM CAIR</span>
-                                <strong id="cair-batch-total-sisa" class="text-danger" style="font-size: 0.95rem;">Rp 0</strong>
-                            </div>
+                <!-- Batch Overview Cards -->
+                <div class="row mb-1">
+                    <div class="col-6 col-md-3 mb-50 mb-md-0">
+                        <div class="card border mb-0 p-1">
+                            <span class="text-muted small font-weight-bold d-block">NOMOR BATCH</span>
+                            <strong id="cair-batch-nomor" class="text-dark" style="font-size: 0.95rem;">-</strong>
                         </div>
                     </div>
+                    <div class="col-6 col-md-3 mb-50 mb-md-0">
+                        <div class="card border mb-0 p-1">
+                            <span class="text-muted small font-weight-bold d-block">TOTAL PENGAJUAN</span>
+                            <strong id="cair-batch-total-pengajuan" class="text-primary" style="font-size: 0.95rem;">Rp 0</strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="card border mb-0 p-1">
+                            <span class="text-muted small font-weight-bold d-block">SUDAH CAIR</span>
+                            <strong id="cair-batch-total-cair" class="text-success" style="font-size: 0.95rem;">Rp 0</strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="card border mb-0 p-1">
+                            <span class="text-muted small font-weight-bold d-block">SISA BELUM CAIR</span>
+                            <strong id="cair-batch-total-sisa" class="text-danger" style="font-size: 0.95rem;">Rp 0</strong>
+                        </div>
+                    </div>
+                </div>
 
                     <!-- Quick Actions -->
                     <div class="d-flex align-items-center justify-content-between flex-wrap mb-1" style="gap: .5rem;">
@@ -110,7 +111,6 @@
                         </button>
                     </div>
                 </div>
-            </form>
-        </div>
+        </form>
     </div>
 </div>

@@ -1546,7 +1546,7 @@ $canProcessRequestKavling = !empty(array_intersect($userRoleIds, [1, 6]));
     <?php echo view('siteplan/keuangan'); ?>
 <?php endif; ?>
 
-<?php if ($k == 10 || $k == 1): ?>
+<?php if (in_array((int) $k, [1, 3, 10], true)): ?>
     <?php echo view('siteplan/pajak'); ?>
 <?php endif; ?>
 <?php if (in_array($k, [1, 7, 3])): ?>

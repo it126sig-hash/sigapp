@@ -703,6 +703,14 @@ Komponen berikut sengaja dipertahankan untuk menjamin *zero-breaking change* pad
 
 
 
+## Catatan Pembaruan & Integrasi Pajak (2026-11-28)
+
+Per tanggal 28 November 2026, modul notifikasi terintegrasi dengan sub-domain Pajak (`PAJAK_PPH` & `PAJAK_PPN`) serta pembaruan penanganan deep-link Siteplan:
+1. **Penyandaran Trigger Pajak (`PajakService::savePajakData()`):**
+   - Trigger notifikasi `PAJAK_PPH` dan `PAJAK_PPN` diseragamkan agar hanya terbit apabila `nilai > 0 && !empty($tglBayar)`, mencegah spam notifikasi kosong atau belum dibayar.
+2. **Penyempurnaan Deep-Link Siteplan (`public/assets/js/siteplan/master.js`):**
+   - Penanganan deep-link `siteplan/view?id_kavling={id}&tab=legal` (dan `?tab=pajak`) kini menggunakan event listener namespaced `shown.bs.modal.notifDeepLink` pada `#modal_detail` menggantikan `setTimeout`, memastikan elemen DOM tab `.active` dan accordion `#detail-legal-pajak` diperluas secara mulus tanpa race condition.
+
 ## Catatan Refaktor Arsitektur Modular CI4 Web/Api & Services (2026-11-12)
 
 Pada tanggal 12 November 2026, Modul Notifikasi telah berhasil direfaktor penuh (*Score 100/100, PASS QA*) mengadopsi standar arsitektur modular SIGAPP (*Thin Controller → Service → Repository Pattern*).

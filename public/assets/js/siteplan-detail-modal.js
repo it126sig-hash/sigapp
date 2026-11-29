@@ -436,6 +436,7 @@ function lihat_detail() {
         $("#dt-hp_konsumen").text('-')
         $("#dt-email_konsumen").text('-')
         $("#dt-sales").text('-')
+        $("#dt-pajak-summary-wrap").html('')
         loadTipeDetail(null, null)
 
         let categories = [
@@ -2348,7 +2349,143 @@ function lihat_detail() {
         /************************ end of produksi ***************************/
     }
     /************************ load bukti bayar pajak  ***************************/
+    function formatDetailPajakRupiah(value) {
+        const num = Number(value || 0);
+        if (!Number.isFinite(num) || num <= 0) return 'Rp 0';
+        return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+    }
+
+    function renderDetailPajakCashoutBadge(block) {
+        const status = block && block.status ? block.status : 'belum_cashout';
+        if (status === 'lunas_cashout') {
+            return '<span class="badge badge-light-success">Lunas CashOut</span>';
+        }
+        if (status === 'sebagian') {
+            return '<span class="badge badge-light-warning">Sebagian CashOut</span>';
+        }
+        return '<span class="badge badge-light-danger">Belum CashOut</span>';
+    }
+
+    function renderDetailPajakCashoutHtml(block, nominalPajak) {
+        if (!nominalPajak || Number(nominalPajak) <= 0) {
+            return '<span class="text-muted">Belum ada nominal pajak</span>';
+        }
+        const b = block || {};
+        const linked = Array.isArray(b.linked_cashouts) ? b.linked_cashouts : [];
+        const vouchersHtml = linked.length
+            ? linked.map(function (vc) {
+                const noVoucher = escapeKavlingHistoryValue(vc.no_voucher || ('#' + (vc.id_cashout || '')));
+                const covered = escapeKavlingHistoryValue(formatDetailPajakRupiah(vc.nominal_covered || 0));
+                return '<span class="badge badge-light-primary mr-25 mb-25" style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">' +
+                    noVoucher + ' (' + covered + ')</span>';
+            }).join('')
+            : '<span class="text-muted small">Belum ada voucher CashOut</span>';
+
+        return '<div class="d-flex align-items-center justify-content-between flex-wrap mb-25" style="gap:.35rem;">' +
+            renderDetailPajakCashoutBadge(b) +
+            '<span class="small text-muted">Tercover: <strong>' + escapeKavlingHistoryValue(formatDetailPajakRupiah(b.total_covered || 0)) + '</strong></span>' +
+            '</div>' +
+            '<div>' + vouchersHtml + '</div>';
+    }
+
+    function renderDetailPajakSummary(pajak) {
+        const $wrap = $('#dt-pajak-summary-wrap');
+        if (!$wrap.length) return;
+
+        if (!pajak || typeof pajak !== 'object') {
+            $wrap.html('<div class="alert alert-light border text-muted mb-1 py-75 px-1 small"><i class="fas fa-info-circle mr-50"></i>Belum ada data pajak (PPh Final 4(2) &amp; PPN) yang diinput untuk kavling ini.</div>');
+            return;
+        }
+
+        const pphCashout = (pajak.cashout && pajak.cashout.pph42) ? pajak.cashout.pph42 : null;
+        const ppnCashout = (pajak.cashout && pajak.cashout.ppn) ? pajak.cashout.ppn : null;
+        const pphTgl = pajak.pph42_tgl_bayar ? (typeof format_date === 'function' ? format_date(pajak.pph42_tgl_bayar) : pajak.pph42_tgl_bayar) : '-';
+        const ppnTgl = pajak.ppn_tgl_bayar ? (typeof format_date === 'function' ? format_date(pajak.ppn_tgl_bayar) : pajak.ppn_tgl_bayar) : '-';
+
+        $wrap.html(`
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="detail-summary-card mb-1">
+                        <div class="detail-status-card-header">
+                            <div class="detail-card-icon"><i class="fas fa-percent"></i></div>
+                            <div class="detail-status-card-title">Ringkasan PPh Final 4(2)</div>
+                        </div>
+                        <div class="detail-highlight-box">
+                            <span class="detail-highlight-label">Nominal PPh 4(2) ${pajak.pph42_tarif_label ? '(' + escapeKavlingHistoryValue(pajak.pph42_tarif_label) + ')' : ''}</span>
+                            <div class="detail-highlight-value">${escapeKavlingHistoryValue(formatDetailPajakRupiah(pajak.pph42_nilai))}</div>
+                        </div>
+                        <div class="detail-info-row">
+                            <div class="detail-info-col">
+                                <span class="detail-info-label">ID Billing</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(pajak.pph42_id_billing || '-')}</div>
+                            </div>
+                            <div class="detail-info-col text-right">
+                                <span class="detail-info-label">NTPN</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(pajak.pph42_ntpn || '-')}</div>
+                            </div>
+                        </div>
+                        <div class="detail-info-row">
+                            <div class="detail-info-col">
+                                <span class="detail-info-label">Tanggal Bayar</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(pphTgl)}</div>
+                            </div>
+                            <div class="detail-info-col text-right">
+                                <span class="detail-info-label">Keterangan</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(pajak.pph42_keterangan || '-')}</div>
+                            </div>
+                        </div>
+                        <div class="detail-info-row mb-0">
+                            <div class="detail-info-col w-100">
+                                <span class="detail-info-label d-block mb-25">Status CashOut Keuangan</span>
+                                ${renderDetailPajakCashoutHtml(pphCashout, pajak.pph42_nilai)}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="detail-summary-card mb-1">
+                        <div class="detail-status-card-header">
+                            <div class="detail-card-icon"><i class="fas fa-file-invoice"></i></div>
+                            <div class="detail-status-card-title">Ringkasan PPN</div>
+                        </div>
+                        <div class="detail-highlight-box">
+                            <span class="detail-highlight-label">Nominal PPN ${pajak.ppn_tarif_label ? '(' + escapeKavlingHistoryValue(pajak.ppn_tarif_label) + ')' : ''}</span>
+                            <div class="detail-highlight-value">${escapeKavlingHistoryValue(formatDetailPajakRupiah(pajak.ppn_nilai))}</div>
+                        </div>
+                        <div class="detail-info-row">
+                            <div class="detail-info-col">
+                                <span class="detail-info-label">No. Faktur</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(pajak.ppn_no_faktur || '-')}</div>
+                            </div>
+                            <div class="detail-info-col text-right">
+                                <span class="detail-info-label">ID Billing</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(pajak.ppn_id_billing || '-')}</div>
+                            </div>
+                        </div>
+                        <div class="detail-info-row">
+                            <div class="detail-info-col">
+                                <span class="detail-info-label">NTPN</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(pajak.ppn_ntpn || '-')}</div>
+                            </div>
+                            <div class="detail-info-col text-right">
+                                <span class="detail-info-label">Tanggal Bayar</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(ppnTgl)}</div>
+                            </div>
+                        </div>
+                        <div class="detail-info-row mb-0">
+                            <div class="detail-info-col w-100">
+                                <span class="detail-info-label d-block mb-25">Status CashOut Keuangan</span>
+                                ${renderDetailPajakCashoutHtml(ppnCashout, pajak.ppn_nilai)}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `);
+    }
+
     function loadBuktiBayarPajak(r) {
+        renderDetailPajakSummary(r ? r.pajak : null);
 
         let dv = ''
         $.each(r.file_pph, function(i, v) {
