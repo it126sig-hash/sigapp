@@ -42,29 +42,43 @@ class TransaksiService
     protected BookingPaymentService $bookingPaymentService;
     protected MkdtFinancialBreakdownService $financialBreakdownService;
 
-    public function __construct()
+    public function __construct(?\CodeIgniter\Database\BaseConnection $db = null)
     {
-        $this->db = \Config\Database::connect();
+        $this->db = $db ?? \Config\Database::connect();
 
-        $this->konsumenService = new KonsumenService();
-        $this->keuanganService = new KeuanganService();
+        $this->konsumenService = $db !== null
+            ? new KonsumenService(
+                new \App\Models\KonsumenModel($this->db),
+                new \App\Repositories\Mkdt\KonsumenRepository($this->db),
+                new KavlingRepository($this->db)
+            )
+            : new KonsumenService();
+        $this->keuanganService = $db !== null ? new KeuanganService($this->db) : new KeuanganService();
         $this->referralService = new ReferralService();
         $this->notif = new NotifikasiService();
 
         $this->kavlingRepo = new KavlingRepository($this->db);
         $this->hargaJualRepo = new HargaJualRepository($this->db);
-        $this->transaksiRepo = new TransaksiRepository(); // mkdt repo
-        $this->keuRepo = new KeuanganRepository();
-        $this->logRepo = new LogPembayaranRepository();
+        $this->transaksiRepo = new TransaksiRepository($this->db); // mkdt repo
+        $this->keuRepo = new KeuanganRepository($this->db);
+        $this->logRepo = new LogPembayaranRepository($this->db);
         $this->spptbRepo = new SpptbRepository($this->db);
         $this->storageService = new StorageService();
         $this->fileAccessService = new FileAccessService();
-        $this->mkdtHistoryService = new MkdtHistoryService();
+        $this->mkdtHistoryService = $db !== null
+            ? new MkdtHistoryService(
+                new \App\Services\AuditTrail\HistoryService(
+                    new \App\Repositories\AuditTrail\HistoryRepository($this->db)
+                ),
+                new \App\Repositories\TransaksiRepository($this->db),
+                $this->fileAccessService
+            )
+            : new MkdtHistoryService();
         $this->bookingPaymentService = new BookingPaymentService($this->db);
         $this->financialBreakdownService = new MkdtFinancialBreakdownService($this->db);
 
-        $this->mkdt = new MkdtModel();
-        $this->kavling = new KavlingModel();
+        $this->mkdt = new MkdtModel($this->db);
+        $this->kavling = new KavlingModel($this->db);
     }
 
     public function getMeta(?int $idProyek = null, ?int $userId = null): array
@@ -329,30 +343,20 @@ class TransaksiService
         }
 
         // --- 2) Transactional flow
-        $db = \Config\Database::connect();
+        $db = $this->db;
+        $actorId = $this->resolveUserId($opt);
         $db->transException(true);
         try {
             $db->transStart();
 
-            $nupRepo = new \App\Repositories\NupRepository($db);
+            $nupRepo = new \App\Repositories\Mkdt\NupRepository($db);
             $wasNup = $oldMkdt && strcasecmp(trim((string) ($oldMkdt->status_mkdt ?? '')), 'NUP') === 0;
             $oldIdKavling = (int) ($oldMkdt->id_kavling ?? ($opt['from_id_kavling'] ?? 0));
             $isPindahKavling = !$wasNup && $oldMkdt && $oldIdKavling > 0 && (int) $idKavling > 0 && $oldIdKavling !== (int) $idKavling;
 
-            if ($isNewMkdt || $wasNup || $isPindahKavling) {
-                $targetKavRow = $nupRepo->getKavlingRow((int) $idKavling, true);
-                if (!$targetKavRow) {
-                    throw new \RuntimeException('Data kavling tujuan tidak ditemukan.');
-                }
-                $existingKavMkdtId = (int) ($targetKavRow['id_mkdt'] ?? 0);
-                if ($existingKavMkdtId > 0 && $existingKavMkdtId !== (int) ($kons['id_mkdt'] ?: 0)) {
-                    $occupant = $db->table('mkdt')->select('status_mkdt, is_batal')->where('id_mkdt', $existingKavMkdtId)->get()->getRowArray();
-                    $occStatus = strtolower(trim((string) ($occupant['status_mkdt'] ?? '')));
-                    $occBatal = (int) ($occupant['is_batal'] ?? 0) === 1;
-                    if ($occupant && !$occBatal && !in_array($occStatus, ['', 'batal', 'nup'], true)) {
-                        throw new \RuntimeException('Kavling tujuan masih terisi oleh konsumen aktif lain.');
-                    }
-                }
+            if ($isNewMkdt || $wasNup || $isPindahKavling || ((int) ($oldMkdt->id_kavling ?? 0) !== (int) $idKavling)) {
+                $excludeMkdtId = !empty($kons['id_mkdt']) ? (int) $kons['id_mkdt'] : null;
+                $this->assertTargetKavlingAvailable((int) $idKavling, $excludeMkdtId, $nupRepo);
             }
 
             if ($wasNup) {
@@ -404,7 +408,7 @@ class TransaksiService
 
             // 2b. Create/Update MKDT
             $mk['id_konsumen'] = $idKonsumen;
-            $mk['keuangan_saved_by'] = user_id();
+            $mk['keuangan_saved_by'] = $actorId;
             $mkResult = $this->createOrUpdate($kons['id_mkdt'], $mk, [
                 'is_ganti_nama'    => $isGantiNama === 'Ganti Nama',
                 'is_ganti_kavling' => $isGantiNama === 'Ganti Kavling',
@@ -412,7 +416,7 @@ class TransaksiService
                 'id_konsumen_old'  => $idKonsumenOld,
                 'nama_konsumen'    => $kons['nama_konsumen'],
                 'id_kavling'       => $idKavling,
-                'actor_id'         => user_id(),
+                'actor_id'         => $actorId,
             ]);
 
             $idMkdt = $mkResult['id_mkdt'];
@@ -420,7 +424,7 @@ class TransaksiService
 
             // MKDT is the source of truth for booking. This executes in the same
             // transaction so a failed payment/ledger sync also rolls MKDT back.
-            $this->bookingPaymentService->synchronize($idMkdt, user_id());
+            $this->bookingPaymentService->synchronize($idMkdt, $actorId);
 
             if ($wasNup || $isPindahKavling) {
                 $nowTs = date('Y-m-d H:i:s');
@@ -430,14 +434,14 @@ class TransaksiService
                         ->where('id_mkdt', $idMkdt)
                         ->update([
                             'id_mkdt'    => null,
-                            'edit_by'    => user_id(),
+                            'edit_by'    => $actorId,
                             'updated_at' => $nowTs,
                         ]);
                 }
 
                 $this->kavling->update((int) $idKavling, [
                     'id_mkdt' => $idMkdt,
-                    'edit_by' => user_id(),
+                    'edit_by' => $actorId,
                 ]);
 
                 if ($db->tableExists('finance_ledger')) {
@@ -445,7 +449,7 @@ class TransaksiService
                         ->where('id_mkdt', $idMkdt)
                         ->update([
                             'id_kavling' => (int) $idKavling,
-                            'edit_by'    => user_id(),
+                            'edit_by'    => $actorId,
                             'updated_at' => $nowTs,
                         ]);
                 }
@@ -479,7 +483,7 @@ class TransaksiService
                     'nominal_sudah_bayar_snapshot' => $totalSudahBayarNow,
                     'catatan'                      => $catatanTransfer,
                     'file_lampiran'                => $storedSuratPindah ?: ($oldMkdt->file_nup ?? null),
-                    'created_by'                   => user_id(),
+                    'created_by'                   => $actorId,
                     'created_at'                   => $nowTs,
                 ]);
 
@@ -491,7 +495,7 @@ class TransaksiService
                         'Konsumen ' . ($kons['nama_konsumen'] ?? '-') . ' pindah kavling dari ' . $fromLabelHist . ' ke ' . $toLabel . ($catatanTransfer !== '' ? '. Catatan: ' . $catatanTransfer : ''),
                         $oldMkdt ? (array) $oldMkdt : null,
                         ['id_kavling_baru' => (int) $idKavling, 'kavling_baru' => $toLabel, 'catatan' => $catatanTransfer],
-                        user_id()
+                        $actorId
                     );
                 }
             }
@@ -525,7 +529,7 @@ class TransaksiService
             }
 
             // 2c. Sync Tagihan
-            $this->keuanganService->syncTagihan($idMkdt, $um, user_id());
+            $this->keuanganService->syncTagihan($idMkdt, $um, (int) ($actorId ?? 0));
 
             // 2d. Upload lampiran SPPTB
             foreach (['file_spptb' => 'uploads/spptb/', 'file_surat_kuasa' => 'uploads/spptb/lampiran/'] as $field => $path) {
@@ -536,7 +540,7 @@ class TransaksiService
                         'id_mkdt'    => $idMkdt,
                         'lokasi'     => $stored,
                         'created_at' => date('Y-m-d H:i:s'),
-                        'add_by'     => user_id(),
+                        'add_by'     => $actorId,
                     ]);
                 }
             }
@@ -545,7 +549,7 @@ class TransaksiService
             $pesanNotif = $kons['id_mkdt']
                 ? ('Melakukan perubahan data konsumen : ' . $kons['nama_konsumen'])
                 : ('Booking kavling atas nama : ' . $kons['nama_konsumen']);
-            $this->notif->tambah_notif('3;4;9', $pesanNotif, user_id(), $idKavling, $idKonsumen, $isNewMkdt ? \App\Enums\NotificationEvent::BOOKING_BARU : \App\Enums\NotificationEvent::DATA_KONSUMEN_UPDATE, null, "siteplan/view?id_kavling=" . $idKavling . "&tab=konsumen");
+            $this->notif->tambah_notif('3;4;9', $pesanNotif, $actorId, $idKavling, $idKonsumen, $isNewMkdt ? \App\Enums\NotificationEvent::BOOKING_BARU : \App\Enums\NotificationEvent::DATA_KONSUMEN_UPDATE, null, "siteplan/view?id_kavling=" . $idKavling . "&tab=konsumen");
 
             $summary = $this->mkdtHistoryService->buildKonsumenSummary($oldMkdt, $kons, $mk, $isNewMkdt);
             $this->mkdtHistoryService->log(
@@ -555,7 +559,7 @@ class TransaksiService
                 $summary,
                 $oldMkdt ? (array) $oldMkdt : null,
                 array_merge($kons, $mk),
-                user_id()
+                $actorId
             );
 
             $db->transComplete();
@@ -941,6 +945,16 @@ class TransaksiService
                 }
             }
 
+            $targetKavlingId = !empty($opt['id_kavling'])
+                ? (int) $opt['id_kavling']
+                : (!empty($data['id_kavling']) ? (int) $data['id_kavling'] : 0);
+            if ($targetKavlingId > 0) {
+                $excludeMkdtId = !empty($opt['id_mkdt_old']) ? (int) $opt['id_mkdt_old'] : null;
+                if ($this->transaksiRepo->findActiveOccupantMkdtByKavling($targetKavlingId, $excludeMkdtId) !== null) {
+                    throw new \RuntimeException('Kavling tujuan masih terisi oleh konsumen aktif lain.');
+                }
+            }
+
             $data['uniq_id'] = $uniqId;
             $data['add_by'] = $data['add_by'] ?? ($opt['actor_id'] ?? null);
             $data['edit_by'] = $data['edit_by'] ?? ($opt['actor_id'] ?? null);
@@ -951,7 +965,9 @@ class TransaksiService
             $idMkdt = (int) $this->mkdt->getInsertID();
 
             // update kavling.id_mkdt
-            $this->kavling->update($opt['id_kavling'], ['id_mkdt' => $idMkdt]);
+            if ($targetKavlingId > 0) {
+                $this->kavling->update($targetKavlingId, ['id_mkdt' => $idMkdt]);
+            }
 
             return ['id_mkdt' => $idMkdt, 'uniq_id' => $uniqId];
         }
@@ -1017,6 +1033,50 @@ class TransaksiService
         $clean = preg_replace('/[^\d.\-]/', '', $clean);
 
         return is_numeric($clean) ? (float) $clean : 0.0;
+    }
+
+    protected function assertTargetKavlingAvailable(
+        int $idKavling,
+        ?int $excludeMkdtId,
+        \App\Repositories\Mkdt\NupRepository $nupRepo
+    ): void {
+        $targetKavRow = $nupRepo->getKavlingRow($idKavling, true);
+        if (!$targetKavRow) {
+            throw new \RuntimeException('Data kavling tujuan tidak ditemukan.');
+        }
+
+        $existingKavMkdtId = (int) ($targetKavRow['id_mkdt'] ?? 0);
+        if ($existingKavMkdtId > 0 && $existingKavMkdtId !== (int) ($excludeMkdtId ?? 0)) {
+            $occupant = $this->db->table('mkdt')
+                ->select('status_mkdt, is_batal')
+                ->where('id_mkdt', $existingKavMkdtId)
+                ->get()
+                ->getRowArray();
+            $occStatus = strtolower(trim((string) ($occupant['status_mkdt'] ?? '')));
+            $occBatal = (int) ($occupant['is_batal'] ?? 0) === 1;
+            if ($occupant && !$occBatal && !in_array($occStatus, ['', 'batal', 'nup'], true)) {
+                throw new \RuntimeException('Kavling tujuan masih terisi oleh konsumen aktif lain.');
+            }
+        }
+
+        if ($this->transaksiRepo->findActiveOccupantMkdtByKavling($idKavling, $excludeMkdtId) !== null) {
+            throw new \RuntimeException('Kavling tujuan masih terisi oleh konsumen aktif lain.');
+        }
+    }
+
+    private function resolveUserId(array $opt = []): ?int
+    {
+        if (isset($opt['actor_id']) && $opt['actor_id'] !== null && $opt['actor_id'] !== '') {
+            return (int) $opt['actor_id'];
+        }
+
+        if (!function_exists('user_id')) {
+            return null;
+        }
+
+        $id = user_id();
+
+        return $id !== null ? (int) $id : null;
     }
 
     protected function num($d)

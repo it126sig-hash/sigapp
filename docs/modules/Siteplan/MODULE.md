@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-30 14:30:56` @ `9e42a4e`  
+**Last Synced:** `2026-11-30 15:42:46` @ `ae7c366`  
 
 ## Purpose
 Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial visual.
@@ -183,7 +183,7 @@ Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial
 - `app/Controllers/Web/Siteplan/ModalController.php` (21 baris, 1 public methods: `index()`)
 - `app/Controllers/Web/Siteplan/KalendarController.php` (27 baris, 1 public methods: `index()`)
 - `app/Controllers/Api/Siteplan/SiteplanController.php` (612 baris, 21 public methods: `meta()`, `kavling()`, `proyek($id = null)`, `config()`, `others()`, `detail(?int $idKavling = null)`, `quickDetail(?int $idKavling = null)`, `backfillSelesai()`, `urgentSummary()`, `getAllKavling()`, `getKategoriOptions()`, `get_others()`, `add_kavling()`, `edit_kavling()`, `edit_others()`, `get_kavling_by_multiple_id()`, `get_harga_kavling()`, `get_turun_pembangunan()`, `set_turun_pembangunan()`, `get_kavling_by_id()`, `get_detail()`)
-- `app/Controllers/Api/Siteplan/TargetController.php` (645 baris, 10 public methods: `list()`, `detail()`, `save()`, `addKavling()`, `updateKavlingTipe()`, `removeKavling()`, `history()`, `requestChange()`, `requests()`, `reviewRequest()`)
+- `app/Controllers/Api/Siteplan/TargetController.php` (656 baris, 10 public methods: `list()`, `detail()`, `save()`, `addKavling()`, `updateKavlingTipe()`, `removeKavling()`, `history()`, `requestChange()`, `requests()`, `reviewRequest()`)
 - `app/Controllers/Api/Siteplan/TargetKerjaController.php` (283 baris, 6 public methods: `meta()`, `list()`, `detail($id = null)`, `save()`, `status()`, `addComment()`)
 - `app/Controllers/Api/Siteplan/KalendarController.php` (132 baris, 2 public methods: `meta()`, `getEvents()`)
 
@@ -193,7 +193,7 @@ Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial
 - `app/Services/Siteplan/SiteplanDataService.php` (127 baris, 3 public methods)
 - `app/Services/Siteplan/SiteplanUrgentService.php` (410 baris, 7 public methods)
 - `app/Services/Siteplan/SiteplanVisualStatusService.php` (443 baris, 3 public methods)
-- `app/Services/Siteplan/TargetSiteplanService.php` (1316 baris, 16 public methods)
+- `app/Services/Siteplan/TargetSiteplanService.php` (1333 baris, 16 public methods)
 - `app/Services/Siteplan/TargetKerjaService.php` (633 baris, 7 public methods)
 - `app/Services/Siteplan/KalendarService.php` (210 baris, 5 public methods)
 
@@ -227,7 +227,7 @@ Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial
 - `public/assets/js/siteplan/shape-filter.js` (65 baris)
 - `public/assets/js/siteplan/polygon-clip.js` (312 baris)
 - `public/assets/js/siteplan-detail-modal.js` (2785 baris)
-- `public/assets/js/siteplan/target.js` (3545 baris)
+- `public/assets/js/siteplan/target.js` (3628 baris)
 - `public/assets/js/siteplan/target-kerja.js` (2518 baris)
 - `public/assets/js/siteplan/tiket-overlay.js` (462 baris)
 - `public/assets/js/siteplan/target-overlay.js` (1122 baris)
@@ -444,6 +444,18 @@ _Jalankan `php spark module:deadcode Siteplan` untuk mengaudit dead code kandida
   - `app/Services/Siteplan/TargetSiteplanService.php` (`__construct()`, L31-33): masih menginstansiasi `TargetSiteplanModel`, `TargetSiteplanKavlingModel`, dan `TargetSiteplanHistoryModel` ke properti yang tidak terpakai.
 
 ## Change Log
+- **`2026-11-30` [`FEATURE`] — Penambahan Opsi Toggle "Abaikan Konsumen" pada Penambahan Kavling Target (Eksklusif Admin):**
+  - **Routes & Public Contracts:** Kontrak endpoint `POST /api/target/add-kavling` (`App\Controllers\Api\Siteplan\TargetController::addKavling()`) kini menerima parameter opsional `ignore_active_consumer` (`permit_empty|in_list[0,1,true,false]`, khusus Admin `in_groups(['1'])`; non-Admin ditolak HTTP `403` Full JSON).
+  - **Controller / Service / Repo / Model:**
+    - `app/Controllers/Api/Siteplan/TargetController.php` (`addKavling`): Validasi & guard RBAC Admin (`in_groups(['1'])`) untuk `ignore_active_consumer`.
+    - `app/Services/Siteplan/TargetSiteplanService.php` (`addKavlingToYear`, `save`): `addKavlingToYear()` mendukung `$data['ignore_active_consumer']` (bypass kondisional `assertNoActiveConsumers()` dan pencatatan metadata `ignore_active_consumer: true` di `history_log`), sementara `save()` pada mode update hanya memvalidasi konsumen aktif untuk kavling baru (`$newlyAddedIds`).
+    - `tests/unit/TargetSiteplanServiceTest.php`: Unit test verifikasi bypass konsumen aktif saat `ignore_active_consumer = true`.
+  - **View / CSS / JS:**
+    - `app/Views/siteplan/target.php`: Penambahan blok `.target-ignore-consumer-box` & switch `#target-bar-ignore-consumer` khusus Admin di dalam `#target-interactive-card`.
+    - `public/assets/css/siteplan-target.css`: Styling scoped `#target-interactive-card` untuk `.target-ignore-consumer-box`, `.target-staged-consumer-pill`, & `.dark-layout`.
+    - `public/assets/js/siteplan/target.js`: Pembaruan state & event handler (`isIgnoreActiveConsumerEnabled()`, `updateTargetBarModeCopy()`, `resolveShapeHasActiveConsumer()`, `handleTargetCanvasClick()`, `renderTargetStagedList()`, `enterTargetSetMode()`, `exitTargetSetMode()`, `submitStagedKavlings()`, `bindTargetEvents()`).
+  - **Deprecations:** Tidak ada.
+
 - **`2026-11-27` [`FEATURE`] — Auto-ON 3 Target Kerja Terakhir saat Load Siteplan:**
   - **Routes & Public Contracts:** Tidak ada perubahan rute HTTP maupun kontrak PHP backend; memanfaatkan `GET /api/target-kerja/list?status=aktif&sort=updated_desc`.
   - **Controller / Service / Repo / Model:** Tidak ada perubahan backend.

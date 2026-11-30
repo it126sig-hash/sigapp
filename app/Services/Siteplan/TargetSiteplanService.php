@@ -185,7 +185,10 @@ class TargetSiteplanService
         }
 
         $this->assertKavlingsBelongToProject($idProyek, $idKavlings);
-        $this->assertNoActiveConsumers($idKavlings);
+        $ignoreActiveConsumer = filter_var($data['ignore_active_consumer'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        if (! $ignoreActiveConsumer) {
+            $this->assertNoActiveConsumers($idKavlings);
+        }
         $resolvedTipe = $this->resolveAndValidateTipeInput($idProyek, $data);
 
         $now = date('Y-m-d H:i:s');
@@ -308,6 +311,19 @@ class TargetSiteplanService
             $summary = $addedCount === 1
                 ? ('Kavling ditambahkan ke target tahun ' . $tahunTarget . ' dengan tipe ' . ($resolvedTipe['tipe_label'] ?? '-'))
                 : ($addedCount . ' kavling ditambahkan ke target tahun ' . $tahunTarget . ' dengan tipe ' . ($resolvedTipe['tipe_label'] ?? '-'));
+            if ($ignoreActiveConsumer) {
+                $summary .= ' (abaikan konsumen aktif)';
+            }
+
+            $historyMetadata = [
+                'added_count'         => $addedCount,
+                'added_kavling_ids'   => $toInsertIds,
+                'skipped_count'       => count($skippedIds),
+                'skipped_kavling_ids' => $skippedIds,
+            ];
+            if ($ignoreActiveConsumer) {
+                $historyMetadata['ignore_active_consumer'] = true;
+            }
 
             $this->recordTargetHistory(
                 $idTarget,
@@ -321,12 +337,7 @@ class TargetSiteplanService
                 $addedCount === 1 ? $toInsertIds[0] : null,
                 null,
                 null,
-                [
-                    'added_count'         => $addedCount,
-                    'added_kavling_ids'   => $toInsertIds,
-                    'skipped_count'       => count($skippedIds),
-                    'skipped_kavling_ids' => $skippedIds,
-                ]
+                $historyMetadata
             );
 
             $this->db->transCommit();
@@ -578,7 +589,6 @@ class TargetSiteplanService
         }
 
         $this->assertKavlingsBelongToProject($idProyek, $idKavlings);
-        $this->assertNoActiveConsumers($idKavlings);
 
         $userId = $this->currentUserId();
         $now = date('Y-m-d H:i:s');
@@ -609,6 +619,11 @@ class TargetSiteplanService
                     ];
                 }
 
+                $newlyAddedIds = array_values(array_diff($idKavlings, array_keys($existingTipeMap)));
+                if ($newlyAddedIds !== []) {
+                    $this->assertNoActiveConsumers($newlyAddedIds);
+                }
+
                 $this->repository->updateTargetHeader($idTarget, [
                     'tahun_target' => $tahunTarget,
                     'deskripsi'    => $deskripsi,
@@ -618,6 +633,8 @@ class TargetSiteplanService
                 ]);
                 $action = 'update';
             } else {
+                $this->assertNoActiveConsumers($idKavlings);
+
                 $idTarget = $this->repository->createTargetHeader([
                     'id_proyek'    => $idProyek,
                     'tahun_target' => $tahunTarget,

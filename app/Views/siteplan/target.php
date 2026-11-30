@@ -60,6 +60,20 @@
             </div>
         </div>
 
+        <?php if ((isset($k) && (int) $k === 1) || (isset($key) && (int) $key === 1) || (function_exists('in_groups') && in_groups(['1']))): ?>
+        <div class="target-ignore-consumer-box">
+            <div class="custom-control custom-switch target-ignore-consumer-switch">
+                <input type="checkbox" class="custom-control-input" id="target-bar-ignore-consumer">
+                <label class="custom-control-label target-ignore-consumer-label" for="target-bar-ignore-consumer">
+                    Abaikan kavling sudah memiliki konsumen
+                </label>
+            </div>
+            <div class="target-ignore-consumer-help">
+                Aktifkan untuk tetap memasukkan kavling terjual/booking ke target tahun ini.
+            </div>
+        </div>
+        <?php endif; ?>
+
         <div class="target-staged-section">
             <div class="target-staged-header">
                 <div class="target-staged-title-group">

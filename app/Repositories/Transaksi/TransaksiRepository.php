@@ -194,6 +194,29 @@ class TransaksiRepository extends Model
             ->get()->getRow();
     }
 
+    public function findActiveOccupantMkdtByKavling(int $idKavling, ?int $excludeMkdtId = null): ?array
+    {
+        if ($idKavling <= 0) {
+            return null;
+        }
+
+        $builder = $this->db->table('mkdt')
+            ->select('id_mkdt, id_kavling, id_konsumen, status_mkdt, is_batal, is_ganti_nama, is_ganti_kavling')
+            ->where('id_kavling', $idKavling)
+            ->where('COALESCE(is_batal, 0) = 0', null, false)
+            ->where("LOWER(TRIM(COALESCE(status_mkdt, ''))) NOT IN ('', 'batal', 'nup')", null, false)
+            ->where("LOWER(TRIM(COALESCE(is_ganti_nama, ''))) <> 'ganti nama'", null, false)
+            ->where("LOWER(TRIM(COALESCE(is_ganti_kavling, ''))) <> 'ganti kavling'", null, false);
+
+        if ($excludeMkdtId !== null && $excludeMkdtId > 0) {
+            $builder->where('id_mkdt !=', $excludeMkdtId);
+        }
+
+        $row = $builder->orderBy('id_mkdt', 'DESC')->get()->getRowArray();
+
+        return $row ?: null;
+    }
+
     public function lockConsumerReplacementContext(int $idMkdt, int $idKavling): ?object
     {
         $sql = $this->db->table('mkdt')
@@ -204,7 +227,11 @@ class TransaksiRepository extends Model
             ->where('mkdt.id_kavling', $idKavling)
             ->getCompiledSelect();
 
-        return $this->db->query($sql . ' FOR UPDATE')->getRow();
+        if ($this->db->DBDriver !== 'SQLite3') {
+            $sql .= ' FOR UPDATE';
+        }
+
+        return $this->db->query($sql)->getRow();
     }
 
     public function getLegacyReplacementSpptbData(int $idKavling, int $currentIdMkdt): array

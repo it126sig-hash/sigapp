@@ -120,11 +120,43 @@ final class TargetSiteplanServiceTest extends CIUnitTestCase
         $this->expectExceptionMessage('konsumen aktif');
 
         $this->service->addKavlingToYear([
-            'id_proyek'    => 1,
-            'tahun_target' => 2026,
-            'id_kavling'   => 103, // Booking aktif
-            'id_tipe'      => 10,
+            'id_proyek'              => 1,
+            'tahun_target'           => 2026,
+            'id_kavling'             => 103, // Booking aktif
+            'id_tipe'                => 10,
+            'ignore_active_consumer' => false,
         ], 7);
+    }
+
+    public function testAddKavlingAllowsActiveConsumerWhenIgnoreFlagEnabledAndRecordsMetadata(): void
+    {
+        $result = $this->service->addKavlingToYear([
+            'id_proyek'              => 1,
+            'tahun_target'           => 2026,
+            'id_kavling'             => 103, // Booking aktif
+            'id_tipe'                => 10,
+            'ignore_active_consumer' => true,
+        ], 1);
+
+        $this->assertNotNull($result['target']);
+        $idTarget = (int) $result['target']->id_target;
+        $this->assertCount(1, $result['kavlings']);
+        $this->assertSame(103, $result['kavlings'][0]->id_kavling);
+
+        $this->assertCount(1, $result['history']);
+        $this->assertStringContainsString('abaikan konsumen aktif', $result['history'][0]->deskripsi);
+
+        $historyRow = $this->conn->table('history_log')
+            ->where('module', 'target_siteplan')
+            ->where('reference_id', $idTarget)
+            ->orderBy('id', 'desc')
+            ->get()
+            ->getRow();
+
+        $this->assertNotNull($historyRow);
+        $metadata = json_decode((string) $historyRow->metadata, true);
+        $this->assertIsArray($metadata);
+        $this->assertTrue($metadata['ignore_active_consumer'] ?? false);
     }
 
     public function testAddKavlingRejectsInactiveTipe(): void
@@ -251,6 +283,50 @@ final class TargetSiteplanServiceTest extends CIUnitTestCase
             'tahun_target' => 2026,
             'deskripsi'    => 'Harus Gagal',
             'id_kavling'   => [101, 103],
+        ]);
+    }
+
+    public function testSaveAllowsUpdatingDeskripsiWhenExistingTargetHasActiveConsumerButRejectsNewActiveConsumer(): void
+    {
+        $created = $this->service->addKavlingToYear([
+            'id_proyek'              => 1,
+            'tahun_target'           => 2026,
+            'id_kavlings'            => [101, 103],
+            'id_tipe'                => 10,
+            'ignore_active_consumer' => true,
+        ], 1);
+
+        $idTarget = (int) $created['target']->id_target;
+
+        // Update deskripsi tanpa menambah kavling baru berkonsumen aktif -> berhasil
+        $updated = $this->service->save([
+            'id_target'    => $idTarget,
+            'id_proyek'    => 1,
+            'tahun_target' => 2026,
+            'deskripsi'    => 'Catatan Target Diperbarui Admin',
+            'id_kavling'   => [101, 103],
+        ]);
+
+        $this->assertSame('Catatan Target Diperbarui Admin', $updated['target']->deskripsi);
+        $this->assertCount(2, $updated['kavlings']);
+
+        // Tambah kavling baru berkonsumen aktif lewat save() -> tetap ditolak
+        $this->conn->table('kavling')->insert([
+            'id_kavling' => 105,
+            'id_jalan'   => 1,
+            'id_tipe'    => 10,
+            'id_mkdt'    => 202, // Booking aktif
+            'no_kavling' => 'A5',
+        ]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('konsumen aktif');
+        $this->service->save([
+            'id_target'    => $idTarget,
+            'id_proyek'    => 1,
+            'tahun_target' => 2026,
+            'deskripsi'    => 'Harus Gagal Menambah Kavling Aktif Baru',
+            'id_kavling'   => [101, 103, 105],
         ]);
     }
 
@@ -1315,6 +1391,7 @@ final class TargetSiteplanServiceTest extends CIUnitTestCase
             id_jalan INTEGER,
             id_tipe INTEGER NULL,
             id_mkdt INTEGER NULL,
+            is_selesai_backfill INTEGER DEFAULT 0,
             no_kavling TEXT
         )');
 

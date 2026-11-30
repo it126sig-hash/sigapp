@@ -855,6 +855,56 @@
     overflow-wrap: anywhere;
 }
 
+/* Toggle Admin: Abaikan Kavling Sudah Memiliki Konsumen */
+#target-interactive-card .target-ignore-consumer-box {
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    flex-shrink: 0;
+    padding: .48rem .58rem;
+    transition: border-color .18s ease, background-color .18s ease;
+}
+
+#target-interactive-card .target-ignore-consumer-box:focus-within {
+    background: #f3f7fd;
+    border-color: #2057a3;
+}
+
+#target-interactive-card .target-ignore-consumer-switch {
+    min-height: 1.35rem;
+}
+
+#target-interactive-card .target-ignore-consumer-switch .custom-control-input:checked ~ .custom-control-label::before {
+    background-color: #2057a3;
+    border-color: #2057a3;
+}
+
+#target-interactive-card .target-ignore-consumer-switch .custom-control-input:focus ~ .custom-control-label::before {
+    box-shadow: 0 0 0 .2rem rgba(32, 87, 163, .22);
+}
+
+#target-interactive-card .target-ignore-consumer-switch .custom-control-input:not(:disabled):active ~ .custom-control-label::before {
+    background-color: #edf4ff;
+    border-color: #2057a3;
+}
+
+#target-interactive-card .target-ignore-consumer-label {
+    color: #111827;
+    cursor: pointer;
+    font-size: .77rem;
+    font-weight: 700;
+    line-height: 1.35;
+    margin-bottom: 0;
+    user-select: none;
+}
+
+#target-interactive-card .target-ignore-consumer-help {
+    color: #6b7280;
+    font-size: .69rem;
+    line-height: 1.35;
+    margin-top: .22rem;
+}
+
 /* Section Staging Kavling Terpilih */
 #target-interactive-card .target-staged-section {
     border-top: 1px dashed #e5e7eb;
@@ -944,6 +994,22 @@
     color: #2057a3;
     font-weight: 700;
     margin-right: .25rem;
+}
+
+#target-interactive-card .target-staged-consumer-pill {
+    background: #fff7ed;
+    border: 1px solid #d97706;
+    border-radius: 999px;
+    color: #9a3412;
+    display: inline-flex;
+    align-items: center;
+    font-size: .64rem;
+    font-weight: 700;
+    line-height: 1.1;
+    margin-left: .3rem;
+    padding: .1rem .38rem;
+    vertical-align: middle;
+    white-space: nowrap;
 }
 
 #target-interactive-card .target-staged-remove-btn {
@@ -2456,6 +2522,30 @@
 .dark-layout #target-interactive-card .target-source-option.is-active {
     background: #2057a3;
     color: #ffffff;
+}
+
+.dark-layout #target-interactive-card .target-ignore-consumer-box {
+    background: #161d31;
+    border-color: #3b4253;
+}
+
+.dark-layout #target-interactive-card .target-ignore-consumer-box:focus-within {
+    background: #1e2538;
+    border-color: #4c86d4;
+}
+
+.dark-layout #target-interactive-card .target-ignore-consumer-label {
+    color: #f3f4f6;
+}
+
+.dark-layout #target-interactive-card .target-ignore-consumer-help {
+    color: #b4b7bd;
+}
+
+.dark-layout #target-interactive-card .target-staged-consumer-pill {
+    background: rgba(217, 119, 6, .22);
+    border-color: rgba(245, 158, 11, .55);
+    color: #fcd34d;
 }
 
 .dark-layout #modal-target-tipe-spec .modal-content,

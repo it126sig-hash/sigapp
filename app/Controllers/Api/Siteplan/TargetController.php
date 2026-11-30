@@ -173,6 +173,10 @@ class TargetController extends BaseApiController
                 'label' => 'Tipe Manual',
                 'rules' => 'permit_empty|max_length[255]',
             ],
+            'ignore_active_consumer' => [
+                'label' => 'Abaikan Konsumen Aktif',
+                'rules' => 'permit_empty|in_list[0,1,true,false]',
+            ],
         ]);
 
         if (! $this->validation->run($input)) {
@@ -180,6 +184,11 @@ class TargetController extends BaseApiController
             $message = implode(' ', array_values($errors)) ?: 'Validasi gagal.';
 
             return $this->error($message, 422, $errors);
+        }
+
+        $ignoreActiveConsumer = filter_var($input['ignore_active_consumer'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        if ($ignoreActiveConsumer === true && (! function_exists('in_groups') || ! in_groups(['1']))) {
+            return $this->error('Hanya Admin yang dapat mengabaikan validasi konsumen aktif.', 403);
         }
 
         $rawKavlingInput = ! empty($input['id_kavlings'])
@@ -197,6 +206,8 @@ class TargetController extends BaseApiController
         if ($denied = $this->authorizeProjectAccess((int) $input['id_proyek'])) {
             return $denied;
         }
+
+        $input['ignore_active_consumer'] = $ignoreActiveConsumer;
 
         try {
             $result = $this->targetService->addKavlingToYear($input, $this->currentUserId());

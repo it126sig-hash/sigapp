@@ -42,6 +42,10 @@
         return currentRoleId() === 1;
     }
 
+    function isIgnoreActiveConsumerEnabled() {
+        return isAdmin() && $('#target-bar-ignore-consumer').prop('checked') === true;
+    }
+
     function canManageTarget() {
         const r = currentRoleId();
         return r === 1 || r === 4;
@@ -262,7 +266,11 @@
         const data = (sh && sh.data) ? sh.data : (fallbackAttrs && fallbackAttrs.data ? fallbackAttrs.data : {});
         const data2 = (sh && sh.data2) ? sh.data2 : (fallbackAttrs && fallbackAttrs.data2 ? fallbackAttrs.data2 : {});
 
-        if (data.has_active_consumer === true || data.has_active_consumer === 1) {
+        if (data.has_active_consumer === true || data.has_active_consumer === 1 || data.has_active_consumer === '1') {
+            return true;
+        }
+
+        if (Number(data.is_selesai_backfill || 0) === 1) {
             return true;
         }
 
@@ -1651,6 +1659,26 @@
         targetState.stagedGroup = stagedGroup;
     }
 
+    function updateTargetBarModeCopy() {
+        const ignoreEnabled = isIgnoreActiveConsumerEnabled();
+        const hintText = ignoreEnabled
+            ? 'Klik kavling di kanvas (termasuk yang sudah memiliki konsumen) untuk pilih, lalu Simpan ke Target Penjualan'
+            : 'Klik kavling kosong di kanvas untuk pilih, lalu Simpan ke Target Penjualan';
+        const emptyText = ignoreEnabled
+            ? 'Klik kavling di kanvas (termasuk berkonsumen) untuk memilih.'
+            : 'Klik kavling kosong di kanvas untuk memilih.';
+
+        const $hint = $('#target-bar-hint');
+        if ($hint.length) {
+            $hint.html('<i class="fas fa-mouse-pointer mr-25"></i>' + target_escape_html(hintText));
+        }
+
+        const $empty = $('#target-bar-staged-list .target-staged-empty');
+        if ($empty.length) {
+            $empty.text(emptyText);
+        }
+    }
+
     function renderTargetStagedList() {
         const list = Array.isArray(targetState.stagedKavlings) ? targetState.stagedKavlings : [];
         const count = list.length;
@@ -1663,16 +1691,23 @@
         if (!$list.length) return;
 
         if (count === 0) {
-            $list.html('<div class="target-staged-empty">Klik kavling kosong di kanvas untuk memilih.</div>');
+            const emptyText = isIgnoreActiveConsumerEnabled()
+                ? 'Klik kavling di kanvas (termasuk berkonsumen) untuk memilih.'
+                : 'Klik kavling kosong di kanvas untuk memilih.';
+            $list.html('<div class="target-staged-empty">' + target_escape_html(emptyText) + '</div>');
             return;
         }
 
         const html = list.map(function(item, idx) {
             const label = item.kavling_label || ('Kavling #' + item.id_kavling);
+            const consumerPill = item.has_active_consumer === true
+                ? ' <span class="target-staged-consumer-pill" title="Kavling sudah memiliki konsumen aktif">Berkonsumen</span>'
+                : '';
             return '<div class="target-staged-item" data-kavling-id="' + Number(item.id_kavling) + '">'
                 + '<span class="target-staged-item-label">'
                 + '<span class="target-staged-item-idx">' + (idx + 1) + '.</span>'
                 + target_escape_html(label)
+                + consumerPill
                 + '</span>'
                 + '<button type="button" class="target-staged-remove-btn" data-id="' + Number(item.id_kavling) + '" title="Hapus dari pilihan">&times;</button>'
                 + '</div>';
@@ -1752,6 +1787,8 @@
         $('#target-bar-year').val(String(targetState.activeYear));
 
         initTargetBarTipeSelect2();
+        $('#target-bar-ignore-consumer').prop('checked', false);
+        updateTargetBarModeCopy();
         renderTargetBarTipePreview();
         renderTargetStagedList();
         renderTargetStagedCanvasHighlights();
@@ -1773,6 +1810,7 @@
         $('#target-interactive-bar').attr('hidden', true);
         $('.siteplan-canvas-col').removeClass('is-target-mode-host');
         $('#mkdt-set-target-btn').removeClass('is-target-mode-active');
+        $('#target-bar-ignore-consumer').prop('checked', false);
         const $sel = $('#target-bar-tipe-select');
         if ($sel.length && $sel.hasClass('select2-hidden-accessible')) {
             try {
@@ -1781,6 +1819,7 @@
         }
         targetState.stagedKavlings = [];
         clearTargetStagedCanvasHighlights();
+        updateTargetBarModeCopy();
         renderTargetStagedList();
         clearTargetCanvasFlash();
     }
@@ -2007,7 +2046,8 @@
         const noKavling = String(sh.data.no_kavling || kavlingId).trim();
         const kavlingLabel = (namaJalan ? namaJalan + ' ' : '') + 'No. ' + noKavling;
 
-        if (resolveShapeHasActiveConsumer(sh, kavlingId)) {
+        const hasActiveConsumer = resolveShapeHasActiveConsumer(sh, kavlingId);
+        if (hasActiveConsumer && !isIgnoreActiveConsumerEnabled()) {
             showTargetToast(
                 'warning',
                 'Kavling memiliki konsumen aktif',
@@ -2055,6 +2095,7 @@
             kavling_label: kavlingLabel,
             nama_jalan: namaJalan,
             no_kavling: noKavling,
+            has_active_consumer: hasActiveConsumer,
             points: points,
             shape: sh
         });
@@ -2068,7 +2109,10 @@
 
         const staged = Array.isArray(targetState.stagedKavlings) ? targetState.stagedKavlings : [];
         if (staged.length === 0) {
-            showTargetToast('warning', 'Belum ada kavling terpilih', 'Klik minimal 1 kavling kosong di kanvas terlebih dahulu.');
+            const emptyToastMsg = isIgnoreActiveConsumerEnabled()
+                ? 'Klik minimal 1 kavling di kanvas terlebih dahulu.'
+                : 'Klik minimal 1 kavling kosong di kanvas terlebih dahulu.';
+            showTargetToast('warning', 'Belum ada kavling terpilih', emptyToastMsg);
             return;
         }
 
@@ -2098,6 +2142,10 @@
             tahun_target: tahunTarget,
             id_kavlings: idKavlings
         }, tipePayload);
+
+        if (isIgnoreActiveConsumerEnabled()) {
+            payload.ignore_active_consumer = 1;
+        }
 
         const $btn = $('#target-bar-save-staged-btn');
         targetState.isSavingStaged = true;
@@ -3185,6 +3233,41 @@
                 syncSidebarTargetFilter(year, true);
                 loadTargetDetailByYear(year);
             }
+        });
+
+        $(document).on('change', '#target-bar-ignore-consumer', function() {
+            if (!isAdmin()) {
+                $(this).prop('checked', false);
+                updateTargetBarModeCopy();
+                return;
+            }
+
+            if (!isIgnoreActiveConsumerEnabled()) {
+                const currentStaged = Array.isArray(targetState.stagedKavlings) ? targetState.stagedKavlings : [];
+                const kept = [];
+                let removedCount = 0;
+
+                currentStaged.forEach(function(item) {
+                    if (item && item.has_active_consumer === true) {
+                        removedCount += 1;
+                    } else {
+                        kept.push(item);
+                    }
+                });
+
+                if (removedCount > 0) {
+                    targetState.stagedKavlings = kept;
+                    renderTargetStagedList();
+                    renderTargetStagedCanvasHighlights();
+                    showTargetToast(
+                        'info',
+                        removedCount + ' kavling berkonsumen dikeluarkan',
+                        'Kavling yang sudah memiliki konsumen dikeluarkan dari daftar terpilih.'
+                    );
+                }
+            }
+
+            updateTargetBarModeCopy();
         });
 
         $(document).on('click', '.target-preview-thumb-trigger', function() {
