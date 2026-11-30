@@ -237,7 +237,7 @@ class Home extends BaseController
                 COUNT(CASE WHEN keuangan.jatuh_tempo_tgl < CURDATE() THEN 1 END) AS tagihan_lewat_tempo
             ", false)
             ->join('mkdt', 'mkdt.id_mkdt = keuangan.id_mkdt')
-            ->join('kavling', 'kavling.id_kavling = mkdt.id_kavling')
+            ->join('kavling', 'kavling.id_kavling = mkdt.id_kavling AND kavling.id_mkdt = mkdt.id_mkdt')
             ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
             ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
             ->where('cluster.id_proyek', $id_proyek)
@@ -246,9 +246,14 @@ class Home extends BaseController
             ->where('keuangan.jatuh_tempo_tgl IS NOT NULL', null, false)
             ->where('keuangan.jatuh_tempo_tgl >', '1000-01-01')
             ->groupStart()
+            ->where('mkdt.is_lunas', 0)
+            ->orWhere('mkdt.is_lunas IS NULL', null, false)
+            ->groupEnd()
+            ->groupStart()
             ->where('mkdt.is_batal', 0)
             ->orWhere('mkdt.is_batal IS NULL', null, false)
             ->groupEnd()
+            ->where("LOWER(TRIM(COALESCE(mkdt.status_mkdt, ''))) != 'batal'", null, false)
             ->get()
             ->getRow();
 

@@ -433,12 +433,17 @@ class TargetSiteplanRepository
         }
 
         return $this->db->table('kavling k')
-            ->select('k.id_kavling, k.no_kavling, k.id_mkdt, m.status_mkdt, m.is_batal')
+            ->select('k.id_kavling, k.no_kavling, k.id_mkdt, k.is_selesai_backfill, m.status_mkdt, m.is_batal')
             ->join('mkdt m', 'm.id_mkdt = k.id_mkdt', 'left')
             ->whereIn('k.id_kavling', $ids)
-            ->where('k.id_mkdt >', 0)
-            ->where('COALESCE(m.is_batal, 0) = 0', null, false)
-            ->where("LOWER(TRIM(COALESCE(m.status_mkdt, ''))) NOT IN ('', 'batal', 'nup')", null, false)
+            ->groupStart()
+                ->where('COALESCE(k.is_selesai_backfill, 0) = 1', null, false)
+                ->orGroupStart()
+                    ->where('k.id_mkdt >', 0)
+                    ->where('COALESCE(m.is_batal, 0) = 0', null, false)
+                    ->where("LOWER(TRIM(COALESCE(m.status_mkdt, ''))) NOT IN ('', 'batal', 'nup')", null, false)
+                ->groupEnd()
+            ->groupEnd()
             ->get()
             ->getResult();
     }

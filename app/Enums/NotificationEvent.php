@@ -24,10 +24,11 @@ final class NotificationEvent
     const AKAD                 = 'akad';
 
     // ── Keuangan ──
-    const TAGIHAN_KPR          = 'tagihan_kpr';
-    const CASHOUT_SUBKON       = 'cashout_subkon';
-    const PENCAIRAN_HASIL_AKAD = 'pencairan_hasil_akad';
+    const TAGIHAN_KPR           = 'tagihan_kpr';
+    const CASHOUT_SUBKON        = 'cashout_subkon';
+    const PENCAIRAN_HASIL_AKAD  = 'pencairan_hasil_akad';
     const REKONSILIASI_KEUANGAN = 'rekonsiliasi_keuangan';
+    public const PEMBAYARAN_TAGIHAN = 'pembayaran_tagihan';
 
     // ── Pajak ──
     const PAJAK_PPH            = 'pajak_pph';

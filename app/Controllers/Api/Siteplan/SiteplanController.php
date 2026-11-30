@@ -194,6 +194,68 @@ class SiteplanController extends BaseApiController
         return $this->success($detail, 'Detail kavling berhasil dimuat');
     }
 
+    /**
+     * Mendapatkan detail singkat kavling untuk Quick Detail Card pada kanvas siteplan.
+     */
+    public function quickDetail(?int $idKavling = null): ResponseInterface
+    {
+        $input             = $this->getRequestData();
+        $resolvedIdKavling = ($idKavling !== null && $idKavling > 0)
+            ? $idKavling
+            : (int) ($input['id_kavling'] ?? 0);
+
+        if ($resolvedIdKavling <= 0) {
+            return $this->error('Parameter id_kavling wajib diisi.', 422, [
+                'id_kavling' => 'Parameter id_kavling harus berupa angka positif.',
+            ]);
+        }
+
+        try {
+            $detail = $this->siteplanDetailService->getQuickDetail(
+                $resolvedIdKavling,
+                $this->currentUserId()
+            );
+
+            return $this->success($detail, 'Detail singkat kavling berhasil dimuat');
+        } catch (ServiceException $e) {
+            return $this->error($e->getMessage(), $e->getStatusCode(), $e->getErrors() ?: null);
+        } catch (\Throwable $e) {
+            log_message('error', 'SiteplanController::quickDetail error: ' . $e->getMessage());
+
+            return $this->error('Terjadi kesalahan saat memuat detail singkat kavling.', 500);
+        }
+    }
+
+    /**
+     * Menandai atau menghapus status selesai (backfill) secara batch pada kavling di proyek tertentu.
+     */
+    public function backfillSelesai(): ResponseInterface
+    {
+        $payload = $this->getRequestData();
+        if (empty($payload['id_proyek'])) {
+            $headerProjectId = $this->request->header('X-Project-Id')?->getValue();
+            if (! empty($headerProjectId)) {
+                $payload['id_proyek'] = (int) $headerProjectId;
+            }
+        }
+
+        try {
+            $result  = $this->siteplanService->setBackfillSelesai($payload, $this->currentUserId());
+            $count   = (int) ($result['updated_count'] ?? 0);
+            $message = ($result['action'] ?? 'set') === 'clear'
+                ? "Status backfill selesai berhasil dihapus dari {$count} kavling."
+                : "{$count} kavling berhasil ditandai selesai (backfill).";
+
+            return $this->success($result, $message);
+        } catch (ServiceException $e) {
+            return $this->error($e->getMessage(), $e->getStatusCode(), $e->getErrors() ?: null);
+        } catch (\Throwable $e) {
+            log_message('error', 'SiteplanController::backfillSelesai error: ' . $e->getMessage());
+
+            return $this->error('Terjadi kesalahan saat menyimpan status backfill kavling.', 500);
+        }
+    }
+
     // ─── ZERO-DOWNTIME LEGACY AJAX ENDPOINTS (+ ?format=raw FULL JSON) ───
 
     public function urgentSummary(): ResponseInterface

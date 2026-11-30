@@ -2,6 +2,7 @@
 
 namespace App\Services\Keuangan;
 
+use App\Enums\NotificationEvent;
 use App\Exceptions\DataNotFoundException;
 use App\Models\MkdtModel;
 use App\Repositories\Keuangan\BookingPaymentRepository;
@@ -30,11 +31,16 @@ class PembayaranService
     protected MkdtFinancialBreakdownService $financialBreakdownService;
     protected ActiveProyekService $activeProyekService;
     protected TagihanAllocationService $tagihanAllocationService;
+    protected bool $usingDefaultNotif = true;
 
-    public function __construct(?ActiveProyekService $activeProyekService = null, ?BaseConnection $db = null)
-    {
+    public function __construct(
+        ?ActiveProyekService $activeProyekService = null,
+        ?BaseConnection $db = null,
+        ?NotifikasiService $notif = null
+    ) {
         $this->db = $db ?? \Config\Database::connect();
-        $this->notif = new NotifikasiService();
+        $this->usingDefaultNotif = ($notif === null);
+        $this->notif = $notif ?? new NotifikasiService();
         $this->keuRepo = new KeuanganRepository($this->db);
         $this->kavRepo = new KavlingRepository($this->db);
         $this->mkdtModel = new MkdtModel($this->db);
@@ -343,40 +349,16 @@ class PembayaranService
             }
             $db->transCommit();
 
-            if (! empty($discrepancies)) {
-                $kavlingData = $this->kavRepo->getKavlingByIdMkdt($idMkdt);
-                if ($kavlingData) {
-                    $itemNames = array_map(static function ($v) use ($allKategori) {
-                        foreach ($allKategori as $kat) {
-                            if ($kat->id_keuangan_item_list == $v['id']) {
-                                return $kat->item;
-                            }
-                        }
-                        return 'Item Tidak Diketahui';
-                    }, $pembayaran);
-
-                    $pesan = sprintf(
-                        'Pembayaran Kavling %s No. %s (%s): Alokasi %s tidak sesuai list tagihan MKDT. Perlu rekonsiliasi. Detail: %s',
-                        $kavlingData['nama_jalan'] ?? '-',
-                        $kavlingData['no_kavling'] ?? '-',
-                        $kavlingData['nama_konsumen'] ?? '-',
-                        implode(', ', $itemNames),
-                        implode('; ', $discrepancies)
-                    );
-
-                    $actionUrl = 'list-kavling?search=' . urlencode($kavlingData['nama_konsumen'] ?? '');
-                    $this->notif->tambah_notif(
-                        '4',
-                        $pesan,
-                        $actorId,
-                        $kavlingData['id_kavling'] ?? null,
-                        $kavlingData['id_konsumen'] ?? null,
-                        \App\Enums\NotificationEvent::REKONSILIASI_KEUANGAN,
-                        $kavlingData['id_proyek'] ?? null,
-                        $actionUrl
-                    );
-                }
-            }
+            $this->dispatchPembayaranNotification(
+                $idMkdt,
+                $nominalBayar,
+                $pembayaran,
+                $allocations,
+                $allKategori,
+                $discrepancies,
+                (string) ($form['payment_type'] ?? ''),
+                $actorId
+            );
 
             return [
                 'token' => csrf_hash(),
@@ -490,6 +472,330 @@ class PembayaranService
             log_message('error', $e->getMessage());
             return $response;
         }
+    }
+
+    public function getNotificationContextByMkdt(int $idMkdt): ?array
+    {
+        if ($idMkdt <= 0 || ! $this->db->tableExists('mkdt')) {
+            return null;
+        }
+
+        $hasIdKonsumen = $this->db->fieldExists('id_konsumen', 'mkdt');
+        $hasIdKavling  = $this->db->fieldExists('id_kavling', 'mkdt');
+        $hasNoNup      = $this->db->fieldExists('no_nup', 'mkdt');
+        $hasStatusMkdt = $this->db->fieldExists('status_mkdt', 'mkdt');
+        $hasIsLunas    = $this->db->fieldExists('is_lunas', 'mkdt');
+        $hasIdProyek   = $this->db->fieldExists('id_proyek', 'mkdt');
+
+        $select = ['m.id_mkdt'];
+        if ($hasIdKonsumen) {
+            $select[] = 'm.id_konsumen';
+        }
+        if ($hasIdKavling) {
+            $select[] = 'm.id_kavling';
+        }
+        if ($hasNoNup) {
+            $select[] = 'm.no_nup';
+        }
+        if ($hasStatusMkdt) {
+            $select[] = 'm.status_mkdt';
+        }
+        if ($hasIsLunas) {
+            $select[] = 'm.is_lunas';
+        }
+        if ($hasIdProyek) {
+            $select[] = 'm.id_proyek';
+        }
+
+        $builder = $this->db->table('mkdt m');
+
+        if ($hasIdKonsumen && $this->db->tableExists('konsumen')) {
+            $select[] = 'c.nama_konsumen';
+            $builder->join('konsumen c', 'c.id_konsumen = m.id_konsumen', 'left');
+        }
+
+        $hasKavlingTable = $this->db->tableExists('kavling');
+        $hasJalanTable   = $this->db->tableExists('jalan');
+        $hasClusterTable = $this->db->tableExists('cluster');
+
+        if ($hasIdKavling && $hasKavlingTable) {
+            $select[] = 'k.id_kavling AS resolved_id_kavling';
+            $select[] = 'k.no_kavling';
+            $builder->join('kavling k', 'k.id_kavling = m.id_kavling', 'left');
+
+            if ($hasJalanTable) {
+                $select[] = 'j.nama_jalan';
+                $builder->join('jalan j', 'j.id_jalan = k.id_jalan', 'left');
+
+                if ($hasClusterTable) {
+                    $select[] = 'cl.id_proyek AS cluster_id_proyek';
+                    $builder->join('cluster cl', 'cl.id_cluster = j.id_cluster', 'left');
+                }
+            }
+        }
+
+        $row = $builder->select($select)
+            ->where('m.id_mkdt', $idMkdt)
+            ->get()
+            ->getRowArray();
+
+        if (! $row) {
+            return null;
+        }
+
+        $idKavling       = (int) ($row['resolved_id_kavling'] ?? $row['id_kavling'] ?? 0);
+        $noKavling       = $this->nullableTrimmedString($row['no_kavling'] ?? null);
+        $namaJalan       = $this->nullableTrimmedString($row['nama_jalan'] ?? null);
+        $clusterIdProyek = (int) ($row['cluster_id_proyek'] ?? 0);
+
+        if ($idKavling <= 0 && $hasKavlingTable && $this->db->fieldExists('id_mkdt', 'kavling')) {
+            $fbSelect  = ['k.id_kavling', 'k.no_kavling'];
+            $fbBuilder = $this->db->table('kavling k')->where('k.id_mkdt', $idMkdt);
+
+            if ($hasJalanTable) {
+                $fbSelect[] = 'j.nama_jalan';
+                $fbBuilder->join('jalan j', 'j.id_jalan = k.id_jalan', 'left');
+
+                if ($hasClusterTable) {
+                    $fbSelect[] = 'cl.id_proyek AS cluster_id_proyek';
+                    $fbBuilder->join('cluster cl', 'cl.id_cluster = j.id_cluster', 'left');
+                }
+            }
+
+            $fbRow = $fbBuilder->select($fbSelect)
+                ->limit(1)
+                ->get()
+                ->getRowArray();
+
+            if ($fbRow) {
+                $idKavling = (int) ($fbRow['id_kavling'] ?? 0);
+                $noKavling = $this->nullableTrimmedString($fbRow['no_kavling'] ?? null) ?? $noKavling;
+                $namaJalan = $this->nullableTrimmedString($fbRow['nama_jalan'] ?? null) ?? $namaJalan;
+                if ($clusterIdProyek <= 0) {
+                    $clusterIdProyek = (int) ($fbRow['cluster_id_proyek'] ?? 0);
+                }
+            }
+        }
+
+        $idKonsumen   = (int) ($row['id_konsumen'] ?? 0);
+        $mkdtIdProyek = (int) ($row['id_proyek'] ?? 0);
+        $idProyek     = $clusterIdProyek > 0 ? $clusterIdProyek : ($mkdtIdProyek > 0 ? $mkdtIdProyek : null);
+
+        return [
+            'id_mkdt'       => (int) $row['id_mkdt'],
+            'id_kavling'    => $idKavling > 0 ? $idKavling : null,
+            'id_konsumen'   => $idKonsumen > 0 ? $idKonsumen : null,
+            'id_proyek'     => $idProyek,
+            'nama_konsumen' => $this->nullableTrimmedString($row['nama_konsumen'] ?? null),
+            'nama_jalan'    => $namaJalan,
+            'no_kavling'    => $noKavling,
+            'no_nup'        => $this->nullableTrimmedString($row['no_nup'] ?? null),
+            'status_mkdt'   => $this->nullableTrimmedString($row['status_mkdt'] ?? null),
+            'is_lunas'      => (int) ($row['is_lunas'] ?? 0),
+        ];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $pembayaran
+     * @param array<int, array<string, mixed>> $allocations
+     * @param array<int, object> $allKategori
+     * @param string[] $discrepancies
+     */
+    protected function dispatchPembayaranNotification(
+        int $idMkdt,
+        float $nominalBayar,
+        array $pembayaran,
+        array $allocations,
+        array $allKategori,
+        array $discrepancies,
+        string $paymentType,
+        ?int $actorId
+    ): void {
+        if (! $this->notif) {
+            return;
+        }
+
+        if ($this->usingDefaultNotif && ! \Config\Database::connect()->tableExists('notification')) {
+            return;
+        }
+
+        try {
+            $context      = $this->getNotificationContextByMkdt($idMkdt);
+            $actorUserId  = (int) ($actorId ?? 0);
+            $idKavling    = $context['id_kavling'] ?? null;
+            $idKonsumen   = $context['id_konsumen'] ?? null;
+            $idProyek     = $context['id_proyek'] ?? null;
+            $namaKonsumen = $context['nama_konsumen'] ?? null;
+            $noNup        = $context['no_nup'] ?? null;
+            $unitLabel    = $this->formatUnitLabel($idMkdt, $context);
+            $itemNames    = $this->resolvePaymentItemNames($pembayaran, $allKategori);
+
+            if (! empty($discrepancies) && $context !== null) {
+                try {
+                    $pesanRekon = sprintf(
+                        'Pembayaran %s (%s): Alokasi %s tidak sesuai list tagihan MKDT. Perlu rekonsiliasi. Detail: %s',
+                        $unitLabel,
+                        $namaKonsumen ?? '-',
+                        implode(', ', $itemNames),
+                        implode('; ', $discrepancies)
+                    );
+
+                    $rekonActionUrl = 'list-kavling?search=' . urlencode((string) ($namaKonsumen ?? $noNup ?? ''));
+                    $this->notif->tambah_notif(
+                        '4',
+                        $pesanRekon,
+                        $actorUserId,
+                        $idKavling,
+                        $idKonsumen,
+                        NotificationEvent::REKONSILIASI_KEUANGAN,
+                        $idProyek,
+                        $rekonActionUrl,
+                        NotificationEvent::REKONSILIASI_KEUANGAN
+                    );
+                } catch (\Throwable $e) {
+                    log_message('error', '[PembayaranService::dispatchPembayaranNotification][rekonsiliasi] {message}', ['message' => $e->getMessage()]);
+                }
+            }
+
+            $rincianTagihan = $this->formatAllocationSummary($allocations, $itemNames, $paymentType);
+
+            $summary = null;
+            try {
+                $summary = (new BookingPaymentRepository($this->db))->installmentSummary($idMkdt);
+            } catch (\Throwable $e) {
+                log_message('error', '[PembayaranService::dispatchPembayaranNotification][summary] {message}', ['message' => $e->getMessage()]);
+            }
+
+            $sisaTagihan = (float) ($summary['sisa_tagihan'] ?? 0.0);
+            $totalTagihan = (float) ($summary['total_tagihan'] ?? 0.0);
+            $isLunas = (int) ($context['is_lunas'] ?? 0);
+
+            $statusText = '';
+            if ($isLunas === 1 || ($summary !== null && $totalTagihan > 0 && $sisaTagihan <= 0.01)) {
+                $statusText = 'Status: Lunas';
+            } elseif ($sisaTagihan > 0.01) {
+                $statusText = 'Sisa tagihan: Rp ' . number_format($sisaTagihan, 0, ',', '.');
+            }
+
+            $konsumenSuffix = $namaKonsumen !== null ? ' (' . $namaKonsumen . ')' : '';
+            $pesanPembayaran = sprintf(
+                'Pembayaran Rp %s untuk %s%s berhasil disimpan [%s].%s',
+                number_format($nominalBayar, 0, ',', '.'),
+                $unitLabel,
+                $konsumenSuffix,
+                $rincianTagihan,
+                $statusText !== '' ? ' ' . $statusText : ''
+            );
+
+            $actionUrl = ($idKavling !== null && $idKavling > 0)
+                ? 'siteplan/view?id_kavling=' . $idKavling . '&tab=tagihan'
+                : 'list-kavling';
+
+            $this->notif->tambah_notif(
+                '4;9',
+                $pesanPembayaran,
+                $actorUserId,
+                $idKavling,
+                $idKonsumen,
+                NotificationEvent::PEMBAYARAN_TAGIHAN,
+                $idProyek,
+                $actionUrl,
+                NotificationEvent::PEMBAYARAN_TAGIHAN
+            );
+        } catch (\Throwable $e) {
+            log_message('error', '[PembayaranService::dispatchPembayaranNotification] {message}', ['message' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $pembayaran
+     * @param array<int, object> $allKategori
+     * @return string[]
+     */
+    protected function resolvePaymentItemNames(array $pembayaran, array $allKategori): array
+    {
+        return array_map(static function ($v) use ($allKategori): string {
+            foreach ($allKategori as $kat) {
+                if ($kat->id_keuangan_item_list == ($v['id'] ?? null)) {
+                    return (string) $kat->item;
+                }
+            }
+            return 'Item Tidak Diketahui';
+        }, $pembayaran);
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $allocations
+     * @param string[] $itemNames
+     */
+    protected function formatAllocationSummary(array $allocations, array $itemNames, string $paymentType): string
+    {
+        $entries = [];
+        if ($allocations !== []) {
+            foreach ($allocations as $alloc) {
+                $label = trim((string) ($alloc['berita_acara'] ?? ''));
+                $entries[] = sprintf(
+                    '%s (Rp %s)',
+                    $label !== '' ? $label : 'Tagihan',
+                    number_format((float) ($alloc['nominal_alokasi'] ?? 0), 0, ',', '.')
+                );
+            }
+        } else {
+            $entries = array_values(array_filter(array_map('trim', $itemNames), static fn (string $v): bool => $v !== ''));
+            if ($entries === []) {
+                $entries = array_values(array_filter(array_map('trim', explode(';', $paymentType)), static fn (string $v): bool => $v !== ''));
+            }
+        }
+
+        if ($entries === []) {
+            return 'Tagihan';
+        }
+
+        $parts = array_slice($entries, 0, 3);
+        $remaining = count($entries) - 3;
+        if ($remaining > 0) {
+            $parts[] = 'dan ' . $remaining . ' lainnya';
+        }
+
+        return implode(', ', $parts);
+    }
+
+    protected function formatUnitLabel(int $idMkdt, ?array $context): string
+    {
+        $idKavling = $context['id_kavling'] ?? null;
+        $namaJalan = $context['nama_jalan'] ?? null;
+        $noKavling = $context['no_kavling'] ?? null;
+        $noNup     = $context['no_nup'] ?? null;
+
+        if ($idKavling !== null && $idKavling > 0) {
+            if ($namaJalan !== null && $noKavling !== null) {
+                return 'Kavling ' . $namaJalan . ' No. ' . $noKavling;
+            }
+            if ($namaJalan !== null) {
+                return 'Kavling ' . $namaJalan;
+            }
+            if ($noKavling !== null) {
+                return 'Kavling No. ' . $noKavling;
+            }
+
+            return 'Kavling #' . $idKavling;
+        }
+
+        if ($noNup !== null) {
+            return 'NUP ' . $noNup;
+        }
+
+        return 'Transaksi #' . $idMkdt;
+    }
+
+    protected function nullableTrimmedString(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $trimmed = trim((string) $value);
+        return $trimmed === '' ? null : $trimmed;
     }
 
     protected function num($d): float

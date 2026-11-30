@@ -1,0 +1,586 @@
+/* ==========================================================================
+   MODUL: Siteplan Quick Detail Card (Klik 1 Kavling)
+   Scope: #stage-parent, #siteplan-quick-detail-card
+   ========================================================================== */
+
+#stage-parent {
+    position: relative;
+}
+
+#siteplan-quick-detail-card[hidden] {
+    display: none !important;
+}
+
+#siteplan-quick-detail-card {
+    --sqd-primary: #2057a3;
+    --sqd-primary-dark: #163f78;
+    --sqd-primary-soft: #edf4ff;
+    --sqd-border: #e5e7eb;
+    --sqd-border-subtle: #edf0f2;
+    --sqd-surface: #ffffff;
+    --sqd-surface-subtle: #f8fafc;
+    --sqd-text: #111827;
+    --sqd-text-secondary: #374151;
+    --sqd-muted: #6b7280;
+    --sqd-prog-track: #e5e7eb;
+    --sqd-prog-bangunan: #2057a3;
+    --sqd-prog-tagihan: #ea580c;
+    --sqd-prog-akad: #10b981;
+
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 1030;
+    width: min(344px, calc(100% - 24px));
+    max-height: min(470px, calc(100% - 24px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    container-type: inline-size;
+    background: var(--sqd-surface);
+    border: 1px solid var(--sqd-border);
+    border-radius: 10px;
+    box-shadow: 0 14px 30px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06);
+    color: var(--sqd-text);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    line-height: 1.35;
+}
+
+/* Header */
+#siteplan-quick-detail-card .sqd-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--sqd-surface);
+    border-bottom: 1px solid var(--sqd-border);
+    padding: 0.75rem 0.85rem 0.65rem;
+}
+
+#siteplan-quick-detail-card .sqd-header-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+#siteplan-quick-detail-card .sqd-title-wrap {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+#siteplan-quick-detail-card .sqd-pin-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 24px;
+    height: 24px;
+    margin-top: 1px;
+    border-radius: 6px;
+    background: var(--sqd-primary-soft);
+    color: var(--sqd-primary);
+    font-size: 0.78rem;
+}
+
+#siteplan-quick-detail-card .sqd-title-group {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+#siteplan-quick-detail-card .sqd-title-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+#siteplan-quick-detail-card .sqd-title {
+    margin: 0;
+    color: var(--sqd-text);
+    font-size: 0.94rem;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+#siteplan-quick-detail-card .sqd-subtitle {
+    margin: 0.25rem 0 0;
+    color: var(--sqd-muted);
+    font-size: 0.76rem;
+    font-weight: 500;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+#siteplan-quick-detail-card .sqd-subtitle strong {
+    color: var(--sqd-text-secondary);
+    font-weight: 600;
+}
+
+#siteplan-quick-detail-card .sqd-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex: 0 0 auto;
+}
+
+#siteplan-quick-detail-card .sqd-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--sqd-border);
+    border-radius: 7px;
+    background: var(--sqd-surface);
+    color: var(--sqd-text-secondary);
+    font-size: 0.82rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+#siteplan-quick-detail-card .sqd-icon-btn:hover,
+#siteplan-quick-detail-card .sqd-icon-btn:focus-visible {
+    outline: none;
+    background: var(--sqd-primary-soft);
+    border-color: var(--sqd-primary);
+    color: var(--sqd-primary);
+}
+
+#siteplan-quick-detail-card .sqd-icon-btn--primary {
+    background: var(--sqd-primary-soft);
+    border-color: #cbdcf5;
+    color: var(--sqd-primary);
+}
+
+#siteplan-quick-detail-card .sqd-icon-btn--primary:hover,
+#siteplan-quick-detail-card .sqd-icon-btn--primary:focus-visible {
+    background: var(--sqd-primary);
+    border-color: var(--sqd-primary);
+    color: #ffffff;
+}
+
+/* Badges */
+#siteplan-quick-detail-card .sqd-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.22rem;
+    padding: 0.16rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.67rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+#siteplan-quick-detail-card .sqd-badge--secondary {
+    background: #f3f4f6;
+    color: #4b5563;
+    border: 1px solid #d1d5db;
+}
+
+#siteplan-quick-detail-card .sqd-badge--primary {
+    background: #edf3ff;
+    color: #2057a3;
+    border: 1px solid #93c5fd;
+}
+
+#siteplan-quick-detail-card .sqd-badge--info {
+    background: #ecfeff;
+    color: #155e75;
+    border: 1px solid #67e8f9;
+}
+
+#siteplan-quick-detail-card .sqd-badge--warning {
+    background: #fff7ed;
+    color: #9a3412;
+    border: 1px solid #fdba74;
+}
+
+#siteplan-quick-detail-card .sqd-badge--success {
+    background: #ecfdf3;
+    color: #166534;
+    border: 1px solid #86efac;
+}
+
+#siteplan-quick-detail-card .sqd-badge--danger {
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
+/* Body */
+#siteplan-quick-detail-card .sqd-body {
+    padding: 0.7rem 0.85rem 0.8rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+/* Metrics */
+#siteplan-quick-detail-card .sqd-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+#siteplan-quick-detail-card .sqd-metric {
+    padding: 0.5rem 0.6rem;
+    background: var(--sqd-surface-subtle);
+    border: 1px solid var(--sqd-border-subtle);
+    border-radius: 8px;
+}
+
+#siteplan-quick-detail-card .sqd-metric-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+}
+
+#siteplan-quick-detail-card .sqd-metric-label-wrap {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+#siteplan-quick-detail-card .sqd-metric-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--sqd-text);
+}
+
+#siteplan-quick-detail-card .sqd-metric-pct {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--sqd-text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Native Progress Bar (modern-web-guidance: progress) */
+#siteplan-quick-detail-card .sqd-progress {
+    appearance: none;
+    -webkit-appearance: none;
+    border: 0 solid;
+    overflow: clip;
+    display: block;
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--sqd-prog-track);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+    margin: 0.35rem 0 0.25rem;
+}
+
+#siteplan-quick-detail-card .sqd-progress::-webkit-progress-bar {
+    background: transparent;
+}
+
+#siteplan-quick-detail-card .sqd-progress::-webkit-progress-value {
+    background: var(--sqd-prog-color, var(--sqd-primary));
+    border-radius: 999px;
+    transition: inline-size 0.25s ease;
+}
+
+#siteplan-quick-detail-card .sqd-progress::-moz-progress-bar {
+    background: var(--sqd-prog-color, var(--sqd-primary));
+    border-radius: 999px;
+    transition: inline-size 0.25s ease;
+}
+
+#siteplan-quick-detail-card .sqd-progress--bangunan {
+    --sqd-prog-color: var(--sqd-prog-bangunan);
+}
+
+#siteplan-quick-detail-card .sqd-progress--tagihan {
+    --sqd-prog-color: var(--sqd-prog-tagihan);
+}
+
+#siteplan-quick-detail-card .sqd-progress--akad {
+    --sqd-prog-color: var(--sqd-prog-akad);
+}
+
+#siteplan-quick-detail-card .sqd-metric-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.5rem;
+    font-size: 0.72rem;
+    color: var(--sqd-muted);
+    font-weight: 500;
+}
+
+#siteplan-quick-detail-card .sqd-metric-meta.is-overdue {
+    color: #dc2626;
+    font-weight: 700;
+}
+
+#siteplan-quick-detail-card .sqd-overdue-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.08rem 0.35rem;
+    border-radius: 4px;
+    background: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+    font-size: 0.66rem;
+    font-weight: 700;
+}
+
+/* Conditional Sections: Target Kerja & Tag Masalah */
+#siteplan-quick-detail-card .sqd-section {
+    border-top: 1px solid var(--sqd-border);
+    padding-top: 0.55rem;
+}
+
+#siteplan-quick-detail-card .sqd-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    margin-bottom: 0.38rem;
+}
+
+#siteplan-quick-detail-card .sqd-section-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--sqd-text);
+}
+
+#siteplan-quick-detail-card .sqd-section-title i {
+    color: var(--sqd-primary);
+}
+
+#siteplan-quick-detail-card .sqd-section--masalah .sqd-section-title i {
+    color: #dc2626;
+}
+
+#siteplan-quick-detail-card .sqd-item-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.32rem;
+}
+
+#siteplan-quick-detail-card .sqd-item-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.18rem;
+    width: 100%;
+    padding: 0.42rem 0.52rem;
+    border: 1px solid var(--sqd-border);
+    border-radius: 7px;
+    background: var(--sqd-surface);
+    color: var(--sqd-text);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+#siteplan-quick-detail-card .sqd-item-btn:hover,
+#siteplan-quick-detail-card .sqd-item-btn:focus-visible {
+    outline: none;
+    border-color: var(--sqd-primary);
+    background: var(--sqd-primary-soft);
+}
+
+#siteplan-quick-detail-card .sqd-item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+}
+
+#siteplan-quick-detail-card .sqd-item-name {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--sqd-text);
+    overflow-wrap: anywhere;
+}
+
+#siteplan-quick-detail-card .sqd-item-date {
+    font-size: 0.69rem;
+    color: var(--sqd-muted);
+    font-weight: 500;
+}
+
+#siteplan-quick-detail-card .sqd-more-hint {
+    font-size: 0.69rem;
+    color: var(--sqd-muted);
+    text-align: right;
+    margin-top: 0.15rem;
+}
+
+/* Loading Skeleton */
+#siteplan-quick-detail-card .sqd-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+#siteplan-quick-detail-card .sqd-skeleton-box {
+    height: 50px;
+    border-radius: 8px;
+    background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+    background-size: 200% 100%;
+    animation: sqdShimmer 1.3s ease-in-out infinite;
+}
+
+@keyframes sqdShimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #siteplan-quick-detail-card .sqd-skeleton-box {
+        animation: none;
+    }
+
+    #siteplan-quick-detail-card .sqd-progress::-webkit-progress-value {
+        transition: none;
+    }
+
+    #siteplan-quick-detail-card .sqd-progress::-moz-progress-bar {
+        transition: none;
+    }
+}
+
+/* Error state */
+#siteplan-quick-detail-card .sqd-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.55rem 0.65rem;
+    border-radius: 8px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    font-size: 0.76rem;
+    font-weight: 600;
+}
+
+#siteplan-quick-detail-card .sqd-retry-btn {
+    flex: 0 0 auto;
+    padding: 0.25rem 0.55rem;
+    border: 1px solid #dc2626;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #991b1b;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#siteplan-quick-detail-card .sqd-retry-btn:hover {
+    background: #dc2626;
+    color: #ffffff;
+}
+
+/* Narrow container adjustments */
+@container (max-width: 290px) {
+    #siteplan-quick-detail-card .sqd-header {
+        padding: 0.65rem 0.7rem 0.55rem;
+    }
+
+    #siteplan-quick-detail-card .sqd-body {
+        padding: 0.6rem 0.7rem 0.7rem;
+    }
+}
+
+/* Dark Layout */
+.dark-layout #siteplan-quick-detail-card {
+    --sqd-primary: #60a5fa;
+    --sqd-primary-dark: #3b82f6;
+    --sqd-primary-soft: rgba(59, 130, 246, 0.16);
+    --sqd-border: rgba(255, 255, 255, 0.1);
+    --sqd-border-subtle: rgba(255, 255, 255, 0.08);
+    --sqd-surface: #283046;
+    --sqd-surface-subtle: #1f273b;
+    --sqd-text: #f3f4f6;
+    --sqd-text-secondary: #d1d5db;
+    --sqd-muted: #9ca3af;
+    --sqd-prog-track: rgba(255, 255, 255, 0.12);
+    --sqd-prog-bangunan: #60a5fa;
+    --sqd-prog-tagihan: #fb923c;
+    --sqd-prog-akad: #34d399;
+
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.4);
+}
+
+.dark-layout #siteplan-quick-detail-card .sqd-icon-btn--primary {
+    border-color: rgba(96, 165, 250, 0.35);
+}
+
+.dark-layout #siteplan-quick-detail-card .sqd-badge--secondary {
+    background: rgba(156, 163, 175, 0.16);
+    color: #d1d5db;
+    border-color: rgba(156, 163, 175, 0.35);
+}
+
+.dark-layout #siteplan-quick-detail-card .sqd-badge--primary {
+    background: rgba(59, 130, 246, 0.2);
+    color: #93c5fd;
+    border-color: rgba(96, 165, 250, 0.4);
+}
+
+.dark-layout #siteplan-quick-detail-card .sqd-badge--info {
+    background: rgba(34, 211, 238, 0.16);
+    color: #67e8f9;
+    border-color: rgba(34, 211, 238, 0.35);
+}
+
+.dark-layout #siteplan-quick-detail-card .sqd-badge--warning {
+    background: rgba(251, 146, 60, 0.16);
+    color: #fdba74;
+    border-color: rgba(251, 146, 60, 0.35);
+}
+
+.dark-layout #siteplan-quick-detail-card .sqd-badge--success {
+    background: rgba(52, 211, 153, 0.16);
+    color: #6ee7b7;
+    border-color: rgba(52, 211, 153, 0.35);
+}
+
+.dark-layout #siteplan-quick-detail-card .sqd-badge--danger {
+    background: rgba(248, 113, 113, 0.18);
+    color: #fca5a5;
+    border-color: rgba(248, 113, 113, 0.4);
+}
+
+.dark-layout #siteplan-quick-detail-card .sqd-skeleton-box {
+    background: linear-gradient(90deg, #1f273b 25%, #2d3852 50%, #1f273b 75%);
+    background-size: 200% 100%;
+}
+
+/* Mobile Responsive (< 768px): compact floating bottom card above mobile bottom nav */
+@media (max-width: 767.98px) {
+    #siteplan-quick-detail-card {
+        position: fixed;
+        left: 10px !important;
+        right: 10px !important;
+        top: auto !important;
+        bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+        width: auto;
+        max-height: 60vh;
+        max-height: 60dvh;
+        z-index: 1036;
+    }
+}

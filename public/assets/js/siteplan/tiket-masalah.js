@@ -27,6 +27,10 @@ $(document).ready(function() {
 
             // Sembunyikan menu bawaan
             $('#menu_here').hide();
+            document.documentElement.style.setProperty('--siteplan-bottom-dock-height', '0px');
+            if (typeof window.syncSiteplanMainHeight === 'function') {
+                window.syncSiteplanMainHeight();
+            }
 
             // Inject tombol manual seleksi khusus TM jika belum ada (langsung ke body agar tidak terpengaruh CSS lain)
             if ($('#tm_container_manual_seleksi').length === 0) {
@@ -70,7 +74,10 @@ $(document).ready(function() {
         
         // Hapus container dan kembalikan menu bawaan
         $('#tm_container_manual_seleksi').remove();
-        $('#menu_here').show();
+        $('#menu_here').css('display', '');
+        if (typeof window.syncSiteplanMainHeight === 'function') {
+            window.syncSiteplanMainHeight();
+        }
     });
 
     $(document).on('click', '#tm_btn_selesai_seleksi_manual', function() {
@@ -101,7 +108,10 @@ $(document).ready(function() {
 
         // Hapus/sembunyikan menu manual seleksi dan kembalikan menu utama
         $('#tm_container_manual_seleksi').remove();
-        $('#menu_here').show();
+        $('#menu_here').css('display', '');
+        if (typeof window.syncSiteplanMainHeight === 'function') {
+            window.syncSiteplanMainHeight();
+        }
     });
 
 

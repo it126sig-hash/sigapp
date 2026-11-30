@@ -540,6 +540,7 @@ Date.prototype.toDateInputValue = (function() {
             (parseFloat($cardBody.css('padding-bottom')) || 0);
 
         if ($(window).width() < 768) {
+            document.documentElement.style.setProperty('--siteplan-bottom-dock-height', '0px');
             const mobileNav = document.getElementById('sigapp-mobile-bottom-nav');
             const mobileNavRect = mobileNav ? mobileNav.getBoundingClientRect() : null;
             const mobileNavStyle = mobileNav ? getComputedStyle(mobileNav) : null;
@@ -558,11 +559,26 @@ Date.prototype.toDateInputValue = (function() {
                 '--siteplan-main-content-height': contentHeight + 'px'
             });
             $('#filter-side').css('height', 'auto');
+            if (typeof stage !== 'undefined' && stage && typeof stage.height === 'function') {
+                stage.height(contentHeight);
+            }
             return contentHeight;
         }
 
+        const menuHereEl = document.getElementById('menu_here');
+        let dockFootprint = 0;
+        if (menuHereEl) {
+            const menuStyle = getComputedStyle(menuHereEl);
+            const menuRect = menuHereEl.getBoundingClientRect();
+            if (menuStyle.display !== 'none' && menuStyle.visibility !== 'hidden' && menuRect.height > 0) {
+                dockFootprint = Math.ceil(Math.max(menuRect.height, window.innerHeight - menuRect.top));
+            }
+        }
+        document.documentElement.style.setProperty('--siteplan-bottom-dock-height', dockFootprint + 'px');
+        syncSiteplanDockScrollHints(menuHereEl);
+
         const cardRect = $card[0].getBoundingClientRect();
-        const viewportGap = 16;
+        const viewportGap = dockFootprint > 0 ? (dockFootprint + 12) : 16;
         const availableCardHeight = Math.max(0, window.innerHeight - cardRect.top - viewportGap);
         const availableContentHeight = Math.max(0, availableCardHeight - paddingY);
         const contentHeight = Math.ceil(Math.max(fallbackHeight, availableContentHeight));
@@ -572,8 +588,79 @@ Date.prototype.toDateInputValue = (function() {
             '--siteplan-main-content-height': contentHeight + 'px'
         });
         $('#filter-side').css('height', '');
+        if (typeof stage !== 'undefined' && stage && typeof stage.height === 'function') {
+            stage.height(contentHeight);
+        }
 
         return contentHeight;
+    }
+    window.syncSiteplanMainHeight = syncSiteplanMainHeight;
+
+    function updateSiteplanDockScrollHints(el) {
+        if (!el) return;
+        const canScroll = el.scrollWidth > el.clientWidth + 1;
+        if (!canScroll) {
+            el.classList.remove('is-scroll-start', 'is-scroll-end');
+            return;
+        }
+        el.classList.toggle('is-scroll-start', el.scrollLeft > 2);
+        el.classList.toggle('is-scroll-end', el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    }
+
+    function syncSiteplanDockScrollHints(menuHereEl) {
+        if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('animation-timeline', 'scroll()')) {
+            return;
+        }
+        const host = menuHereEl || document.getElementById('menu_here');
+        if (!host) return;
+        const menus = host.querySelectorAll('.div_menu');
+        menus.forEach(function(el) {
+            if (!el.classList.contains('hidden')) {
+                updateSiteplanDockScrollHints(el);
+            }
+        });
+    }
+
+    function initSiteplanDockScroll(menuHereEl) {
+        const host = menuHereEl || document.getElementById('menu_here');
+        if (!host) return;
+
+        const supportsScrollTimeline = typeof CSS !== 'undefined' &&
+            typeof CSS.supports === 'function' &&
+            CSS.supports('animation-timeline', 'scroll()');
+
+        const menus = host.querySelectorAll('.div_menu');
+        menus.forEach(function(el) {
+            if (el.dataset.dockScrollBound !== '1') {
+                el.dataset.dockScrollBound = '1';
+                el.addEventListener('wheel', function(e) {
+                    if (e.ctrlKey) return;
+                    if (e.target && typeof e.target.closest === 'function' && e.target.closest('#planningCollapse')) return;
+                    if (el.scrollWidth <= el.clientWidth + 1) return;
+                    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                        el.scrollLeft += e.deltaY;
+                        e.preventDefault();
+                    }
+                }, { passive: false });
+
+                if (!supportsScrollTimeline) {
+                    el.addEventListener('scroll', function() {
+                        updateSiteplanDockScrollHints(el);
+                    }, { passive: true });
+                }
+            }
+
+            if (!supportsScrollTimeline && !el.classList.contains('hidden')) {
+                updateSiteplanDockScrollHints(el);
+            }
+        });
+
+        if (!supportsScrollTimeline && !window._siteplanDockScrollResizeBound) {
+            window._siteplanDockScrollResizeBound = true;
+            window.addEventListener('resize', function() {
+                syncSiteplanDockScrollHints();
+            }, { passive: true });
+        }
     }
 
     function tryInitSiteplanCanvas() {
@@ -660,6 +747,9 @@ Date.prototype.toDateInputValue = (function() {
     }
 
     function clearSiteplanDataShapes() {
+        if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.close === 'function') {
+            window.SiteplanQuickDetail.close();
+        }
         clearShapeFilterSelection();
         siteplan.find('.siteplan-data-shape').forEach(shape => shape.destroy());
         siteplanProblemItems = { kavling: [], others: [] };
@@ -1086,12 +1176,16 @@ Date.prototype.toDateInputValue = (function() {
         }
 
         siteplanAdminActiveDockRole = resolvedRole;
+        $menuHere.toggleClass('is-dock-actions-hidden', resolvedRole === 'none');
         if (hasSwitcher) {
             $select.val(resolvedRole);
             if (opts.persist !== false) {
                 saveAdminDock(resolvedRole);
             }
         }
+
+        initSiteplanDockScroll(document.getElementById('menu_here'));
+        syncSiteplanMainHeight();
 
         return resolvedRole;
     }
@@ -1563,6 +1657,8 @@ Date.prototype.toDateInputValue = (function() {
                 } else {
                     $("#edit_kavling_batch").show()
                 }
+                initSiteplanDockScroll(document.getElementById('menu_here'));
+                syncSiteplanMainHeight();
             },
             error: function() {
                 $("#loading").addClass("hidden");
@@ -1957,6 +2053,15 @@ Date.prototype.toDateInputValue = (function() {
             });
         });
 
+        if (Number(attrs.data.is_selesai_backfill || 0) === 1) {
+            const akadRaw = String(attrs.data.backfill_jenis_akad || '').trim().toLowerCase();
+            const akadLabel = akadRaw === 'subsidi'
+                ? 'Akad Subsidi'
+                : (akadRaw === 'komersil' ? 'Akad Komersil' : 'Selesai');
+            const tahunStr = attrs.data.backfill_tahun ? (' (' + attrs.data.backfill_tahun + ')') : '';
+            lines.push('Backfill Selesai: ' + akadLabel + tahunStr);
+        }
+
         tooltip.text(lines.join('\n'));
         tooltipbg.height(Math.max(57, tooltip.height() + 10));
         return true;
@@ -2040,6 +2145,9 @@ Date.prototype.toDateInputValue = (function() {
     }
 
     function applyShapeVisibilityFilter() {
+        if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.close === 'function') {
+            window.SiteplanQuickDetail.close();
+        }
         hapus_seleksi();
         hideKavlingHover();
         group.hide();
@@ -2594,6 +2702,15 @@ Date.prototype.toDateInputValue = (function() {
                         hit = getPajakStatus(r[p]);
                     }
 
+                    // Override solid color pada Filter Divisi (Keuangan=3, MKDT=4, Legal=5, Produksi=7) untuk kavling backfill selesai
+                    if ([3, 4, 5, 7].includes(Number(va)) && Number(r[p].is_selesai_backfill || 0) === 1) {
+                        const bfAkad = String(r[p].backfill_jenis_akad || '').trim().toLowerCase();
+                        const bfLabel = bfAkad === 'subsidi'
+                            ? 'Akad Subsidi'
+                            : (bfAkad === 'komersil' ? 'Akad Komersil' : ('Akad ' + subsidi));
+                        hit = set_fill2(bfLabel);
+                    }
+
 
                     // }
 
@@ -2729,6 +2846,10 @@ Date.prototype.toDateInputValue = (function() {
                         akad_indent: r[p].akad_indent,
                         akad_indent_tgl: r[p].akad_indent_tgl,
                         nama_konsumen: r[p].nama_konsumen || null,
+                        is_selesai_backfill: Number(r[p].is_selesai_backfill || 0),
+                        backfill_jenis_akad: r[p].backfill_jenis_akad || null,
+                        backfill_tahun: r[p].backfill_tahun || null,
+                        backfill_catatan: r[p].backfill_catatan || null,
                     };
                     const data2Obj = {
                         id_hargajual: id_hargajual,
@@ -3008,6 +3129,9 @@ Date.prototype.toDateInputValue = (function() {
     var idss, idsb, idst, idstb, ajal, seljal;
 
     function hapus_seleksi() {
+        if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.close === 'function') {
+            window.SiteplanQuickDetail.close();
+        }
         line_ms.points([0, 0])
 
         bml_old = 0;
@@ -3155,7 +3279,10 @@ Date.prototype.toDateInputValue = (function() {
         }
 
         if (!isManualSelectionActive()) {
-            addMode = e.evt.ctrlKey;
+            const evt = e && e.evt ? e.evt : {};
+            const isPrimaryPointer = e.type === 'tap' || typeof evt.button !== 'number' || evt.button === 0;
+            const hasModifierKey = Boolean(evt.ctrlKey || evt.metaKey || evt.shiftKey);
+            addMode = Boolean(evt.ctrlKey);
 
             //jika hak akses = planning dan pilihan data yang ditampilkan = planning
             //admin, pro
@@ -3179,6 +3306,19 @@ Date.prototype.toDateInputValue = (function() {
             }
 
             hideKavlingHover();
+
+            const isKavlingShape = String(sh.id).startsWith('kav') && sh.data && sh.data.tipe === 'kavling';
+            if (editdtt.length > 1 || hasModifierKey || !isPrimaryPointer || !isKavlingShape) {
+                if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.close === 'function') {
+                    window.SiteplanQuickDetail.close();
+                }
+            } else if (editdtt.length === 1 && window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.openForShape === 'function') {
+                const opened = window.SiteplanQuickDetail.openForShape(k, sh, id_kavling);
+                if (opened && e.type === 'tap') {
+                    group.hide();
+                    masked.batchDraw();
+                }
+            }
         }
     })
 
@@ -3235,8 +3375,17 @@ Date.prototype.toDateInputValue = (function() {
             })
             manual_selection.add(dot);
             refresh_manual_selection_points();
+            return;
+        }
+        if (e.target === stage && window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.close === 'function') {
+            window.SiteplanQuickDetail.close();
         }
     })
+    stage.on('dragstart', function() {
+        if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.close === 'function') {
+            window.SiteplanQuickDetail.close();
+        }
+    });
     masked.add(line_ms)
     masked.add(manual_selection)
 
@@ -4353,6 +4502,28 @@ Date.prototype.toDateInputValue = (function() {
         }, 150);
     });
 
+    if (typeof MutationObserver !== 'undefined' && document.body) {
+        let lastBodyMenuCollapsed = document.body.classList.contains('menu-collapsed');
+        let menuCollapsedSyncTimer = null;
+        const bodyMenuObserver = new MutationObserver(function() {
+            const isCollapsed = document.body.classList.contains('menu-collapsed');
+            if (isCollapsed === lastBodyMenuCollapsed) {
+                return;
+            }
+            lastBodyMenuCollapsed = isCollapsed;
+            syncSiteplanMainHeight();
+            clearTimeout(menuCollapsedSyncTimer);
+            menuCollapsedSyncTimer = setTimeout(function() {
+                fitStageIntoParentContainer();
+                syncSiteplanDockScrollHints();
+            }, 320);
+        });
+        bodyMenuObserver.observe(document.body, {
+            attributes: true,
+            attributeFilter: ['class']
+        });
+    }
+
     function open_setting() {
         // $("#modal-setting-filter").modal()
         $("#modalEwe").modal()
@@ -4556,10 +4727,22 @@ Date.prototype.toDateInputValue = (function() {
     function runSiteplanMenuActionFromCanvas(onclick, sh, menuItem) {
         if (!onclick || !sh) return;
 
-        // Set editdtt agar seluruh fungsi open_* tahu kavling mana yang dipilih sebelum eksekusi langsung via new Function
-        editdtt = [sh];
-
         const targetOnclick = String(onclick).trim();
+        const isMultiSelectAction = Boolean(menuItem && menuItem.item_key === 'mkdt_backfill_selesai')
+            || targetOnclick.indexOf('open_backfill_selesai') !== -1;
+        const shId = sh && sh.id ? sh.id : '';
+        const hasMultiSelection = Array.isArray(editdtt) && editdtt.length > 1 && editdtt.some(function(selected) {
+            return selected && selected.id === shId;
+        });
+
+        // Pertahankan multi-select editdtt untuk aksi batch/multi-select, dan reset ke [sh] untuk single-kavling biasa
+        if (isMultiSelectAction) {
+            if (!Array.isArray(editdtt) || editdtt.length === 0) {
+                editdtt = [sh];
+            }
+        } else if (!hasMultiSelection) {
+            editdtt = [sh];
+        }
 
         try {
             const fn = new Function(targetOnclick);
@@ -4575,7 +4758,8 @@ Date.prototype.toDateInputValue = (function() {
     // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     document.getElementById('menu-btn-lihat_detail').addEventListener('click', () => {
-        if (currentShape.target.attrs.id) {
+        if ((typeof editdtt !== 'undefined' && Array.isArray(editdtt) && editdtt.length > 0)
+            || (currentShape && currentShape.target && currentShape.target.attrs && currentShape.target.attrs.id)) {
             //open detail modal
             lihat_detail();
         }
@@ -4594,6 +4778,9 @@ Date.prototype.toDateInputValue = (function() {
     stage.on('contextmenu dblclick dbltap', function(e) {
         // prevent default behavior
         e.evt.preventDefault();
+        if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.close === 'function') {
+            window.SiteplanQuickDetail.close();
+        }
 
         if (typeof window.isExportCropModeActive === 'function' && window.isExportCropModeActive()) {
             return;
@@ -4613,11 +4800,24 @@ Date.prototype.toDateInputValue = (function() {
             return;
         }
 
+        // Resolve parent node untuk composite shape (subShape -> Konva.Group kav*)
+        let targetNode = e.target;
+        if (targetNode && typeof targetNode.hasName === 'function' && targetNode.hasName('subShape') && targetNode.parent) {
+            targetNode = targetNode.parent;
+        }
+
         // Resolve target attributes. If clicking on selection border/text, use editdtt[0]
-        let targetAttrs = e.target.attrs;
+        let targetAttrs = targetNode ? targetNode.attrs : null;
         const shapeId = targetAttrs ? targetAttrs.id : '';
-        
-        if (shapeId === 'sel' || shapeId === 'tsel' || shapeId === 'line_ms' || (shapeId && shapeId.startsWith('border'))) {
+        const isSelectionOverlay = shapeId === 'sel'
+            || shapeId === 'selhalo'
+            || shapeId === 'tsel'
+            || shapeId === 'tselbg'
+            || shapeId === 'siteplan-selection'
+            || shapeId === 'line_ms'
+            || (shapeId && shapeId.startsWith('border'));
+
+        if (isSelectionOverlay) {
             if (typeof editdtt !== 'undefined' && editdtt.length > 0) {
                 targetAttrs = editdtt[0];
             } else {
@@ -4630,8 +4830,15 @@ Date.prototype.toDateInputValue = (function() {
 
         currentShape = e;
 
-        // Set editdtt supaya tombol Detail (lihat_detail) bisa digunakan
-        editdtt = [targetAttrs];
+        // Pertahankan multi-select editdtt jika klik kanan pada kavling yang sudah dipilih atau border seleksinya
+        const isAlreadySelected = Array.isArray(editdtt) && editdtt.length > 0 && (
+            isSelectionOverlay || editdtt.some(function(selected) {
+                return selected && selected.id === shapeId;
+            })
+        );
+        if (!isAlreadySelected) {
+            editdtt = [targetAttrs];
+        }
 
         // Render dynamic menu items dengan data shape saat ini
         buildContextMenuItems(targetAttrs);
@@ -5635,6 +5842,9 @@ Date.prototype.toDateInputValue = (function() {
 
     $(document).keydown(function(event) {
         if (event.key === 'Escape') {
+            if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.close === 'function') {
+                window.SiteplanQuickDetail.close();
+            }
             if (typeof window.isExportCropModeActive === 'function' && window.isExportCropModeActive()) {
                 cancelExportCropSelection();
                 return;
@@ -5705,18 +5915,32 @@ Date.prototype.toDateInputValue = (function() {
                             if (typeof dr === 'undefined' || !dr) return;
 
                             const normalizedTab = tab === 'pajak' ? 'legal' : tab;
-                            let tabTarget = $modalDetail.find(
-                                '.nav-tabs a[href="#dt-' + normalizedTab + '"], .nav-pills a[href="#dt-' + normalizedTab + '"]'
-                            ).first();
-                            if (!tabTarget.length) {
+                            const hasFinanceRedesign = $('#detailFinanceAccordion').length > 0
+                                || $('#dt-tagihan-tab').closest('.nav-item').hasClass('detail-legacy-hidden');
+                            let tabTarget = $();
+
+                            if (hasFinanceRedesign && (tab === 'tagihan' || tab === 'keuangan' || tab === 'cashout')) {
                                 tabTarget = $modalDetail.find(
-                                    '.nav-tabs a[href="#detail-panel-' + normalizedTab + '"], .nav-pills a[href="#detail-panel-' + normalizedTab + '"]'
+                                    '.nav-tabs a[href="#dtt-hj"], .nav-pills a[href="#dtt-hj"]'
                                 ).first();
+                            } else {
+                                tabTarget = $modalDetail.find(
+                                    '.nav-tabs a[href="#dt-' + normalizedTab + '"], .nav-pills a[href="#dt-' + normalizedTab + '"]'
+                                ).first();
+                                if (!tabTarget.length) {
+                                    tabTarget = $modalDetail.find(
+                                        '.nav-tabs a[href="#detail-panel-' + normalizedTab + '"], .nav-pills a[href="#detail-panel-' + normalizedTab + '"]'
+                                    ).first();
+                                }
                             }
 
-                            const openLegalPajakAccordion = function() {
+                            const openDeepLinkAccordion = function() {
                                 if ((tab === 'pajak' || tab === 'legal') && $('#detail-legal-pajak').length) {
                                     $('#detail-legal-pajak').collapse('show');
+                                } else if ((tab === 'tagihan' || tab === 'keuangan') && $('#detail-finance-tagihan').length) {
+                                    $('#detail-finance-tagihan').collapse('show');
+                                } else if (tab === 'cashout' && $('#detail-finance-flow').length) {
+                                    $('#detail-finance-flow').collapse('show');
                                 }
                             };
 
@@ -5726,17 +5950,17 @@ Date.prototype.toDateInputValue = (function() {
 
                                 if (tabTarget.hasClass('active')) {
                                     tabTarget.attr('aria-selected', 'true');
-                                    openLegalPajakAccordion();
+                                    openDeepLinkAccordion();
                                 } else {
                                     tabTarget.off('shown.bs.tab.notifDeepLink').one('shown.bs.tab.notifDeepLink', function() {
                                         $navList.find('.nav-link').not(tabTarget).removeClass('active').attr('aria-selected', 'false');
                                         tabTarget.attr('aria-selected', 'true');
-                                        openLegalPajakAccordion();
+                                        openDeepLinkAccordion();
                                     });
                                     tabTarget.tab('show');
                                 }
                             } else {
-                                openLegalPajakAccordion();
+                                openDeepLinkAccordion();
                             }
                         });
                     }

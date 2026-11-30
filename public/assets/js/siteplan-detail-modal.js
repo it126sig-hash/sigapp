@@ -437,6 +437,7 @@ function lihat_detail() {
         $("#dt-email_konsumen").text('-')
         $("#dt-sales").text('-')
         $("#dt-pajak-summary-wrap").html('')
+        renderDetailBackfillBadge(null)
         loadTipeDetail(null, null)
 
         let categories = [
@@ -956,7 +957,12 @@ function lihat_detail() {
             $('#dt-stdetail-tab').tab('show');
         });
         $warnTagihan.off('click').on('click', function() {
-            $('#dt-tagihan-tab').tab('show');
+            if ($('#detailFinanceAccordion').length) {
+                $('#dtt-hj-tab').tab('show');
+                $('#detail-finance-tagihan').collapse('show');
+            } else {
+                $('#dt-tagihan-tab').tab('show');
+            }
         });
 
         // --- Timeline Aktivitas Kavling ---
@@ -1937,7 +1943,53 @@ function lihat_detail() {
         $('#modal_image_lightbox').modal('show');
     });
 
+    function renderDetailBackfillBadge(kavling) {
+        const $badge = $("#detail-backfill-badge");
+        if (!$badge.length) return;
+
+        if (!kavling || Number(kavling.is_selesai_backfill || 0) !== 1) {
+            $badge.prop("hidden", true);
+            $("#dt-backfill_jenis_akad").text("-").removeClass("is-subsidi is-komersil");
+            $("#dt-backfill_tahun").text("-").prop("hidden", true);
+            $("#dt-backfill_catatan").text("").prop("hidden", true);
+            $("#dt-backfill_meta").text("");
+            return;
+        }
+
+        const jenisRaw = String(kavling.backfill_jenis_akad || "").trim().toLowerCase();
+        const isSubsidi = jenisRaw === "subsidi";
+        const isKomersil = jenisRaw === "komersil";
+        const jenisLabel = isSubsidi ? "Akad Subsidi" : (isKomersil ? "Akad Komersil" : "Selesai");
+
+        $("#dt-backfill_jenis_akad")
+            .text(jenisLabel)
+            .removeClass("is-subsidi is-komersil")
+            .addClass(isKomersil ? "is-komersil" : "is-subsidi");
+
+        const tahunVal = kavling.backfill_tahun ? String(kavling.backfill_tahun).trim() : "";
+        if (tahunVal !== "") {
+            $("#dt-backfill_tahun").text("Tahun " + tahunVal).prop("hidden", false);
+        } else {
+            $("#dt-backfill_tahun").text("-").prop("hidden", true);
+        }
+
+        const catatanVal = kavling.backfill_catatan ? String(kavling.backfill_catatan).trim() : "";
+        if (catatanVal !== "") {
+            $("#dt-backfill_catatan").text("Catatan: " + catatanVal).prop("hidden", false);
+        } else {
+            $("#dt-backfill_catatan").text("").prop("hidden", true);
+        }
+
+        const byUser = kavling.backfill_by_username ? String(kavling.backfill_by_username).trim() : "-";
+        const atFormatted = isValidDate(kavling.backfill_at)
+            ? (typeof format_datetime === "function" ? format_datetime(kavling.backfill_at) : String(kavling.backfill_at))
+            : "-";
+        $("#dt-backfill_meta").text("Ditandai oleh " + byUser + " \u00b7 " + atFormatted);
+        $badge.prop("hidden", false);
+    }
+
     function loadKavling(r) {
+        renderDetailBackfillBadge(r ? (r.kavling || null) : null);
         if (r.kavling) {
             setDatePicker(r.kavling.perintah_bangun_tgl, '#dt-st_perintah_bangun_tgl')
             changeVal("#dt-st_perintah_bangun_oleh", r.kavling.username)

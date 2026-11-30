@@ -52,7 +52,7 @@ class KeuanganRepository extends Model
             nama_proyek
         ')
             ->join('mkdt m', 'm.id_mkdt = keuangan.id_mkdt')
-            ->join('kavling k', 'm.id_mkdt = k.id_mkdt')
+            ->join('kavling k', 'k.id_kavling = m.id_kavling AND k.id_mkdt = m.id_mkdt')
             ->join('jalan j', 'k.id_jalan = j.id_jalan')
             ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
             ->join('proyek p', 'p.id_proyek = cl.id_proyek')
@@ -61,6 +61,16 @@ class KeuanganRepository extends Model
             ->where('keuangan.sudah_dibayar', 0)
             ->where('keuangan.is_void', 0)
             ->where('keuangan.jatuh_tempo_tgl <=', date('Y-m-d', strtotime('+7 days')))
+            ->groupStart()
+            ->where('m.is_lunas', 0)
+            ->orWhere('m.is_lunas IS NULL', null, false)
+            ->groupEnd()
+            ->groupStart()
+            ->where('m.is_batal', 0)
+            ->orWhere('m.is_batal IS NULL', null, false)
+            ->groupEnd()
+            ->where("LOWER(TRIM(COALESCE(m.status_mkdt, ''))) != 'batal'", null, false)
+            ->where('COALESCE(k.is_selesai_backfill, 0) =', 0, false)
             ->where('p.id_proyek', $id_proyek)
             ->orderBy('keuangan.jatuh_tempo_tgl', 'ASC')
             // ->orderBy('m.id_mkdt', 'ASC')
@@ -185,6 +195,7 @@ class KeuanganRepository extends Model
             ->orderBy('jatuh_tempo_tgl', 'ASC')
             ->orderBy('jatuh_tempo_tgl', 'ASC')
             ->where('m.status_mkdt!=', "Batal")
+            ->where('COALESCE(k.is_selesai_backfill, 0) =', 0, false)
             ->where('
             (m.harga_uang_muka - m.harga_diskon_uang_muka - m.harga_sbum) +
             (m.harga_administrasi) +
@@ -336,6 +347,7 @@ class KeuanganRepository extends Model
             ->join('users a', 'a.id = m.add_by', 'left')
             ->join('users b', 'b.id = m.edit_by', 'left')
             ->where('m.status_mkdt !=', 'Batal')
+            ->where('COALESCE(k.is_selesai_backfill, 0) =', 0, false)
             ->where(
                 'COALESCE(tagihan_agg.total_tagihan, 0) > (COALESCE(paid_detail_agg.total_sudah_bayar_detail, 0) + COALESCE(paid_log_agg.total_sudah_bayar_log, 0))',
                 null,
@@ -424,7 +436,8 @@ class KeuanganRepository extends Model
             ->join('tipe', 'tipe.id_tipe = k.id_tipe', 'left')
             ->join('users a', 'a.id = m.add_by', 'left')
             ->join('users b', 'b.id = m.edit_by', 'left')
-            ->where('m.status_mkdt !=', 'Batal');
+            ->where('m.status_mkdt !=', 'Batal')
+            ->where('COALESCE(k.is_selesai_backfill, 0) =', 0, false);
     }
 
     public function getLunasGroupedQuery()
@@ -588,7 +601,8 @@ class KeuanganRepository extends Model
             ->join('konsumen c', 'c.id_konsumen = m.id_konsumen')
             ->join('hargajual hj', 'hj.id = k.harga_akhir')
             ->join('tipe t', 't.id_tipe = hj.id_tipe')
-            ->where('m.is_lunas', 0);
+            ->where('m.is_lunas', 0)
+            ->where('COALESCE(k.is_selesai_backfill, 0) =', 0, false);
 
         if ($idProyek !== null && $idProyek > 0) {
             $builder->where('p.id_proyek', $idProyek);

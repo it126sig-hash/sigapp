@@ -67,22 +67,10 @@ class SiteplanUrgentRepository
 
     public function countMkdtDateAlerts(string $field, ?int $idProyek = null, ?string $fromDate = null, ?string $toDate = null): int
     {
-        if (!in_array($field, ['sp3k_tgl_exp', 'rencana_akad_tgl'], true)) {
+        $builder = $this->mkdtDateAlertBaseBuilder($field, $idProyek);
+        if ($builder === null) {
             return 0;
         }
-
-        $builder = $this->db->table('mkdt m')
-            ->join('kavling k', 'k.id_kavling = m.id_kavling')
-            ->join('jalan j', 'j.id_jalan = k.id_jalan')
-            ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
-            ->join('proyek p', 'p.id_proyek = cl.id_proyek');
-
-        if ($idProyek !== null && $idProyek > 0) {
-            $builder->where('p.id_proyek', $idProyek);
-        }
-
-        $builder->where("m.{$field} IS NOT NULL", null, false)
-            ->where("m.{$field} >", '1000-01-01');
 
         if ($fromDate !== null) {
             $builder->where("m.{$field} >=", $fromDate);
@@ -91,16 +79,7 @@ class SiteplanUrgentRepository
             $builder->where("m.{$field} <=", $toDate);
         }
 
-        return (int) $builder
-            ->groupStart()
-                ->where('m.akad_tgl IS NULL', null, false)
-                ->orWhere('m.akad_tgl <=', '1000-01-01')
-            ->groupEnd()
-            ->groupStart()
-                ->where('m.is_batal', 0)
-                ->orWhere('m.is_batal IS NULL', null, false)
-            ->groupEnd()
-            ->countAllResults();
+        return (int) $builder->countAllResults();
     }
 
     public function hasSnoozeTable(): bool
@@ -159,13 +138,24 @@ class SiteplanUrgentRepository
 
     public function getTagihanUrgent(int $idProyek, string $limitDate): array
     {
+        $keuanganTable = $this->db->prefixTable('keuangan');
+        $paidSelect = $this->hasLogPembayaranTagihanTables()
+            ? "COALESCE(lpt_agg.total_terbayar, 0) AS nominal_terbayar,
+                CASE WHEN ({$keuanganTable}.nominal - COALESCE(lpt_agg.total_terbayar, 0)) > 0
+                    THEN ({$keuanganTable}.nominal - COALESCE(lpt_agg.total_terbayar, 0))
+                    ELSE 0
+                END AS sisa_tagihan"
+            : "0 AS nominal_terbayar,
+                {$keuanganTable}.nominal AS sisa_tagihan";
+
         return $this->tagihanBaseBuilder($idProyek)
             ->select("
-                keuangan.id_keuangan,
-                keuangan.berita_acara,
-                keuangan.jatuh_tempo_tgl,
-                keuangan.nominal,
-                keuangan.status,
+                {$keuanganTable}.id_keuangan,
+                {$keuanganTable}.berita_acara,
+                {$keuanganTable}.jatuh_tempo_tgl,
+                {$keuanganTable}.nominal,
+                {$keuanganTable}.status,
+                {$paidSelect},
                 m.id_mkdt,
                 c.id_konsumen,
                 c.nama_konsumen,
@@ -244,11 +234,12 @@ class SiteplanUrgentRepository
 
     public function getMkdtDateUrgent(int $idProyek, string $field, string $limitDate): array
     {
-        if (!in_array($field, ['sp3k_tgl_exp', 'rencana_akad_tgl'], true)) {
+        $builder = $this->mkdtDateAlertBaseBuilder($field, $idProyek > 0 ? $idProyek : null);
+        if ($builder === null) {
             return [];
         }
 
-        $builder = $this->db->table('mkdt m')
+        return $builder
             ->select("
                 m.id_mkdt,
                 m.id_konsumen,
@@ -267,28 +258,8 @@ class SiteplanUrgentRepository
                 t.tipe_rumah
             ", false)
             ->join('konsumen c', 'c.id_konsumen = m.id_konsumen', 'left')
-            ->join('kavling k', 'k.id_kavling = m.id_kavling')
-            ->join('jalan j', 'j.id_jalan = k.id_jalan')
-            ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
-            ->join('proyek p', 'p.id_proyek = cl.id_proyek')
-            ->join('tipe t', 't.id_tipe = k.id_tipe', 'left');
-
-        if ($idProyek > 0) {
-            $builder->where('p.id_proyek', $idProyek);
-        }
-
-        return $builder
-            ->where("m.{$field} IS NOT NULL", null, false)
-            ->where("m.{$field} >", '1000-01-01')
+            ->join('tipe t', 't.id_tipe = k.id_tipe', 'left')
             ->where("m.{$field} <=", $limitDate)
-            ->groupStart()
-            ->where('m.akad_tgl IS NULL', null, false)
-            ->orWhere('m.akad_tgl <=', '1000-01-01')
-            ->groupEnd()
-            ->groupStart()
-            ->where('m.is_batal', 0)
-            ->orWhere('m.is_batal IS NULL', null, false)
-            ->groupEnd()
             ->orderBy("m.{$field}", 'ASC')
             ->limit(50)
             ->get()
@@ -354,14 +325,75 @@ class SiteplanUrgentRepository
             ->getResult();
     }
 
-    protected function tagihanBaseBuilder(int $idProyek): BaseBuilder
+    protected function mkdtDateAlertBaseBuilder(string $field, ?int $idProyek = null): ?BaseBuilder
     {
-        $builder = $this->db->table('keuangan')
-            ->join('mkdt m', 'm.id_mkdt = keuangan.id_mkdt')
-            ->join('kavling k', 'k.id_kavling = m.id_kavling')
+        if (!in_array($field, ['sp3k_tgl_exp', 'rencana_akad_tgl'], true)) {
+            return null;
+        }
+
+        $builder = $this->db->table('mkdt m')
+            ->join('kavling k', 'k.id_kavling = m.id_kavling AND k.id_mkdt = m.id_mkdt')
             ->join('jalan j', 'j.id_jalan = k.id_jalan')
             ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
             ->join('proyek p', 'p.id_proyek = cl.id_proyek');
+
+        if ($idProyek !== null && $idProyek > 0) {
+            $builder->where('p.id_proyek', $idProyek);
+        }
+
+        return $builder
+            ->where("m.{$field} IS NOT NULL", null, false)
+            ->where("m.{$field} >", '1000-01-01')
+            ->where('COALESCE(m.akad, 0) = 0', null, false)
+            ->groupStart()
+                ->where('m.akad_tgl IS NULL', null, false)
+                ->orWhere('m.akad_tgl <=', '1000-01-01')
+            ->groupEnd()
+            ->where('COALESCE(m.akad_indent, 0) = 0', null, false)
+            ->groupStart()
+                ->where('m.akad_indent_tgl IS NULL', null, false)
+                ->orWhere('m.akad_indent_tgl <=', '1000-01-01')
+            ->groupEnd()
+            ->where("UPPER(TRIM(COALESCE(m.is_ajb, ''))) != 'PPJB'", null, false)
+            ->where("LOWER(TRIM(COALESCE(m.status_mkdt, ''))) NOT IN ('akad', 'batal')", null, false)
+            ->groupStart()
+                ->where('m.is_batal', 0)
+                ->orWhere('m.is_batal IS NULL', null, false)
+            ->groupEnd()
+            ->where('COALESCE(k.is_selesai_backfill, 0) =', 0, false);
+    }
+
+    protected function hasLogPembayaranTagihanTables(): bool
+    {
+        return $this->db->tableExists('log_pembayaran_tagihan')
+            && $this->db->tableExists('log_pembayaran');
+    }
+
+    protected function tagihanBaseBuilder(int $idProyek): BaseBuilder
+    {
+        $keuanganTable = $this->db->prefixTable('keuangan');
+        $paidSubQuery = null;
+
+        if ($this->hasLogPembayaranTagihanTables()) {
+            $paidSubQuery = $this->db->table('log_pembayaran_tagihan lpt')
+                ->select('lpt.id_keuangan, COALESCE(SUM(lpt.nominal_alokasi), 0) AS total_terbayar', false)
+                ->join('log_pembayaran lp', 'lp.id_pembayaran = lpt.id_pembayaran')
+                ->where('lp.is_deleted', 0)
+                ->groupBy('lpt.id_keuangan')
+                ->getCompiledSelect();
+        }
+
+        $builder = $this->db->table('keuangan')
+            ->join('mkdt m', 'm.id_mkdt = keuangan.id_mkdt')
+            ->join('kavling k', 'k.id_kavling = m.id_kavling AND k.id_mkdt = m.id_mkdt')
+            ->join('jalan j', 'j.id_jalan = k.id_jalan')
+            ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
+            ->join('proyek p', 'p.id_proyek = cl.id_proyek');
+
+        if ($paidSubQuery !== null) {
+            $builder->join("({$paidSubQuery}) lpt_agg", 'lpt_agg.id_keuangan = keuangan.id_keuangan', 'left')
+                ->where("COALESCE(lpt_agg.total_terbayar, 0) < ({$keuanganTable}.nominal - 0.01)", null, false);
+        }
 
         if ($idProyek > 0) {
             $builder->where('p.id_proyek', $idProyek);
@@ -370,12 +402,18 @@ class SiteplanUrgentRepository
         return $builder
             ->where('keuangan.sudah_dibayar', 0)
             ->where('keuangan.is_void', 0)
-            ->where('keuangan.jatuh_tempo_tgl IS NOT NULL', null, false)
+            ->where("{$keuanganTable}.jatuh_tempo_tgl IS NOT NULL", null, false)
             ->where('keuangan.jatuh_tempo_tgl >', '1000-01-01')
             ->groupStart()
-            ->where('m.is_batal', 0)
-            ->orWhere('m.is_batal IS NULL', null, false)
-            ->groupEnd();
+                ->where('m.is_lunas', 0)
+                ->orWhere('m.is_lunas IS NULL', null, false)
+            ->groupEnd()
+            ->groupStart()
+                ->where('m.is_batal', 0)
+                ->orWhere('m.is_batal IS NULL', null, false)
+            ->groupEnd()
+            ->where("LOWER(TRIM(COALESCE(m.status_mkdt, ''))) != 'batal'", null, false)
+            ->where('COALESCE(k.is_selesai_backfill, 0) =', 0, false);
     }
 
     protected function cashoutSubkonBaseBuilder(int $idProyek, string $limitDate): BaseBuilder

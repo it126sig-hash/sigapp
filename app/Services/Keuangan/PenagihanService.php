@@ -5,10 +5,12 @@ namespace App\Services\Keuangan;
 use App\Enums\NotificationEvent;
 use App\Libraries\Mpdf_lib;
 use App\Repositories\BookingPaymentRepository;
+use App\Repositories\Keuangan\LogPembayaranTagihanRepository;
 use App\Repositories\Keuangan\PenagihanRepository;
 use App\Services\FileAccessService;
 use App\Services\KeuanganService as LegacyKeuanganService;
 use App\Services\Notifikasi\NotifikasiService;
+use CodeIgniter\Database\BaseConnection;
 use Dompdf\Dompdf;
 
 class PenagihanService
@@ -242,6 +244,9 @@ class PenagihanService
                         if (! $this->penagihanRepo->insertLogPembayaran($umData)) {
                             throw new \RuntimeException('Gagal menyimpan pembayaran UM');
                         }
+
+                        $idPembayaran = (int) $db->insertID();
+                        $this->syncLegacyTagihanPayment($db, $idMkdt, $idPembayaran, $idKeus, (float) $bayarTagihan, $actorId);
                     }
                 } elseif ($mode === 'bb') {
                     if ($bayarTagihanBb > 0) {
@@ -258,6 +263,9 @@ class PenagihanService
                         if (! $this->penagihanRepo->insertLogPembayaran($bbData)) {
                             throw new \RuntimeException('Gagal menyimpan pembayaran BB');
                         }
+
+                        $idPembayaran = (int) $db->insertID();
+                        $this->syncLegacyTagihanPayment($db, $idMkdt, $idPembayaran, $idKeuBbs, (float) $bayarTagihanBb, $actorId);
                     }
                 }
 
@@ -1174,6 +1182,152 @@ class PenagihanService
                 return $index === null ? $this->data : ($this->data[$index] ?? null);
             }
         };
+    }
+
+    protected function syncLegacyTagihanPayment(
+        BaseConnection $db,
+        int $idMkdt,
+        int $idPembayaran,
+        mixed $rawTagihanIds,
+        float $nominalBayar,
+        ?int $actorId
+    ): void {
+        $preferredIds = $this->parseLegacyTagihanIds($rawTagihanIds);
+        if ($idMkdt <= 0 || $nominalBayar <= 0.009 || $preferredIds === []) {
+            return;
+        }
+
+        $rows = $db->table('keuangan')
+            ->select('id_keuangan, nominal, sudah_dibayar')
+            ->where('id_mkdt', $idMkdt)
+            ->where('is_void', 0)
+            ->whereIn('id_keuangan', $preferredIds)
+            ->get()
+            ->getResultArray();
+
+        if ($rows === []) {
+            return;
+        }
+
+        $rowsById = [];
+        foreach ($rows as $row) {
+            $rowsById[(int) $row['id_keuangan']] = $row;
+        }
+
+        $orderedRows = [];
+        foreach ($preferredIds as $id) {
+            if (isset($rowsById[$id])) {
+                $orderedRows[] = $rowsById[$id];
+            }
+        }
+
+        if ($orderedRows === []) {
+            return;
+        }
+
+        $remaining = round($nominalBayar, 2);
+        $hasAllocationTables = $idPembayaran > 0
+            && $db->tableExists('log_pembayaran_tagihan')
+            && $db->tableExists('log_pembayaran');
+
+        if ($hasAllocationTables) {
+            $allocRepo = new LogPembayaranTagihanRepository($db);
+            $paidMap = $allocRepo->getPaidByKeuanganIds($preferredIds);
+            $allocRows = [];
+            $urutan = 1;
+
+            foreach ($orderedRows as $row) {
+                if ($remaining <= 0.009) {
+                    break;
+                }
+
+                $idKeuangan = (int) $row['id_keuangan'];
+                $nominal = round((float) ($row['nominal'] ?? 0), 2);
+                $alreadyPaid = round((float) ($paidMap[$idKeuangan] ?? 0.0), 2);
+                if ($alreadyPaid <= 0.009 && (int) ($row['sudah_dibayar'] ?? 0) === 1) {
+                    continue;
+                }
+
+                $sisa = round(max(0.0, $nominal - $alreadyPaid), 2);
+                if ($sisa <= 0.009) {
+                    continue;
+                }
+
+                $take = round(min($remaining, $sisa), 2);
+                if ($take <= 0.009) {
+                    continue;
+                }
+
+                $allocRows[] = [
+                    'id_pembayaran'   => $idPembayaran,
+                    'id_keuangan'     => $idKeuangan,
+                    'id_mkdt'         => $idMkdt,
+                    'nominal_alokasi' => $take,
+                    'is_auto'         => 1,
+                    'urutan'          => $urutan++,
+                    'add_by'          => $actorId,
+                ];
+
+                if (($alreadyPaid + $take) >= $nominal - 0.01 && (int) ($row['sudah_dibayar'] ?? 0) === 0) {
+                    $db->table('keuangan')
+                        ->where('id_keuangan', $idKeuangan)
+                        ->update(['sudah_dibayar' => 1]);
+                }
+
+                $remaining = round($remaining - $take, 2);
+            }
+
+            if ($allocRows !== []) {
+                $allocRepo->insertBatchAllocations($allocRows);
+            }
+
+            return;
+        }
+
+        foreach ($orderedRows as $row) {
+            if ($remaining <= 0.009) {
+                break;
+            }
+
+            if ((int) ($row['sudah_dibayar'] ?? 0) === 1) {
+                continue;
+            }
+
+            $idKeuangan = (int) $row['id_keuangan'];
+            $nominal = round((float) ($row['nominal'] ?? 0), 2);
+            if ($nominal <= 0.0 || $remaining < ($nominal - 0.01)) {
+                break;
+            }
+
+            $db->table('keuangan')
+                ->where('id_keuangan', $idKeuangan)
+                ->update(['sudah_dibayar' => 1]);
+
+            $remaining = round($remaining - $nominal, 2);
+        }
+    }
+
+    /**
+     * @return int[]
+     */
+    protected function parseLegacyTagihanIds(mixed $rawIds): array
+    {
+        $parts = [];
+        if (is_array($rawIds)) {
+            $parts = $rawIds;
+        } elseif (is_string($rawIds) && trim($rawIds) !== '') {
+            $parts = preg_split('/[;,]+/', $rawIds, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        }
+
+        $ids = [];
+        foreach ($parts as $part) {
+            $id = (int) trim((string) $part);
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 
     protected function cleanNumeric($value): float

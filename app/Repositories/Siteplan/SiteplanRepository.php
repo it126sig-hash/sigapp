@@ -292,6 +292,57 @@ class SiteplanRepository
         return (bool) $this->kavlingModel->update($id, $fields);
     }
 
+    public function findKavlingsForBackfillInProject(int $idProyek, array $kavlingIds): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $kavlingIds),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        if ($idProyek <= 0 || $ids === []) {
+            return [];
+        }
+
+        return $this->db->table('kavling')
+            ->select('
+                kavling.id_kavling,
+                kavling.no_kavling,
+                kavling.id_mkdt,
+                kavling.is_selesai_backfill,
+                kavling.backfill_jenis_akad,
+                kavling.backfill_tahun,
+                kavling.backfill_catatan,
+                kavling.backfill_by,
+                kavling.backfill_at,
+                cluster.id_proyek,
+                mkdt.status_mkdt,
+                mkdt.is_batal
+            ')
+            ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
+            ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
+            ->join('mkdt', 'mkdt.id_mkdt = kavling.id_mkdt', 'left')
+            ->where('cluster.id_proyek', $idProyek)
+            ->whereIn('kavling.id_kavling', $ids)
+            ->get()
+            ->getResultArray();
+    }
+
+    public function updateBackfillBatch(array $kavlingIds, array $fields): bool
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $kavlingIds),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        if ($ids === []) {
+            return false;
+        }
+
+        return (bool) $this->db->table('kavling')
+            ->whereIn('id_kavling', $ids)
+            ->update($fields);
+    }
+
     public function findKavlingsByIdsRaw(array $ids): array
     {
         $ids = array_values(array_filter(array_map('intval', $ids), static fn (int $id): bool => $id > 0));
@@ -568,10 +619,18 @@ class SiteplanRepository
                 pajak.pph42_tgl_bayar,
                 kavling.harga_akhir,
                 kavling.harga_akhir_tgl,
-                u_ha.username as harga_akhir_oleh_username
+                u_ha.username as harga_akhir_oleh_username,
+                kavling.is_selesai_backfill,
+                kavling.backfill_jenis_akad,
+                kavling.backfill_tahun,
+                kavling.backfill_catatan,
+                kavling.backfill_by,
+                kavling.backfill_at,
+                u_bf.username as backfill_by_username
             ')
             ->join('users', 'users.id = kavling.perintah_bangun_oleh', 'left')
             ->join('users u_ha', 'u_ha.id = kavling.harga_akhir_oleh', 'left')
+            ->join('users u_bf', 'u_bf.id = kavling.backfill_by', 'left')
             ->join('pajak', 'pajak.id_mkdt = kavling.id_mkdt', 'left')
             ->where('id_kavling', $idKavling)
             ->first();
@@ -947,5 +1006,165 @@ class SiteplanRepository
             ->join('si', 'list_si.id = si.id_list_si and si.id_kavling = ' . $this->db->escape($idKavling), 'left')
             ->get()
             ->getResult();
+    }
+
+    // ─── QUICK DETAIL KAVLING ───
+
+    public function getQuickDetailKavlingHeader(int $idKavling): ?object
+    {
+        if ($idKavling <= 0) {
+            return null;
+        }
+
+        $selectFields = [
+            'kavling.id_kavling',
+            'kavling.no_kavling',
+            'kavling.id_tipe',
+            'kavling.tipe_manual',
+            'kavling.id_mkdt',
+            'kavling.luas_tanah',
+            'kavling.perintah_bangun',
+            'kavling.perintah_bangun_tgl',
+            'cluster.id_proyek',
+            'cluster.nama_cluster',
+            'jalan.nama_jalan',
+            'tipe.no_tipe_rumah',
+            'tipe.tipe_rumah',
+            'tipe.lb',
+            'tipe.lt',
+            'konsumen.nama_konsumen',
+            'mkdt.id_mkdt AS mkdt_id',
+            'mkdt.id_konsumen',
+            'mkdt.is_batal',
+            'mkdt.status_mkdt',
+            'mkdt.booking_tgl',
+            'mkdt.wawancara',
+            'mkdt.wawancara_tgl',
+            'mkdt.sp3k',
+            'mkdt.sp3k_tgl',
+            'mkdt.akad_indent',
+            'mkdt.akad_indent_tgl',
+            'mkdt.akad',
+            'mkdt.akad_tgl',
+            'mkdt.rencana_akad_tgl',
+            'mkdt.mkdt_batal_tgl',
+            'mkdt.keuangan_batal_tgl',
+            'mkdt.updated_at AS mkdt_updated_at',
+            'mkdt.is_ajb',
+            'mkdt.is_lunas',
+            'mkdt.is_kpr',
+            'mkdt.harga_kpr',
+            'mkdt.harga_kpr_acc',
+            'mkdt.harga_penambahan_um',
+            'mkdt.harga_administrasi',
+        ];
+
+        if ($this->db->fieldExists('is_selesai_backfill', 'kavling')) {
+            $selectFields[] = 'kavling.is_selesai_backfill';
+        }
+        if ($this->db->fieldExists('backfill_jenis_akad', 'kavling')) {
+            $selectFields[] = 'kavling.backfill_jenis_akad';
+        }
+
+        return $this->db->table('kavling')
+            ->select(implode(', ', $selectFields))
+            ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
+            ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
+            ->join('tipe', 'tipe.id_tipe = kavling.id_tipe', 'left')
+            ->join('mkdt', 'mkdt.id_mkdt = kavling.id_mkdt', 'left')
+            ->join('konsumen', 'konsumen.id_konsumen = mkdt.id_konsumen', 'left')
+            ->where('kavling.id_kavling', $idKavling)
+            ->get()
+            ->getRow();
+    }
+
+    public function getActiveTiketMasalahByKavling(int $idKavling): array
+    {
+        if ($idKavling <= 0 || ! $this->db->tableExists('tiket_masalah')) {
+            return [];
+        }
+
+        return $this->db->table('tiket_masalah')
+            ->select('id, prioritas, status, tanggal_masalah, keterangan')
+            ->where('ref_type', 'kavling')
+            ->where('ref_id', $idKavling)
+            ->whereNotIn('status', ['selesai', 'batal', 'hold'])
+            ->orderBy(
+                "CASE LOWER(COALESCE(prioritas, ''))
+                    WHEN 'urgent' THEN 1
+                    WHEN 'medium' THEN 2
+                    WHEN 'normal' THEN 3
+                    WHEN 'low' THEN 4
+                    WHEN 'laporan' THEN 5
+                    ELSE 6
+                END",
+                'ASC',
+                false
+            )
+            ->orderBy('tanggal_masalah', 'DESC')
+            ->orderBy('id', 'DESC')
+            ->get()
+            ->getResult();
+    }
+
+    public function getActiveTargetKerjaByKavling(int $idKavling): array
+    {
+        if (
+            $idKavling <= 0
+            || ! $this->db->tableExists('target_kerja')
+            || ! $this->db->tableExists('target_kerja_kavling')
+        ) {
+            return [];
+        }
+
+        return $this->db->table('target_kerja tk')
+            ->select('tk.id, tk.nama_target, tk.tanggal_target, tk.urgensi, tk.status')
+            ->join('target_kerja_kavling tkk', 'tkk.id_target_kerja = tk.id')
+            ->where('tkk.id_kavling', $idKavling)
+            ->where('tk.deleted_at IS NULL', null, false)
+            ->where('tk.status', 'aktif')
+            ->groupBy('tk.id')
+            ->orderBy(
+                "CASE LOWER(COALESCE(tk.urgensi, ''))
+                    WHEN 'urgent' THEN 1
+                    WHEN 'tinggi' THEN 2
+                    WHEN 'normal' THEN 3
+                    WHEN 'rendah' THEN 4
+                    ELSE 5
+                END",
+                'ASC',
+                false
+            )
+            ->orderBy('tk.tanggal_target', 'ASC')
+            ->orderBy('tk.id', 'DESC')
+            ->get()
+            ->getResult();
+    }
+
+    public function getLatestPencairanAkadPaymentDate(int $idPlan): ?string
+    {
+        if (
+            $idPlan <= 0
+            || ! $this->db->tableExists('pencairan_akad_payment')
+            || ! $this->db->tableExists('pencairan_akad_pengajuan')
+        ) {
+            return null;
+        }
+
+        $row = $this->db->table('pencairan_akad_payment pay')
+            ->select('pay.tanggal_cair')
+            ->join('pencairan_akad_pengajuan pg', 'pg.id = pay.id_pengajuan')
+            ->where('pg.id_plan', $idPlan)
+            ->where('pg.status !=', 'void')
+            ->where('pay.total_cair >', 0)
+            ->orderBy('pay.tanggal_cair', 'DESC')
+            ->orderBy('pay.id', 'DESC')
+            ->limit(1)
+            ->get()
+            ->getRow();
+
+        $tanggalCair = trim((string) ($row->tanggal_cair ?? ''));
+
+        return ($tanggalCair !== '' && $tanggalCair !== '0000-00-00') ? $tanggalCair : null;
     }
 }

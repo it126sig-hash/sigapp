@@ -16,6 +16,11 @@
     },
     {
         "layer": "Service",
+        "file": "NotificationDispatchService.php",
+        "name": "dispatchForNotification"
+    },
+    {
+        "layer": "Service",
         "file": "WebPushService.php",
         "name": "initError"
     },

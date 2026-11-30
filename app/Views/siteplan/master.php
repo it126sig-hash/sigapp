@@ -9,6 +9,7 @@ $userRoleIds              = array_map('intval', array_keys(user()->getRoles()));
 $canAccessRequestKavling  = !empty(array_intersect($userRoleIds, [1, 4, 6]));
 $canCreateRequestKavling  = !empty(array_intersect($userRoleIds, [1, 4]));
 $canProcessRequestKavling = !empty(array_intersect($userRoleIds, [1, 6]));
+$canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
 
 ?>
 
@@ -250,300 +251,6 @@ $canProcessRequestKavling = !empty(array_intersect($userRoleIds, [1, 6]));
 
         #modal-list-rumah-belum-selesai .modal-body {
             padding: .65rem;
-        }
-    }
-
-    .float {
-        position: fixed;
-        background: rgba(255, 255, 255, 0.85) !important;
-        backdrop-filter: blur(12px) !important;
-        -webkit-backdrop-filter: blur(12px) !important;
-        border: 1px solid rgba(229, 231, 235, 0.6) !important;
-        border-radius: 20px !important;
-        box-shadow: 0 15px 35px -10px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.02) !important;
-        z-index: 1040;
-        padding: 6px 14px !important;
-        margin: 0 !important;
-        max-width: 95vw;
-        width: auto !important;
-        display: inline-flex !important;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        flex-wrap: nowrap !important;
-        overflow-x: auto;
-        scrollbar-width: none;
-        /* Hide scrollbar Firefox */
-        transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-        animation: floatDockEntrance 0.4s cubic-bezier(0.25, 0.8, 0.25, 1) both;
-    }
-
-    /* Desktop (min-width: 1201px) - Align Left, Offset by Floating Sidebar */
-    @media (min-width: 1201px) {
-        .float {
-            bottom: 24px !important;
-            left: calc(290px + 24px) !important;
-            right: auto !important;
-            transform: none !important;
-        }
-
-        body.menu-collapsed .float {
-            left: calc(110px + 24px) !important;
-        }
-    }
-
-    /* Tablet (min-width: 768px and max-width: 1200px) - Align Left */
-    @media (min-width: 768px) and (max-width: 1200px) {
-        .float {
-            bottom: 24px !important;
-            left: 24px !important;
-            right: auto !important;
-            transform: none !important;
-        }
-    }
-
-    .float::-webkit-scrollbar {
-        display: none;
-        /* Hide scrollbar Chrome/Safari */
-    }
-
-    .dark-layout .float {
-        background: rgba(40, 48, 70, 0.85) !important;
-        border: 1px solid rgba(255, 255, 255, 0.08) !important;
-        box-shadow: 0 15px 35px -10px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.02) !important;
-    }
-
-    @keyframes floatDockEntrance {
-        from {
-            opacity: 0;
-            transform: translateY(15px);
-        }
-
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    /* Style for buttons inside float dock */
-    .float .btn,
-    .float .btn-icon {
-        border-radius: 12px !important;
-        font-weight: 600 !important;
-        padding: 6px 12px !important;
-        font-size: 0.75rem !important;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        transition: all 0.2s ease-in-out !important;
-        margin: 2px 1px !important;
-        box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.04) !important;
-        border: 1px solid transparent !important;
-        white-space: nowrap !important;
-        width: auto !important;
-        /* Button width is auto, fits content */
-    }
-
-    .float .btn:hover {
-        transform: translateY(-1.5px);
-        box-shadow: 0 4px 8px -2px rgba(91, 79, 207, 0.15) !important;
-    }
-
-    .float .btn-primary {
-        background: linear-gradient(135deg, #2057a3, #2f74c4) !important;
-        color: #fff !important;
-    }
-
-    .float .btn-primary:hover {
-        background: linear-gradient(135deg, #184272, #2057a3) !important;
-    }
-
-    .float .btn-success {
-        background: linear-gradient(135deg, #10B981, #059669) !important;
-        color: #fff !important;
-    }
-
-    .float .btn-success:hover {
-        background: linear-gradient(135deg, #0d9668, #047857) !important;
-    }
-
-    .float .btn-info {
-        background: linear-gradient(135deg, #0EA5E9, #0284C7) !important;
-        color: #fff !important;
-    }
-
-    .float .btn-info:hover {
-        background: linear-gradient(135deg, #0284C7, #0369A1) !important;
-    }
-
-    .float .btn-danger {
-        background: linear-gradient(135deg, #EF4444, #DC2626) !important;
-        color: #fff !important;
-    }
-
-    .float .btn-danger:hover {
-        background: linear-gradient(135deg, #DC2626, #B91C1C) !important;
-    }
-
-    #produksi_menu.produksi-jalan-selecting {
-        width: fit-content !important;
-        max-width: calc(100vw - 48px) !important;
-        overflow-x: visible !important;
-        justify-content: flex-start !important;
-    }
-
-    #produksi_menu>.hidden,
-    #produksi_menu>.d-none {
-        display: none !important;
-    }
-
-    #produksi_menu.produksi-jalan-selecting #produksi_add_jalan_hint {
-        display: inline-flex;
-        align-items: center;
-        white-space: nowrap;
-        font-size: 0.75rem;
-        line-height: 1;
-        padding: 0 8px;
-    }
-
-    #produksi_menu.produksi-jalan-selecting #produksi_add_jalan_undo {
-        display: inline-flex !important;
-    }
-
-    .float .btn-outline-warning {
-        border: 1.5px solid #F59E0B !important;
-        color: #F59E0B !important;
-        background: transparent !important;
-    }
-
-    .float .btn-outline-warning:hover {
-        background: rgba(245, 158, 11, 0.08) !important;
-        color: #d97706 !important;
-        border-color: #d97706 !important;
-    }
-
-    .float .btn-outline-danger {
-        border: 1.5px solid #EF4444 !important;
-        color: #EF4444 !important;
-        background: transparent !important;
-    }
-
-    .float .btn-outline-danger:hover {
-        background: rgba(239, 68, 68, 0.08) !important;
-        color: #DC2626 !important;
-        border-color: #DC2626 !important;
-    }
-
-    /* Group separator labels for the mobile expanded menu panel */
-    .float .menu-group-label {
-        display: none;
-    }
-
-    /* Styling manual selection switch */
-    .float .custom-switch {
-        padding-left: 2.25rem !important;
-        margin-right: 6px !important;
-        display: inline-flex;
-        align-items: center;
-        height: 32px;
-        white-space: nowrap !important;
-    }
-
-    .float .custom-control-label {
-        font-weight: 600;
-        color: #4B5563;
-        font-size: 0.75rem;
-        cursor: pointer;
-        user-select: none;
-    }
-
-    .dark-layout .float .custom-control-label {
-        color: #C4C6D8;
-    }
-
-    /* Mobile styles (max-width: 767px) */
-    @media (max-width: 767px) {
-        .float {
-            bottom: 16px !important;
-            right: 16px !important;
-            left: auto !important;
-            transform: none !important;
-            padding: 4px !important;
-            border-radius: 24px !important;
-            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-            max-width: 90vw;
-            flex-wrap: nowrap !important;
-        }
-
-        /* Hide all buttons except the mobile-menu-trigger by default on mobile */
-        .float>*:not(.mobile-menu-trigger) {
-            display: none !important;
-        }
-
-        /* When expanded, show all buttons */
-        .float.mobile-expanded {
-            border-radius: 16px !important;
-            padding: 10px !important;
-            display: flex !important;
-            flex-direction: column !important;
-            /* Stack vertically */
-            align-items: flex-end !important;
-            /* Align button list items to the right */
-            width: auto !important;
-            max-height: 60vh;
-            overflow-y: auto;
-            flex-wrap: wrap !important;
-        }
-
-        .float.mobile-expanded>* {
-            display: inline-flex !important;
-            width: auto !important;
-            /* Buttons not full width */
-            justify-content: flex-end !important;
-            align-self: flex-end !important;
-            /* Force right alignment of button */
-            margin: 3px 0 !important;
-        }
-
-        .float.mobile-expanded>.d-none {
-            display: none !important;
-        }
-
-        .float.mobile-expanded .menu-group-label {
-            display: block !important;
-            width: 100%;
-            text-align: right;
-            font-size: 0.65rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: .05em;
-            color: #94a3b8;
-            margin: 8px 0 2px;
-            padding-top: 6px;
-            border-top: 1px solid rgba(0, 0, 0, 0.06);
-        }
-
-        .float.mobile-expanded .menu-group-label:first-of-type {
-            border-top: none;
-            margin-top: 0;
-            padding-top: 0;
-        }
-
-        .float.mobile-expanded .custom-switch {
-            display: flex !important;
-            justify-content: flex-end !important;
-            align-self: flex-end !important;
-            width: auto !important;
-            margin: 6px 0 !important;
-            padding-left: 2rem !important;
-        }
-
-        .float.mobile-expanded .mobile-menu-trigger {
-            order: -1;
-            margin-bottom: 6px !important;
-            background: linear-gradient(135deg, #EF4444, #DC2626) !important;
-            color: #fff !important;
-            align-self: flex-end !important;
         }
     }
 
@@ -840,6 +547,16 @@ $canProcessRequestKavling = !empty(array_intersect($userRoleIds, [1, 6]));
         border-radius: 8px;
         padding: .85rem;
         text-align: center;
+    }
+
+    @media (min-width: 768px) {
+        .siteplan-urgent-toggle {
+            bottom: calc(var(--siteplan-bottom-dock-height, 56px) + 1rem);
+        }
+
+        .siteplan-urgent-panel {
+            bottom: calc(var(--siteplan-bottom-dock-height, 56px) + 4.25rem);
+        }
     }
 
     @media (max-width: 767.98px) {
@@ -1231,9 +948,9 @@ $canProcessRequestKavling = !empty(array_intersect($userRoleIds, [1, 6]));
 <?php if ($canAccessRequestKavling): ?>
     <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-request-kavling.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-request-kavling.css') ?>">
 <?php endif; ?>
-<?php if ((int) $k === 1): ?>
-    <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-admin-dock.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-admin-dock.css') ?>">
-<?php endif; ?>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-backfill.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-backfill.css') ?>">
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-bottom-dock.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-bottom-dock.css') ?>">
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-quick-detail.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-quick-detail.css') ?>">
 <!-- END: Vendor CSS-->
 
 <!-- BEGIN: Content-->
@@ -1278,6 +995,7 @@ $canProcessRequestKavling = !empty(array_intersect($userRoleIds, [1, 6]));
                             </div>
                             <div id="stage-parent">
                                 <div class="canvas" id="konva-holder"></div>
+                                <article id="siteplan-quick-detail-card" class="siteplan-quick-detail-card" hidden aria-label="Ringkasan Kavling"></article>
                             </div>
                             <div id="menu">
                                 <div>
@@ -2191,6 +1909,11 @@ $canProcessRequestKavling = !empty(array_intersect($userRoleIds, [1, 6]));
 <?php if ($canAccessRequestKavling): ?>
     <script src="<?= base_url() ?>assets/js/siteplan/request-kavling.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/request-kavling.js') ?>"></script>
 <?php endif; ?>
+<?php if ($canBackfillSelesai): ?>
+    <?= view('siteplan/partials/modal_backfill_selesai', ['data' => $data ?? []]) ?>
+    <script src="<?= base_url('assets/js/siteplan/backfill-selesai.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/siteplan/backfill-selesai.js') ?>"></script>
+<?php endif; ?>
 <?= view('siteplan/modal/nup-modals') ?>
 <script src="<?= base_url() ?>assets/js/siteplan/nup.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/nup.js') ?>"></script>
 <script src="<?= base_url() ?>assets/js/siteplan/target-kerja.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/target-kerja.js') ?>"></script>
+<script src="<?= base_url('assets/js/siteplan/quick-detail.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/siteplan/quick-detail.js') ?>"></script>

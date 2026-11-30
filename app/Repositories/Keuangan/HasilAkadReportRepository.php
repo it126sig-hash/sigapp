@@ -219,7 +219,8 @@ class HasilAkadReportRepository
             ->join('konsumen c', 'c.id_konsumen = m.id_konsumen', 'left')
             ->where('cl.id_proyek', $idProyek)
             ->where('m.status_mkdt', 'Akad')
-            ->where('m.is_kpr', 1);
+            ->where('m.is_kpr', 1)
+            ->where('COALESCE(k.is_selesai_backfill, 0) =', 0, false);
     }
 
     private function basePengajuanQuery(int $idProyek)
@@ -237,7 +238,8 @@ class HasilAkadReportRepository
             ->where('cl.id_proyek', $idProyek)
             ->where('m.status_mkdt', 'Akad')
             ->where('m.is_kpr', 1)
-            ->where('pg.status !=', 'void');
+            ->where('pg.status !=', 'void')
+            ->where('COALESCE(k.is_selesai_backfill, 0) =', 0, false);
     }
 
     private function basePaymentQuery(int $idProyek)
@@ -257,7 +259,8 @@ class HasilAkadReportRepository
             ->where('m.status_mkdt', 'Akad')
             ->where('m.is_kpr', 1)
             ->where('pg.status !=', 'void')
-            ->where('pay.total_cair >', 0);
+            ->where('pay.total_cair >', 0)
+            ->where('COALESCE(k.is_selesai_backfill, 0) =', 0, false);
     }
 
     private function yearBounds($builder, string $dateColumn): array

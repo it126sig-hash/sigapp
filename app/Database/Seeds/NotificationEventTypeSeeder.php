@@ -38,6 +38,7 @@ class NotificationEventTypeSeeder extends Seeder
             ['rekonsiliasi_keuangan', 'keuangan', 'Pembayaran Perlu Rekonsiliasi', 'Saat ada pembayaran dengan alokasi yang tidak sesuai list tagihan MKDT', 1, 1, 1, 0, '4', 23],
             [NotificationEvent::DAJAM_PENGAJUAN_CREATED, 'keuangan', 'Pengajuan Dana Jaminan', 'Saat ada pengajuan pencairan dana jaminan', 1, 1, 1, 0, '3;4', 24],
             [NotificationEvent::DAJAM_PENCAIRAN_COMPLETED, 'keuangan', 'Pencairan Dana Jaminan Selesai', 'Saat pencairan dana jaminan telah disetujui/dicairkan', 1, 1, 1, 0, '3;4;9', 25],
+            [NotificationEvent::PEMBAYARAN_TAGIHAN, 'keuangan', 'Pembayaran Tagihan Masuk', 'Pemberitahuan setiap kali pembayaran tagihan disimpan oleh Keuangan', 1, 1, 1, 0, '4;9', 26],
 
             // Kategori: Pajak
             ['pajak_pph', 'pajak', 'Pembayaran PPH', 'Pemberitahuan pelunasan atau proses PPH', 1, 1, 1, 0, '3;5;10', 30],

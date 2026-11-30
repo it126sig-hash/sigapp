@@ -357,10 +357,18 @@ function renderBookingFee(booking) {
 function syncTagihanViewsAfterBookingChange() {
   if (typeof window.refreshTagihanList === "function") {
     window.refreshTagihanList(true);
-    return;
-  }
-  if (window.BookingVerifiedTab && typeof window.BookingVerifiedTab.reload === "function") {
+  } else if (window.BookingVerifiedTab && typeof window.BookingVerifiedTab.reload === "function") {
     window.BookingVerifiedTab.reload();
+  }
+
+  if (typeof loadNotificationBadge === "function") {
+    loadNotificationBadge();
+  }
+  if (typeof getNotif === "function") {
+    getNotif(true);
+  }
+  if (typeof loadSiteplanUrgentPanel === "function") {
+    loadSiteplanUrgentPanel({ force: false });
   }
 }
 

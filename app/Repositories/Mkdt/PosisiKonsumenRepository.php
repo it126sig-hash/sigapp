@@ -112,6 +112,10 @@ class PosisiKonsumenRepository
             $builder->where('mkdt.status_mkdt', $status);
         }
 
+        if ($this->db->tableExists('kavling') && $this->db->fieldExists('is_selesai_backfill', 'kavling')) {
+            $builder->where('COALESCE(kavling.is_selesai_backfill, 0) =', 0, false);
+        }
+
         $builder->orderBy('jalan.nama_jalan', 'ASC')
             ->orderBy('ABS(kavling.no_kavling)', 'ASC');
 

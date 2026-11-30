@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-24 20:25:25` @ `e156bb6`  
+**Last Synced:** `2026-11-30 13:28:19` @ `9e42a4e`  
 
 ## Purpose
 Pemberitahuan terpusat: navbar in-app alerts, queue email digest, browser Web Push, dan pengaturan preferensi user.
@@ -188,7 +188,9 @@ Pemberitahuan terpusat: navbar in-app alerts, queue email digest, browser Web Pu
   - `deleteSubscription(int $userId, string $endpointOrToken)`: Menonaktifkan subscription (`disabled_at`) berdasarkan endpoint Web Push maupun raw/prefixed `fcm_token`.
   - `activeForUser(int $userId, ?string $provider = null)`: Mengembalikan subscription aktif yang tertaut ke `auth_device_sessions` yang belum dicabut, belum kedaluwarsa, dan tidak idle > 30 hari (`last_seen_at >= -30 days`, fallback `created_at`).
 - **Support & Taxonomy (`App\Support\NotificationTaxonomy`):**
-  - `resolve(array|object $item)`: Pemetaan deterministik item notifikasi ke taksonomi 2-dimensi (`event_type`, `category`, `intent`: `action_required` | `urgent_alert` | `operational_info` | `system_master`, `target_module`, `ref_id`, `spa_route` termasuk deep-link `/permohonan?module=...&id=...`).
+  - `resolve(array|object $item)`: Pemetaan deterministik item notifikasi ke taksonomi 2-dimensi (`event_type`, `category`, `intent`: `action_required` | `urgent_alert` | `operational_info` | `system_master`, `target_module`, `ref_id`, `spa_route` termasuk deep-link `/permohonan?module=...&id=...`, serta dukungan `NotificationEvent::PEMBAYARAN_TAGIHAN` dan query `tab=tagihan` untuk kategori/target modul `keuangan`).
+- **Deep-Link Siteplan Tagihan/Keuangan (`public/assets/js/siteplan/master.js`, `public/assets/js/siteplan-detail-modal.js`):**
+  - `window.handlePendingNotificationDeepLink()` (`master.js`) & `$warnTagihan` click handler (`siteplan-detail-modal.js`): Mengarahkan `tab=tagihan|keuangan|cashout` ke tab `#dtt-hj` (`#dtt-hj-tab`) lalu membuka accordion `#detail-finance-tagihan` (`tab=tagihan|keuangan`) atau `#detail-finance-flow` (`tab=cashout`) saat `#detailFinanceAccordion` redesign aktif.
 - **Frontend, Service Worker, & UI Shell (`public/sw.js`, `public/assets/js/scripts.js`, `public/assets/js/dashboard.js`, `app/Views/template/generate_menu.php`, `public/assets/css/style.css`):**
   - `public/sw.js`: Mengirim event realtime `BroadcastChannel('sigapp_notif_realtime')` (`PUSH_RECEIVED`) dan `client.postMessage({ type: 'SIGAPP_PUSH_RECEIVED' })` ke tab aktif saat event `push` diterima.
   - `initNotificationRealtimeListeners()`, `scheduleRealtimeNotifSync()`, & `visibilitychange` (`scripts.js`): Listener `BroadcastChannel` + `navigator.serviceWorker` `message` dengan debounce 400ms dan sinkronisasi ulang otomatis saat tab kembali fokus (>15 detik).
@@ -253,8 +255,8 @@ _Jalankan `php spark module:deadcode Notifikasi` untuk mengaudit dead code kandi
 - **Support, Enums, Migrations, & Global Assets Terkait:**
   - `app/Support/NotificationTaxonomy.php` (`NotificationTaxonomy::resolve()` — pemetaan taksonomi 2-dimensi & `spa_route` ke `/permohonan` / modul target).
   - `app/Support/NotificationTextFormatter.php` (normalisasi plain-text & prefix jalan/kavling).
-  - `app/Enums/NotificationEvent.php` & `app/Database/Seeds/NotificationEventTypeSeeder.php` (47 event registry, termasuk 6 event gap baru).
-  - `app/Database/Migrations/2026-11-25-000001_UpgradePushSubscriptionsAndNotificationTaxonomy.php` (Batch 50: upgrade `push_subscriptions` dual-provider, sinkronisasi seeder, & registrasi menu `Permohonan & Approval` `id=52`).
+  - `app/Enums/NotificationEvent.php` & `app/Database/Seeds/NotificationEventTypeSeeder.php` (51 event registry, termasuk `pembayaran_tagihan` dan event gap lainnya).
+  - `app/Database/Migrations/2026-11-25-000001_UpgradePushSubscriptionsAndNotificationTaxonomy.php` (Batch 50: upgrade `push_subscriptions` dual-provider, sinkronisasi seeder, & registrasi menu `Permohonan & Approval` `id=52`) & `2026-11-29-000002_RegisterPembayaranTagihanNotificationEvent.php` (Batch 54: registrasi idempoten event `pembayaran_tagihan`).
   - `public/sw.js` (`BroadcastChannel('sigapp_notif_realtime')` + `client.postMessage`), `app/Views/template/generate_menu.php` (`#list-notif`, `#notif-intent-filter`, `#notif-permohonan-link`), `public/assets/css/style.css`, `public/assets/js/scripts.js`, & `public/assets/js/dashboard.js`.
 - **Cross-Module Callers (`NotifikasiService` & `NotificationEvent`):**
   - `App\Services\Legal\LegalService` (`simpan`, `uploadDocument`) -> `legal_dokumen_updated` ke `'3;4;5;10'`.
@@ -263,7 +265,8 @@ _Jalankan `php spark module:deadcode Notifikasi` untuk mengaudit dead code kandi
   - `App\Services\Bpb\BpbService` (`sign`, `submit`, dll.) -> `bpb_signature_requested`, `bpb_signature_completed`, `bpb_rejected`, `bpb_approved`, `bpb_status_changed`, serta `bpb_execution_requested` ke `'2;3'`.
   - `App\Services\Keuangan\DanaJaminanService` (`storePengajuan`, `cairkanPengajuan`) -> `dajam_pengajuan_created` (`'3;4'`) & `dajam_pencairan_completed` (`'3;4;9'`).
   - `App\Services\Keuangan\Cashout\CashoutSubkonService` (`pembayaran`, `notifyCashoutSubkon`) -> `cashout_subkon` ke `[7]`.
-  - Modul lain pengonsumsi `NotifikasiService`: `SalesExternalService`, `KavlingRequestService`, `TiketMasalahService`, `ReferralService`, `PosisiKonsumenService`, `PembayaranService`, `ProduksiService`, dll.
+  - `App\Services\Keuangan\PembayaranService` (`simpan`, `dispatchPembayaranNotification`) -> `pembayaran_tagihan` ke `'4;9'` (`siteplan/view?id_kavling={id}&tab=tagihan` / `list-kavling`) & `rekonsiliasi_keuangan` ke `'4'`.
+  - Modul lain pengonsumsi `NotifikasiService`: `SalesExternalService`, `KavlingRequestService`, `TiketMasalahService`, `ReferralService`, `PosisiKonsumenService`, `ProduksiService`, dll.
 - **Perubahan Historis (2026-10-23):**
   - **Registrasi 5 Event Kategori `Fee Sales`:** Menambahkan konstanta resmi di `App\Enums\NotificationEvent` dan `NotificationEventTypeSeeder` (`fee_sales_pengajuan_created`, `fee_sales_termin_generated`, `fee_sales_harga_net_updated`, `fee_sales_ttd_signed`, `fee_sales_pencairan`) dengan `relevant_groups = '3;4'`.
   - **Scoping Default Preferensi Berbasis `relevant_groups`:** `NotificationPreferenceService::getUserPreferences()` dan `syncInAppVisibility()` menggunakan `resolveUserGroups()` serta `isRelevantForGroups()` untuk mengevaluasi `e.relevant_groups` terhadap grup user (`auth_groups_users` + `$userGroupId`). User di luar grup terkait otomatis mendapatkan default `false` pada ketiga channel (`in_app`, `email`, `web_push`).
@@ -282,6 +285,16 @@ _Jalankan `php spark module:deadcode Notifikasi` untuk mengaudit dead code kandi
     - `GoogleCalendarService`: `db_connect()` tanpa transaksi (L36) dan `$this->db->table()` (L85, L156, L183, L188, L198, L316, L473, L495, L508, L518, L540, L547).
 
 ## Change Log
+- **2026-11-30 [`FEATURE`] — Event Notifikasi Pembayaran Tagihan (`pembayaran_tagihan`) & Deep-Link `?tab=tagihan`:**
+  - **Routes & Public Contracts:** Tidak ada perubahan rute HTTP. `NotificationEvent::PEMBAYARAN_TAGIHAN` (`'pembayaran_tagihan'`) terdaftar sebagai kontrak event resmi ke MKDT & Direksi (`'4;9'`), dan `NotificationTaxonomy::resolve()` kini memetakan `PEMBAYARAN_TAGIHAN` serta query `tab=tagihan` ke `category = 'keuangan'` dan `target_module = 'keuangan'`.
+  - **Controller / Service / Repo / Model / Migration / Seeder:**
+    - `app/Enums/NotificationEvent.php`: Penambahan `PEMBAYARAN_TAGIHAN = 'pembayaran_tagihan'` (total `NotificationEvent` sekarang 51 konstanta).
+    - `app/Support/NotificationTaxonomy.php`: Pendaftaran `PEMBAYARAN_TAGIHAN => 'keuangan'` (`CATEGORY_MAP` & `resolveTargetModule()`) dan pengenalan `tab=tagihan` (`resolveCategory()` & `resolveTargetModule()`).
+    - `app/Database/Seeds/NotificationEventTypeSeeder.php` & `app/Database/Migrations/2026-11-29-000002_RegisterPembayaranTagihanNotificationEvent.php`: Seeder & migration idempoten event `pembayaran_tagihan` (`in_app=1, email=1, web_push=1, is_mandatory=0, relevant_groups='4;9', sort_order=26`).
+    - Cross-module caller `App\Services\Keuangan\PembayaranService`: `simpan()` memanggil `dispatchPembayaranNotification()` non-blocking pasca-commit dengan helper `getNotificationContextByMkdt()` (sekaligus memperbaiki konteks `REKONSILIASI_KEUANGAN`).
+    - `tests/unit/Notifikasi/PembayaranTagihanNotificationTest.php` *(NEW)*: Uji event constant, taxonomy, seeder, & preferensi grup `4;9` vs `3`.
+  - **View / CSS / JS:** `public/assets/js/siteplan/master.js` (`window.handlePendingNotificationDeepLink()` arahkan `tab=tagihan|keuangan|cashout` ke `#dtt-hj` + `#detail-finance-tagihan` / `#detail-finance-flow`) & `public/assets/js/siteplan-detail-modal.js` (`$warnTagihan` ke `#dtt-hj-tab` + `#detail-finance-tagihan`).
+  - **Deprecations:** Tidak ada.
 - `2026-11-24` [`FEATURE`] — **Infrastruktur Notifikasi Realtime (Vue/Capacitor-Ready), Dual-Provider Push, Taksonomi 2-Dimensi, & 6 Event Gap Lintas Modul (PASS QA)**:
   - **Routes & Public Contracts:** Endpoint `GET /notif/summary`, `/notif/center`, `/loadnotif`, `/api/notif/summary`, `/api/notif/center`, `/api/notif/load`, `/api/notif/list`, dan `/getnotif` kini mendukung query filter `intent` & `category` serta mengembalikan metadata taksonomi (`event_type`, `category`, `intent`, `target_module`, `ref_id`, `spa_route`). `POST /api/notif/push/subscribe` & `unsubscribe` mendukung dual-provider (`web_push` & `fcm` + `platform`) serta resolusi `device_session_id` dari cookie `sigapp_spa_token` / Bearer token.
   - **Controller / Service / Repo / Model:**

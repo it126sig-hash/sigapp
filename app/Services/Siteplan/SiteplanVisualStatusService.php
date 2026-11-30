@@ -31,6 +31,15 @@ class SiteplanVisualStatusService
 
     public function buildRows($row, ?DateTimeInterface $today = null): array
     {
+        $backfillStatus = $this->backfillFinalStatus($row);
+        if ($backfillStatus !== null) {
+            return [
+                $this->row('mkdt', 'MKDT', [$this->segment($backfillStatus, 1)]),
+                $this->row('produksi', 'Produksi', [$this->segment($backfillStatus, 1)]),
+                $this->row('keuangan', 'Keuangan', [$this->segment($backfillStatus, 1)]),
+            ];
+        }
+
         $today = $today ?? new DateTimeImmutable('today');
 
         $rows = [
@@ -59,6 +68,11 @@ class SiteplanVisualStatusService
 
     public function buildFill($row, ?array $visualRows = null): ?array
     {
+        $backfillStatus = $this->backfillFinalStatus($row);
+        if ($backfillStatus !== null) {
+            return $this->fill($backfillStatus, 'Status');
+        }
+
         $visualRows = $visualRows ?? $this->buildRows($row);
         $marketFinalStatus = $this->marketFinalStatus($row);
 
@@ -401,6 +415,20 @@ class SiteplanVisualStatusService
         }
 
         return $status;
+    }
+
+    private function backfillFinalStatus($row): ?string
+    {
+        if (! $this->truthy($this->value($row, 'is_selesai_backfill'))) {
+            return null;
+        }
+
+        $jenis = strtolower(trim((string) ($this->value($row, 'backfill_jenis_akad') ?? '')));
+        if ($jenis !== 'subsidi' && $jenis !== 'komersil') {
+            return null;
+        }
+
+        return $jenis === 'subsidi' ? 'Akad Subsidi' : 'Akad Komersil';
     }
 
     private function value($row, string $key)

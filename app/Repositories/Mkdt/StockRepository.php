@@ -104,6 +104,7 @@ class StockRepository
         }
 
         $builder->where('produksi.progres_bangunan', 100);
+        $builder->where('kavling.is_selesai_backfill', 0);
         $builder->groupStart()
             ->where('mkdt.status_mkdt', 'Batal')
             ->orWhere('mkdt.status_mkdt IS NULL', null, false)

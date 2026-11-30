@@ -2,10 +2,12 @@
 
 use App\Controllers\Api\Keuangan\PembayaranController;
 use App\Database\Migrations\CreateLogPembayaranTagihanTable;
+use App\Enums\NotificationEvent;
 use App\Repositories\Keuangan\LogPembayaranTagihanRepository;
 use App\Services\Keuangan\KeuanganService;
 use App\Services\Keuangan\PembayaranService;
 use App\Services\Keuangan\TagihanAllocationService;
+use App\Services\Notifikasi\NotifikasiService;
 use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\URI;
 use CodeIgniter\HTTP\UserAgent;
@@ -36,6 +38,10 @@ final class PembayaranTagihanAllocationTest extends CIUnitTestCase
             'keuangan_item_list',
             'keuangan',
             'mkdt',
+            'kavling',
+            'jalan',
+            'cluster',
+            'konsumen',
             'users',
         ] as $table) {
             $this->db->query("DROP TABLE IF EXISTS {$p}{$table}");
@@ -46,10 +52,36 @@ final class PembayaranTagihanAllocationTest extends CIUnitTestCase
             username TEXT
         )");
 
+        $this->db->query("CREATE TABLE {$p}konsumen (
+            id_konsumen INTEGER PRIMARY KEY,
+            nama_konsumen TEXT NOT NULL
+        )");
+
+        $this->db->query("CREATE TABLE {$p}cluster (
+            id_cluster INTEGER PRIMARY KEY,
+            id_proyek INTEGER NOT NULL,
+            nama_cluster TEXT
+        )");
+
+        $this->db->query("CREATE TABLE {$p}jalan (
+            id_jalan INTEGER PRIMARY KEY,
+            id_cluster INTEGER NOT NULL,
+            nama_jalan TEXT
+        )");
+
+        $this->db->query("CREATE TABLE {$p}kavling (
+            id_kavling INTEGER PRIMARY KEY,
+            id_jalan INTEGER NOT NULL,
+            id_mkdt INTEGER,
+            no_kavling TEXT NOT NULL
+        )");
+
         $this->db->query("CREATE TABLE {$p}mkdt (
             id_mkdt INTEGER PRIMARY KEY,
             id_kavling INTEGER,
+            id_konsumen INTEGER,
             id_proyek INTEGER,
+            no_nup TEXT,
             booking_fee REAL DEFAULT 0,
             booking_tgl TEXT,
             status_mkdt TEXT DEFAULT 'Booking',
@@ -853,5 +885,245 @@ final class PembayaranTagihanAllocationTest extends CIUnitTestCase
         $lp = $this->db->table('log_pembayaran')->where('id_pembayaran', $res['id_pembayaran'])->get()->getRowArray();
         $this->assertSame('141;', $lp['id_keuangan']);
         $this->assertSame('Angsuran 1;', $lp['payment_type']);
+    }
+
+    public function testPembayaranServiceSimpanDispatchesNotificationForKavlingPartialAndLunas(): void
+    {
+        $this->db->table('users')->insert(['id' => 1, 'username' => 'keuangan']);
+        $this->db->table('konsumen')->insert(['id_konsumen' => 201, 'nama_konsumen' => 'Budi Santoso']);
+        $this->db->table('cluster')->insert(['id_cluster' => 1, 'id_proyek' => 5, 'nama_cluster' => 'Cluster Melati']);
+        $this->db->table('jalan')->insert(['id_jalan' => 10, 'id_cluster' => 1, 'nama_jalan' => 'Jl. Mawar']);
+        $this->db->table('kavling')->insert(['id_kavling' => 42, 'id_jalan' => 10, 'id_mkdt' => 20, 'no_kavling' => 'A-01']);
+        $this->db->table('mkdt')->insert([
+            'id_mkdt'         => 20,
+            'id_kavling'      => 42,
+            'id_konsumen'     => 201,
+            'id_proyek'       => 5,
+            'harga_uang_muka' => 10000000,
+        ]);
+        $this->db->table('keuangan')->insertBatch([
+            ['id_keuangan' => 201, 'id_mkdt' => 20, 'berita_acara' => 'Angsuran 1', 'jatuh_tempo_tgl' => '2026-09-01', 'nominal' => 5000000, 'sudah_dibayar' => 0, 'status' => 'UM', 'is_void' => 0, 'add_by' => 1],
+            ['id_keuangan' => 202, 'id_mkdt' => 20, 'berita_acara' => 'Angsuran 2', 'jatuh_tempo_tgl' => '2026-10-01', 'nominal' => 5000000, 'sudah_dibayar' => 0, 'status' => 'UM', 'is_void' => 0, 'add_by' => 1],
+        ]);
+
+        $capturedCalls = [];
+        $notifMock = $this->createMock(NotifikasiService::class);
+        $notifMock->expects($this->exactly(2))
+            ->method('tambah_notif')
+            ->willReturnCallback(static function (
+                $target,
+                $notif,
+                $addBy,
+                $idKavling,
+                $idKonsumen,
+                $type = null,
+                $idProyek = null,
+                ?string $actionUrl = null,
+                ?string $eventType = null
+            ) use (&$capturedCalls): int {
+                $capturedCalls[] = [
+                    'target'      => $target,
+                    'notif'       => $notif,
+                    'add_by'      => $addBy,
+                    'id_kavling'  => $idKavling,
+                    'id_konsumen' => $idKonsumen,
+                    'type'        => $type,
+                    'id_proyek'   => $idProyek,
+                    'action_url'  => $actionUrl,
+                    'event_type'  => $eventType,
+                ];
+                return count($capturedCalls);
+            });
+
+        $pembayaranService = new PembayaranService(null, $this->db, $notifMock);
+
+        // 1. Pembayaran parsial Rp 3.000.000 -> Sisa tagihan: Rp 7.000.000
+        $partial = $pembayaranService->simpan([
+            'id_mkdt'             => 20,
+            'bt-bayar_tagihan_um' => '3,000,000',
+            'bt-tanggal_bayar_um' => '2026-09-01',
+            'bt-berita_acara_um'  => 'Pembayaran UM tahap 1',
+            'nominal-2'           => '3,000,000',
+            'allocation_mode'     => 'auto',
+        ]);
+        $this->assertTrue($partial['status']);
+
+        // 2. Pelunasan sisa Rp 7.000.000 -> Status: Lunas
+        $lunas = $pembayaranService->simpan([
+            'id_mkdt'             => 20,
+            'bt-bayar_tagihan_um' => '7,000,000',
+            'bt-tanggal_bayar_um' => '2026-09-05',
+            'bt-berita_acara_um'  => 'Pelunasan UM',
+            'nominal-2'           => '7,000,000',
+            'allocation_mode'     => 'auto',
+        ]);
+        $this->assertTrue($lunas['status']);
+
+        $this->assertCount(2, $capturedCalls);
+
+        $call1 = $capturedCalls[0];
+        $this->assertSame('4;9', $call1['target']);
+        $this->assertSame(NotificationEvent::PEMBAYARAN_TAGIHAN, $call1['type']);
+        $this->assertSame(NotificationEvent::PEMBAYARAN_TAGIHAN, $call1['event_type']);
+        $this->assertSame(42, $call1['id_kavling']);
+        $this->assertSame(201, $call1['id_konsumen']);
+        $this->assertSame(5, $call1['id_proyek']);
+        $this->assertSame('siteplan/view?id_kavling=42&tab=tagihan', $call1['action_url']);
+        $this->assertStringContainsString('Kavling Jl. Mawar No. A-01', $call1['notif']);
+        $this->assertStringContainsString('(Budi Santoso)', $call1['notif']);
+        $this->assertStringContainsString('Rp 3.000.000', $call1['notif']);
+        $this->assertStringContainsString('Angsuran 1 (Rp 3.000.000)', $call1['notif']);
+        $this->assertStringContainsString('Sisa tagihan: Rp 7.000.000', $call1['notif']);
+
+        $call2 = $capturedCalls[1];
+        $this->assertSame('4;9', $call2['target']);
+        $this->assertSame(NotificationEvent::PEMBAYARAN_TAGIHAN, $call2['type']);
+        $this->assertSame(NotificationEvent::PEMBAYARAN_TAGIHAN, $call2['event_type']);
+        $this->assertSame(42, $call2['id_kavling']);
+        $this->assertSame(201, $call2['id_konsumen']);
+        $this->assertSame(5, $call2['id_proyek']);
+        $this->assertSame('siteplan/view?id_kavling=42&tab=tagihan', $call2['action_url']);
+        $this->assertStringContainsString('Kavling Jl. Mawar No. A-01', $call2['notif']);
+        $this->assertStringContainsString('(Budi Santoso)', $call2['notif']);
+        $this->assertStringContainsString('Rp 7.000.000', $call2['notif']);
+        $this->assertStringContainsString('Angsuran 1 (Rp 2.000.000), Angsuran 2 (Rp 5.000.000)', $call2['notif']);
+        $this->assertStringContainsString('Status: Lunas', $call2['notif']);
+    }
+
+    public function testPembayaranServiceSimpanDispatchesNotificationForNupWithoutKavling(): void
+    {
+        $this->db->table('users')->insert(['id' => 1, 'username' => 'keuangan']);
+        $this->db->table('konsumen')->insert(['id_konsumen' => 202, 'nama_konsumen' => 'Siti Aminah']);
+        $this->db->table('mkdt')->insert([
+            'id_mkdt'         => 21,
+            'id_kavling'      => null,
+            'id_konsumen'     => 202,
+            'id_proyek'       => 6,
+            'no_nup'          => 'NUP-2026-009',
+            'harga_uang_muka' => 5000000,
+        ]);
+        $this->db->table('keuangan')->insert([
+            'id_keuangan'     => 211,
+            'id_mkdt'         => 21,
+            'berita_acara'    => 'DP NUP 1',
+            'jatuh_tempo_tgl' => '2026-09-10',
+            'nominal'         => 5000000,
+            'sudah_dibayar'   => 0,
+            'status'          => 'UM',
+            'is_void'         => 0,
+            'add_by'          => 1,
+        ]);
+
+        $captured = null;
+        $notifMock = $this->createMock(NotifikasiService::class);
+        $notifMock->expects($this->once())
+            ->method('tambah_notif')
+            ->willReturnCallback(static function (
+                $target,
+                $notif,
+                $addBy,
+                $idKavling,
+                $idKonsumen,
+                $type = null,
+                $idProyek = null,
+                ?string $actionUrl = null,
+                ?string $eventType = null
+            ) use (&$captured): int {
+                $captured = [
+                    'target'      => $target,
+                    'notif'       => $notif,
+                    'add_by'      => $addBy,
+                    'id_kavling'  => $idKavling,
+                    'id_konsumen' => $idKonsumen,
+                    'type'        => $type,
+                    'id_proyek'   => $idProyek,
+                    'action_url'  => $actionUrl,
+                    'event_type'  => $eventType,
+                ];
+                return 1;
+            });
+
+        $pembayaranService = new PembayaranService(null, $this->db, $notifMock);
+        $res = $pembayaranService->simpan([
+            'id_mkdt'             => 21,
+            'bt-bayar_tagihan_um' => '2,500,000',
+            'bt-tanggal_bayar_um' => '2026-09-10',
+            'bt-berita_acara_um'  => 'Cicilan NUP',
+            'nominal-2'           => '2,500,000',
+            'allocation_mode'     => 'auto',
+        ]);
+
+        $this->assertTrue($res['status']);
+        $this->assertNotNull($captured);
+        $this->assertSame('4;9', $captured['target']);
+        $this->assertNull($captured['id_kavling']);
+        $this->assertSame(202, $captured['id_konsumen']);
+        $this->assertSame(6, $captured['id_proyek']);
+        $this->assertSame(NotificationEvent::PEMBAYARAN_TAGIHAN, $captured['type']);
+        $this->assertSame(NotificationEvent::PEMBAYARAN_TAGIHAN, $captured['event_type']);
+        $this->assertSame('list-kavling', $captured['action_url']);
+        $this->assertStringContainsString('NUP NUP-2026-009', $captured['notif']);
+        $this->assertStringContainsString('(Siti Aminah)', $captured['notif']);
+        $this->assertStringContainsString('Rp 2.500.000', $captured['notif']);
+        $this->assertStringContainsString('DP NUP 1 (Rp 2.500.000)', $captured['notif']);
+        $this->assertStringContainsString('Sisa tagihan: Rp 2.500.000', $captured['notif']);
+    }
+
+    public function testPembayaranServiceSimpanIsNonBlockingWhenNotificationThrows(): void
+    {
+        $this->db->table('users')->insert(['id' => 1, 'username' => 'keuangan']);
+        $this->db->table('konsumen')->insert(['id_konsumen' => 203, 'nama_konsumen' => 'Andi Wijaya']);
+        $this->db->table('cluster')->insert(['id_cluster' => 2, 'id_proyek' => 7, 'nama_cluster' => 'Cluster Anggrek']);
+        $this->db->table('jalan')->insert(['id_jalan' => 20, 'id_cluster' => 2, 'nama_jalan' => 'Jl. Kenanga']);
+        $this->db->table('kavling')->insert(['id_kavling' => 55, 'id_jalan' => 20, 'id_mkdt' => 22, 'no_kavling' => 'B-07']);
+        $this->db->table('mkdt')->insert([
+            'id_mkdt'         => 22,
+            'id_kavling'      => 55,
+            'id_konsumen'     => 203,
+            'id_proyek'       => 7,
+            'harga_uang_muka' => 4000000,
+        ]);
+        $this->db->table('keuangan')->insert([
+            'id_keuangan'     => 221,
+            'id_mkdt'         => 22,
+            'berita_acara'    => 'Angsuran 1',
+            'jatuh_tempo_tgl' => '2026-09-15',
+            'nominal'         => 4000000,
+            'sudah_dibayar'   => 0,
+            'status'          => 'UM',
+            'is_void'         => 0,
+            'add_by'          => 1,
+        ]);
+
+        $notifMock = $this->createMock(NotifikasiService::class);
+        $notifMock->expects($this->once())
+            ->method('tambah_notif')
+            ->willThrowException(new \RuntimeException('Simulasi kegagalan layanan notifikasi'));
+
+        $pembayaranService = new PembayaranService(null, $this->db, $notifMock);
+        $res = $pembayaranService->simpan([
+            'id_mkdt'             => 22,
+            'bt-bayar_tagihan_um' => '4,000,000',
+            'bt-tanggal_bayar_um' => '2026-09-15',
+            'bt-berita_acara_um'  => 'Pembayaran lunas',
+            'nominal-2'           => '4,000,000',
+            'allocation_mode'     => 'auto',
+        ]);
+
+        $this->assertTrue($res['status']);
+        $idPembayaran = (int) ($res['id_pembayaran'] ?? 0);
+        $this->assertGreaterThan(0, $idPembayaran);
+
+        $lpRow = $this->db->table('log_pembayaran')->where('id_pembayaran', $idPembayaran)->get()->getRowArray();
+        $this->assertNotNull($lpRow);
+        $this->assertSame(4000000.0, (float) $lpRow['nominal']);
+
+        $allocRows = $this->db->table('log_pembayaran_tagihan')->where('id_pembayaran', $idPembayaran)->get()->getResultArray();
+        $this->assertCount(1, $allocRows);
+        $this->assertSame(221, (int) $allocRows[0]['id_keuangan']);
+        $this->assertSame(4000000.0, (float) $allocRows[0]['nominal_alokasi']);
+
+        $keuRow = $this->db->table('keuangan')->where('id_keuangan', 221)->get()->getRowArray();
+        $this->assertSame(1, (int) $keuRow['sudah_dibayar']);
     }
 }

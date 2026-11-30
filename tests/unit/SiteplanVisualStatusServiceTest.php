@@ -759,6 +759,128 @@ final class SiteplanVisualStatusServiceTest extends CIUnitTestCase
         $this->assertNull($fill);
     }
 
+    public function testBackfillSelesaiSubsidiReturnsAkadSubsidiRowsAndFill(): void
+    {
+        $row = (object) [
+            'is_selesai_backfill' => 1,
+            'backfill_jenis_akad' => 'subsidi',
+            'status_mkdt' => null,
+            'is_batal' => null,
+        ];
+
+        $rows = $this->service->buildRows($row);
+        $fill = $this->service->buildFill($row, $rows);
+
+        $this->assertSame([
+            [
+                'key' => 'mkdt',
+                'label' => 'MKDT',
+                'segments' => [['config_name' => 'Akad Subsidi', 'ratio' => 1.0]],
+                'markers' => [],
+            ],
+            [
+                'key' => 'produksi',
+                'label' => 'Produksi',
+                'segments' => [['config_name' => 'Akad Subsidi', 'ratio' => 1.0]],
+                'markers' => [],
+            ],
+            [
+                'key' => 'keuangan',
+                'label' => 'Keuangan',
+                'segments' => [['config_name' => 'Akad Subsidi', 'ratio' => 1.0]],
+                'markers' => [],
+            ],
+        ], $rows);
+
+        $this->assertSame([
+            'config_name' => 'Akad Subsidi',
+            'tipe' => 'Status',
+        ], $fill);
+    }
+
+    public function testBackfillSelesaiKomersilReturnsAkadKomersilRowsAndFill(): void
+    {
+        $row = (object) [
+            'is_selesai_backfill' => '1',
+            'backfill_jenis_akad' => 'komersil',
+            'status_mkdt' => 'Batal',
+            'is_batal' => 1,
+        ];
+
+        $rows = $this->service->buildRows($row);
+        $fill = $this->service->buildFill($row, $rows);
+
+        $this->assertSame([
+            ['Akad Komersil'],
+            ['Akad Komersil'],
+            ['Akad Komersil'],
+        ], array_map(static fn (array $visualRow): array => array_column($visualRow['segments'], 'config_name'), $rows));
+        $this->assertSame([[], [], []], array_column($rows, 'markers'));
+        $this->assertSame([
+            'config_name' => 'Akad Komersil',
+            'tipe' => 'Status',
+        ], $fill);
+    }
+
+    public function testBackfillSelesaiOverridesActiveMkdtTransaction(): void
+    {
+        $bookingRow = (object) [
+            'is_selesai_backfill' => 1,
+            'backfill_jenis_akad' => 'subsidi',
+            'status_mkdt' => 'Booking',
+            'is_batal' => 0,
+            'is_subsidi' => 0,
+        ];
+
+        $bookingRows = $this->service->buildRows($bookingRow);
+        $this->assertSame([
+            ['Akad Subsidi'],
+            ['Akad Subsidi'],
+            ['Akad Subsidi'],
+        ], array_map(static fn (array $visualRow): array => array_column($visualRow['segments'], 'config_name'), $bookingRows));
+        $this->assertSame([[], [], []], array_column($bookingRows, 'markers'));
+        $this->assertSame([
+            'config_name' => 'Akad Subsidi',
+            'tipe' => 'Status',
+        ], $this->service->buildFill($bookingRow, $bookingRows));
+
+        $akadRow = $this->activeFinance([
+            'is_selesai_backfill' => 1,
+            'backfill_jenis_akad' => 'komersil',
+            'status_mkdt' => 'Akad',
+            'is_batal' => 0,
+            'is_subsidi' => 1,
+            'progres_bangunan' => 50,
+            'is_lunas' => 0,
+        ]);
+
+        $akadRows = $this->service->buildRows($akadRow);
+        $this->assertSame([
+            ['Akad Komersil'],
+            ['Akad Komersil'],
+            ['Akad Komersil'],
+        ], array_map(static fn (array $visualRow): array => array_column($visualRow['segments'], 'config_name'), $akadRows));
+        $this->assertSame([[], [], []], array_column($akadRows, 'markers'));
+        $this->assertSame([
+            'config_name' => 'Akad Komersil',
+            'tipe' => 'Status',
+        ], $this->service->buildFill($akadRow, $akadRows));
+
+        $normalRow = (object) [
+            'is_selesai_backfill' => 0,
+            'backfill_jenis_akad' => null,
+            'status_mkdt' => 'Booking',
+            'is_batal' => 0,
+            'is_subsidi' => 0,
+        ];
+
+        $normalRows = $this->service->buildRows($normalRow);
+        $this->assertSame('Booking Komersil', $normalRows[0]['segments'][0]['config_name']);
+        $this->assertSame('Def', $normalRows[1]['segments'][0]['config_name']);
+        $this->assertSame('Def', $normalRows[2]['segments'][0]['config_name']);
+        $this->assertNull($this->service->buildFill($normalRow, $normalRows));
+    }
+
     private function activeFinance(array $data): object
     {
         return (object) array_merge([

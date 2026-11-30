@@ -245,6 +245,7 @@ class SiteplanService
                 'can_edit_direksi'           => $this->userInGroups(['1', '9']),
                 'can_manage_target'          => $this->userInGroups(['1', '4', '11']),
                 'can_request_target_change'  => $this->userInGroups(['1', '6']),
+                'can_backfill_selesai'       => $this->userInGroups(['1', '4']),
             ],
             'siteplan_menus'   => $this->siteplanMenuService->getMenusForSpa($roleId),
         ];
@@ -673,6 +674,179 @@ class SiteplanService
         return [
             'token' => csrf_hash(),
             'data'  => $row,
+        ];
+    }
+
+    /**
+     * Menandai atau menghapus status backfill selesai secara batch pada kavling di proyek tertentu.
+     *
+     * @throws ServiceException
+     */
+    public function setBackfillSelesai(array $payload, int $userId): array
+    {
+        if (! $this->userInGroups(['1', '4'])) {
+            throw new ServiceException('Anda tidak memiliki izin untuk mengubah status backfill selesai kavling.', 403);
+        }
+
+        $idProyek = (int) ($payload['id_proyek'] ?? 0);
+        if ($idProyek <= 0) {
+            throw new ServiceException('Parameter id_proyek wajib diisi.', 422, [
+                'id_proyek' => 'Parameter id_proyek harus berupa angka positif.',
+            ]);
+        }
+
+        $proyek = $this->siteplanRepository->findProyekById($idProyek);
+        if (! $proyek) {
+            throw new ServiceException('Data proyek tidak ditemukan.', 404);
+        }
+
+        if (! $this->activeProyekService->userCanAccess($idProyek, $userId)) {
+            throw new ServiceException('Anda tidak memiliki akses ke proyek ini.', 403);
+        }
+
+        $rawKavlingIds = $payload['kavling_ids'] ?? null;
+        $kavlingIdList = is_array($rawKavlingIds)
+            ? $rawKavlingIds
+            : (is_string($rawKavlingIds) ? preg_split('/[;,]+/', $rawKavlingIds) : []);
+        $kavlingIds = is_array($kavlingIdList)
+            ? array_values(array_unique(array_filter(array_map('intval', $kavlingIdList), static fn (int $id): bool => $id > 0)))
+            : [];
+
+        if ($kavlingIds === []) {
+            throw new ServiceException('Pilih minimal 1 kavling.', 422, [
+                'kavling_ids' => 'Parameter kavling_ids wajib berisi minimal 1 ID kavling valid.',
+            ]);
+        }
+
+        $action = strtolower(trim((string) ($payload['action'] ?? '')));
+        if (! in_array($action, ['set', 'clear'], true)) {
+            throw new ServiceException('Action harus bernilai set atau clear.', 422, [
+                'action' => 'Action harus bernilai set atau clear.',
+            ]);
+        }
+
+        $jenisAkad       = null;
+        $backfillTahun   = null;
+        $backfillCatatan = null;
+
+        if ($action === 'set') {
+            $jenisAkad = strtolower(trim((string) ($payload['jenis_akad'] ?? '')));
+            if (! in_array($jenisAkad, ['subsidi', 'komersil'], true)) {
+                throw new ServiceException('Jenis akad wajib dipilih (subsidi atau komersil).', 422, [
+                    'jenis_akad' => 'Jenis akad wajib bernilai subsidi atau komersil.',
+                ]);
+            }
+
+            $rawTahun = $payload['backfill_tahun'] ?? null;
+            if ($rawTahun !== null && ! is_bool($rawTahun) && trim((string) $rawTahun) !== '') {
+                $parsedTahun = filter_var(
+                    is_string($rawTahun) ? trim($rawTahun) : $rawTahun,
+                    FILTER_VALIDATE_INT,
+                    ['options' => ['min_range' => 1990, 'max_range' => 2100]]
+                );
+                if ($parsedTahun === false) {
+                    throw new ServiceException('Tahun backfill harus berupa angka antara 1990 hingga 2100.', 422, [
+                        'backfill_tahun' => 'Tahun backfill harus antara 1990 hingga 2100.',
+                    ]);
+                }
+                $backfillTahun = (int) $parsedTahun;
+            }
+
+            $rawCatatan = trim((string) ($payload['backfill_catatan'] ?? ''));
+            if ($rawCatatan !== '') {
+                $catatanLength = function_exists('mb_strlen') ? mb_strlen($rawCatatan) : strlen($rawCatatan);
+                if ($catatanLength > 255) {
+                    throw new ServiceException('Catatan backfill maksimal 255 karakter.', 422, [
+                        'backfill_catatan' => 'Catatan backfill maksimal 255 karakter.',
+                    ]);
+                }
+                $backfillCatatan = $rawCatatan;
+            }
+        }
+
+        $rows = $this->siteplanRepository->findKavlingsForBackfillInProject($idProyek, $kavlingIds);
+        if (count($rows) !== count($kavlingIds)) {
+            throw new ServiceException('Sebagian atau seluruh kavling tidak ditemukan pada proyek ini.', 422, [
+                'kavling_ids' => 'Terdapat kavling yang tidak termasuk dalam proyek yang dipilih.',
+            ]);
+        }
+
+        $now          = date('Y-m-d H:i:s');
+        $updateFields = $action === 'set'
+            ? [
+                'is_selesai_backfill' => 1,
+                'backfill_jenis_akad' => $jenisAkad,
+                'backfill_tahun'      => $backfillTahun,
+                'backfill_catatan'    => $backfillCatatan,
+                'backfill_by'         => $userId > 0 ? $userId : null,
+                'backfill_at'         => $now,
+                'updated_at'          => $now,
+            ]
+            : [
+                'is_selesai_backfill' => 0,
+                'backfill_jenis_akad' => null,
+                'backfill_tahun'      => null,
+                'backfill_catatan'    => null,
+                'backfill_by'         => null,
+                'backfill_at'         => null,
+                'updated_at'          => $now,
+            ];
+
+        $this->db->transStart();
+        $updated = $this->siteplanRepository->updateBackfillBatch($kavlingIds, $updateFields);
+        $this->db->transComplete();
+
+        if (! $updated || $this->db->transStatus() === false) {
+            throw new ServiceException('Gagal menyimpan status backfill kavling.', 500);
+        }
+
+        $noKavlingLabels = array_values(array_filter(array_map(
+            static fn (array $row): string => trim((string) ($row['no_kavling'] ?? '')),
+            $rows
+        ), static fn (string $label): bool => $label !== ''));
+
+        $summaryText = $action === 'set'
+            ? sprintf(
+                'Tandai selesai (backfill) %s untuk %d kavling (%s)',
+                ucfirst((string) $jenisAkad),
+                count($kavlingIds),
+                $noKavlingLabels !== [] ? implode(', ', $noKavlingLabels) : implode(', ', $kavlingIds)
+            )
+            : sprintf(
+                'Hapus status backfill selesai untuk %d kavling (%s)',
+                count($kavlingIds),
+                $noKavlingLabels !== [] ? implode(', ', $noKavlingLabels) : implode(', ', $kavlingIds)
+            );
+
+        $historyPayload = [
+            'reference_type' => 'kavling',
+            'reference_id'   => $kavlingIds[0],
+            'id_proyek'      => $idProyek,
+            'action'         => $action === 'set' ? 'backfill_set' : 'backfill_clear',
+            'summary'        => $summaryText,
+            'metadata'       => [
+                'batch_ids'        => $kavlingIds,
+                'action'           => $action,
+                'jenis_akad'       => $jenisAkad,
+                'backfill_tahun'   => $backfillTahun,
+                'backfill_catatan' => $backfillCatatan,
+            ],
+            'old_data'       => $rows,
+            'new_data'       => $updateFields,
+            'add_by'         => $userId > 0 ? $userId : null,
+        ];
+
+        if (count($kavlingIds) === 1) {
+            $historyPayload['id_kavling'] = $kavlingIds[0];
+        }
+
+        $this->historyService->log('siteplan', $historyPayload);
+
+        return [
+            'updated_count' => count($kavlingIds),
+            'kavling_ids'   => $kavlingIds,
+            'action'        => $action,
+            'jenis_akad'    => $jenisAkad,
         ];
     }
 

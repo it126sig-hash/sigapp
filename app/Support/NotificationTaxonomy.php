@@ -64,6 +64,7 @@ final class NotificationTaxonomy
         NotificationEvent::REKONSILIASI_KEUANGAN     => 'keuangan',
         NotificationEvent::DAJAM_PENGAJUAN_CREATED   => 'keuangan',
         NotificationEvent::DAJAM_PENCAIRAN_COMPLETED => 'keuangan',
+        NotificationEvent::PEMBAYARAN_TAGIHAN        => 'keuangan',
 
         // Pajak
         NotificationEvent::PAJAK_PPH => 'pajak',
@@ -222,7 +223,7 @@ final class NotificationTaxonomy
         if (str_contains($urlLower, 'direksi/tagihan')) {
             return 'direksi';
         }
-        if (str_contains($urlLower, 'cashout') || str_contains($urlLower, 'keuangan') || str_contains($urlLower, 'tab=keuangan')) {
+        if (str_contains($urlLower, 'cashout') || str_contains($urlLower, 'keuangan') || str_contains($urlLower, 'tab=keuangan') || str_contains($urlLower, 'tab=tagihan')) {
             return 'keuangan';
         }
         if (str_contains($urlLower, 'member-get-member')) {
@@ -352,6 +353,7 @@ final class NotificationTaxonomy
                 NotificationEvent::REKONSILIASI_KEUANGAN,
                 NotificationEvent::DAJAM_PENGAJUAN_CREATED,
                 NotificationEvent::DAJAM_PENCAIRAN_COMPLETED,
+                NotificationEvent::PEMBAYARAN_TAGIHAN,
                 NotificationEvent::PAJAK_PPH,
                 NotificationEvent::PAJAK_PPN,
                 'keuangan',
@@ -382,7 +384,7 @@ final class NotificationTaxonomy
         if (str_contains($urlLower, 'tab=legal')) {
             return 'legal';
         }
-        if (str_contains($urlLower, 'keuangan') || str_contains($urlLower, 'tab=keuangan')) {
+        if (str_contains($urlLower, 'keuangan') || str_contains($urlLower, 'tab=keuangan') || str_contains($urlLower, 'tab=tagihan')) {
             return 'keuangan';
         }
 

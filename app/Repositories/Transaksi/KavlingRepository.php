@@ -765,8 +765,15 @@ class KavlingRepository
                 ->groupEnd();
                 break;
             case 'Akad Subsidi & Akad Komersil':
-                $builder->where('mkdt.status_mkdt', 'Akad');
-                $dateCondition('mkdt.akad_tgl');
+                if (empty($periodeMulai) && empty($periodeSelesai)) {
+                    $builder->groupStart()
+                        ->where('mkdt.status_mkdt', 'Akad')
+                        ->orWhere('kavling.is_selesai_backfill', 1)
+                        ->groupEnd();
+                } else {
+                    $builder->where('mkdt.status_mkdt', 'Akad');
+                    $dateCondition('mkdt.akad_tgl');
+                }
                 break;
             case 'Batal':
                 $builder->groupStart()

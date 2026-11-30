@@ -212,6 +212,7 @@ $routes->group('api/siteplan', ['namespace' => 'App\Controllers\Api\Siteplan', '
     $routes->post('others', 'SiteplanController::others');
     $routes->get('detail/(:num)', 'SiteplanController::detail/$1');
     $routes->post('detail', 'SiteplanController::detail');
+    $routes->get('quick-detail/(:num)', 'SiteplanController::quickDetail/$1');
     $routes->post('add_kavling', 'SiteplanController::add_kavling');
     $routes->post('edit_kavling', 'SiteplanController::edit_kavling');
     $routes->post('edit_others', 'SiteplanController::edit_others');
@@ -220,6 +221,7 @@ $routes->group('api/siteplan', ['namespace' => 'App\Controllers\Api\Siteplan', '
     $routes->post('get_harga_kavling', 'SiteplanController::get_harga_kavling');
     $routes->post('get_turun_pembangunan', 'SiteplanController::get_turun_pembangunan');
     $routes->post('set_turun_pembangunan', 'SiteplanController::set_turun_pembangunan');
+    $routes->post('kavling/backfill-selesai', 'SiteplanController::backfillSelesai');
     $routes->post('get_others', 'SiteplanController::get_others');
     $routes->get('kalendar/events', 'KalendarController::getEvents');
     $routes->get('kalendar/meta', 'KalendarController::meta');

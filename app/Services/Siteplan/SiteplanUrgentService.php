@@ -232,17 +232,31 @@ class SiteplanUrgentService
 
     protected function formatTagihanItem(object $row, bool $isOverdue): array
     {
+        $nominal = round((float) ($row->nominal ?? 0), 2);
+        $nominalTerbayar = isset($row->nominal_terbayar) ? round((float) $row->nominal_terbayar, 2) : 0.0;
+        $sisaTagihan = isset($row->sisa_tagihan)
+            ? round(max(0.0, (float) $row->sisa_tagihan), 2)
+            : round(max(0.0, $nominal - $nominalTerbayar), 2);
+
+        $isPartial = $nominalTerbayar > 0.009 && $sisaTagihan < ($nominal - 0.01);
+        $amountDesc = $isPartial
+            ? 'Sisa Rp ' . number_format($sisaTagihan, 0, ',', '.') . ' (dari Rp ' . number_format($nominal, 0, ',', '.') . ')'
+            : 'Rp ' . number_format($nominal, 0, ',', '.');
+
         return $this->withAction([
             'item_key' => 'urgent:tagihan:' . (int) $row->id_keuangan,
             'type' => 'tagihan',
             'severity' => $isOverdue ? 'danger' : 'warning',
             'title' => ($row->nama_konsumen ?: 'Konsumen') . ' - ' . ($row->berita_acara ?: 'Tagihan'),
-            'description' => 'Tempo ' . $this->formatDate($row->jatuh_tempo_tgl) . ' - Rp ' . number_format((float) $row->nominal, 0, ',', '.'),
+            'description' => 'Tempo ' . $this->formatDate($row->jatuh_tempo_tgl) . ' - ' . $amountDesc,
             'meta' => trim(($row->nama_jalan ?: '-') . ' No. ' . ($row->no_kavling ?: '-')),
             'id_proyek' => (int) $row->id_proyek,
             'id_kavling' => (int) $row->id_kavling,
             'id_mkdt' => (int) $row->id_mkdt,
             'id_keuangan' => (int) $row->id_keuangan,
+            'nominal' => $nominal,
+            'nominal_terbayar' => $nominalTerbayar,
+            'sisa_tagihan' => $sisaTagihan,
             'nama_jalan' => $row->nama_jalan,
             'no_kavling' => $row->no_kavling,
             'nama_proyek' => $row->nama_proyek,

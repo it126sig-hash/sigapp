@@ -250,6 +250,24 @@
                                 <div class="tab-content">
                                     <div class="tab-pane active" id="dtt-summary" aria-labelledby="dtt-summary-tab"
                                         role="tabpanel">
+                                        <!-- Badge Info Data Backfill Selesai -->
+                                        <div id="detail-backfill-badge" class="detail-backfill-badge mb-1" hidden>
+                                            <div class="detail-backfill-badge-icon">
+                                                <i class="fas fa-history"></i>
+                                            </div>
+                                            <div class="detail-backfill-badge-body">
+                                                <div class="detail-backfill-badge-top">
+                                                    <span class="detail-backfill-pill">
+                                                        <i class="fas fa-check-circle mr-25"></i>Data Backfill Selesai
+                                                    </span>
+                                                    <span class="detail-backfill-akad-pill" id="dt-backfill_jenis_akad">-</span>
+                                                    <span class="detail-backfill-year-pill" id="dt-backfill_tahun" hidden>-</span>
+                                                </div>
+                                                <div class="detail-backfill-catatan" id="dt-backfill_catatan" hidden></div>
+                                                <div class="detail-backfill-meta" id="dt-backfill_meta"></div>
+                                            </div>
+                                        </div>
+
                                         <!-- Warning Banner (Perlu Perhatian) -->
                                         <div id="detail-summary-warning-container" class="detail-warning-banner d-none mb-1">
                                             <div class="detail-warning-header d-flex align-items-center mb-1">

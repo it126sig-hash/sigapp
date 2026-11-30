@@ -2,7 +2,7 @@
 
 Dokumen ini adalah acuan teknis modul notifikasi SIGAPP. Update file ini setiap ada perubahan alur notifikasi, endpoint, tabel, service, command, konfigurasi delivery, atau side effect.
 
-Terakhir dicek: 2026-11-27 (Penambahan 2 Event Personal Target Kerja Siteplan: `target_kerja_assign` & `target_kerja_komentar` beserta deep-link `?target_kerja={id}`, Infrastruktur Notifikasi Realtime, Taksonomi 2-Dimensi, & Pusat Permohonan `/permohonan`)
+Terakhir dicek: 2026-11-30 (Penambahan Event `pembayaran_tagihan` beserta deep-link `siteplan/view?id_kavling={id}&tab=tagihan` & fix `handlePendingNotificationDeepLink()`, Penyempurnaan Filter Urgent Center MKDT/Keuangan, Infrastruktur Notifikasi Realtime, Taksonomi 2-Dimensi, & Pusat Permohonan `/permohonan`)
 
 ## Ringkasan
 
@@ -36,11 +36,11 @@ Modul notifikasi sekarang memakai pola modular berlapis (*Thin Controller → Se
 | Service Calendar | `app/Services/Notifikasi/GoogleCalendarService.php` | `app/Services/GoogleCalendarService.php` | Integrasi Google Calendar API untuk tiket masalah urgent |
 | Repository List | `app/Repositories/Notifikasi/NotificationRepository.php` | `app/Repositories/NotificationRepository.php` | Query list (filter `intent`/`category` + taksonomi), unread count, mark-read, user group ID, department context |
 | Repository Legacy | `app/Repositories/Notifikasi/NotifRepository.php` | `app/Repositories/NotifRepository.php` | Method insert legacy; dipertahankan demi kompatibilitas mundur |
-| DTO & Enum | `app/Data/NotificationData.php`, `app/Data/NotificationAudience.php`, `app/Enums/NotificationEvent.php` | - | Objek transfer data & registri resmi 49 event (`NotificationEvent`) |
+| DTO & Enum | `app/Data/NotificationData.php`, `app/Data/NotificationAudience.php`, `app/Enums/NotificationEvent.php` | - | Objek transfer data & registri resmi 51 event (`NotificationEvent`) |
 | Model Push Sub | `app/Models/PushSubscriptionModel.php` | - | Akses tabel `push_subscriptions` (dual-provider `web_push`/`fcm`, `deleteSubscription()`, & cutoff idle 30 hari) |
 | View Email | `app/Views/emails/email_digest.php` | - | Template HTML email digest berkala |
 | Taksonomi & Formatter | `app/Support/NotificationTaxonomy.php`, `app/Support/NotificationTextFormatter.php` | - | Pemetaan taksonomi 2-dimensi + `spa_route`, normalisasi teks, & prefix jalan/kavling |
-| Migration & Seeder | `app/Database/Migrations/2026-11-25-000001_UpgradePushSubscriptionsAndNotificationTaxonomy.php`, `app/Database/Seeds/NotificationEventTypeSeeder.php` | - | Upgrade `push_subscriptions`, sinkronisasi 47 event types, & registrasi menu `/permohonan` (`id=52`) |
+| Migration & Seeder | `app/Database/Migrations/2026-11-25-000001_UpgradePushSubscriptionsAndNotificationTaxonomy.php`, `app/Database/Migrations/2026-11-29-000002_RegisterPembayaranTagihanNotificationEvent.php`, `app/Database/Seeds/NotificationEventTypeSeeder.php` | - | Upgrade `push_subscriptions`, sinkronisasi 51 event types, & registrasi menu `/permohonan` (`id=52`) |
 | Command Email | `app/Commands/SendEmailDigest.php` | - | CLI command: `php spark notif:send-digest` |
 | Command Push | `app/Commands/DispatchNotifications.php` | - | CLI command: `php spark notif:dispatch --channel=web_push --limit=100` |
 | Frontend Push | `public/assets/js/push-subscription.js` | - | Script browser Web Push opt-in, CSRF handling, dan unregister saat logout |
@@ -210,6 +210,28 @@ Catatan implementasi:
 - `NotificationTaxonomy::resolve()` memetakan kedua event ke `category = 'siteplan'`, `target_module = 'siteplan'`, `ref_id = {id}` (ekstraksi parameter `target_kerja`), dan `spa_route = ['path' => '/siteplan', 'query' => ['target_kerja' => '{id}']]`.
 - Pengiriman notifikasi dijalankan setelah commit transaksi DB `target_kerja*` berhasil (`try/catch` non-blocking agar kegagalan dispatch notifikasi tidak menggagalkan penyimpanan Target Kerja).
 - Saat pengguna membuka `/notif/open/{id}`, `NotificationNavigationService` menandai notifikasi terbaca, mengganti sesi proyek aktif ke `id_proyek` target kerja jika berbeda, lalu mengarahkan ke `siteplan/view?target_kerja={id}` yang otomatis membuka panel `#target-kerja-panel` langsung pada detail target terkait via `window.openTargetKerjaFromDeepLink()`.
+
+## Event Pembayaran Tagihan (`NotificationEvent::PEMBAYARAN_TAGIHAN`)
+
+Modul `Keuangan` (`App\Services\Keuangan\PembayaranService`) mengirim event `pembayaran_tagihan` (`NotificationEvent::PEMBAYARAN_TAGIHAN`) setiap kali transaksi pembayaran tagihan berhasil disimpan.
+
+| Aspek | Spesifikasi |
+|---|---|
+| **Pemicu** | `PembayaranService::simpan()` memanggil `dispatchPembayaranNotification()` **pasca-commit** transaksi DB (`$db->transCommit()`) secara non-blocking (`try/catch` terpisah agar kegagalan notifikasi tidak menggagalkan pembayaran). |
+| **Target Audience & Preferensi** | `'4;9'` (**MKDT** & **Direksi**; admin group `1` tetap menerima in-app sesuai perilaku standar `NotifikasiService::tambah_notif()`, sedangkan actor tidak menerima email/push). Seeder & migration `2026-11-29-000002_RegisterPembayaranTagihanNotificationEvent.php` mendaftarkan default `default_in_app=1, default_email=1, default_web_push=1, is_mandatory=0, relevant_groups='4;9', sort_order=26` (user di luar grup `4;9` default nonaktif dan dapat opt-in di pengaturan preferensi). |
+| **Taksonomi (`NotificationTaxonomy`)** | `category = 'keuangan'`, `intent = 'operational_info'`, `target_module = 'keuangan'`; `resolveCategory()` & `resolveTargetModule()` turut mengenali query `tab=tagihan`. |
+| **Format Pesan** | `'Pembayaran Rp {nominal} untuk {unitLabel}{ (nama_konsumen)} berhasil disimpan [{rincianTagihan}].{ Status: Lunas \| Sisa tagihan: Rp {sisa}}'` — `{unitLabel}` bernilai `Kavling {nama_jalan} No. {no_kavling}` (fallback `Kavling #{id}`) untuk transaksi berkavling, `NUP {no_nup}` untuk transaksi NUP tanpa kavling, atau `Transaksi #{id_mkdt}`; `{rincianTagihan}` merangkum maksimal 3 item alokasi (`+ dan N lainnya`). |
+| **Deep-Link `action_url` & Frontend** | Transaksi berkavling: `siteplan/view?id_kavling={id}&tab=tagihan` (`spa_route`: `/siteplan?tab=keuangan&id_kavling={id}`). Transaksi NUP tanpa kavling: `list-kavling` (`spa_route`: `/list-kavling`). Pada UI Siteplan, `window.handlePendingNotificationDeepLink()` (`public/assets/js/siteplan/master.js`) mengarahkan `tab=tagihan\|keuangan\|cashout` ke tab `#dtt-hj` dan membuka accordion `#detail-finance-tagihan` (`tab=tagihan\|keuangan`) atau `#detail-finance-flow` (`tab=cashout`) saat `#detailFinanceAccordion` redesign aktif; klik `#warn-tagihan` di `public/assets/js/siteplan-detail-modal.js` turut diarahkan ke `#dtt-hj-tab` + `#detail-finance-tagihan`. |
+
+Catatan implementasi:
+- Konteks unit (`id_kavling`, `id_konsumen`, `id_proyek`, `nama_konsumen`, `nama_jalan`, `no_kavling`, `no_nup`, `is_lunas`) diambil melalui `PembayaranService::getNotificationContextByMkdt(int $idMkdt)` dengan guard `tableExists(...)` untuk kompatibilitas schema test minimal, sekaligus memperbaiki lookup konteks pada notifikasi `REKONSILIASI_KEUANGAN`.
+
+## Penyempurnaan Filter Urgent Center & Notifikasi MKDT / Keuangan (2026-11-30)
+
+Berdasarkan perbaikan bug `2026-11-30 [BUGFIX]`:
+1. **MKDT (`sp3k_expire` & `rencana_akad`):** `SiteplanUrgentRepository::mkdtDateAlertBaseBuilder()` mengecualikan kavling/MKDT yang sudah **Akad Indent** (`akad_indent = 1`, `akad_indent_tgl > '1000-01-01'`), **Akad AJB** (`akad = 1`, `akad_tgl > '1000-01-01'`), berstatus `status_mkdt` `'Akad'`/`'Batal'`, `is_batal = 1`, atau baris `mkdt` non-aktif (`kavling.id_mkdt != mkdt.id_mkdt`).
+2. **Keuangan (`list jatuh tempo`):** `SiteplanUrgentRepository::tagihanBaseBuilder()`, `Home::getDashboardFinanceSummary()`, dan `KeuanganRepository::getAllJatuhTempo()` diperketat dengan menyaring `k.id_mkdt = m.id_mkdt`, `is_lunas = 0/NULL`, `is_batal = 0/NULL`, `status_mkdt != 'batal'`, serta agregasi `log_pembayaran_tagihan` (`lpt_agg`) untuk menyembunyikan tagihan dengan alokasi penuh dan menampilkan `sisa_tagihan` parsial.
+3. **Penagihan & Auto-Refresh Frontend:** `PenagihanService::saveLegacyPayment()` menyinkronkan pembayaran legacy, sementara `tagihan-bayar-modal.js` (`syncTagihanViewsAfterBookingChange()`) secara guarded memanggil ulang `loadNotificationBadge()`, `getNotif(true)`, dan `loadSiteplanUrgentPanel({ force: false })` pasca-pembayaran.
 
 ## Read Path
 
@@ -635,7 +657,7 @@ Saat notifikasi push diklik, user tidak langsung diarahkan ke hardcoded URL. Ser
 Notifikasi disisipkan action URL agar saat diklik langsung membuka modal/tab terkait:
 - **Produksi / Master Data / General**: `siteplan/view?id_kavling={id}` -> Membuka modal detail kavling default.
 - **Konsumen & MKDT**: `siteplan/view?id_kavling={id}&tab=konsumen` -> Membuka modal detail kavling langsung pada tab Konsumen.
-- **Keuangan & Tagihan**: `siteplan/view?id_kavling={id}&tab=keuangan` -> Membuka modal detail kavling pada tab Keuangan.
+- **Keuangan & Tagihan**: `siteplan/view?id_kavling={id}&tab=keuangan` atau `siteplan/view?id_kavling={id}&tab=tagihan` -> Membuka modal detail kavling pada tab Keuangan (`#dtt-hj`) dan memperluas accordion Tagihan (`#detail-finance-tagihan`), atau `list-kavling` untuk transaksi NUP tanpa kavling.
 - **Legal & Pajak**: `siteplan/view?id_kavling={id}&tab=legal` -> Membuka modal detail kavling pada tab Legal.
 - **Tiket Masalah**: `siteplan/view?id_kavling={id}&filter=Masalah&tiket_ref_type={ref_type}` -> Membuka modal detail kavling dengan filter tiket masalah.
 - **Target Kerja Siteplan**: `siteplan/view?target_kerja={id}` (`spa_route`: `/siteplan?target_kerja={id}`) -> Membuka peta siteplan proyek terkait dan langsung membuka panel `#target-kerja-panel` pada detail Target Kerja `#id`.

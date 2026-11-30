@@ -2,6 +2,7 @@
 
 namespace App\Services\Siteplan;
 
+use App\Exceptions\ServiceException;
 use App\Repositories\Keuangan\CashOutRepository;
 use App\Repositories\Keuangan\Cashout\CashoutKavlingRepo;
 use App\Repositories\Keuangan\CashoutSourceRepository;
@@ -65,15 +66,25 @@ class SiteplanDetailService
         $d['mkdt'] = $mkdt;
 
         $kavling = $this->siteplanRepository->getDetailKavling($idKavling);
-        if ($kavling && ! empty($kavling->perintah_bangun_file)) {
-            $this->attachAccessAndSignedUrl(
-                $kavling,
-                'kavling_perintah_bangun',
-                (int) $kavling->id_kavling,
-                'perintah_bangun',
-                false,
-                $userId
-            );
+        if ($kavling) {
+            $kavling->is_selesai_backfill  = (int) ($kavling->is_selesai_backfill ?? 0);
+            $kavling->backfill_jenis_akad  = $this->normalizeNullableText($kavling->backfill_jenis_akad ?? null);
+            $kavling->backfill_tahun       = ! empty($kavling->backfill_tahun) ? (int) $kavling->backfill_tahun : null;
+            $kavling->backfill_catatan     = $this->normalizeNullableText($kavling->backfill_catatan ?? null);
+            $kavling->backfill_by          = ! empty($kavling->backfill_by) ? (int) $kavling->backfill_by : null;
+            $kavling->backfill_by_username = $this->normalizeNullableText($kavling->backfill_by_username ?? null);
+            $kavling->backfill_at          = $this->normalizeNullableText($kavling->backfill_at ?? null);
+
+            if (! empty($kavling->perintah_bangun_file)) {
+                $this->attachAccessAndSignedUrl(
+                    $kavling,
+                    'kavling_perintah_bangun',
+                    (int) $kavling->id_kavling,
+                    'perintah_bangun',
+                    false,
+                    $userId
+                );
+            }
         }
         $d['kavling'] = $kavling;
 
@@ -161,6 +172,104 @@ class SiteplanDetailService
         $d['status'] = true;
 
         return $d;
+    }
+
+    /**
+     * Payload ringkas & ringan untuk Quick Detail Card saat user mengklik 1 kavling di kanvas Siteplan.
+     * Seluruh kalkulasi tagihan, jatuh tempo, status MKDT, progres bangunan, & hasil akad konsisten dengan #modal_detail.
+     *
+     * @throws ServiceException
+     */
+    public function getQuickDetail(int $idKavling, ?int $userId = null): array
+    {
+        if ($idKavling <= 0) {
+            throw new ServiceException('Parameter id_kavling tidak valid.', 422, [
+                'id_kavling' => 'Parameter id_kavling harus berupa angka positif.',
+            ]);
+        }
+
+        $header = $this->siteplanRepository->getQuickDetailKavlingHeader($idKavling);
+        if (! $header) {
+            throw new ServiceException('Data kavling tidak ditemukan.', 404);
+        }
+
+        $idMkdtInt         = (int) ($header->mkdt_id ?? 0);
+        $hasMkdt           = $idMkdtInt > 0;
+        $mkdt              = $hasMkdt ? $header : null;
+        $isSelesaiBackfill = (int) ($header->is_selesai_backfill ?? 0) === 1;
+        $backfillJenisAkad = $this->normalizeNullableText($header->backfill_jenis_akad ?? null);
+
+        $produksi = $this->siteplanRepository->getDetailProduksi($idKavling);
+
+        $tg       = $hasMkdt ? $this->siteplanRepository->getDetailKeuanganByMkdt($idMkdtInt) : [];
+        $sb       = $hasMkdt ? $this->siteplanRepository->getDetailLogPembayaranByMkdt($idMkdtInt) : [];
+        $sbDetail = $hasMkdt ? $this->siteplanRepository->getDetailLogPembayaranDetailByMkdt($idMkdtInt) : [];
+
+        $tagihan = $this->buildQuickTagihanSummary($idMkdtInt, $mkdt, $tg, $sb, $sbDetail, date('Y-m-d'));
+
+        $pa        = $hasMkdt ? $this->pencairanAkadService->getData($idMkdtInt, $idKavling) : null;
+        $isKpr     = $hasMkdt && (int) ($header->is_kpr ?? 0) === 1;
+        $hasilAkad = $this->buildQuickHasilAkadSummary($pa, $isKpr);
+
+        $targetRows = $this->siteplanRepository->getActiveTargetKerjaByKavling($idKavling);
+        $targetItems = [];
+        foreach ($targetRows as $row) {
+            $targetItems[] = [
+                'id'             => (int) ($row->id ?? 0),
+                'nama_target'    => (string) ($row->nama_target ?? ''),
+                'tanggal_target' => $this->normalizeNullableDate($row->tanggal_target ?? null),
+                'urgensi'        => strtolower(trim((string) ($row->urgensi ?? 'normal'))) ?: 'normal',
+            ];
+        }
+
+        $tiketRows  = $this->siteplanRepository->getActiveTiketMasalahByKavling($idKavling);
+        $tiketItems = [];
+        foreach ($tiketRows as $row) {
+            $tiketItems[] = [
+                'id'                 => (int) ($row->id ?? 0),
+                'prioritas'          => strtolower(trim((string) ($row->prioritas ?? 'normal'))) ?: 'normal',
+                'status'             => strtolower(trim((string) ($row->status ?? 'dibuat'))) ?: 'dibuat',
+                'tanggal_masalah'    => $this->normalizeNullableDate($row->tanggal_masalah ?? null),
+                'keterangan_ringkas' => $this->summarizePlainText($row->keterangan ?? null, 120),
+            ];
+        }
+
+        return [
+            'kavling' => [
+                'id'                  => (int) $header->id_kavling,
+                'id_proyek'           => isset($header->id_proyek) ? (int) $header->id_proyek : null,
+                'id_mkdt'             => $hasMkdt ? $idMkdtInt : null,
+                'no_kavling'          => (string) ($header->no_kavling ?? ''),
+                'nama_cluster'        => $this->normalizeNullableText($header->nama_cluster ?? null),
+                'nama_jalan'          => $this->normalizeNullableText($header->nama_jalan ?? null),
+                'tipe_display'        => $this->resolveQuickTipeDisplay($header),
+                'lb'                  => $this->normalizeNullableText($header->lb ?? null),
+                'lt'                  => $this->normalizeNullableText($header->lt ?? null),
+                'luas_tanah'          => $this->normalizeNullableText($header->luas_tanah ?? null),
+                'nama_konsumen'       => $hasMkdt ? $this->normalizeNullableText($header->nama_konsumen ?? null) : null,
+                'status_info'         => $this->resolveQuickStatusInfo($mkdt, $isSelesaiBackfill, $backfillJenisAkad),
+                'is_selesai_backfill' => $isSelesaiBackfill,
+                'backfill_jenis_akad' => $backfillJenisAkad,
+            ],
+            'bangunan' => [
+                'progress_persen'             => $produksi ? max(0, min(100, (int) round((float) ($produksi->progres_bangunan ?? 0)))) : 0,
+                'perintah_bangun'             => (int) ($header->perintah_bangun ?? 0) === 1,
+                'perintah_bangun_tgl'         => $this->normalizeNullableDate($header->perintah_bangun_tgl ?? null),
+                'tanggal_pembangunan'         => $this->normalizeNullableDate($produksi->tanggal_pembangunan ?? null),
+                'tanggal_selesai_pembangunan' => $this->normalizeNullableDate($produksi->tanggal_selesai_pembangunan ?? null),
+            ],
+            'tagihan'     => $tagihan,
+            'hasil_akad'  => $hasilAkad,
+            'target_kerja' => [
+                'count' => count($targetItems),
+                'items' => $targetItems,
+            ],
+            'tag_masalah' => [
+                'active_count'      => count($tiketItems),
+                'highest_prioritas' => $tiketItems[0]['prioritas'] ?? null,
+                'items'             => $tiketItems,
+            ],
+        ];
     }
 
     private function enrichMkdtFiles(object $mkdt, ?int $userId): void
@@ -272,9 +381,9 @@ class SiteplanDetailService
      * @param array<int, object> $tg
      * @return array<int, array{berita_acara: string, jatuh_tempo_tgl: string, nominal: float}>
      */
-    private function buildTagihanJatuhTempo(array $tg): array
+    private function buildTagihanJatuhTempo(array $tg, ?string $today = null): array
     {
-        $today = date('Y-m-d');
+        $today = ($today !== null && $today !== '') ? $today : date('Y-m-d');
 
         $dueRows = array_values(array_filter($tg, static function (object $row) use ($today): bool {
             if ((int) ($row->sudah_dibayar ?? 0) !== 0 || (int) ($row->is_void ?? 0) !== 0) {
@@ -763,5 +872,417 @@ class SiteplanDetailService
         $trimmed = trim((string) ($value ?? ''));
 
         return $trimmed === '' ? null : $trimmed;
+    }
+
+    private function resolveQuickTipeDisplay(object $header): string
+    {
+        $idTipe = (int) ($header->id_tipe ?? 0);
+        $parts  = array_values(array_filter([
+            $this->normalizeNullableText($header->no_tipe_rumah ?? null),
+            $this->normalizeNullableText($header->tipe_rumah ?? null),
+        ], static fn (?string $val): bool => $val !== null));
+
+        if ($idTipe > 0) {
+            if ($parts !== []) {
+                return implode(' / ', $parts);
+            }
+
+            return $this->normalizeNullableText($header->tipe_manual ?? null) ?? '-';
+        }
+
+        $tipeManual = $this->normalizeNullableText($header->tipe_manual ?? null);
+
+        return $tipeManual !== null
+            ? 'Belum ditetapkan (Rencana: ' . $tipeManual . ')'
+            : 'Belum ditetapkan';
+    }
+
+    /**
+     * @return array{label: string, tone: string, date: ?string}
+     */
+    private function resolveQuickStatusInfo(
+        ?object $mkdt,
+        bool $isSelesaiBackfill,
+        ?string $backfillJenisAkad
+    ): array {
+        if ($isSelesaiBackfill) {
+            $jenis = strtolower(trim((string) ($backfillJenisAkad ?? '')));
+            $label = match ($jenis) {
+                'subsidi'  => 'Akad Subsidi (Backfill)',
+                'komersil' => 'Akad Komersil (Backfill)',
+                default    => 'Selesai (Backfill)',
+            };
+
+            return [
+                'label' => $label,
+                'tone'  => 'success',
+                'date'  => null,
+            ];
+        }
+
+        if (! $mkdt) {
+            return [
+                'label' => 'Belum Terjual',
+                'tone'  => 'secondary',
+                'date'  => null,
+            ];
+        }
+
+        $statusMkdtUpper = strtoupper(trim((string) ($mkdt->status_mkdt ?? '')));
+        $isAjbUpper      = strtoupper(trim((string) ($mkdt->is_ajb ?? '')));
+
+        if ((int) ($mkdt->is_batal ?? 0) === 1 || $statusMkdtUpper === 'BATAL') {
+            $date = $this->firstValidDate([
+                $mkdt->mkdt_batal_tgl ?? null,
+                $mkdt->keuangan_batal_tgl ?? null,
+                $mkdt->mkdt_updated_at ?? ($mkdt->updated_at ?? null),
+            ]);
+
+            return [
+                'label' => 'Batal',
+                'tone'  => 'danger',
+                'date'  => $date,
+            ];
+        }
+
+        $isAkadAjb = (int) ($mkdt->akad ?? 0) === 1
+            || $this->isValidDateString($mkdt->akad_tgl ?? null)
+            || ($statusMkdtUpper === 'AKAD' && (int) ($mkdt->akad_indent ?? 0) !== 1);
+
+        if ($isAkadAjb) {
+            $date = $this->firstValidDate([
+                $mkdt->akad_tgl ?? null,
+                $mkdt->rencana_akad_tgl ?? null,
+                $mkdt->mkdt_updated_at ?? ($mkdt->updated_at ?? null),
+            ]);
+
+            return [
+                'label' => 'Akad AJB',
+                'tone'  => 'success',
+                'date'  => $date,
+            ];
+        }
+
+        $isAkadIndent = (
+            (int) ($mkdt->akad_indent ?? 0) === 1
+            || $this->isValidDateString($mkdt->akad_indent_tgl ?? null)
+            || $isAjbUpper === 'PPJB'
+        ) && (int) ($mkdt->akad ?? 0) !== 1;
+
+        if ($isAkadIndent) {
+            $date = $this->firstValidDate([
+                $mkdt->akad_indent_tgl ?? null,
+                $mkdt->rencana_akad_tgl ?? null,
+                $mkdt->mkdt_updated_at ?? ($mkdt->updated_at ?? null),
+            ]);
+
+            return [
+                'label' => 'Akad Indent',
+                'tone'  => 'primary',
+                'date'  => $date,
+            ];
+        }
+
+        $isSp3k = (int) ($mkdt->sp3k ?? 0) === 1
+            || $statusMkdtUpper === 'SP3K'
+            || $this->isValidDateString($mkdt->sp3k_tgl ?? null);
+
+        if ($isSp3k) {
+            return [
+                'label' => 'SP3K',
+                'tone'  => 'info',
+                'date'  => $this->firstValidDate([$mkdt->sp3k_tgl ?? null]),
+            ];
+        }
+
+        $isWawancara = (int) ($mkdt->wawancara ?? 0) === 1
+            || $statusMkdtUpper === 'WAWANCARA'
+            || $this->isValidDateString($mkdt->wawancara_tgl ?? null);
+
+        if ($isWawancara) {
+            return [
+                'label' => 'Wawancara',
+                'tone'  => 'warning',
+                'date'  => $this->firstValidDate([$mkdt->wawancara_tgl ?? null]),
+            ];
+        }
+
+        return [
+            'label' => 'Booking',
+            'tone'  => 'primary',
+            'date'  => $this->firstValidDate([$mkdt->booking_tgl ?? null]),
+        ];
+    }
+
+    /**
+     * @param array<int, object> $tg
+     * @param array<int, object> $sb
+     * @param array<int, object> $sbDetail
+     * @return array<string, mixed>
+     */
+    private function buildQuickTagihanSummary(
+        int $idMkdt,
+        ?object $mkdt,
+        array $tg,
+        array $sb,
+        array $sbDetail,
+        string $today
+    ): array {
+        $tagihanTotals     = $this->calculateTagihanTotals($tg, $mkdt);
+        $paymentAggregates = $idMkdt > 0
+            ? $this->calculatePembayaranTotals($idMkdt, $sb, $sbDetail, $tagihanTotals['total_um'])
+            : ['sudah_bayar_semua' => 0.0];
+
+        $totalTagihan    = (float) ($tagihanTotals['total_tagihan_semua'] ?? 0.0);
+        $sudahBayarSemua = (float) ($paymentAggregates['sudah_bayar_semua'] ?? 0.0);
+        $sisaSemua       = max(0.0, $totalTagihan - $sudahBayarSemua);
+        $totalEfektif    = $sudahBayarSemua + $sisaSemua;
+
+        $persen = $totalEfektif > 0
+            ? min(100, (int) round(($sudahBayarSemua / $totalEfektif) * 100))
+            : ($sudahBayarSemua > 0 ? 100 : 0);
+
+        $isLunas     = $totalTagihan > 0 && $sudahBayarSemua >= $totalTagihan;
+        $mkdtIsLunas = $mkdt !== null && (int) ($mkdt->is_lunas ?? 0) === 1;
+
+        $overdueRows  = $this->buildTagihanJatuhTempo($tg, $today);
+        $overdueCount = count($overdueRows);
+
+        $jatuhTempoTgl     = null;
+        $jatuhTempoOverdue = false;
+        $jatuhTempoBa      = null;
+        $jatuhTempoNominal = null;
+
+        if ($overdueCount > 0) {
+            $first             = $overdueRows[0];
+            $jatuhTempoTgl     = $first['jatuh_tempo_tgl'];
+            $jatuhTempoOverdue = true;
+            $jatuhTempoBa      = $first['berita_acara'];
+            $jatuhTempoNominal = (float) $first['nominal'];
+        } else {
+            $upcomingRows = array_values(array_filter($tg, static function (object $row) use ($today): bool {
+                if ((int) ($row->sudah_dibayar ?? 0) !== 0 || (int) ($row->is_void ?? 0) !== 0) {
+                    return false;
+                }
+
+                $dueDate = trim((string) ($row->jatuh_tempo_tgl ?? ''));
+
+                return $dueDate !== '' && $dueDate !== '0000-00-00' && $dueDate > $today;
+            }));
+
+            usort($upcomingRows, static function (object $a, object $b): int {
+                return strcmp((string) ($a->jatuh_tempo_tgl ?? ''), (string) ($b->jatuh_tempo_tgl ?? ''));
+            });
+
+            if ($upcomingRows !== []) {
+                $firstUpcoming     = $upcomingRows[0];
+                $jatuhTempoTgl     = trim((string) $firstUpcoming->jatuh_tempo_tgl);
+                $jatuhTempoOverdue = false;
+                $jatuhTempoBa      = (string) ($firstUpcoming->berita_acara ?? '-');
+                $jatuhTempoNominal = (float) ($firstUpcoming->nominal ?? 0);
+            }
+        }
+
+        return [
+            'total_tagihan'            => $totalTagihan,
+            'sudah_bayar'              => $sudahBayarSemua,
+            'sisa'                     => $sisaSemua,
+            'total_efektif'            => $totalEfektif,
+            'persen'                   => $persen,
+            'is_lunas'                 => $isLunas,
+            'mkdt_is_lunas'            => $mkdtIsLunas,
+            'jatuh_tempo_terdekat_tgl' => $jatuhTempoTgl,
+            'jatuh_tempo_is_overdue'   => $jatuhTempoOverdue,
+            'overdue_count'            => $overdueCount,
+            'jatuh_tempo_berita_acara' => $jatuhTempoBa,
+            'jatuh_tempo_nominal'      => $jatuhTempoNominal,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildQuickHasilAkadSummary(?array $pa, bool $isKpr): array
+    {
+        $payload = is_array($pa) ? ($pa['data'] ?? $pa) : null;
+        if (! is_array($payload) || (isset($pa['success']) && $pa['success'] === false)) {
+            return [
+                'is_kpr'                => $isKpr,
+                'total_hasil_akad'      => 0.0,
+                'total_cair_tenor'      => 0.0,
+                'sisa_cair'             => 0.0,
+                'persen'                => 0,
+                'status_key'            => 'none',
+                'status_label'          => $isKpr ? 'Belum Ada Rencana' : 'Non-KPR',
+                'tanggal_pengajuan'     => null,
+                'tanggal_cair_terakhir' => null,
+            ];
+        }
+
+        $plan          = $payload['plan'] ?? null;
+        $items         = is_array($payload['items'] ?? null) ? $payload['items'] : [];
+        $pengajuanList = is_array($payload['list_pengajuan'] ?? null) ? $payload['list_pengajuan'] : [];
+
+        $planId = is_object($plan)
+            ? (int) ($plan->id ?? 0)
+            : (is_array($plan) ? (int) ($plan['id'] ?? 0) : 0);
+
+        $totalHasilAkad = is_object($plan)
+            ? max(0.0, (float) ($plan->total_hasil_akad ?? 0))
+            : (is_array($plan) ? max(0.0, (float) ($plan['total_hasil_akad'] ?? 0)) : 0.0);
+
+        $nonVoidPengajuan = array_values(array_filter($pengajuanList, static function ($pg): bool {
+            $status = is_object($pg) ? ($pg->status ?? '') : ($pg['status'] ?? '');
+
+            return strtolower(trim((string) $status)) !== 'void';
+        }));
+
+        // Hitung pencairan khusus item jenis 'tenor' (eksklusi retensi) & non-void.
+        $hasItemSudahCair = false;
+        $totalCairTenor   = 0.0;
+        foreach ($items as $item) {
+            $jenis = is_object($item) ? ($item->jenis ?? '') : ($item['jenis'] ?? '');
+            if ($jenis !== 'tenor') {
+                continue;
+            }
+            if ((is_object($item) && property_exists($item, 'sudah_cair')) || (is_array($item) && array_key_exists('sudah_cair', $item))) {
+                $hasItemSudahCair = true;
+                $totalCairTenor  += (float) (is_object($item) ? $item->sudah_cair : $item['sudah_cair']);
+            }
+        }
+
+        if (! $hasItemSudahCair && $nonVoidPengajuan !== []) {
+            foreach ($nonVoidPengajuan as $pg) {
+                $details = is_object($pg) ? ($pg->details ?? []) : ($pg['details'] ?? []);
+                if (! is_array($details)) {
+                    continue;
+                }
+                foreach ($details as $detail) {
+                    $jenis = is_object($detail) ? ($detail->jenis ?? '') : ($detail['jenis'] ?? '');
+                    if ($jenis !== 'tenor') {
+                        continue;
+                    }
+                    $totalCairTenor += (float) (is_object($detail) ? ($detail->nominal_cair ?? 0) : ($detail['nominal_cair'] ?? 0));
+                }
+            }
+        }
+
+        $sisaCair = max(0.0, $totalHasilAkad - $totalCairTenor);
+        $persen   = $totalHasilAkad > 0
+            ? min(100, (int) round(($totalCairTenor / $totalHasilAkad) * 100))
+            : 0;
+
+        // Prioritaskan pengajuan aktif/partial terbaru untuk tanggal_pengajuan.
+        $activePartialPengajuan = array_values(array_filter($nonVoidPengajuan, static function ($pg): bool {
+            $status = strtolower(trim((string) (is_object($pg) ? ($pg->status ?? '') : ($pg['status'] ?? ''))));
+
+            return in_array($status, ['active', 'partial'], true);
+        }));
+
+        $pengajuanCandidates = $activePartialPengajuan !== [] ? $activePartialPengajuan : $nonVoidPengajuan;
+        $tanggalPengajuan    = $this->pickLatestDateFromRows($pengajuanCandidates, 'tanggal_pengajuan');
+
+        $tanggalCairTerakhir = $this->pickLatestDateFromRows($nonVoidPengajuan, 'tanggal_cair');
+        if ($tanggalCairTerakhir === null && $planId > 0) {
+            $tanggalCairTerakhir = $this->siteplanRepository->getLatestPencairanAkadPaymentDate($planId);
+        }
+
+        if ($totalHasilAkad <= 0.0) {
+            $statusKey   = 'none';
+            $statusLabel = $isKpr ? 'Belum Ada Rencana' : 'Non-KPR';
+        } elseif ($totalCairTenor >= $totalHasilAkad - 0.01) {
+            $statusKey   = 'paid';
+            $statusLabel = 'Cair 100%';
+        } elseif ($totalCairTenor > 0.0) {
+            $statusKey   = 'partial';
+            $statusLabel = 'Cair Sebagian';
+        } elseif ($nonVoidPengajuan !== []) {
+            $statusKey   = 'diajukan';
+            $statusLabel = 'Sudah Diajukan';
+        } else {
+            $statusKey   = 'belum_diajukan';
+            $statusLabel = 'Belum Diajukan';
+        }
+
+        return [
+            'is_kpr'                => $isKpr,
+            'total_hasil_akad'      => $totalHasilAkad,
+            'total_cair_tenor'      => $totalCairTenor,
+            'sisa_cair'             => $sisaCair,
+            'persen'                => $persen,
+            'status_key'            => $statusKey,
+            'status_label'          => $statusLabel,
+            'tanggal_pengajuan'     => $tanggalPengajuan,
+            'tanggal_cair_terakhir' => $tanggalCairTerakhir,
+        ];
+    }
+
+    /**
+     * @param array<int, object|array<string, mixed>> $rows
+     */
+    private function pickLatestDateFromRows(array $rows, string $field): ?string
+    {
+        $latest = null;
+        foreach ($rows as $row) {
+            $raw = is_object($row) ? ($row->$field ?? null) : ($row[$field] ?? null);
+            if (! $this->isValidDateString($raw)) {
+                continue;
+            }
+            $date = substr(trim((string) $raw), 0, 10);
+            if ($latest === null || strcmp($date, $latest) > 0) {
+                $latest = $date;
+            }
+        }
+
+        return $latest;
+    }
+
+    /**
+     * @param array<int, mixed> $candidates
+     */
+    private function firstValidDate(array $candidates): ?string
+    {
+        foreach ($candidates as $candidate) {
+            if ($this->isValidDateString($candidate)) {
+                return substr(trim((string) $candidate), 0, 10);
+            }
+        }
+
+        return null;
+    }
+
+    private function isValidDateString(mixed $value): bool
+    {
+        if ($value === null) {
+            return false;
+        }
+
+        $trimmed = trim((string) $value);
+        if (
+            $trimmed === ''
+            || $trimmed === '-'
+            || $trimmed === '0000-00-00'
+            || str_starts_with($trimmed, '0000-00-00')
+            || str_starts_with($trimmed, '1970-01-01')
+        ) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function summarizePlainText(mixed $value, int $maxLength = 120): string
+    {
+        $decoded = html_entity_decode(strip_tags((string) ($value ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $clean   = trim((string) preg_replace('/\s+/u', ' ', $decoded));
+        if ($clean === '') {
+            return '-';
+        }
+
+        if (mb_strlen($clean, 'UTF-8') <= $maxLength) {
+            return $clean;
+        }
+
+        return rtrim(mb_substr($clean, 0, max(1, $maxLength - 3), 'UTF-8')) . '...';
     }
 }

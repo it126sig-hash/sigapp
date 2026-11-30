@@ -53,7 +53,13 @@ class KavlingModel extends Model
 			'perintah_bangun_oleh',
 			'perintah_bangun_file',
 			'perintah_bangun_tgl',
-			'perintah_bangun'
+			'perintah_bangun',
+			'is_selesai_backfill',
+			'backfill_jenis_akad',
+			'backfill_tahun',
+			'backfill_catatan',
+			'backfill_by',
+			'backfill_at'
 		];
 	protected $useTimestamps = true;
 	protected $createdField  = 'created_at';
