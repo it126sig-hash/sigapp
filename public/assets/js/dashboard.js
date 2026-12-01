@@ -99,7 +99,6 @@
     let aktStart = 0;
     let aktIsLoading = false;
     let hasLoadedStatistik = false;
-    let lastLoadedYear = thn;
     let lastLoadedProyekId = null;
     let activeStatistikXhr = null;
 
@@ -134,7 +133,7 @@
     }
 
     // --------------------------------------------------------------------------
-    // 1. Render 4 Kartu Stok & Penjualan (Per Periode & Keseluruhan)
+    // 1. Render 3 Kartu Stok & Penjualan (Blok Periode & Keseluruhan Proyek)
     // --------------------------------------------------------------------------
     function renderStockAndSalesCards(stockSales) {
         const ss = stockSales || {};
@@ -142,41 +141,47 @@
         const stokTotal = ss.total || {};
         const pt = ss.penjualan_target || {};
         const salesPeriode = pt.periode || {};
-        const salesTotal = pt.total || {};
 
-        // Card 1: Status Stok & Kavling (Per Periode)
-        $('#stock-periode-total').text(formatNumber(stokPeriode.total_kavling));
-        $('#stock-periode-booking').text(formatNumber(stokPeriode.booking));
-        $('#stock-periode-akad').text(formatNumber(stokPeriode.akad));
+        // Card 1: Status Kavling (Per Periode)
+        const periodeBooking = Number(stokPeriode.booking || 0);
+        const periodeAkad = Number(stokPeriode.akad || 0);
+        const periodeBatal = Number(stokPeriode.batal || 0);
+        const periodeTotalBooking = stokPeriode.total_booking !== undefined && stokPeriode.total_booking !== null
+            ? Number(stokPeriode.total_booking)
+            : (periodeBooking + periodeBatal);
 
-        // Card 2: Status Stok & Kavling (Total)
-        $('#stock-total-kavling').text(formatNumber(stokTotal.total_kavling));
-        $('#stock-total-booking').text(formatNumber(stokTotal.booking));
-        $('#stock-total-akad').text(formatNumber(stokTotal.akad));
+        $('#stock-periode-booking').text(formatNumber(periodeBooking));
+        $('#stock-periode-akad').text(formatNumber(periodeAkad));
+        $('#stock-periode-batal').text(formatNumber(periodeBatal));
+        $('#stock-periode-total-booking').text(formatNumber(periodeTotalBooking));
 
-        // Card 3: Penjualan Target (Per Periode)
+        // Card 2: Penjualan vs Target (Per Periode)
         const pTargetTotal = Number(salesPeriode.target_total || 0);
         const pTargetSold = Number(salesPeriode.target_terjual || 0);
-        const pRawPct = pTargetTotal > 0 ? (pTargetSold / pTargetTotal) * 100 : 0;
+        const pRawPct = salesPeriode.persen_target !== undefined && salesPeriode.persen_target !== null
+            ? Number(salesPeriode.persen_target)
+            : (pTargetTotal > 0 ? (pTargetSold / pTargetTotal) * 100 : 0);
 
+        $('#sales-periode-total').text(formatNumber(salesPeriode.total_penjualan));
         $('#sales-periode-target').text(`${formatNumber(pTargetSold)} / ${formatNumber(pTargetTotal)} unit`);
         $('#sales-periode-target-pct').text(`${formatPercent(pRawPct)}%`);
         $('#sales-periode-target-bar').css('width', `${Math.min(100, Math.max(0, pRawPct))}%`);
         $('#sales-periode-nontarget').text(`${formatNumber(salesPeriode.non_target)} unit`);
-        $('#sales-periode-total').text(`${formatNumber(salesPeriode.total_penjualan)} unit`);
 
-        // Card 4: Penjualan Keseluruhan
-        const tTargetTotal = Number(salesTotal.target_total || 0);
-        const tTargetSold = Number(salesTotal.target_terjual || 0);
-        const tRawPct = tTargetTotal > 0 ? (tTargetSold / tTargetTotal) * 100 : 0;
-        const tahunTargetAll = salesTotal.tahun || thn;
+        // Card 3: Status Kavling (Posisi Keseluruhan Proyek)
+        const totalBookingAktif = Number(stokTotal.booking || 0);
+        const totalAkad = Number(stokTotal.akad || 0);
+        const totalBatal = Number(stokTotal.batal || 0);
+        const totalBookingAll = stokTotal.total_booking !== undefined && stokTotal.total_booking !== null
+            ? Number(stokTotal.total_booking)
+            : (totalBookingAktif + totalBatal);
 
-        $('#sales-all-tahun-badge').text(`Keseluruhan \u00B7 Target ${tahunTargetAll}`);
-        $('#sales-all-target').text(`${formatNumber(tTargetSold)} / ${formatNumber(tTargetTotal)} unit`);
-        $('#sales-all-target-pct').text(`${formatPercent(tRawPct)}%`);
-        $('#sales-all-target-bar').css('width', `${Math.min(100, Math.max(0, tRawPct))}%`);
-        $('#sales-all-nontarget').text(`${formatNumber(salesTotal.non_target)} unit`);
-        $('#sales-all-total').text(`${formatNumber(salesTotal.total_penjualan)} unit`);
+        $('#stock-total-booking-all').text(formatNumber(totalBookingAll));
+        $('#stock-total-booking-aktif').text(formatNumber(totalBookingAktif));
+        $('#stock-total-akad').text(formatNumber(totalAkad));
+        $('#stock-total-batal').text(formatNumber(totalBatal));
+
+        refreshFeathers();
     }
 
     // --------------------------------------------------------------------------
@@ -1000,7 +1005,6 @@
         }
 
         const isInitialOrProjectChange = !hasLoadedStatistik || (lastLoadedProyekId !== idProyek);
-        const isYearChange = (lastLoadedYear !== thn);
         const requestYear = (!statistik && chart) ? chartThn : thn;
 
         if (statistik && activeStatistikXhr && activeStatistikXhr.readyState !== 4) {
@@ -1026,9 +1030,7 @@
                 if (statistik) {
                     $('#card-stock-periode, #card-sales-periode').addClass('is-loading');
                     if (isInitialOrProjectChange) {
-                        $('#card-stock-total, #card-sales-total').addClass('is-loading');
-                    } else if (isYearChange) {
-                        $('#card-sales-total').addClass('is-loading');
+                        $('#card-stock-total').addClass('is-loading');
                     }
                     $('#dashboard-dept-tab-content').addClass('is-loading');
                     renderKpiSkeleton();
@@ -1058,7 +1060,6 @@
 
                     updateActivePeriodLabels();
                     hasLoadedStatistik = true;
-                    lastLoadedYear = thn;
                     lastLoadedProyekId = idProyek;
                 }
 
@@ -1129,7 +1130,7 @@
             complete: function(xhr) {
                 if (statistik) {
                     if (!activeStatistikXhr || xhr === activeStatistikXhr) {
-                        $('#card-stock-periode, #card-stock-total, #card-sales-periode, #card-sales-total, #dashboard-dept-tab-content').removeClass('is-loading');
+                        $('#card-stock-periode, #card-stock-total, #card-sales-periode, #dashboard-dept-tab-content').removeClass('is-loading');
                         if (xhr === activeStatistikXhr) {
                             activeStatistikXhr = null;
                         }

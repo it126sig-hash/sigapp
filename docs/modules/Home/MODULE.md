@@ -2,7 +2,7 @@
 
 **Status:** `MAPPED`  
 **Readiness Score:** `40/100`  
-**Last Synced:** `2026-12-01 09:53:41` @ `a90c494`  
+**Last Synced:** `2026-12-01 11:13:17` @ `4c43160`  
 
 ## Purpose
 Dashboard eksekutif dan operasional multi-departemen yang menyajikan ringkasan metrik lintas divisi (MKDT/Sales, Produksi, Legal, Planning, Keuangan), antrean tindakan cepat (*Action Queue*), peringatan dini (*Alerts*) berbasis wewenang role, grafik perbandingan tren transaksi booking & akad, serta pemantauan log aktivitas sistem.
@@ -73,7 +73,7 @@ Dashboard eksekutif dan operasional multi-departemen yang menyajikan ringkasan m
 - `app/Controllers/Home.php` (713 baris, 11 public methods: `index()`, `dashboard()`, `getData($id_proyek, $sdate, $edate)`, `getDashboard()`, `getBookingAkad($field = 'booking_tgl', $id_proyek = null, $thn = null, $bln = null)`, `loadAktivitas()`, `generateMenu($menu)`, `getMenuBtn()`, `getMenuItemsJson()`, `getKop()`, `getHak($id_user, $nama_hak = null)`)
 
 ### Services (1)
-- `app/Services/DashboardService.php` (773 baris, 5 public methods)
+- `app/Services/DashboardService.php` (814 baris, 5 public methods)
 
 ### Repositories (0)
 
@@ -83,7 +83,7 @@ Dashboard eksekutif dan operasional multi-departemen yang menyajikan ringkasan m
 - `app/Views/home` (1 file: `dashboard.php`)
 
 ### JavaScript (1 file)
-- `public/assets/js/dashboard.js` (1409 baris)
+- `public/assets/js/dashboard.js` (1410 baris)
 
 ## Key Functions
 - **Controller (`app/Controllers/Home.php`):**

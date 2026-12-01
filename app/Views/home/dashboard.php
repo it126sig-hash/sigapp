@@ -53,137 +53,165 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                 </div>
             </div>
 
-            <!-- 2. Project Stock & Sales Grid (4 Cards: 2x2 Desktop, 1 Column Mobile) -->
-            <div class="stock-sales-grid" id="dashboard-stock-sales-grid">
-                <!-- Card 1: Status Stok & Kavling (Per Periode) -->
-                <div class="stock-sales-card" id="card-stock-periode">
-                    <div class="stock-sales-card-header">
-                        <h5 class="stock-sales-card-title">
-                            <span class="stock-sales-title-icon"><i data-feather="pie-chart"></i></span>
-                            <span>Status Stok &amp; Kavling</span>
-                        </h5>
-                        <span class="dashboard-scope-badge scope-period">Periode: <span class="js-period-label">-</span></span>
-                    </div>
-                    <div class="stock-metrics-row">
-                        <div class="stock-metric-box is-total">
-                            <div class="stock-metric-label">Total Kavling</div>
-                            <div class="stock-metric-value" id="stock-periode-total">-</div>
-                            <div class="stock-metric-sub">Seluruh unit proyek</div>
-                        </div>
-                        <div class="stock-metric-box is-booking">
-                            <div class="stock-metric-label">Booking</div>
-                            <div class="stock-metric-value" id="stock-periode-booking">-</div>
-                            <div class="stock-metric-sub">Akad Indent = 0 &amp; AJB = 0, incl. NUP</div>
-                        </div>
-                        <div class="stock-metric-box is-akad">
-                            <div class="stock-metric-label">Akad</div>
-                            <div class="stock-metric-value" id="stock-periode-akad">-</div>
-                            <div class="stock-metric-sub">Indent / AJB / Backfill</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Card 2: Status Stok & Kavling (Total) -->
-                <div class="stock-sales-card" id="card-stock-total">
-                    <div class="stock-sales-card-header">
-                        <h5 class="stock-sales-card-title">
-                            <span class="stock-sales-title-icon is-slate"><i data-feather="layers"></i></span>
-                            <span>Status Stok &amp; Kavling</span>
-                        </h5>
-                        <span class="dashboard-scope-badge scope-total">Keseluruhan</span>
-                    </div>
-                    <div class="stock-metrics-row">
-                        <div class="stock-metric-box is-total">
-                            <div class="stock-metric-label">Total Kavling</div>
-                            <div class="stock-metric-value" id="stock-total-kavling">-</div>
-                            <div class="stock-metric-sub">Akumulasi master kavling</div>
-                        </div>
-                        <div class="stock-metric-box is-booking">
-                            <div class="stock-metric-label">Booking</div>
-                            <div class="stock-metric-value" id="stock-total-booking">-</div>
-                            <div class="stock-metric-sub">Total booking aktif &amp; NUP</div>
-                        </div>
-                        <div class="stock-metric-box is-akad">
-                            <div class="stock-metric-label">Akad</div>
-                            <div class="stock-metric-value" id="stock-total-akad">-</div>
-                            <div class="stock-metric-sub">Total terealisasi akad</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Card 3: Penjualan Target (Per Periode) -->
-                <div class="stock-sales-card" id="card-sales-periode">
-                    <div class="stock-sales-card-header">
-                        <h5 class="stock-sales-card-title">
-                            <span class="stock-sales-title-icon"><i data-feather="trending-up"></i></span>
-                            <span>Penjualan Target</span>
-                        </h5>
-                        <span class="dashboard-scope-badge scope-period">Periode: <span class="js-period-label">-</span></span>
-                    </div>
-                    <div class="sales-metrics-list">
-                        <div class="sales-metric-row is-target">
-                            <div class="sales-metric-top">
-                                <span class="sales-metric-label">Penjualan Kavling Target</span>
-                                <span class="sales-metric-value text-primary" id="sales-periode-target">0 / 0 unit</span>
-                            </div>
-                            <div class="sales-target-progress-wrap">
-                                <div class="sales-target-progress">
-                                    <div class="sales-target-progress-bar" id="sales-periode-target-bar"></div>
+            <!-- 2. Project Stock & Sales Blocks (3 Cards in 2 Visual Sections) -->
+            <div class="dashboard-stock-sales-blocks" id="dashboard-stock-sales-grid">
+                <!-- Blok 1: Performa Periode -->
+                <section class="dashboard-period-section" id="dashboard-period-section" aria-label="Performa Periode">
+                    <div class="dashboard-section-header">
+                        <div class="dashboard-section-heading-wrap">
+                            <span class="dashboard-section-accent" aria-hidden="true"></span>
+                            <span class="dashboard-section-icon"><i data-feather="bar-chart-2"></i></span>
+                            <div class="dashboard-section-titles">
+                                <div class="dashboard-section-title-row">
+                                    <h4 class="dashboard-section-title">Performa Periode</h4>
+                                    <span class="period-badge-chip js-period-label">-</span>
                                 </div>
-                                <span class="sales-target-pct" id="sales-periode-target-pct">0%</span>
-                            </div>
-                        </div>
-                        <div class="sales-metric-row">
-                            <div class="sales-metric-top">
-                                <span class="sales-metric-label">Penjualan Non-Target</span>
-                                <span class="sales-metric-value" id="sales-periode-nontarget">0 unit</span>
-                            </div>
-                        </div>
-                        <div class="sales-metric-row is-highlight">
-                            <div class="sales-metric-top">
-                                <span class="sales-metric-label">Total Penjualan (Target &amp; Non-Target)</span>
-                                <span class="sales-metric-value text-primary" id="sales-periode-total">0 unit</span>
+                                <p class="dashboard-section-subtitle">Hasil penjualan dan status kavling pada periode yang dipilih</p>
                             </div>
                         </div>
                     </div>
-                </div>
 
-                <!-- Card 4: Penjualan Keseluruhan -->
-                <div class="stock-sales-card" id="card-sales-total">
-                    <div class="stock-sales-card-header">
-                        <h5 class="stock-sales-card-title">
-                            <span class="stock-sales-title-icon is-slate"><i data-feather="award"></i></span>
-                            <span>Penjualan Keseluruhan</span>
-                        </h5>
-                        <span class="dashboard-scope-badge scope-total" id="sales-all-tahun-badge">Keseluruhan &middot; Target <?= date('Y') ?></span>
-                    </div>
-                    <div class="sales-metrics-list">
-                        <div class="sales-metric-row is-target">
-                            <div class="sales-metric-top">
-                                <span class="sales-metric-label">Penjualan Kavling Target</span>
-                                <span class="sales-metric-value text-primary" id="sales-all-target">0 / 0 unit</span>
+                    <div class="period-cards-grid">
+                        <!-- Card 1: Status Kavling (Periode) -->
+                        <div class="stock-sales-card" id="card-stock-periode">
+                            <div class="stock-sales-card-header">
+                                <h5 class="stock-sales-card-title">
+                                    <span class="stock-sales-title-icon"><i data-feather="box"></i></span>
+                                    <span>Status Kavling</span>
+                                </h5>
                             </div>
-                            <div class="sales-target-progress-wrap">
-                                <div class="sales-target-progress">
-                                    <div class="sales-target-progress-bar is-all" id="sales-all-target-bar"></div>
+                            <div class="stock-tiles-grid">
+                                <div class="stock-tile is-amber">
+                                    <div class="stock-tile-head">
+                                        <span class="stock-tile-icon"><i data-feather="calendar"></i></span>
+                                        <span class="stock-tile-label">Booking Aktif &amp; NUP</span>
+                                    </div>
+                                    <div class="stock-tile-value" id="stock-periode-booking">-</div>
                                 </div>
-                                <span class="sales-target-pct" id="sales-all-target-pct">0%</span>
+                                <div class="stock-tile is-green">
+                                    <div class="stock-tile-head">
+                                        <span class="stock-tile-icon"><i data-feather="check-circle"></i></span>
+                                        <span class="stock-tile-label">Akad</span>
+                                    </div>
+                                    <div class="stock-tile-value" id="stock-periode-akad">-</div>
+                                    <div class="stock-tile-sub">Indent + AJB</div>
+                                </div>
+                                <div class="stock-tile is-red">
+                                    <div class="stock-tile-head">
+                                        <span class="stock-tile-icon"><i data-feather="x-circle"></i></span>
+                                        <span class="stock-tile-label">Batal</span>
+                                    </div>
+                                    <div class="stock-tile-value" id="stock-periode-batal">-</div>
+                                    <div class="stock-tile-sub">Booking status batal</div>
+                                </div>
+                            </div>
+                            <div class="stock-footer-strip">
+                                <i data-feather="info"></i>
+                                <span>Total booking selama periode: <strong id="stock-periode-total-booking">0</strong> <span class="text-muted">(Booking aktif + NUP + Batal)</span></span>
                             </div>
                         </div>
-                        <div class="sales-metric-row">
-                            <div class="sales-metric-top">
-                                <span class="sales-metric-label">Penjualan Non-Target</span>
-                                <span class="sales-metric-value" id="sales-all-nontarget">0 unit</span>
+
+                        <!-- Card 2: Penjualan vs Target (Periode) -->
+                        <div class="stock-sales-card" id="card-sales-periode">
+                            <div class="stock-sales-card-header">
+                                <h5 class="stock-sales-card-title">
+                                    <span class="stock-sales-title-icon"><i data-feather="trending-up"></i></span>
+                                    <span>Penjualan vs Target</span>
+                                </h5>
                             </div>
-                        </div>
-                        <div class="sales-metric-row is-highlight">
-                            <div class="sales-metric-top">
-                                <span class="sales-metric-label">Total Penjualan (Target &amp; Non-Target)</span>
-                                <span class="sales-metric-value text-primary" id="sales-all-total">0 unit</span>
+                            <div class="sales-hero-block">
+                                <div class="sales-hero-label">Total Penjualan</div>
+                                <div class="sales-hero-value-wrap">
+                                    <span class="sales-hero-value" id="sales-periode-total">0</span>
+                                    <span class="sales-unit">unit</span>
+                                </div>
+                                <div class="sales-akad-note">
+                                    <i data-feather="info"></i>
+                                    <span>Dihitung dari kavling <strong>Akad (Indent + AJB)</strong> pada periode terpilih</span>
+                                </div>
+                            </div>
+                            <div class="sales-breakdown-list">
+                                <div class="sales-breakdown-item">
+                                    <div class="sales-breakdown-top">
+                                        <span class="sales-breakdown-label">
+                                            <span class="sales-dot is-blue" aria-hidden="true"></span>
+                                            <span>Penjualan Kavling Target</span>
+                                        </span>
+                                        <strong class="sales-progress-value" id="sales-periode-target">0 / 0 unit</strong>
+                                    </div>
+                                    <div class="sales-target-progress-wrap">
+                                        <div class="sales-target-progress">
+                                            <div class="sales-target-progress-bar" id="sales-periode-target-bar"></div>
+                                        </div>
+                                        <span class="sales-target-pct" id="sales-periode-target-pct">0%</span>
+                                    </div>
+                                </div>
+                                <div class="sales-breakdown-item">
+                                    <div class="sales-breakdown-top">
+                                        <span class="sales-breakdown-label">
+                                            <span class="sales-dot is-indigo" aria-hidden="true"></span>
+                                            <span>Penjualan Non-Target</span>
+                                        </span>
+                                        <strong class="sales-progress-value" id="sales-periode-nontarget">0 unit</strong>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
+                </section>
+
+                <!-- Blok 2: Posisi Keseluruhan Proyek -->
+                <section class="dashboard-overall-section" id="dashboard-overall-section" aria-label="Posisi Keseluruhan Proyek">
+                    <div class="dashboard-section-header">
+                        <div class="dashboard-section-heading-wrap">
+                            <span class="dashboard-section-icon is-overall"><i data-feather="layers"></i></span>
+                            <div class="dashboard-section-titles">
+                                <div class="dashboard-section-title-row">
+                                    <h4 class="dashboard-section-title">Posisi Keseluruhan Proyek</h4>
+                                </div>
+                                <p class="dashboard-section-subtitle">Akumulasi sejak awal proyek</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 3: Status Kavling (Keseluruhan) -->
+                    <div class="stock-sales-card" id="card-stock-total">
+                        <div class="stock-sales-card-header">
+                            <h5 class="stock-sales-card-title">
+                                <span class="stock-sales-title-icon is-slate"><i data-feather="box"></i></span>
+                                <span>Status Kavling</span>
+                            </h5>
+                            <span class="dashboard-scope-badge scope-total">Keseluruhan</span>
+                        </div>
+                        <div class="stock-tiles-grid is-overall">
+                            <div class="stock-tile is-amber">
+                                <div class="stock-tile-head">
+                                    <span class="stock-tile-icon"><i data-feather="calendar"></i></span>
+                                    <span class="stock-tile-label">Total Booking</span>
+                                </div>
+                                <div class="stock-tile-value" id="stock-total-booking-all">-</div>
+                                <div class="stock-tile-sub">Booking aktif + NUP + Batal</div>
+                                <div class="stock-tile-mini">Aktif &amp; NUP: <strong class="stock-tile-mini-val" id="stock-total-booking-aktif">0</strong></div>
+                            </div>
+                            <div class="stock-tile is-green">
+                                <div class="stock-tile-head">
+                                    <span class="stock-tile-icon"><i data-feather="check-circle"></i></span>
+                                    <span class="stock-tile-label">Total Akad</span>
+                                </div>
+                                <div class="stock-tile-value" id="stock-total-akad">-</div>
+                                <div class="stock-tile-sub">Indent + AJB</div>
+                            </div>
+                            <div class="stock-tile is-red">
+                                <div class="stock-tile-head">
+                                    <span class="stock-tile-icon"><i data-feather="x-circle"></i></span>
+                                    <span class="stock-tile-label">Batal</span>
+                                </div>
+                                <div class="stock-tile-value" id="stock-total-batal">-</div>
+                                <div class="stock-tile-sub">Booking status batal</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </div>
 
             <!-- 3. Action Queue Strip (Tugas Saya & Persetujuan Mendesak) -->

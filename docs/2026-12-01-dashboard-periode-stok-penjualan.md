@@ -3,7 +3,7 @@
 - **Tanggal Mulai:** 2026-12-01
 - **Modul Terkait:** `Home` (Dashboard)
 - **Mode Tugas:** `UI_REPORT` + Backend Enhancement
-- **Status Keseluruhan:** `COMPLETED`
+- **Status Keseluruhan:** `COMPLETED` *(Fase A s/d G2 selesai & QA PASS)*
 
 ---
 
@@ -31,6 +31,10 @@
 | **Fase C** | Frontend `home/dashboard.php`, `dashboard.css`, `dashboard.js` (4 kartu, skeleton loading, redesign tab filter periode) | `sigapp-frontend` | `DONE` | `php -l`, `node --check`, & `git diff --check` target bersih |
 | **Fase D1** | QA Independen: `codegraph`, Playwright E2E, `sigapp-ui-acuan`, & verifikasi angka SQL | `sigapp-qa` | `DONE` | Sertifikat `PASS` (Putaran 2): 0 broken callers, pill `#2057a3` 34px bebas Waves.js, angka & chart 2026↔2025 sinkron, skeleton & mobile `390x844` lulus |
 | **Fase D2** | Sinkronisasi `docs/modules/Home/MODULE.md` & finalisasi work doc | `sigapp-docs` | `DONE` | `MODULE.md` disinkronkan via `module:sync`, work doc difinalisasi |
+| **Fase E** | Backend: satukan definisi `Akad` (`Status Kavling` == `Penjualan vs Target`), tambah `batal` & `total_booking` | `sigapp-engineer` | `DONE` | `php -l` bersih; uji live MySQL Proyek 13 & 11 (`Akad === Total Penjualan`, `Total Booking = Aktif+NUP+Batal`) |
+| **Fase F** | Frontend: redesign 3 kartu (hapus Total Kavling & Penjualan Kumulatif), icon Feather, & caption Akad | `sigapp-frontend` | `DONE` | `php -l`, `node --check`, & `git diff --check` target bersih |
+| **Fase G1** | QA Independen: verifikasi `Akad == Total Penjualan`, `Total Booking = Aktif+NUP+Batal`, Playwright E2E | `sigapp-qa` | `DONE` | Sertifikat `PASS`: 3 kartu & 13 Feather SVG bersih, `Akad === Total Penjualan` (`15`/`65`/`30`), `Total Booking = Aktif+NUP+Batal` (`0`/`28`/`4` & `33`), mobile `390x844` lulus |
+| **Fase G2** | Sinkronisasi `docs/modules/Home/MODULE.md` & finalisasi akhir work doc | `sigapp-docs` | `DONE` | Delegasi ke `sigapp-docs` |
 
 ---
 
@@ -66,6 +70,31 @@
 ### [2026-12-01 09:55] Fase D2 — Perekaman Perubahan, Sinkronisasi Modul, & Finalisasi Work Doc (`sigapp-docs`)
 - **Aksi:** Memperbarui `ModuleCatalog.php` (mendaftarkan `public/assets/css/dashboard.css`), menjalankan `php spark module:sync Home`, memperbarui `docs/modules/Home/MODULE.md`, serta memfinalisasi dokumen kerja ini (`Status Keseluruhan` = `COMPLETED`, seluruh baris fase `DONE`, entri log Fase D2 ditambahkan, dan ringkasan file final diselaraskan).
 - **Verifikasi:** `git status --short` diverifikasi bersih dari file liar.
+
+### [2026-12-01 10:59] Fase E (Mulai) — Persetujuan Redesign 3 Kartu & Fix Bug Selisih Stok vs Penjualan
+- **Keputusan Disetujui User:**
+  1. Redesign menjadi **3 kartu**: (1) *Performa Periode — Status Kavling* (tanpa Total Kavling; tampilkan Booking Aktif + NUP, Akad Indent+AJB, Batal, & footer Total Booking), (2) *Penjualan vs Target* (preferensi desain gambar 1 tanpa persentase besar di kanan; dihitung dari kavling **Akad** + caption keterangan), dan (3) *Posisi Keseluruhan Proyek — Status Kavling* (tanpa Total Kavling & tanpa Penjualan Kumulatif; tampilkan Booking Aktif + NUP, Total Akad, Batal, & footer Total Booking).
+  2. `Batal` = `is_batal = 1 OR status_mkdt = 'Batal'` (tidak termasuk yang sudah akad), tanggal acuan periode `booking_tgl` (fallback `DATE(created_at)`).
+  3. `Total Booking = Booking Aktif + NUP + Batal`.
+  4. `Penjualan vs Target` dihitung dari **Akad** saja (`akad_indent=1 OR akad=1 OR is_selesai_backfill=1`) dengan tanggal acuan akad tunggal (`akad_tgl`, fallback `akad_indent_tgl`, atau aturan backfill), sehingga `status_kavling.periode.akad === penjualan_target.periode.total_penjualan`.
+
+### [2026-12-01 11:02] Fase E — Penyelarasan Definisi Akad & Tambahan Metrik Batal/Total Booking (`sigapp-engineer`)
+- **Perubahan:** `app/Services/DashboardService.php` (`getStockAndSalesSummary` L101–314) direfaktor memakai definisi & tanggal acuan `Akad` tunggal untuk `periode.akad` dan `penjualan_target.periode.total_penjualan`, menghapus `$saleDateExpr` yang sebelumnya memicu selisih, serta menambahkan `batal`, `total_booking` (`booking + batal`), dan `persen_target`.
+- **Verifikasi:** `php -l app/Services/DashboardService.php` bersih; uji CLI CI4/MySQL Proyek `13` (`2026-02`: `15 === 15`, `2026`: `65 === 65` & `total_booking = 24+4 = 28`, `2025`: `30 === 30`, `total`: `210 === 210` & `total_booking = 24+9 = 33`) & Proyek `11` (`2022`: `18 === 18`) lulus 100%.
+
+### [2026-12-01 11:06] Fase F — Redesign Frontend 3 Kartu & Feather Icons (`sigapp-frontend`)
+- **Perubahan:**
+  - `app/Views/home/dashboard.php`: Mengganti layout 4 kartu menjadi 2 blok visual berisi 3 kartu (`#card-stock-periode`, `#card-sales-periode` dengan catatan `.sales-akad-note` & tanpa kotak persentase besar kanan, serta `#card-stock-total` tanpa Total Kavling & Penjualan Kumulatif) dengan Feather icons murni.
+  - `public/assets/css/dashboard.css`: Styling scoped `.dashboard-page` untuk `.dashboard-period-section`, `.dashboard-overall-section`, `.stock-tiles-grid`, `.stock-footer-strip`, `.sales-hero-block`, `.sales-akad-note`, shimmer `.is-loading`, serta pembersihan class 4 kartu lama.
+  - `public/assets/js/dashboard.js`: Memperbarui `renderStockAndSalesCards()` untuk 3 kartu + cleanup selector Card 4 (`#card-sales-total`, `#sales-all-*`).
+- **Verifikasi:** `php -l app/Views/home/dashboard.php` bersih, `node --check public/assets/js/dashboard.js` exit 0, `git diff --check` 3 file target bersih.
+
+### [2026-12-01 11:12] Fase G1 — Inspeksi QA Independen Redesign 3 Kartu (`sigapp-qa`) → `PASS`
+- **Hasil QA:** Sertifikat **`PASS`**.
+- **Audit Simbol & CLI:** `codegraph_explore` = 0 broken callers; 0 sisa referensi selector lama (`#card-sales-total`, `#sales-all-`, `#stock-total-kavling`, `#stock-periode-total`); `php spark routes` valid.
+- **Playwright E2E (`http://localhost/sigapp.dev/dashboard`):**
+  - MKDT (`citra`, Proyek `13`, `0` console error): `#dashboard-period-section` (2 kartu) & `#dashboard-overall-section` (1 kartu) tampil dengan 13 Feather SVG (`0` emoji/gambar eksternal, `0` kotak persentase besar kanan, `.sales-akad-note` tampil). Harmoni angka terverifikasi di `2026-02` (`15 === 15`, booking `0+0=0`), `Per Tahun 2026` (`65 === 65`, booking `24+4=28`, target `15/114` + non-target `50`), `Per Tahun 2025` (`30 === 30`, booking `0+4=4`), dan keseluruhan (`33 = 24+9`, akad `210`, batal `9`); skeleton shimmer & mobile `390x844` (`0` overflow) lulus.
+  - Planning (`purnama`): Mode non-finance & 3 kartu tampil normal (`0` error JS).
 
 ---
 

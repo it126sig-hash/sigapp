@@ -99,8 +99,9 @@ class DashboardService
     }
 
     /**
-     * Gathers 4-card Stock & Sales Summary (Total Kavling, Booking, Akad, Penjualan Target vs Non-Target)
-     * for both the selected period ($sdate..$edate) and overall project totals (including NUP & Backfill).
+     * Gathers Stock & Sales Summary (Total Kavling, Booking Aktif + NUP, Batal, Total Booking, Akad,
+     * and Penjualan Target vs Non-Target aligned 100% with Akad) for both the selected period
+     * ($sdate..$edate) and overall project totals (including NUP & Backfill).
      */
     public function getStockAndSalesSummary(int $idProyek, string $sdate, string $edate): array
     {
@@ -161,7 +162,6 @@ class DashboardService
 
         $akadDateExpr = "(CASE WHEN m.akad_tgl IS NOT NULL AND m.akad_tgl > '1000-01-01' THEN m.akad_tgl WHEN m.akad_indent_tgl IS NOT NULL AND m.akad_indent_tgl > '1000-01-01' THEN m.akad_indent_tgl ELSE NULL END)";
         $bookingDateExpr = "(CASE WHEN m.booking_tgl IS NOT NULL AND m.booking_tgl > '1000-01-01' THEN m.booking_tgl ELSE DATE(m.created_at) END)";
-        $saleDateExpr = "(CASE WHEN m.booking_tgl IS NOT NULL AND m.booking_tgl > '1000-01-01' THEN m.booking_tgl WHEN m.akad_tgl IS NOT NULL AND m.akad_tgl > '1000-01-01' THEN m.akad_tgl WHEN m.akad_indent_tgl IS NOT NULL AND m.akad_indent_tgl > '1000-01-01' THEN m.akad_indent_tgl ELSE DATE(m.created_at) END)";
 
         if (!$hasBackfillField) {
             $backfillPeriodCond = '0 = 1';
@@ -171,16 +171,20 @@ class DashboardService
             $backfillPeriodCond = "({$activeMkdtCond} AND {$akadDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc})";
         }
 
+        // Single canonical Akad condition shared by Status Kavling and Penjualan vs Target
+        $totalAkadKavCond = "(({$isBackfillExpr}) OR ({$isNotBackfillExpr} AND {$activeMkdtCond} AND {$isAkadMkdt}))";
+        $periodeAkadKavCond = "(({$isBackfillExpr} AND {$backfillPeriodCond}) OR ({$isNotBackfillExpr} AND {$activeMkdtCond} AND {$isAkadMkdt} AND {$akadDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc}))";
+
         // 1. Total/Keseluruhan aggregation (timed for performance transparency)
         $tTotalStart = microtime(true);
 
         $totKavSql = "
             SELECT
                 COUNT(k.id_kavling) AS total_kavling,
-                COALESCE(SUM(CASE WHEN ({$isBackfillExpr}) OR ({$isNotBackfillExpr} AND {$activeMkdtCond} AND {$isAkadMkdt}) THEN 1 ELSE 0 END), 0) AS akad,
+                COALESCE(SUM(CASE WHEN {$totalAkadKavCond} THEN 1 ELSE 0 END), 0) AS akad,
                 COALESCE(SUM(CASE WHEN {$isNotBackfillExpr} AND {$activeMkdtCond} AND {$isBookingMkdt} THEN 1 ELSE 0 END), 0) AS booking,
-                COALESCE(SUM(CASE WHEN (({$isBackfillExpr}) OR ({$isNotBackfillExpr} AND {$activeMkdtCond})) AND {$tgtNotNullExpr} THEN 1 ELSE 0 END), 0) AS target_terjual,
-                COALESCE(SUM(CASE WHEN (({$isBackfillExpr}) OR ({$isNotBackfillExpr} AND {$activeMkdtCond})) AND {$tgtNullExpr} THEN 1 ELSE 0 END), 0) AS non_target
+                COALESCE(SUM(CASE WHEN {$totalAkadKavCond} AND {$tgtNotNullExpr} THEN 1 ELSE 0 END), 0) AS target_terjual,
+                COALESCE(SUM(CASE WHEN {$totalAkadKavCond} AND {$tgtNullExpr} THEN 1 ELSE 0 END), 0) AS non_target
             FROM kavling k
             JOIN jalan j ON j.id_jalan = k.id_jalan
             JOIN cluster c ON c.id_cluster = j.id_cluster
@@ -193,8 +197,7 @@ class DashboardService
         $totNupSql = "
             SELECT
                 COALESCE(SUM(CASE WHEN {$isAkadMkdt} THEN 1 ELSE 0 END), 0) AS nup_akad,
-                COALESCE(SUM(CASE WHEN {$isBookingMkdt} THEN 1 ELSE 0 END), 0) AS nup_booking,
-                COUNT(m.id_mkdt) AS nup_total
+                COALESCE(SUM(CASE WHEN {$isBookingMkdt} THEN 1 ELSE 0 END), 0) AS nup_booking
             FROM mkdt m
             WHERE m.id_proyek = {$idProyekInt}
               AND (m.id_kavling IS NULL OR m.id_kavling = 0)
@@ -203,22 +206,20 @@ class DashboardService
         ";
         $totNup = $this->db->query($totNupSql)->getRow();
 
-        $queryMs = round((microtime(true) - $tTotalStart) * 1000, 2);
-
         $totalKavling = (int) ($totKav->total_kavling ?? 0);
         $totalBooking = (int) ($totKav->booking ?? 0) + (int) ($totNup->nup_booking ?? 0);
         $totalAkad = (int) ($totKav->akad ?? 0) + (int) ($totNup->nup_akad ?? 0);
         $totalTargetTerjual = (int) ($totKav->target_terjual ?? 0);
-        $totalNonTarget = (int) ($totKav->non_target ?? 0) + (int) ($totNup->nup_total ?? 0);
+        $totalNonTarget = (int) ($totKav->non_target ?? 0) + (int) ($totNup->nup_akad ?? 0);
         $totalPenjualan = $totalTargetTerjual + $totalNonTarget;
 
         // 2. Periode aggregation ($sdate..$edate)
         $perKavSql = "
             SELECT
-                COALESCE(SUM(CASE WHEN ({$isBackfillExpr} AND {$backfillPeriodCond}) OR ({$isNotBackfillExpr} AND {$activeMkdtCond} AND {$isAkadMkdt} AND {$akadDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc}) THEN 1 ELSE 0 END), 0) AS akad,
+                COALESCE(SUM(CASE WHEN {$periodeAkadKavCond} THEN 1 ELSE 0 END), 0) AS akad,
                 COALESCE(SUM(CASE WHEN {$isNotBackfillExpr} AND {$activeMkdtCond} AND {$isBookingMkdt} AND {$bookingDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN 1 ELSE 0 END), 0) AS booking,
-                COALESCE(SUM(CASE WHEN (({$isBackfillExpr} AND {$backfillPeriodCond}) OR ({$isNotBackfillExpr} AND {$activeMkdtCond} AND {$saleDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc})) AND {$tgtNotNullExpr} THEN 1 ELSE 0 END), 0) AS target_terjual,
-                COALESCE(SUM(CASE WHEN (({$isBackfillExpr} AND {$backfillPeriodCond}) OR ({$isNotBackfillExpr} AND {$activeMkdtCond} AND {$saleDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc})) AND {$tgtNullExpr} THEN 1 ELSE 0 END), 0) AS non_target
+                COALESCE(SUM(CASE WHEN {$periodeAkadKavCond} AND {$tgtNotNullExpr} THEN 1 ELSE 0 END), 0) AS target_terjual,
+                COALESCE(SUM(CASE WHEN {$periodeAkadKavCond} AND {$tgtNullExpr} THEN 1 ELSE 0 END), 0) AS non_target
             FROM kavling k
             JOIN jalan j ON j.id_jalan = k.id_jalan
             JOIN cluster c ON c.id_cluster = j.id_cluster
@@ -231,8 +232,7 @@ class DashboardService
         $perNupSql = "
             SELECT
                 COALESCE(SUM(CASE WHEN {$isAkadMkdt} AND {$akadDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN 1 ELSE 0 END), 0) AS nup_akad,
-                COALESCE(SUM(CASE WHEN {$isBookingMkdt} AND {$bookingDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN 1 ELSE 0 END), 0) AS nup_booking,
-                COALESCE(SUM(CASE WHEN {$saleDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN 1 ELSE 0 END), 0) AS nup_sold
+                COALESCE(SUM(CASE WHEN {$isBookingMkdt} AND {$bookingDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN 1 ELSE 0 END), 0) AS nup_booking
             FROM mkdt m
             WHERE m.id_proyek = {$idProyekInt}
               AND (m.id_kavling IS NULL OR m.id_kavling = 0)
@@ -241,11 +241,46 @@ class DashboardService
         ";
         $perNup = $this->db->query($perNupSql)->getRow();
 
+        // 3. Batal (Booking dengan status Batal, non-akad, non-active backfill) & Total Booking
+        $notActiveBackfillBatalCond = $hasBackfillField
+            ? 'NOT (k.id_kavling IS NOT NULL AND COALESCE(k.is_selesai_backfill, 0) = 1 AND k.id_mkdt = m.id_mkdt)'
+            : '1 = 1';
+
+        $batalSql = "
+            SELECT
+                COUNT(m.id_mkdt) AS total_batal,
+                COALESCE(SUM(CASE WHEN {$bookingDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN 1 ELSE 0 END), 0) AS periode_batal
+            FROM mkdt m
+            LEFT JOIN kavling k ON k.id_kavling = m.id_kavling
+            LEFT JOIN jalan j ON j.id_jalan = k.id_jalan
+            LEFT JOIN cluster c ON c.id_cluster = j.id_cluster
+            WHERE COALESCE(NULLIF(m.id_proyek, 0), c.id_proyek) = {$idProyekInt}
+              AND (COALESCE(m.is_batal, 0) = 1 OR LOWER(TRIM(COALESCE(m.status_mkdt, ''))) = 'batal')
+              AND COALESCE(m.akad_indent, 0) = 0
+              AND COALESCE(m.akad, 0) = 0
+              AND {$notActiveBackfillBatalCond}
+        ";
+        $batalRow = $this->db->query($batalSql)->getRow();
+
+        $queryMs = round((microtime(true) - $tTotalStart) * 1000, 2);
+
+        $totalBatal = (int) ($batalRow->total_batal ?? 0);
+        $periodeBatal = (int) ($batalRow->periode_batal ?? 0);
+        $totalBookingAll = $totalBooking + $totalBatal;
+
         $periodeBooking = (int) ($perKav->booking ?? 0) + (int) ($perNup->nup_booking ?? 0);
+        $periodeBookingAll = $periodeBooking + $periodeBatal;
         $periodeAkad = (int) ($perKav->akad ?? 0) + (int) ($perNup->nup_akad ?? 0);
         $periodeTargetTerjual = (int) ($perKav->target_terjual ?? 0);
-        $periodeNonTarget = (int) ($perKav->non_target ?? 0) + (int) ($perNup->nup_sold ?? 0);
+        $periodeNonTarget = (int) ($perKav->non_target ?? 0) + (int) ($perNup->nup_akad ?? 0);
         $periodeTotalPenjualan = $periodeTargetTerjual + $periodeNonTarget;
+
+        $periodePersenTarget = $targetTotal > 0
+            ? round(($periodeTargetTerjual / $targetTotal) * 100, 1)
+            : 0;
+        $totalPersenTarget = $targetTotal > 0
+            ? round(($totalTargetTerjual / $targetTotal) * 100, 1)
+            : 0;
 
         return [
             'periode' => [
@@ -255,11 +290,15 @@ class DashboardService
                 'total_kavling' => $totalKavling,
                 'booking'       => $periodeBooking,
                 'akad'          => $periodeAkad,
+                'batal'         => $periodeBatal,
+                'total_booking' => $periodeBookingAll,
             ],
             'total' => [
                 'total_kavling' => $totalKavling,
                 'booking'       => $totalBooking,
                 'akad'          => $totalAkad,
+                'batal'         => $totalBatal,
+                'total_booking' => $totalBookingAll,
             ],
             'penjualan_target' => [
                 'periode' => [
@@ -268,6 +307,7 @@ class DashboardService
                     'target_terjual'  => $periodeTargetTerjual,
                     'non_target'      => $periodeNonTarget,
                     'total_penjualan' => $periodeTotalPenjualan,
+                    'persen_target'   => $periodePersenTarget,
                 ],
                 'total' => [
                     'tahun'           => $tahun,
@@ -275,6 +315,7 @@ class DashboardService
                     'target_terjual'  => $totalTargetTerjual,
                     'non_target'      => $totalNonTarget,
                     'total_penjualan' => $totalPenjualan,
+                    'persen_target'   => $totalPersenTarget,
                 ],
             ],
             'query_ms' => $queryMs,
