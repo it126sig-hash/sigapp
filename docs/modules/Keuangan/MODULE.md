@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-30 14:31:06` @ `9e42a4e`  
+**Last Synced:** `2026-12-01 19:55:17` @ `85c4838`  
 
 ## Purpose
 Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operasional, SPP, bank KPR, pajak, dan ledger kas.
@@ -605,7 +605,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Services/Keuangan/Cashout/CashoutSubkonService.php` (2362 baris, 22 public methods)
 - `app/Services/Keuangan/CashInReportService.php` (212 baris, 4 public methods)
 - `app/Services/Keuangan/HasilAkadReportService.php` (199 baris, 3 public methods)
-- `app/Services/Keuangan/PrintService.php` (1060 baris, 10 public methods)
+- `app/Services/Keuangan/PrintService.php` (1165 baris, 10 public methods)
 - `app/Services/Keuangan/DanaJaminanService.php` (776 baris, 11 public methods)
 - `app/Services/Keuangan/DireksiService.php` (393 baris, 9 public methods)
 - `app/Services/Keuangan/PenagihanService.php` (1353 baris, 18 public methods)
@@ -1116,6 +1116,13 @@ _Jalankan `php spark module:deadcode Keuangan` untuk mengaudit dead code kandida
   - 6 Service lain (`PembayaranService`, `PajakService`, `CashOutService`, `CashoutSubkonService`, `DireksiService`, `PenagihanService`) hanya memakai `db_connect()` untuk transaksi DB tanpa `->table()`/`->query()` langsung.
 
 ## Change Log
+- **2026-12-01 [`BUGFIX`] — Perbaikan Resolusi Logo PDF Kuitansi di `PrintService` & View mPDF (`85c48381`):**
+  - **Routes & Public Contracts:** Tidak ada perubahan rute HTTP (`/api/keuangan/print/kuitansi*` & `/pembayaran/kuitansi*/cetak` tetap Zero-Downtime); `KeuanganCashInApiBridgeTest` `11/11` PASS dan PDF menghasilkan `/Subtype /Image` tertanam baik di endpoint API maupun web legacy.
+  - **Controller / Service / Repo / Model:**
+    - `app/Services/Keuangan/PrintService.php` (`1165` baris): Menambahkan helper privat `resolveProjectLogoForPdf(?object $proyek): ?array` dengan prioritas `logo_pt` lalu fallback `logo`, resolusi path aman via `FileAccessService::existingPath()` + fallback `FCPATH`, pembacaan dimensi proporsional `@getimagesize()`, serta konversi ke Base64 Data URI (termasuk konversi `webp` melalui GD ke PNG agar kompatibel penuh dengan mPDF; mengembalikan `null` jika berkas kosong/tidak ada di disk), dan meneruskan `$data['logo']` pada `printKuitansi()`, `printKuitansiUm()`, `renderKuitansiBinary()`, dan `renderKuitansiUmBinary()`.
+  - **View / CSS / JS:**
+    - `app/Views/pdf/kuitansi_pembayaran.php` & `app/Views/pdf/kuitansi_pembayaran-uangmuka.php`: Merender tag `<img>` proporsional hanya ketika `! empty($logo['src'])`, mencegah broken image `[x]` saat file logo tidak tersedia.
+  - **Deprecations:** Tidak ada.
 - **2026-11-30 [`FEATURE`] — Trigger Notifikasi Pembayaran Tagihan (`PEMBAYARAN_TAGIHAN`) & Fix Deep-Link `?tab=tagihan`:**
   - **Routes & Public Contracts:** Tidak ada perubahan rute HTTP. `PembayaranService::__construct()` diperluas dengan parameter opsional ketiga `?NotifikasiService $notif = null` dan method public `getNotificationContextByMkdt(int $idMkdt): ?array`; `NotificationEvent::PEMBAYARAN_TAGIHAN` (`'pembayaran_tagihan'`) terdaftar sebagai kontrak event resmi ke MKDT & Direksi (`'4;9'`).
   - **Controller / Service / Repo / Model / Migration / Seeder / Tests:**
