@@ -20,13 +20,15 @@ class CashoutKavlingRepo
 
     public function getDataTables(array $var): array
     {
-        $search = $var['search']['value'] ?? '';
+        $search = trim((string) ($var['search']['value'] ?? ''));
         $idProyek = $var['id_proyek'] ?? null;
+        $idCluster = ! empty($var['id_cluster']) ? (int) $var['id_cluster'] : null;
+        $idJalan = ! empty($var['id_jalan']) ? (int) $var['id_jalan'] : null;
 
         $recordsTotal = $this->countDataTables('', $idProyek);
-        $recordsFiltered = $this->countDataTables($search, $idProyek);
+        $recordsFiltered = $this->countDataTables($search, $idProyek, $idCluster, $idJalan);
 
-        $builder = $this->dataTablesBaseQuery($search, $idProyek);
+        $builder = $this->dataTablesBaseQuery($search, $idProyek, $idCluster, $idJalan);
         $builder->orderBy('j.nama_jalan', 'ASC')->orderBy('ABS(k.no_kavling)', 'ASC')->orderBy('k.no_kavling', 'ASC');
 
         if (isset($var['start'], $var['length']) && (int) $var['length'] > 0) {
@@ -42,13 +44,63 @@ class CashoutKavlingRepo
         ];
     }
 
-    private function countDataTables(string $search = '', $idProyek = null): int
+    /**
+     * @return array{clusters: array<int, array<string, mixed>>, jalan: array<int, array<string, mixed>>}
+     */
+    public function getClusterJalanOptions(?int $idProyek): array
     {
-        $countBuilder = $this->db->table('(' . $this->dataTablesBaseQuery($search, $idProyek)->getCompiledSelect() . ') t');
+        if ($idProyek === null || $idProyek <= 0 || ! $this->db->tableExists('cluster') || ! $this->db->tableExists('jalan')) {
+            return [
+                'clusters' => [],
+                'jalan'    => [],
+            ];
+        }
+
+        $hasNamaCluster = $this->db->fieldExists('nama_cluster', 'cluster');
+        $clusterSelect = $hasNamaCluster ? 'id_cluster, nama_cluster, id_proyek' : 'id_cluster, id_proyek';
+
+        $clusterBuilder = $this->db->table('cluster')
+            ->select($clusterSelect)
+            ->where('id_proyek', $idProyek);
+        if ($this->db->fieldExists('deleted_at', 'cluster')) {
+            $clusterBuilder->where('deleted_at', null);
+        }
+        $clusterBuilder->orderBy($hasNamaCluster ? 'nama_cluster' : 'id_cluster', 'ASC');
+        $clusters = $clusterBuilder->get()->getResultArray();
+
+        $jalanBuilder = $this->db->table('jalan j')
+            ->select('j.id_jalan, j.id_cluster, j.nama_jalan')
+            ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
+            ->where('cl.id_proyek', $idProyek);
+        if ($this->db->fieldExists('deleted_at', 'cluster')) {
+            $jalanBuilder->where('cl.deleted_at', null);
+        }
+        if ($this->db->fieldExists('deleted_at', 'jalan')) {
+            $jalanBuilder->where('j.deleted_at', null);
+        }
+        $jalan = $jalanBuilder->orderBy('j.nama_jalan', 'ASC')->get()->getResultArray();
+
+        return [
+            'clusters' => array_map(static fn (array $r): array => [
+                'id_cluster'   => (int) $r['id_cluster'],
+                'nama_cluster' => (string) ($r['nama_cluster'] ?? ''),
+                'id_proyek'    => (int) $r['id_proyek'],
+            ], $clusters),
+            'jalan' => array_map(static fn (array $r): array => [
+                'id_jalan'   => (int) $r['id_jalan'],
+                'id_cluster' => (int) $r['id_cluster'],
+                'nama_jalan' => (string) ($r['nama_jalan'] ?? ''),
+            ], $jalan),
+        ];
+    }
+
+    private function countDataTables(string $search = '', $idProyek = null, ?int $idCluster = null, ?int $idJalan = null): int
+    {
+        $countBuilder = $this->db->table('(' . $this->dataTablesBaseQuery($search, $idProyek, $idCluster, $idJalan)->getCompiledSelect() . ') t');
         return (int) ($countBuilder->select('COUNT(*) as total')->get()->getRow()->total ?? 0);
     }
 
-    private function dataTablesBaseQuery(string $search = '', $idProyek = null)
+    private function dataTablesBaseQuery(string $search = '', $idProyek = null, ?int $idCluster = null, ?int $idJalan = null)
     {
         $hasAlokasi = $this->db->tableExists('cashout_alokasi');
         $hasSource  = $this->db->tableExists('cashout_source');
@@ -112,13 +164,50 @@ class CashoutKavlingRepo
             ? '(COALESCE(pj.total, 0) + COALESCE(pj_v2.total, 0)) AS total_pajak'
             : 'COALESCE(pj.total, 0) AS total_pajak';
 
+        $hasNamaCluster = $this->db->fieldExists('nama_cluster', 'cluster');
+        $hasTipeManual  = $this->db->fieldExists('tipe_manual', 'kavling');
+        $hasHargaJual   = $this->db->tableExists('hargajual');
+        $hasHargaAkhir  = $hasHargaJual && $this->db->fieldExists('harga_akhir', 'kavling');
+        $hasMkdtHj      = $hasHargaJual && $this->db->fieldExists('id_hargajual', 'mkdt');
+        $hasHjIdTipe    = $hasHargaJual && $this->db->fieldExists('id_tipe', 'hargajual');
+
+        $hjJoinExpr = null;
+        if ($hasHargaAkhir && $hasMkdtHj) {
+            $hjJoinExpr = 'hj.id = COALESCE(NULLIF(k.harga_akhir, 0), NULLIF(m.id_hargajual, 0))';
+        } elseif ($hasHargaAkhir) {
+            $hjJoinExpr = 'hj.id = k.harga_akhir';
+        } elseif ($hasMkdtHj) {
+            $hjJoinExpr = 'hj.id = m.id_hargajual';
+        }
+
+        $namaClusterSelect = $hasNamaCluster ? 'cl.nama_cluster' : "'' AS nama_cluster";
+
+        $tipeParts = [];
+        if ($hjJoinExpr !== null && $hasHjIdTipe) {
+            $tipeParts[] = "NULLIF(TRIM(t_hj.tipe_rumah), '')";
+            $tipeParts[] = "NULLIF(TRIM(hj.id_tipe), '')";
+        }
+        $tipeParts[] = "NULLIF(TRIM(t.tipe_rumah), '')";
+        if ($hasTipeManual) {
+            $tipeParts[] = "NULLIF(TRIM(k.tipe_manual), '')";
+        }
+        $tipeExpr = 'COALESCE(' . implode(', ', $tipeParts) . ", '')";
+
+        $noTipeExpr = ($hjJoinExpr !== null && $hasHjIdTipe)
+            ? "COALESCE(NULLIF(TRIM(t_hj.no_tipe_rumah), ''), NULLIF(TRIM(t.no_tipe_rumah), ''), '')"
+            : "COALESCE(NULLIF(TRIM(t.no_tipe_rumah), ''), '')";
+
         $builder = $this->db->table('kavling k')
             ->select("
                 k.id_kavling,
+                j.id_jalan,
                 j.nama_jalan,
                 k.no_kavling,
-                t.tipe_rumah,
-                t.no_tipe_rumah,
+                cl.id_cluster,
+                {$namaClusterSelect},
+                {$tipeExpr} AS tipe_rumah,
+                {$tipeExpr} AS nama_tipe,
+                {$noTipeExpr} AS no_tipe_rumah,
                 m.id_mkdt,
                 m.status_mkdt,
                 kon.nama_konsumen,
@@ -133,7 +222,16 @@ class CashoutKavlingRepo
             ->join('proyek p', 'p.id_proyek = cl.id_proyek')
             ->join('tipe t', 't.id_tipe = k.id_tipe', 'left')
             ->join('mkdt m', 'm.id_mkdt = k.id_mkdt', 'left')
-            ->join('konsumen kon', 'kon.id_konsumen = m.id_konsumen', 'left')
+            ->join('konsumen kon', 'kon.id_konsumen = m.id_konsumen', 'left');
+
+        if ($hjJoinExpr !== null) {
+            $builder->join('hargajual hj', $hjJoinExpr, 'left', false);
+            if ($hasHjIdTipe) {
+                $builder->join('tipe t_hj', 'CAST(t_hj.id_tipe AS CHAR) = TRIM(hj.id_tipe)', 'left', false);
+            }
+        }
+
+        $builder
             ->join(
                 $coSubquery,
                 'co.id_kavling = k.id_kavling',
@@ -191,12 +289,23 @@ class CashoutKavlingRepo
             )
             ->where('p.id_proyek', $idProyek);
 
+        if ($idCluster !== null && $idCluster > 0) {
+            $builder->where('cl.id_cluster', $idCluster);
+        }
+
+        if ($idJalan !== null && $idJalan > 0) {
+            $builder->where('j.id_jalan', $idJalan);
+        }
+
         if ($search !== '') {
             $builder->groupStart()
                 ->like('j.nama_jalan', $search)
                 ->orLike('k.no_kavling', $search)
-                ->orLike('kon.nama_konsumen', $search)
-                ->groupEnd();
+                ->orLike('kon.nama_konsumen', $search);
+            if ($hasNamaCluster) {
+                $builder->orLike('cl.nama_cluster', $search);
+            }
+            $builder->groupEnd();
         }
 
         return $builder;

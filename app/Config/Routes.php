@@ -641,6 +641,8 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
     $routes->get('cashout-v2/kavling-options', 'Cashout\CashoutV2Controller::kavlingOptions');
     $routes->get('cashout-v2/kavling/(:num)', 'Cashout\CashoutV2Controller::kavlingContext/$1');
     $routes->get('cashout-kavling/meta', 'Cashout\CashoutKavlingController::meta');
+    $routes->match(['get', 'post'], 'cashout-kavling/list', 'Cashout\CashoutKavlingController::getDataTables');
+    $routes->match(['get', 'post'], 'cashout-kavling/detail-list', 'Cashout\CashoutKavlingController::getDetailList');
     $routes->get('cashout-subkon/meta', 'Cashout\CashoutSubkonController::meta');
     $routes->post('cashout-subkon/kontrabon', 'Cashout\CashoutSubkonController::catatKontrabon');
     $routes->post('cashout-subkon/ajukan-spp', 'Cashout\CashoutSubkonController::ajukanSppBatch');

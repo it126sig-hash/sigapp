@@ -49,12 +49,15 @@ class CashoutKavlingService
         $canPajak = function_exists('in_groups') && in_groups(['1', '3', '10']);
 
         $proyek = $idProyek ? $this->getProyekModel()->find($idProyek) : null;
+        $locationOptions = $this->repo->getClusterJalanOptions($idProyek);
 
         return [
             'active_project' => $proyek ? [
                 'id' => (int) $proyek->id_proyek,
                 'name' => (string) ($proyek->nama_proyek ?? ''),
             ] : null,
+            'cluster_options' => $locationOptions['clusters'],
+            'jalan_options' => $locationOptions['jalan'],
             'pph' => $this->getDb()->table('pph')->where('deleted_at', null)->get()->getResult(),
             'ppn' => $this->getDb()->table('ppn')->where('deleted_at', null)->get()->getResult(),
             'checklist_subitems' => $this->getChecklistSubitemsForCurrentUser(),
@@ -152,13 +155,33 @@ class CashoutKavlingService
             $totalPajak = (float) $row->total_pajak;
             $grandTotal = $totalCashout + $totalProduksi + $totalSubkon + $totalMgm;
 
+            $namaJalan = trim((string) ($row->nama_jalan ?? ''));
+            $noKavling = trim((string) ($row->no_kavling ?? ''));
+            if ($namaJalan !== '' && $noKavling !== '') {
+                $kavlingLabel = "{$namaJalan} No {$noKavling}";
+            } elseif ($namaJalan !== '') {
+                $kavlingLabel = $namaJalan;
+            } elseif ($noKavling !== '') {
+                $kavlingLabel = "No {$noKavling}";
+            } else {
+                $kavlingLabel = '';
+            }
+
+            $tipeRumah = (string) ($row->tipe_rumah ?? '');
+            $namaTipe = trim((string) ($row->nama_tipe ?? $tipeRumah));
+
             $items[] = [
                 'id_kavling' => (int) $row->id_kavling,
+                'id_cluster' => isset($row->id_cluster) && $row->id_cluster !== null ? (int) $row->id_cluster : null,
+                'nama_cluster' => (string) ($row->nama_cluster ?? ''),
+                'id_jalan' => isset($row->id_jalan) && $row->id_jalan !== null ? (int) $row->id_jalan : null,
                 'id_mkdt' => $row->id_mkdt ? (int) $row->id_mkdt : null,
-                'nama_jalan' => (string) ($row->nama_jalan ?? ''),
-                'no_kavling' => (string) ($row->no_kavling ?? ''),
+                'nama_jalan' => $namaJalan,
+                'no_kavling' => $noKavling,
+                'kavling_label' => $kavlingLabel,
                 'no_tipe_rumah' => (string) ($row->no_tipe_rumah ?? ''),
-                'tipe_rumah' => (string) ($row->tipe_rumah ?? ''),
+                'tipe_rumah' => $tipeRumah,
+                'nama_tipe' => $namaTipe,
                 'status_mkdt' => (string) ($row->status_mkdt ?? ''),
                 'nama_konsumen' => (string) ($row->nama_konsumen ?? ''),
                 'total_cashout_keu' => $totalCashout,
@@ -175,13 +198,21 @@ class CashoutKavlingService
             ];
         }
 
+        $total = (int) $result['recordsFiltered'];
+        $perPage = (int) ($var['per_page'] ?? 25);
+        $page = (int) ($var['page'] ?? 1);
+        $totalPages = ($total > 0 && $perPage > 0) ? (int) ceil($total / $perPage) : 0;
+
         return [
             'items' => $items,
             'meta' => [
+                'page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'total_pages' => $totalPages,
                 'draw' => (int) ($var['draw'] ?? 1),
-                'recordsTotal' => $result['recordsTotal'],
-                'recordsFiltered' => $result['recordsFiltered'],
-                'total' => $result['recordsFiltered'],
+                'recordsTotal' => (int) $result['recordsTotal'],
+                'recordsFiltered' => $total,
             ],
         ];
     }
@@ -278,15 +309,45 @@ class CashoutKavlingService
     {
         $search = $var['search'] ?? '';
         if (! is_array($search)) {
-            $search = ['value' => (string) $search];
+            $search = ['value' => trim((string) $search)];
         } elseif (! array_key_exists('value', $search)) {
             $search['value'] = '';
+        } else {
+            $search['value'] = trim((string) $search['value']);
         }
+
+        $hasPage = array_key_exists('page', $var) && $var['page'] !== '' && $var['page'] !== null;
+        $hasPerPage = array_key_exists('per_page', $var) && $var['per_page'] !== '' && $var['per_page'] !== null;
+
+        if ($hasPage || $hasPerPage) {
+            $fallbackLength = isset($var['length']) && (int) $var['length'] > 0 ? (int) $var['length'] : 25;
+            $perPage = $hasPerPage ? (int) $var['per_page'] : $fallbackLength;
+            $perPage = max(1, min(200, $perPage));
+            $page = $hasPage ? max(1, (int) $var['page']) : 1;
+            $start = ($page - 1) * $perPage;
+            $length = $perPage;
+        } else {
+            $start = max(0, (int) ($var['start'] ?? 0));
+            $length = isset($var['length']) ? (int) $var['length'] : 25;
+            $perPage = $length > 0 ? $length : 25;
+            $page = (int) floor($start / $perPage) + 1;
+        }
+
+        $idCluster = isset($var['id_cluster']) && $var['id_cluster'] !== '' && (int) $var['id_cluster'] > 0
+            ? (int) $var['id_cluster']
+            : null;
+        $idJalan = isset($var['id_jalan']) && $var['id_jalan'] !== '' && (int) $var['id_jalan'] > 0
+            ? (int) $var['id_jalan']
+            : null;
 
         return array_merge($var, [
             'draw' => (int) ($var['draw'] ?? 1),
-            'start' => max(0, (int) ($var['start'] ?? 0)),
-            'length' => isset($var['length']) ? (int) $var['length'] : 25,
+            'start' => $start,
+            'length' => $length,
+            'page' => $page,
+            'per_page' => $perPage,
+            'id_cluster' => $idCluster,
+            'id_jalan' => $idJalan,
             'search' => $search,
             'order' => is_array($var['order'] ?? null) ? $var['order'] : [],
             'columns' => is_array($var['columns'] ?? null) ? $var['columns'] : [],
