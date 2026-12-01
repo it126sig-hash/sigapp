@@ -79,11 +79,17 @@ class CashoutSubkonService
             $contractStatuses
         );
 
+        $locationOptions = $this->repo->getClusterJalanOptions($idProyek);
+        $subkonOptions = $this->repo->getSubkonOptions();
+
         return [
             'contract_statuses' => $contractStatuses,
             'detail_statuses' => $detailStatuses,
             'statuses' => $legacyStatuses,
             'termin_statuses' => $detailStatuses,
+            'cluster_options' => $locationOptions['clusters'],
+            'jalan_options' => $locationOptions['jalan'],
+            'subkon_options' => $subkonOptions,
             'queue_counts' => $this->repo->getQueueCounts($idProyek),
             'permissions' => [
                 'can_view' => $canView,
@@ -152,19 +158,73 @@ class CashoutSubkonService
         ];
     }
 
-    public function getDataTablesRaw(array $var): array
+    public function getDataTablesRaw(array $var, ?int $actorId = null): array
     {
         $var = $this->normalizeDataTablesParams($var);
         $result = $this->repo->getDataTables($var);
+        $rows = $result['rows'] ?? [];
+
+        $allKavlingIds = [];
+        foreach ($rows as $row) {
+            foreach ($this->decodeCsv($row->id_kavlings ?? null) as $kid) {
+                $intKid = (int) $kid;
+                if ($intKid > 0) {
+                    $allKavlingIds[$intKid] = $intKid;
+                }
+            }
+        }
+        $kavlingMetaMap = $allKavlingIds !== []
+            ? $this->repo->getKavlingMetaMapByIds(array_values($allKavlingIds))
+            : [];
+
+        $effectiveActorId = ($actorId !== null && $actorId > 0) ? $actorId : $this->currentUserId();
         $items = [];
 
-        foreach ($result['rows'] as $row) {
+        foreach ($rows as $row) {
             $idKavlings = $this->decodeCsv($row->id_kavlings ?? null);
-            $selectedKavlings = $this->decodeKavlings($row->kavling_options ?? null);
+            $selectedKavlings = array_map(static function (array $kav) use ($kavlingMetaMap): array {
+                $kid = (int) ($kav['id_kavling'] ?? 0);
+                $meta = $kavlingMetaMap[$kid] ?? null;
+                $namaJalan = trim((string) ($meta['nama_jalan'] ?? ($kav['nama_jalan'] ?? '')));
+                $noKavling = trim((string) ($meta['no_kavling'] ?? ($kav['no_kavling'] ?? '')));
+                $kavlingLabel = $meta['kavling_label'] ?? trim(($namaJalan !== '' ? $namaJalan . ' No ' : '') . $noKavling);
+                $namaTipe = (string) ($meta['nama_tipe'] ?? '');
+
+                return [
+                    'id_kavling' => (string) ($kav['id_kavling'] ?? $kid),
+                    'nama_jalan' => $namaJalan,
+                    'no_kavling' => $noKavling,
+                    'kavling_label' => $kavlingLabel,
+                    'tipe_rumah' => $namaTipe,
+                    'nama_tipe' => $namaTipe,
+                    'no_tipe_rumah' => (string) ($meta['no_tipe_rumah'] ?? ''),
+                    'id_cluster' => $meta['id_cluster'] ?? null,
+                    'nama_cluster' => (string) ($meta['nama_cluster'] ?? ''),
+                    'id_jalan' => $meta['id_jalan'] ?? null,
+                ];
+            }, $this->decodeKavlings($row->kavling_options ?? null));
+
             $contractStatus = isset($row->status) ? (int) $row->status : 0;
+            $idCashoutSubkon = (int) $row->id_cashout_subkon;
+            $hasFileSurat = !empty($row->file_surat);
+            $fileAccessUrl = null;
+            $fileDownloadUrl = null;
+            if ($hasFileSurat) {
+                if (! function_exists('site_url')) {
+                    helper('url');
+                }
+                if ($effectiveActorId !== null && $effectiveActorId > 0) {
+                    $fileAccessUrl = $this->fileAccessService->signedUrl('cashout_subkon', $idCashoutSubkon, 3600, null, false, $effectiveActorId);
+                    $fileDownloadUrl = $this->fileAccessService->signedUrl('cashout_subkon', $idCashoutSubkon, 3600, null, true, $effectiveActorId);
+                } else {
+                    $fileAccessUrl = $this->fileAccessService->accessUrl('cashout_subkon', $idCashoutSubkon);
+                    $fileDownloadUrl = $this->fileAccessService->accessUrl('cashout_subkon', $idCashoutSubkon, true);
+                }
+            }
 
             $items[] = [
-                'id_cashout_subkon' => (int) $row->id_cashout_subkon,
+                'id_cashout_subkon' => $idCashoutSubkon,
+                'id_subkon' => isset($row->id_subkon) && $row->id_subkon !== null ? (int) $row->id_subkon : null,
                 'id_proyek' => isset($row->id_proyek) && $row->id_proyek !== null ? (int) $row->id_proyek : null,
                 'nama_proyek' => (string) ($row->nama_proyek ?? ''),
                 'nomor_surat' => (string) ($row->nomor_surat ?? ''),
@@ -172,6 +232,9 @@ class CashoutSubkonService
                 'nama_subkon' => (string) ($row->nama_subkon ?? ''),
                 'id_kavlings' => $idKavlings,
                 'selected_kavlings' => $selectedKavlings,
+                'has_file_surat' => $hasFileSurat,
+                'file_surat_access_url' => $fileAccessUrl,
+                'file_surat_download_url' => $fileDownloadUrl,
                 'total_nominal' => (float) ($row->total_nominal ?? 0),
                 'total_sudah_cair' => (float) ($row->total_sudah_cair ?? 0),
                 'total_hutang' => (float) ($row->total_hutang ?? 0),
@@ -199,13 +262,21 @@ class CashoutSubkonService
             ];
         }
 
+        $total = (int) ($result['recordsFiltered'] ?? 0);
+        $perPage = (int) ($var['per_page'] ?? 25);
+        $page = (int) ($var['page'] ?? 1);
+        $totalPages = ($total > 0 && $perPage > 0) ? (int) ceil($total / $perPage) : 0;
+
         return [
             'items' => $items,
             'meta' => [
+                'page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'total_pages' => $totalPages,
                 'draw' => (int) ($var['draw'] ?? 1),
-                'recordsTotal' => $result['recordsTotal'],
-                'recordsFiltered' => $result['recordsFiltered'],
-                'total' => $result['recordsFiltered'],
+                'recordsTotal' => (int) ($result['recordsTotal'] ?? 0),
+                'recordsFiltered' => $total,
             ],
         ];
     }
@@ -214,22 +285,63 @@ class CashoutSubkonService
     {
         $search = $var['search'] ?? '';
         if (! is_array($search)) {
-            $search = ['value' => (string) $search];
+            $search = ['value' => trim((string) $search)];
         } elseif (! array_key_exists('value', $search)) {
             $search['value'] = '';
+        } else {
+            $search['value'] = trim((string) $search['value']);
         }
+
+        $hasPage = array_key_exists('page', $var) && $var['page'] !== '' && $var['page'] !== null;
+        $hasPerPage = array_key_exists('per_page', $var) && $var['per_page'] !== '' && $var['per_page'] !== null;
+
+        if ($hasPage || $hasPerPage) {
+            $fallbackLength = isset($var['length']) && (int) $var['length'] > 0 ? (int) $var['length'] : 25;
+            $perPage = $hasPerPage ? (int) $var['per_page'] : $fallbackLength;
+            $perPage = max(1, min(200, $perPage));
+            $page = $hasPage ? max(1, (int) $var['page']) : 1;
+            $start = ($page - 1) * $perPage;
+            $length = $perPage;
+        } else {
+            $start = max(0, (int) ($var['start'] ?? 0));
+            $length = isset($var['length']) ? (int) $var['length'] : 25;
+            $perPage = $length > 0 ? $length : 25;
+            $page = (int) floor($start / $perPage) + 1;
+        }
+
+        $idCluster = isset($var['id_cluster']) && $var['id_cluster'] !== '' && (int) $var['id_cluster'] > 0
+            ? (int) $var['id_cluster']
+            : null;
+        $idJalan = isset($var['id_jalan']) && $var['id_jalan'] !== '' && (int) $var['id_jalan'] > 0
+            ? (int) $var['id_jalan']
+            : null;
+        $idSubkon = isset($var['id_subkon']) && $var['id_subkon'] !== '' && (int) $var['id_subkon'] > 0
+            ? (int) $var['id_subkon']
+            : null;
+        $openKavling = isset($var['open_kavling']) && $var['open_kavling'] !== '' && (int) $var['open_kavling'] > 0
+            ? (int) $var['open_kavling']
+            : (isset($var['id_kavling']) && $var['id_kavling'] !== '' && (int) $var['id_kavling'] > 0
+                ? (int) $var['id_kavling']
+                : null);
 
         return array_merge($var, [
             'draw' => (int) ($var['draw'] ?? 1),
-            'start' => max(0, (int) ($var['start'] ?? 0)),
-            'length' => isset($var['length']) ? (int) $var['length'] : 25,
+            'start' => $start,
+            'length' => $length,
+            'page' => $page,
+            'per_page' => $perPage,
+            'id_cluster' => $idCluster,
+            'id_jalan' => $idJalan,
+            'id_subkon' => $idSubkon,
+            'open_kavling' => $openKavling,
+            'queue_filter' => $var['queue_filter'] ?? ($var['queue'] ?? ($var['termin_status'] ?? null)),
             'search' => $search,
             'order' => is_array($var['order'] ?? null) ? $var['order'] : [],
             'columns' => is_array($var['columns'] ?? null) ? $var['columns'] : [],
         ]);
     }
 
-    public function getDetailList(int $id_cashout_subkon): array
+    public function getDetailList(int $id_cashout_subkon, ?int $actorId = null): array
     {
         if ($id_cashout_subkon <= 0) {
             return $this->errorResponse('ID cashout subkon tidak valid');
@@ -243,10 +355,10 @@ class CashoutSubkonService
         ];
     }
 
-    public function getCashoutSubkon(array $id_kavlings, ?int $id_cashout_subkon = null)
+    public function getCashoutSubkon(array $id_kavlings, ?int $id_cashout_subkon = null, ?int $actorId = null)
     {
         if (!empty($id_cashout_subkon)) {
-            return $this->cashoutSubkonResponse($id_cashout_subkon);
+            return $this->cashoutSubkonResponse($id_cashout_subkon, $actorId);
         }
 
         $id_kavlings = $this->normalizeIdList($id_kavlings);
@@ -268,7 +380,7 @@ class CashoutSubkonService
         }
 
         if (count($activeContracts) === 1) {
-            return $this->cashoutSubkonResponse((int) $activeContracts[0]->id_cashout_subkon);
+            return $this->cashoutSubkonResponse((int) $activeContracts[0]->id_cashout_subkon, $actorId);
         }
 
         if (count($contracts) === 0) {
@@ -286,10 +398,10 @@ class CashoutSubkonService
         }
 
         // Tidak ada kontrak aktif: kembalikan kontrak terbaru (sudah diurutkan id_cashout_subkon DESC)
-        return $this->cashoutSubkonResponse((int) $contracts[0]->id_cashout_subkon);
+        return $this->cashoutSubkonResponse((int) $contracts[0]->id_cashout_subkon, $actorId);
     }
 
-    private function cashoutSubkonResponse(int $id_cashout_subkon): array
+    private function cashoutSubkonResponse(int $id_cashout_subkon, ?int $actorId = null): array
     {
         $cashout_subkon = $this->repo->getCashoutSubkonByID($id_cashout_subkon);
         if (empty($cashout_subkon)) {
@@ -298,6 +410,37 @@ class CashoutSubkonService
 
         $kavling_subkon = $this->repo->getKavlingSubkonByID($id_cashout_subkon);
         $detail_kavling = !empty($kavling_subkon) ? ($this->kavlingRepo->getKavlingByIds($kavling_subkon) ?? []) : [];
+        if ($detail_kavling !== []) {
+            $kavlingMetaMap = $this->repo->getKavlingMetaMapByIds($kavling_subkon);
+            foreach ($detail_kavling as $kav) {
+                $kid = (int) (is_object($kav) ? ($kav->id_kavling ?? 0) : ($kav['id_kavling'] ?? 0));
+                $meta = $kavlingMetaMap[$kid] ?? null;
+                if ($meta === null) {
+                    continue;
+                }
+                if (is_object($kav)) {
+                    $kav->kavling_label = $meta['kavling_label'];
+                    $kav->nama_tipe = $meta['nama_tipe'];
+                    if ($meta['nama_tipe'] !== '') {
+                        $kav->tipe_rumah = $meta['nama_tipe'];
+                    }
+                    $kav->no_tipe_rumah = $meta['no_tipe_rumah'];
+                    $kav->id_cluster = $meta['id_cluster'];
+                    $kav->nama_cluster = $meta['nama_cluster'];
+                    $kav->id_jalan = $meta['id_jalan'];
+                } elseif (is_array($kav)) {
+                    $kav['kavling_label'] = $meta['kavling_label'];
+                    $kav['nama_tipe'] = $meta['nama_tipe'];
+                    if ($meta['nama_tipe'] !== '') {
+                        $kav['tipe_rumah'] = $meta['nama_tipe'];
+                    }
+                    $kav['no_tipe_rumah'] = $meta['no_tipe_rumah'];
+                    $kav['id_cluster'] = $meta['id_cluster'];
+                    $kav['nama_cluster'] = $meta['nama_cluster'];
+                    $kav['id_jalan'] = $meta['id_jalan'];
+                }
+            }
+        }
         $cashout_subkon_detail = $this->repo->getListItemDetailByIDCashoutsubkon($id_cashout_subkon);
         $contractStatus = (int) ($cashout_subkon['status'] ?? 0);
         $cashout_subkon['status'] = $contractStatus;
@@ -373,9 +516,18 @@ class CashoutSubkonService
         $cashout_subkon['total_sisa_kontrak'] = $totalSisaKontrak;
 
         if (!empty($cashout_subkon['file_surat'])) {
+            if (! function_exists('site_url')) {
+                helper('url');
+            }
             $idCashoutSubkon = (int) $cashout_subkon['id_cashout_subkon'];
-            $cashout_subkon['file_surat_access_url'] = $this->fileAccessService->accessUrl('cashout_subkon', $idCashoutSubkon);
-            $cashout_subkon['file_surat_download_url'] = $this->fileAccessService->accessUrl('cashout_subkon', $idCashoutSubkon, true);
+            $effectiveActorId = ($actorId !== null && $actorId > 0) ? $actorId : $this->currentUserId();
+            if ($effectiveActorId !== null && $effectiveActorId > 0) {
+                $cashout_subkon['file_surat_access_url'] = $this->fileAccessService->signedUrl('cashout_subkon', $idCashoutSubkon, 3600, null, false, $effectiveActorId);
+                $cashout_subkon['file_surat_download_url'] = $this->fileAccessService->signedUrl('cashout_subkon', $idCashoutSubkon, 3600, null, true, $effectiveActorId);
+            } else {
+                $cashout_subkon['file_surat_access_url'] = $this->fileAccessService->accessUrl('cashout_subkon', $idCashoutSubkon);
+                $cashout_subkon['file_surat_download_url'] = $this->fileAccessService->accessUrl('cashout_subkon', $idCashoutSubkon, true);
+            }
         }
         $subkon = !empty($cashout_subkon['id_subkon']) ? $this->repo->getSubkonByID((int) $cashout_subkon['id_subkon']) : [];
 
@@ -413,10 +565,25 @@ class CashoutSubkonService
         ];
     }
 
-    public function saveCashoutSubkon($post, bool $requireFile = true)
+    public function saveCashoutSubkon($post, bool $requireFile = true, ?int $actorId = null)
     {
         if ($post instanceof IncomingRequest) {
             $data = $post->getPost();
+            $data = is_array($data) ? $data : [];
+            $contentType = strtolower((string) $post->getHeaderLine('Content-Type'));
+            if (str_contains($contentType, 'application/json')) {
+                try {
+                    $json = $post->getJSON(true);
+                    if (is_array($json)) {
+                        $data = array_merge($data, $json);
+                    }
+                } catch (\Throwable) {
+                    $json = json_decode((string) $post->getBody(), true);
+                    if (is_array($json)) {
+                        $data = array_merge($data, $json);
+                    }
+                }
+            }
             $file = $post->getFile('file_surat');
         } elseif (is_array($post)) {
             $data = $post;
@@ -428,17 +595,22 @@ class CashoutSubkonService
             $file = method_exists($post, 'getFile') ? $post->getFile('file_surat') : null;
         }
 
+        if (empty($data['id_kavling']) && ! empty($data['id_kavlings']) && is_array($data['id_kavlings'])) {
+            $data['id_kavling'] = $data['id_kavlings'];
+        }
+
         $validation = $this->validateCashoutSubkonData($data, $file, $requireFile);
         if ($validation['status'] === 'error') {
             return $validation;
         }
 
         $isNew = empty($data['id_cashout_subkon']);
+        $effectiveActorId = ($actorId !== null && $actorId > 0) ? $actorId : $this->currentUserId();
 
         try {
             $this->db->transStart();
 
-            $saved = $this->executeSaveCashoutSubkon($data, $file, $this->currentUserId());
+            $saved = $this->executeSaveCashoutSubkon($data, $file, $effectiveActorId);
             if ($saved['status'] !== 'success') {
                 $this->db->transRollback();
                 return $saved;
@@ -453,7 +625,8 @@ class CashoutSubkonService
             $this->notifyCashoutSubkon(
                 $id_cashout_subkon,
                 [3],
-                $isNew ? 'Cashout Subkon baru perlu dicatat kontrabon / jatuh tempo' : 'Cashout Subkon diperbarui dan perlu diperiksa Keuangan'
+                $isNew ? 'Cashout Subkon baru perlu dicatat kontrabon / jatuh tempo' : 'Cashout Subkon diperbarui dan perlu diperiksa Keuangan',
+                $effectiveActorId
             );
 
             return $saved;

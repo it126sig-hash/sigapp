@@ -644,6 +644,11 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
     $routes->match(['get', 'post'], 'cashout-kavling/list', 'Cashout\CashoutKavlingController::getDataTables');
     $routes->match(['get', 'post'], 'cashout-kavling/detail-list', 'Cashout\CashoutKavlingController::getDetailList');
     $routes->get('cashout-subkon/meta', 'Cashout\CashoutSubkonController::meta');
+    $routes->match(['get', 'post'], 'cashout-subkon/list', 'Cashout\CashoutSubkonController::getDataTables');
+    $routes->match(['get', 'post'], 'cashout-subkon/detail-list', 'Cashout\CashoutSubkonController::getDetailList');
+    $routes->match(['get', 'post'], 'cashout-subkon/get', 'Cashout\CashoutSubkonController::get');
+    $routes->post('cashout-subkon/save', 'Cashout\CashoutSubkonController::save');
+    $routes->match(['get', 'post'], 'cashout-subkon/history', 'Cashout\CashoutSubkonController::getHistory');
     $routes->post('cashout-subkon/kontrabon', 'Cashout\CashoutSubkonController::catatKontrabon');
     $routes->post('cashout-subkon/ajukan-spp', 'Cashout\CashoutSubkonController::ajukanSppBatch');
     $routes->post('cashout-subkon/ajukan-direksi', 'Cashout\CashoutSubkonController::ajukanDireksi');

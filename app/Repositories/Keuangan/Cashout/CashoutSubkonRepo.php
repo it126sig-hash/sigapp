@@ -72,15 +72,21 @@ class CashoutSubkonRepo extends Model
 
     public function getDataTables(array $var): array
     {
-        $search = $var['search']['value'] ?? '';
+        $search = trim((string) ($var['search']['value'] ?? ''));
         $idProyek = $var['id_proyek'] ?? null;
         $status = $var['status'] ?? null;
-        $queueFilter = $var['queue_filter'] ?? ($var['termin_status'] ?? null);
+        $queueFilter = $var['queue_filter'] ?? ($var['queue'] ?? ($var['termin_status'] ?? null));
+        $idCluster = ! empty($var['id_cluster']) ? (int) $var['id_cluster'] : null;
+        $idJalan = ! empty($var['id_jalan']) ? (int) $var['id_jalan'] : null;
+        $idSubkon = ! empty($var['id_subkon']) ? (int) $var['id_subkon'] : null;
+        $openKavling = ! empty($var['open_kavling'])
+            ? (int) $var['open_kavling']
+            : (! empty($var['id_kavling']) ? (int) $var['id_kavling'] : null);
 
         $recordsTotal = $this->countDataTables('', $idProyek, $status, $queueFilter);
-        $recordsFiltered = $this->countDataTables($search, $idProyek, $status, $queueFilter);
+        $recordsFiltered = $this->countDataTables($search, $idProyek, $status, $queueFilter, $idCluster, $idJalan, $idSubkon, $openKavling);
 
-        $builder = $this->dataTablesBaseQuery($search, $idProyek, $status, $queueFilter);
+        $builder = $this->dataTablesBaseQuery($search, $idProyek, $status, $queueFilter, $idCluster, $idJalan, $idSubkon, $openKavling);
         $builder->orderBy('cs.created_at', 'DESC');
 
         if (isset($var['start'], $var['length']) && (int) $var['length'] > 0) {
@@ -96,13 +102,29 @@ class CashoutSubkonRepo extends Model
         ];
     }
 
-    private function countDataTables(string $search = '', $idProyek = null, $status = null, $queueFilter = null): int
-    {
-        return count($this->dataTablesBaseQuery($search, $idProyek, $status, $queueFilter)->get()->getResult());
+    private function countDataTables(
+        string $search = '',
+        $idProyek = null,
+        $status = null,
+        $queueFilter = null,
+        ?int $idCluster = null,
+        ?int $idJalan = null,
+        ?int $idSubkon = null,
+        ?int $openKavling = null
+    ): int {
+        return count($this->dataTablesBaseQuery($search, $idProyek, $status, $queueFilter, $idCluster, $idJalan, $idSubkon, $openKavling)->get()->getResult());
     }
 
-    private function dataTablesBaseQuery(string $search = '', $idProyek = null, $status = null, $queueFilter = null)
-    {
+    private function dataTablesBaseQuery(
+        string $search = '',
+        $idProyek = null,
+        $status = null,
+        $queueFilter = null,
+        ?int $idCluster = null,
+        ?int $idJalan = null,
+        ?int $idSubkon = null,
+        ?int $openKavling = null
+    ) {
         $isSqlite = $this->isSqliteDriver();
         $today = date('Y-m-d');
 
@@ -172,8 +194,10 @@ class CashoutSubkonRepo extends Model
         $builder = $this->db->table('cashout_subkon cs')
             ->select("
                 cs.id_cashout_subkon,
+                cs.id_subkon,
                 cs.nomor_surat,
                 cs.tanggal_surat,
+                cs.file_surat,
                 cs.total_nominal,
                 cs.status,
                 cs.closed_reason,
@@ -237,8 +261,10 @@ class CashoutSubkonRepo extends Model
             )
             ->groupBy([
                 'cs.id_cashout_subkon',
+                'cs.id_subkon',
                 'cs.nomor_surat',
                 'cs.tanggal_surat',
+                'cs.file_surat',
                 'cs.total_nominal',
                 'cs.status',
                 'cs.closed_reason',
@@ -254,6 +280,52 @@ class CashoutSubkonRepo extends Model
 
         if ($status !== null && $status !== '' && strtolower((string) $status) !== 'all') {
             $builder->where('cs.status', (int) $status);
+        }
+
+        if ($idSubkon !== null && $idSubkon > 0) {
+            $builder->where('cs.id_subkon', $idSubkon);
+        }
+
+        if ($idCluster !== null && $idCluster > 0) {
+            $builder->where(
+                "EXISTS (
+                    SELECT 1
+                    FROM cashout_subkon_kavling csk_f
+                    JOIN kavling k_f ON k_f.id_kavling = csk_f.id_kavling
+                    JOIN jalan j_f ON j_f.id_jalan = k_f.id_jalan
+                    WHERE csk_f.id_cashout_subkon = cs.id_cashout_subkon
+                      AND j_f.id_cluster = {$idCluster}
+                )",
+                null,
+                false
+            );
+        }
+
+        if ($idJalan !== null && $idJalan > 0) {
+            $builder->where(
+                "EXISTS (
+                    SELECT 1
+                    FROM cashout_subkon_kavling csk_f
+                    JOIN kavling k_f ON k_f.id_kavling = csk_f.id_kavling
+                    WHERE csk_f.id_cashout_subkon = cs.id_cashout_subkon
+                      AND k_f.id_jalan = {$idJalan}
+                )",
+                null,
+                false
+            );
+        }
+
+        if ($openKavling !== null && $openKavling > 0) {
+            $builder->where(
+                "EXISTS (
+                    SELECT 1
+                    FROM cashout_subkon_kavling csk_f
+                    WHERE csk_f.id_cashout_subkon = cs.id_cashout_subkon
+                      AND csk_f.id_kavling = {$openKavling}
+                )",
+                null,
+                false
+            );
         }
 
         $queueKey = $queueFilter !== null ? strtolower(trim((string) $queueFilter)) : '';
@@ -345,6 +417,204 @@ class CashoutSubkonRepo extends Model
             'siap_cair'            => (int) ($row['siap_cair'] ?? 0),
             'overdue_kontrabon'    => (int) ($row['overdue_kontrabon'] ?? 0),
         ];
+    }
+
+    /**
+     * @return array{clusters: array<int, array<string, mixed>>, jalan: array<int, array<string, mixed>>}
+     */
+    public function getClusterJalanOptions(?int $idProyek): array
+    {
+        if ($idProyek === null || $idProyek <= 0 || ! $this->db->tableExists('cluster') || ! $this->db->tableExists('jalan')) {
+            return [
+                'clusters' => [],
+                'jalan'    => [],
+            ];
+        }
+
+        $hasNamaCluster = $this->db->fieldExists('nama_cluster', 'cluster');
+        $clusterSelect = $hasNamaCluster ? 'id_cluster, nama_cluster, id_proyek' : 'id_cluster, id_proyek';
+
+        $clusterBuilder = $this->db->table('cluster')
+            ->select($clusterSelect)
+            ->where('id_proyek', $idProyek);
+        if ($this->db->fieldExists('deleted_at', 'cluster')) {
+            $clusterBuilder->where('deleted_at', null);
+        }
+        $clusterBuilder->orderBy($hasNamaCluster ? 'nama_cluster' : 'id_cluster', 'ASC');
+        $clusters = $clusterBuilder->get()->getResultArray();
+
+        $jalanBuilder = $this->db->table('jalan j')
+            ->select('j.id_jalan, j.id_cluster, j.nama_jalan')
+            ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
+            ->where('cl.id_proyek', $idProyek);
+        if ($this->db->fieldExists('deleted_at', 'cluster')) {
+            $jalanBuilder->where('cl.deleted_at', null);
+        }
+        if ($this->db->fieldExists('deleted_at', 'jalan')) {
+            $jalanBuilder->where('j.deleted_at', null);
+        }
+        $jalan = $jalanBuilder->orderBy('j.nama_jalan', 'ASC')->get()->getResultArray();
+
+        return [
+            'clusters' => array_map(static fn (array $r): array => [
+                'id_cluster'   => (int) $r['id_cluster'],
+                'nama_cluster' => (string) ($r['nama_cluster'] ?? ''),
+                'id_proyek'    => (int) $r['id_proyek'],
+            ], $clusters),
+            'jalan' => array_map(static fn (array $r): array => [
+                'id_jalan'   => (int) $r['id_jalan'],
+                'id_cluster' => (int) $r['id_cluster'],
+                'nama_jalan' => (string) ($r['nama_jalan'] ?? ''),
+            ], $jalan),
+        ];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function getSubkonOptions(): array
+    {
+        if (! $this->db->tableExists('subkon')) {
+            return [];
+        }
+
+        $builder = $this->db->table('subkon')
+            ->select('id, nama_subkon, hp1_subkon, alamat_subkon');
+
+        if ($this->db->fieldExists('deleted_at', 'subkon')) {
+            $builder->where('deleted_at', null);
+        }
+        if ($this->db->fieldExists('is_deleted', 'subkon')) {
+            $builder->groupStart()
+                ->where('is_deleted', 0)
+                ->orWhere('is_deleted', null)
+                ->groupEnd();
+        }
+
+        $rows = $builder->orderBy('nama_subkon', 'ASC')->get()->getResultArray();
+
+        return array_map(static fn (array $r): array => [
+            'id'            => (int) $r['id'],
+            'nama_subkon'   => (string) ($r['nama_subkon'] ?? ''),
+            'hp1_subkon'    => (string) ($r['hp1_subkon'] ?? ''),
+            'alamat_subkon' => (string) ($r['alamat_subkon'] ?? ''),
+        ], $rows);
+    }
+
+    /**
+     * Resolusi metadata kavling & tipe dengan prioritas hargajual.id_tipe -> kavling.id_tipe -> kavling.tipe_manual.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getKavlingMetaMapByIds(array $kavlingIds): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $kavlingIds),
+            static fn (int $id): bool => $id > 0
+        )));
+        if ($ids === [] || ! $this->db->tableExists('kavling')) {
+            return [];
+        }
+
+        $hasNamaCluster = $this->db->fieldExists('nama_cluster', 'cluster');
+        $hasTipeManual  = $this->db->fieldExists('tipe_manual', 'kavling');
+        $hasNoTipeRumah = $this->db->fieldExists('no_tipe_rumah', 'tipe');
+        $hasHargaJual   = $this->db->tableExists('hargajual');
+        $hasHargaAkhir  = $hasHargaJual && $this->db->fieldExists('harga_akhir', 'kavling');
+        $hasMkdt        = $this->db->tableExists('mkdt');
+        $hasMkdtHj      = $hasHargaJual && $hasMkdt && $this->db->fieldExists('id_hargajual', 'mkdt');
+        $hasHjIdTipe    = $hasHargaJual && $this->db->fieldExists('id_tipe', 'hargajual');
+
+        $hjJoinExpr = null;
+        if ($hasHargaAkhir && $hasMkdtHj) {
+            $hjJoinExpr = 'hj.id = COALESCE(NULLIF(k.harga_akhir, 0), NULLIF(m.id_hargajual, 0))';
+        } elseif ($hasHargaAkhir) {
+            $hjJoinExpr = 'hj.id = k.harga_akhir';
+        } elseif ($hasMkdtHj) {
+            $hjJoinExpr = 'hj.id = m.id_hargajual';
+        }
+
+        $namaClusterSelect = $hasNamaCluster ? 'cl.nama_cluster' : "'' AS nama_cluster";
+
+        $tipeParts = [];
+        if ($hjJoinExpr !== null && $hasHjIdTipe) {
+            $tipeParts[] = "NULLIF(TRIM(t_hj.tipe_rumah), '')";
+            $tipeParts[] = "NULLIF(TRIM(hj.id_tipe), '')";
+        }
+        $tipeParts[] = "NULLIF(TRIM(t.tipe_rumah), '')";
+        if ($hasTipeManual) {
+            $tipeParts[] = "NULLIF(TRIM(k.tipe_manual), '')";
+        }
+        $tipeExpr = 'COALESCE(' . implode(', ', $tipeParts) . ", '')";
+
+        if ($hasNoTipeRumah) {
+            $noTipeExpr = ($hjJoinExpr !== null && $hasHjIdTipe)
+                ? "COALESCE(NULLIF(TRIM(t_hj.no_tipe_rumah), ''), NULLIF(TRIM(t.no_tipe_rumah), ''), '')"
+                : "COALESCE(NULLIF(TRIM(t.no_tipe_rumah), ''), '')";
+        } else {
+            $noTipeExpr = "''";
+        }
+
+        $builder = $this->db->table('kavling k')
+            ->select("
+                k.id_kavling,
+                j.id_jalan,
+                j.nama_jalan,
+                k.no_kavling,
+                cl.id_cluster,
+                {$namaClusterSelect},
+                {$tipeExpr} AS nama_tipe,
+                {$noTipeExpr} AS no_tipe_rumah
+            ", false)
+            ->join('jalan j', 'j.id_jalan = k.id_jalan')
+            ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
+            ->join('tipe t', 't.id_tipe = k.id_tipe', 'left');
+
+        if ($hasMkdt) {
+            $builder->join('mkdt m', 'm.id_mkdt = k.id_mkdt', 'left');
+        }
+
+        if ($hjJoinExpr !== null) {
+            $builder->join('hargajual hj', $hjJoinExpr, 'left', false);
+            if ($hasHjIdTipe) {
+                $charType = $this->isSqliteDriver() ? 'TEXT' : 'CHAR';
+                $builder->join('tipe t_hj', "CAST(t_hj.id_tipe AS {$charType}) = TRIM(hj.id_tipe)", 'left', false);
+            }
+        }
+
+        $rows = $builder->whereIn('k.id_kavling', $ids)->get()->getResultArray();
+
+        $map = [];
+        foreach ($rows as $row) {
+            $idKavling = (int) $row['id_kavling'];
+            $namaJalan = trim((string) ($row['nama_jalan'] ?? ''));
+            $noKavling = trim((string) ($row['no_kavling'] ?? ''));
+            if ($namaJalan !== '' && $noKavling !== '') {
+                $kavlingLabel = "{$namaJalan} No {$noKavling}";
+            } elseif ($namaJalan !== '') {
+                $kavlingLabel = $namaJalan;
+            } elseif ($noKavling !== '') {
+                $kavlingLabel = "No {$noKavling}";
+            } else {
+                $kavlingLabel = '';
+            }
+            $namaTipe = trim((string) ($row['nama_tipe'] ?? ''));
+
+            $map[$idKavling] = [
+                'id_kavling'    => $idKavling,
+                'id_cluster'    => isset($row['id_cluster']) && $row['id_cluster'] !== null ? (int) $row['id_cluster'] : null,
+                'nama_cluster'  => (string) ($row['nama_cluster'] ?? ''),
+                'id_jalan'      => isset($row['id_jalan']) && $row['id_jalan'] !== null ? (int) $row['id_jalan'] : null,
+                'nama_jalan'    => $namaJalan,
+                'no_kavling'    => $noKavling,
+                'kavling_label' => $kavlingLabel,
+                'tipe_rumah'    => $namaTipe,
+                'nama_tipe'     => $namaTipe,
+                'no_tipe_rumah' => (string) ($row['no_tipe_rumah'] ?? ''),
+            ];
+        }
+
+        return $map;
     }
 
     public function getDetailsByCashoutSubkonIds(array $ids): array
