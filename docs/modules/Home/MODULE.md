@@ -2,7 +2,7 @@
 
 **Status:** `MAPPED`  
 **Readiness Score:** `40/100`  
-**Last Synced:** `2026-12-01 11:13:17` @ `4c43160`  
+**Last Synced:** `2026-12-01 15:56:58` @ `9d19d33`  
 
 ## Purpose
 Dashboard eksekutif dan operasional multi-departemen yang menyajikan ringkasan metrik lintas divisi (MKDT/Sales, Produksi, Legal, Planning, Keuangan), antrean tindakan cepat (*Action Queue*), peringatan dini (*Alerts*) berbasis wewenang role, grafik perbandingan tren transaksi booking & akad, serta pemantauan log aktivitas sistem.
@@ -70,10 +70,10 @@ Dashboard eksekutif dan operasional multi-departemen yang menyajikan ringkasan m
 
 ## File Inventory
 ### Controllers (1)
-- `app/Controllers/Home.php` (713 baris, 11 public methods: `index()`, `dashboard()`, `getData($id_proyek, $sdate, $edate)`, `getDashboard()`, `getBookingAkad($field = 'booking_tgl', $id_proyek = null, $thn = null, $bln = null)`, `loadAktivitas()`, `generateMenu($menu)`, `getMenuBtn()`, `getMenuItemsJson()`, `getKop()`, `getHak($id_user, $nama_hak = null)`)
+- `app/Controllers/Home.php` (751 baris, 11 public methods: `index()`, `dashboard()`, `getData($id_proyek, $sdate, $edate)`, `getDashboard()`, `getBookingAkad($field = 'booking_tgl', $id_proyek = null, $thn = null, $bln = null)`, `loadAktivitas()`, `generateMenu($menu)`, `getMenuBtn()`, `getMenuItemsJson()`, `getKop()`, `getHak($id_user, $nama_hak = null)`)
 
 ### Services (1)
-- `app/Services/DashboardService.php` (814 baris, 5 public methods)
+- `app/Services/DashboardService.php` (823 baris, 5 public methods)
 
 ### Repositories (0)
 
@@ -83,7 +83,7 @@ Dashboard eksekutif dan operasional multi-departemen yang menyajikan ringkasan m
 - `app/Views/home` (1 file: `dashboard.php`)
 
 ### JavaScript (1 file)
-- `public/assets/js/dashboard.js` (1410 baris)
+- `public/assets/js/dashboard.js` (1349 baris)
 
 ## Key Functions
 - **Controller (`app/Controllers/Home.php`):**
@@ -155,6 +155,21 @@ _Jalankan `php spark module:deadcode Home` untuk mengaudit dead code kandidat._
 - **Rute (`app/Config/Routes.php`):** 5 rute eksplisit masih mengarah ke flat `Home::*` (L40, L41, L79, L122, L123) dan `$routes->setAutoRoute(true)` (L9) masih menyisakan 7 AutoRoute pada `Home`.
 
 ## Change Log
+- **`2026-12-01` [`BUGFIX` / `UI_REPORT`] — Redesign Period Pills `9d19d33e` & Penyelarasan KPI Dashboard Single Source of Truth:**
+  - **Routes & Public Contracts:**
+    - `POST get-dashboard` (`\App\Controllers\Home::getDashboard`): Response JSON kini menggunakan `stock_sales.periode` sebagai single source of truth untuk `booking`, `akad`, `batal`, `akad_indent`, `akad_ajb`, serta `summary.kavling_*`.
+  - **Controller / Service / Repo / Model:**
+    - `app/Services/DashboardService.php`:
+      - `getStockAndSalesSummary`: Menambah `akad_indent`, `akad_ajb`, `booking_akad` pada `periode`, serta menyelaraskan `total_booking = booking + batal + sudah akad` di `periode` dan `total`.
+    - `app/Controllers/Home.php`:
+      - `getDashboard`: Menjadikan `stock_sales.periode` & `stock_sales.total` sebagai single source of truth untuk KPI cards (`booking`, `akad`, `batal`, `akad_indent`, `akad_ajb`, `summary.kavling_*`, `deptMetrics.mkdt_sales.sudah_akad`, `wawancara`, `sp3k`), serta menyelaraskan `finance.tagihan_lewat_tempo` & `tagihan_jatuh_tempo` dari `alertCounts`.
+      - `getDashboardHasilAkadSummary`: Menghitung `total_hasil_akad` langsung dari `SUM(m.harga_kpr_acc)`.
+      - `getBookingAkad`: Menyelaraskan filter tanggal & kondisi `booking_tgl` dan `akad_tgl` agar konsisten dengan `DashboardService::getStockAndSalesSummary`.
+  - **View / CSS / JS:**
+    - `app/Views/home/dashboard.php`, `public/assets/css/dashboard.css`, `public/assets/js/dashboard.js`:
+      - Commit `9d19d33e`: Mengganti `.btn` menjadi `.period-pill-control` pada `#filter-statistik-pills` (mencegah Waves.js membungkus input bulan), menambah `#dashboard-active-period-chip` / `#dashboard-active-period-label`, serta menambah scope badges (`Periode`, `Saat ini`, `Master Proyek`).
+      - Uncommitted: Menambah breakdown `#stock-periode-fb-aktif`, `#stock-periode-fb-batal`, `#stock-periode-fb-akad` di footer `#card-stock-periode`; merender ulang KPI cards dengan komponen `.kpi2-card` (`renderHasilAkadKpiCard`, `renderKeuanganKpiCard`, `renderSalesKpiCard`, `renderProdKpiCard`) di `dashboard.js` & `dashboard.css`.
+  - **Deprecations:** Tidak ada.
 - **`2026-11-24` [`UI_REPORT`] — Integrasi Pengaturan Scale Layar Global (`--sigapp-ui-scale`, `--sigapp-space-ratio`, `--sigapp-font-scale`) pada Dashboard:**
   - **Routes & Public Contracts:** Tidak ada perubahan rute HTTP maupun kontrak API/Service backend.
   - **Controller / Service / Repo / Model:** Tidak ada perubahan backend.

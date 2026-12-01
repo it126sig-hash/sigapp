@@ -1877,3 +1877,43 @@
 .dark-layout .dashboard-page .chart-skeleton-overlay {
     background: rgba(40, 48, 70, 0.94);
 }
+
+/* KPI v2 cards: Sales periode & Produksi lapangan */
+.dashboard-page .kpi2-card { display: flex; flex-direction: column; gap: .6rem; }
+.dashboard-page .kpi2-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.dashboard-page .kpi2-title { font-weight: 600; font-size: 1rem; }
+.dashboard-page .kpi2-pill { font-size: .75rem; padding: .15rem .65rem; border-radius: 999px; background: rgba(127, 127, 127, .15); white-space: nowrap; }
+.dashboard-page .kpi2-section { font-size: .8rem; opacity: .75; margin-top: .15rem; }
+.dashboard-page .kpi2-tiles { display: grid; gap: .5rem; }
+.dashboard-page .kpi2-tiles-3 { grid-template-columns: repeat(3, 1fr); }
+.dashboard-page .kpi2-tiles-2 { grid-template-columns: repeat(2, 1fr); }
+.dashboard-page .kpi2-tile { display: flex; flex-direction: column; gap: .15rem; padding: .7rem .8rem; border-radius: .6rem; background: rgba(127, 127, 127, .12); min-width: 0; }
+.dashboard-page .kpi2-tile-label { font-size: .8rem; opacity: .85; }
+.dashboard-page .kpi2-tile-val { font-size: 1.75rem; font-weight: 600; line-height: 1.1; }
+.dashboard-page .kpi2-tile-sub { font-size: .7rem; opacity: .65; }
+.dashboard-page .kpi2-tile.is-green { background: rgba(40, 199, 111, .14); color: #28c76f; }
+.dashboard-page .kpi2-footer { display: flex; align-items: center; justify-content: space-between; padding-top: .6rem; border-top: 1px solid rgba(127, 127, 127, .25); }
+.dashboard-page .kpi2-footer-label { display: inline-flex; align-items: center; gap: .4rem; font-size: .85rem; }
+.dashboard-page .kpi2-footer-label svg { width: 16px; height: 16px; }
+.dashboard-page .kpi2-footer-val { font-size: 1.4rem; font-weight: 600; }
+.dashboard-page .kpi2-footer.is-red-text .kpi2-footer-label svg,
+.dashboard-page .kpi2-footer.is-red-text .kpi2-footer-val { color: #ea5455; }
+.dashboard-page .kpi2-footer.is-red-box { border-top: 0; padding: .75rem .9rem; border-radius: .6rem; background: rgba(234, 84, 85, .14); color: #ea5455; }
+
+.dashboard-page .kpi2-card { min-height: 0; }
+.dashboard-page .kpi2-footer { margin-top: auto; }
+.dashboard-page .kpi2-body { display: flex; flex-direction: column; gap: .35rem; flex: 1; }
+.dashboard-page .kpi2-caption { font-size: .8rem; opacity: .75; }
+.dashboard-page .kpi2-big { font-size: 1.5rem; font-weight: 600; line-height: 1.15; word-break: break-word; }
+.dashboard-page .kpi2-row { display: flex; justify-content: space-between; gap: .5rem; font-size: .8rem; }
+.dashboard-page .kpi2-row span { opacity: .8; }
+.dashboard-page .kpi2-strip { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid rgba(127, 127, 127, .3); border-radius: .6rem; overflow: hidden; }
+.dashboard-page .kpi2-strip > div { display: flex; flex-direction: column; padding: .45rem .6rem; }
+.dashboard-page .kpi2-strip > div + div { border-left: 1px solid rgba(127, 127, 127, .3); }
+.dashboard-page .kpi2-strip span { font-size: .7rem; opacity: .75; }
+.dashboard-page .kpi2-strip strong { font-size: 1rem; }
+.dashboard-page .kpi2-footer.is-red-box,
+.dashboard-page .kpi2-footer.is-green-box,
+.dashboard-page .kpi2-footer.is-neutral-box { border-top: 0; padding: .65rem .9rem; border-radius: .6rem; }
+.dashboard-page .kpi2-footer.is-green-box { background: rgba(40, 199, 111, .14); color: #28c76f; }
+.dashboard-page .kpi2-footer.is-neutral-box { background: rgba(127, 127, 127, .12); }

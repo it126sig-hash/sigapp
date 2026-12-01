@@ -52,7 +52,7 @@ class Home extends BaseController
             COUNT(CASE WHEN mkdt.sp3k_tgl BETWEEN $sdate AND $edate THEN 1 END) AS jumlah_sp3k,
             COUNT(CASE WHEN mkdt.mkdt_batal_tgl BETWEEN $sdate AND $edate THEN 1 END) AS jumlah_batal,
             COUNT(CASE WHEN mkdt.wawancara_tgl BETWEEN $sdate AND $edate THEN 1 END) AS jumlah_wawancara,
-            COUNT(CASE WHEN (COALESCE(mkdt.akad_indent, 0) = 1 OR COALESCE(mkdt.is_ajb, '') = 'PPJB' OR (mkdt.akad_indent_tgl IS NOT NULL AND mkdt.akad_indent_tgl > '1970-01-01')) AND mkdt.akad_indent_tgl BETWEEN $sdate AND $edate THEN 1 END) AS jumlah_akad_indent,
+            COUNT(CASE WHEN COALESCE(mkdt.akad_indent, 0) = 1 AND COALESCE(mkdt.akad, 0) = 0 AND mkdt.akad_indent_tgl BETWEEN $sdate AND $edate THEN 1 END) AS jumlah_akad_indent,
             COUNT(CASE WHEN COALESCE(mkdt.akad, 0) = 1 AND mkdt.akad_tgl BETWEEN $sdate AND $edate THEN 1 END) AS jumlah_akad_ajb,
             COUNT(CASE WHEN produksi.tanggal_pembangunan BETWEEN $sdate AND $edate THEN 1 END) AS jumlah_pembangunan,
             COUNT(CASE WHEN produksi.tanggal_selesai_pembangunan BETWEEN $sdate AND $edate AND produksi.progres_bangunan = 100 THEN 1 END) AS jumlah_bangunan_selesai,
@@ -152,10 +152,25 @@ class Home extends BaseController
             $r['booking_batal'] = (int) ($q->jumlah_booking_batal ?? 0);
             $r['booking_aktif'] = (int) ($q->jumlah_booking_aktif ?? 0);
             $r['summary'] = $this->getDashboardProjectSummary($id_proyek, $sdate, $edate);
-            $r['summary']['booking_to_akad_rate'] = $r['booking'] > 0 ? round(($r['akad'] / $r['booking']) * 100, 1) : 0;
             $r['stock_sales'] = $this->dashboardService->getStockAndSalesSummary((int) $id_proyek, $sdate, $edate);
+
+            // Single source of truth: semua angka booking/akad/batal memakai getStockAndSalesSummary.
+            $ssPeriode = $r['stock_sales']['periode'];
+            $ssTotal = $r['stock_sales']['total'];
+            $r['booking'] = (int) $ssPeriode['total_booking'];
+            $r['akad'] = (int) $ssPeriode['akad'];
+            $r['batal'] = (int) $ssPeriode['batal'];
+            $r['akad_indent'] = (int) $ssPeriode['akad_indent'];
+            $r['akad_ajb'] = (int) $ssPeriode['akad_ajb'];
+            $r['summary']['kavling_booking'] = (int) $ssTotal['booking'];
+            $r['summary']['kavling_akad'] = (int) $ssTotal['akad'];
+            $r['summary']['kavling_batal'] = (int) $ssTotal['batal'];
+            $r['summary']['booking_to_akad_rate'] = $r['booking'] > 0 ? round(($r['akad'] / $r['booking']) * 100, 1) : 0;
             $roleContext = $this->dashboardService->getRoleContext();
             $deptMetrics = $this->dashboardService->getDepartmentMetrics((int) $id_proyek, $sdate, $edate);
+            $deptMetrics['mkdt_sales']['sudah_akad'] = $r['akad'];
+            $r['wawancara'] = (int) ($deptMetrics['mkdt_sales']['sudah_wawancara'] ?? 0);
+            $r['sp3k'] = (int) ($deptMetrics['mkdt_sales']['sudah_sp3k'] ?? 0);
             $actionQueue = $this->dashboardService->getActionQueue((int) $id_proyek, $roleContext);
 
             if ($roleContext['can_view_finance']) {
@@ -167,8 +182,13 @@ class Home extends BaseController
             }
 
             $r['production'] = $this->getDashboardProductionSummary($id_proyek, $sdate, $edate);
+            $deptMetrics['produksi']['progres_100'] = $r['production']['bangunan_selesai'];
             $r['target'] = $this->getDashboardTargetSummary($id_proyek, (int) $tahun);
             $alertCounts = $this->siteplanUrgentService->getDashboardAlertCounts($id_proyek);
+            if (is_array($r['finance'])) {
+                $r['finance']['tagihan_lewat_tempo'] = (int) ($alertCounts['tagihan_overdue'] ?? 0);
+                $r['finance']['tagihan_jatuh_tempo'] = (int) ($alertCounts['tagihan_due'] ?? 0);
+            }
             $r['alerts'] = $this->dashboardService->buildRoleAwareAlerts($alertCounts, $r['production'], $deptMetrics, $r['finance'] ?? [], $roleContext);
             
             $r['tiket_masalah'] = $this->getDashboardTiketMasalahSummary((int) $id_proyek, $sdate, $edate);
@@ -473,7 +493,7 @@ class Home extends BaseController
 
         $row = $this->db->table('mkdt m')
             ->select('
-                SUM(COALESCE(pap.total_hasil_akad, m.harga_kpr_acc)) AS total_hasil_akad,
+                SUM(m.harga_kpr_acc) AS total_hasil_akad,
                 SUM(COALESCE(pg.outstanding, 0)) AS pengajuan_pencairan,
                 SUM(COALESCE(pg.total_cair, 0)) AS sudah_cair
             ', false)
@@ -541,15 +561,31 @@ class Home extends BaseController
             return [];
         }
 
+        // Definisi sama dengan DashboardService::getStockAndSalesSummary (sumber tunggal angka dashboard)
+        $notBatal = "(COALESCE(mkdt.is_batal, 0) = 0 AND LOWER(TRIM(COALESCE(mkdt.status_mkdt, ''))) != 'batal')";
+        if ($field === 'booking_tgl') {
+            $dateExpr = "(CASE WHEN mkdt.booking_tgl IS NOT NULL AND mkdt.booking_tgl > '1000-01-01' THEN mkdt.booking_tgl ELSE DATE(mkdt.created_at) END)";
+            $notBackfill = $this->db->fieldExists('is_selesai_backfill', 'kavling')
+                ? 'NOT (kavling.id_kavling IS NOT NULL AND COALESCE(kavling.is_selesai_backfill, 0) = 1 AND kavling.id_mkdt = mkdt.id_mkdt)'
+                : '1 = 1';
+            $salesCond = "{$notBackfill} AND ({$notBatal} OR (COALESCE(mkdt.akad_indent, 0) = 0 AND COALESCE(mkdt.akad, 0) = 0))";
+        } elseif ($field === 'akad_tgl') {
+            $dateExpr = "(CASE WHEN mkdt.akad_tgl IS NOT NULL AND mkdt.akad_tgl > '1000-01-01' THEN mkdt.akad_tgl WHEN mkdt.akad_indent_tgl IS NOT NULL AND mkdt.akad_indent_tgl > '1000-01-01' THEN mkdt.akad_indent_tgl ELSE NULL END)";
+            $salesCond = "{$notBatal} AND (COALESCE(mkdt.akad_indent, 0) = 1 OR COALESCE(mkdt.akad, 0) = 1)";
+        } else {
+            $dateExpr = "mkdt.{$field}";
+            $salesCond = '1 = 1';
+        }
+
         if ($bln !== null) {
             $bln = (int) $bln;
 
             return $this->db->table('mkdt')
                 ->select("
-                    YEAR(mkdt.{$field}) AS tahun,
-                    MONTH(mkdt.{$field}) AS bulan,
-                    DAY(mkdt.{$field}) AS hari,
-                    COUNT(mkdt.{$field}) AS jumlah
+                    YEAR({$dateExpr}) AS tahun,
+                    MONTH({$dateExpr}) AS bulan,
+                    DAY({$dateExpr}) AS hari,
+                    COUNT({$dateExpr}) AS jumlah
                 ", false)
                 ->join('kavling', 'kavling.id_kavling = mkdt.id_kavling', 'left')
                 ->join('jalan', 'jalan.id_jalan = kavling.id_jalan', 'left')
@@ -557,17 +593,18 @@ class Home extends BaseController
                 ->join('proyek', 'proyek.id_proyek = cluster.id_proyek', 'left')
                 ->join('konsumen', 'konsumen.id_konsumen = mkdt.id_konsumen', 'left')
                 ->where("COALESCE(NULLIF(mkdt.id_proyek, 0), cluster.id_proyek) = " . $id_proyek, null, false)
-                ->where("mkdt.{$field} IS NOT NULL", null, false)
-                ->where("mkdt.{$field} > '1970-01-01'", null, false)
-                ->where("YEAR(mkdt.{$field})", $thn)
-                ->where("MONTH(mkdt.{$field})", $bln)
-                ->groupBy("YEAR(mkdt.{$field}), MONTH(mkdt.{$field}), DAY(mkdt.{$field})")
+                ->where("{$dateExpr} IS NOT NULL", null, false)
+                ->where($salesCond, null, false)
+                ->where("{$dateExpr} > '1970-01-01'", null, false)
+                ->where("YEAR({$dateExpr}) = " . (int) $thn, null, false)
+                ->where("MONTH({$dateExpr}) = " . (int) $bln, null, false)
+                ->groupBy("YEAR({$dateExpr}), MONTH({$dateExpr}), DAY({$dateExpr})")
                 ->get()->getResult();
         }
 
         $rows = $this->db->table('mkdt')
             ->select("
-                MONTH(mkdt.{$field}) AS bulan,
+                MONTH({$dateExpr}) AS bulan,
                 mkdt.id_mkdt,
                 mkdt.id_kavling,
                 mkdt.status_mkdt,
@@ -582,11 +619,12 @@ class Home extends BaseController
             ->join('proyek', 'proyek.id_proyek = cluster.id_proyek', 'left')
             ->join('konsumen', 'konsumen.id_konsumen = mkdt.id_konsumen', 'left')
             ->where("COALESCE(NULLIF(mkdt.id_proyek, 0), cluster.id_proyek) = " . $id_proyek, null, false)
-            ->where("mkdt.{$field} IS NOT NULL", null, false)
-            ->where("mkdt.{$field} > '1970-01-01'", null, false)
-            ->where("YEAR(mkdt.{$field})", $thn)
+            ->where("{$dateExpr} IS NOT NULL", null, false)
+            ->where($salesCond, null, false)
+            ->where("{$dateExpr} > '1970-01-01'", null, false)
+            ->where("YEAR({$dateExpr}) = " . (int) $thn, null, false)
             ->orderBy(
-                "MONTH(mkdt.{$field}) ASC, CASE WHEN LOWER(TRIM(COALESCE(mkdt.status_mkdt, ''))) = 'nup' THEN 1 ELSE 0 END ASC, kavling.no_kavling ASC, mkdt.no_nup ASC, mkdt.id_mkdt ASC",
+                "MONTH({$dateExpr}) ASC, CASE WHEN LOWER(TRIM(COALESCE(mkdt.status_mkdt, ''))) = 'nup' THEN 1 ELSE 0 END ASC, kavling.no_kavling ASC, mkdt.no_nup ASC, mkdt.id_mkdt ASC",
                 '',
                 false
             )

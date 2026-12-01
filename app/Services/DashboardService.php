@@ -217,7 +217,9 @@ class DashboardService
         $perKavSql = "
             SELECT
                 COALESCE(SUM(CASE WHEN {$periodeAkadKavCond} THEN 1 ELSE 0 END), 0) AS akad,
+                COALESCE(SUM(CASE WHEN {$periodeAkadKavCond} AND {$isNotBackfillExpr} AND COALESCE(m.akad_indent, 0) = 1 AND COALESCE(m.akad, 0) = 0 THEN 1 ELSE 0 END), 0) AS akad_indent,
                 COALESCE(SUM(CASE WHEN {$isNotBackfillExpr} AND {$activeMkdtCond} AND {$isBookingMkdt} AND {$bookingDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN 1 ELSE 0 END), 0) AS booking,
+                COALESCE(SUM(CASE WHEN {$isNotBackfillExpr} AND {$activeMkdtCond} AND {$isAkadMkdt} AND {$bookingDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN 1 ELSE 0 END), 0) AS booking_akad,
                 COALESCE(SUM(CASE WHEN {$periodeAkadKavCond} AND {$tgtNotNullExpr} THEN 1 ELSE 0 END), 0) AS target_terjual,
                 COALESCE(SUM(CASE WHEN {$periodeAkadKavCond} AND {$tgtNullExpr} THEN 1 ELSE 0 END), 0) AS non_target
             FROM kavling k
@@ -232,6 +234,8 @@ class DashboardService
         $perNupSql = "
             SELECT
                 COALESCE(SUM(CASE WHEN {$isAkadMkdt} AND {$akadDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN 1 ELSE 0 END), 0) AS nup_akad,
+                COALESCE(SUM(CASE WHEN COALESCE(m.akad_indent, 0) = 1 AND COALESCE(m.akad, 0) = 0 AND {$akadDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN 1 ELSE 0 END), 0) AS nup_akad_indent,
+                COALESCE(SUM(CASE WHEN {$isAkadMkdt} AND {$bookingDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN 1 ELSE 0 END), 0) AS nup_booking_akad,
                 COALESCE(SUM(CASE WHEN {$isBookingMkdt} AND {$bookingDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN 1 ELSE 0 END), 0) AS nup_booking
             FROM mkdt m
             WHERE m.id_proyek = {$idProyekInt}
@@ -266,11 +270,13 @@ class DashboardService
 
         $totalBatal = (int) ($batalRow->total_batal ?? 0);
         $periodeBatal = (int) ($batalRow->periode_batal ?? 0);
-        $totalBookingAll = $totalBooking + $totalBatal;
+        $totalBookingAll = $totalBooking + $totalBatal + $totalAkad;
 
         $periodeBooking = (int) ($perKav->booking ?? 0) + (int) ($perNup->nup_booking ?? 0);
-        $periodeBookingAll = $periodeBooking + $periodeBatal;
+        $periodeBookingAkad = (int) ($perKav->booking_akad ?? 0) + (int) ($perNup->nup_booking_akad ?? 0);
+        $periodeBookingAll = $periodeBooking + $periodeBatal + $periodeBookingAkad;
         $periodeAkad = (int) ($perKav->akad ?? 0) + (int) ($perNup->nup_akad ?? 0);
+        $periodeAkadIndent = (int) ($perKav->akad_indent ?? 0) + (int) ($perNup->nup_akad_indent ?? 0);
         $periodeTargetTerjual = (int) ($perKav->target_terjual ?? 0);
         $periodeNonTarget = (int) ($perKav->non_target ?? 0) + (int) ($perNup->nup_akad ?? 0);
         $periodeTotalPenjualan = $periodeTargetTerjual + $periodeNonTarget;
@@ -290,7 +296,10 @@ class DashboardService
                 'total_kavling' => $totalKavling,
                 'booking'       => $periodeBooking,
                 'akad'          => $periodeAkad,
+                'akad_indent'   => $periodeAkadIndent,
+                'akad_ajb'      => $periodeAkad - $periodeAkadIndent,
                 'batal'         => $periodeBatal,
+                'booking_akad'   => $periodeBookingAkad,
                 'total_booking' => $periodeBookingAll,
             ],
             'total' => [

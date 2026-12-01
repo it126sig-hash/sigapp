@@ -146,14 +146,18 @@
         const periodeBooking = Number(stokPeriode.booking || 0);
         const periodeAkad = Number(stokPeriode.akad || 0);
         const periodeBatal = Number(stokPeriode.batal || 0);
+        const periodeBookingAkad = Number(stokPeriode.booking_akad || 0);
         const periodeTotalBooking = stokPeriode.total_booking !== undefined && stokPeriode.total_booking !== null
             ? Number(stokPeriode.total_booking)
-            : (periodeBooking + periodeBatal);
+            : (periodeBooking + periodeBatal + periodeBookingAkad);
 
         $('#stock-periode-booking').text(formatNumber(periodeBooking));
         $('#stock-periode-akad').text(formatNumber(periodeAkad));
         $('#stock-periode-batal').text(formatNumber(periodeBatal));
         $('#stock-periode-total-booking').text(formatNumber(periodeTotalBooking));
+        $('#stock-periode-fb-aktif').text(formatNumber(periodeBooking));
+        $('#stock-periode-fb-batal').text(formatNumber(periodeBatal));
+        $('#stock-periode-fb-akad').text(formatNumber(periodeBookingAkad));
 
         // Card 2: Penjualan vs Target (Per Periode)
         const pTargetTotal = Number(salesPeriode.target_total || 0);
@@ -267,6 +271,105 @@
     }
 
     // --------------------------------------------------------------------------
+    // 3a. Shared KPI cards (Sales Periode & Produksi Lapangan)
+    // --------------------------------------------------------------------------
+    function kpiCardHead(title, pill) {
+        return `
+                <div class="kpi2-head">
+                    <span class="kpi2-title">${title}</span>
+                    <span class="kpi2-pill">${pill}</span>
+                </div>`;
+    }
+
+    function renderHasilAkadKpiCard(ha, periodLabel) {
+        ha = ha || {};
+        return `
+            <div class="dashboard-kpi-card kpi2-card cursor-pointer" onclick="window.location.href='${baseUrl}keuangan/hasil-akad/list'">
+                ${kpiCardHead('Perhitungan hasil akad', periodLabel)}
+                <div class="kpi2-body">
+                    <span class="kpi2-caption">Hasil akad</span>
+                    <span class="kpi2-big">${formatRupiah(ha.total_hasil_akad)}</span>
+                    <div class="kpi2-row"><span>Pengajuan</span><strong>${formatRupiah(ha.pengajuan_pencairan)}</strong></div>
+                    <div class="kpi2-row"><span>Sudah cair</span><strong class="text-success">${formatRupiah(ha.sudah_cair)}</strong></div>
+                </div>
+                <div class="kpi2-footer is-red-box">
+                    <span class="kpi2-footer-label">Sisa cair</span>
+                    <span class="kpi2-footer-val">${formatRupiah(ha.sisa_cair)}</span>
+                </div>
+            </div>`;
+    }
+
+    function renderKeuanganKpiCard(finance, periodLabel) {
+        finance = finance || {};
+        const overdue = Number(finance.tagihan_lewat_tempo || 0);
+        return `
+            <div class="dashboard-kpi-card kpi2-card cursor-pointer" onclick="window.location.href='${baseUrl}tagihan/list'">
+                ${kpiCardHead('Keuangan', 'Saat ini')}
+                <div class="kpi2-body">
+                    <span class="kpi2-caption">Total belum dibayar</span>
+                    <span class="kpi2-big">${formatRupiah(finance.nominal_belum_bayar)}</span>
+                    <div class="kpi2-row"><span>Masuk ${escapeHtml(getActivePeriodLabel().toLowerCase())}</span><strong>${formatRupiah(finance.pembayaran_masuk)}</strong></div>
+                </div>
+                <div class="kpi2-footer ${overdue === 0 ? 'is-green-box' : 'is-red-box'}">
+                    <span class="kpi2-footer-label"><i data-feather="${overdue === 0 ? 'check-circle' : 'alert-circle'}"></i>Overdue</span>
+                    <span class="kpi2-footer-val">${formatNumber(overdue)}</span>
+                </div>
+            </div>`;
+    }
+
+    function renderSalesKpiCard(r, periodLabel) {
+        return `
+            <div class="dashboard-kpi-card kpi2-card cursor-pointer" onclick="window.location.href='${baseUrl}list-kavling'">
+                ${kpiCardHead('Sales periode', periodLabel)}
+                <div class="kpi2-tiles kpi2-tiles-2">
+                    <div class="kpi2-tile">
+                        <span class="kpi2-tile-label">Akad indent</span>
+                        <span class="kpi2-tile-val" id="st_akad_indent">${formatNumber(r.akad_indent || 0)}</span>
+                    </div>
+                    <div class="kpi2-tile is-green">
+                        <span class="kpi2-tile-label">Akad AJB</span>
+                        <span class="kpi2-tile-val" id="st_akad_ajb">${formatNumber(r.akad_ajb || 0)}</span>
+                        <span class="kpi2-tile-sub">Akta jual beli</span>
+                    </div>
+                </div>
+                <div class="kpi2-strip" title="Booking = aktif + NUP + batal + sudah akad">
+                    <div><span>Booking</span><strong id="st_booking">${formatNumber(r.booking)}</strong></div>
+                    <div><span>Wawancara</span><strong id="st_wawancara">${formatNumber(r.wawancara || 0)}</strong></div>
+                    <div><span>SP3K</span><strong id="st_sp3k">${formatNumber(r.sp3k || 0)}</strong></div>
+                </div>
+                <div class="kpi2-footer is-red-box">
+                    <span class="kpi2-footer-label"><i data-feather="x-circle"></i>Batal</span>
+                    <span class="kpi2-footer-val" id="st_batal">${formatNumber(r.batal || 0)}</span>
+                </div>
+            </div>`;
+    }
+
+    function renderProdKpiCard(production, periodLabel) {
+        production = production || {};
+        return `
+            <div class="dashboard-kpi-card kpi2-card cursor-pointer" onclick="window.location.href='${baseUrl}list-kavling'">
+                <div class="kpi2-head">
+                    <span class="kpi2-title">Produksi lapangan</span>
+                    <span class="kpi2-pill">${periodLabel}</span>
+                </div>
+                <div class="kpi2-tiles kpi2-tiles-2">
+                    <div class="kpi2-tile">
+                        <span class="kpi2-tile-label">Sedang dibangun</span>
+                        <span class="kpi2-tile-val" id="dash_prod_active">${formatNumber(production.pembangunan_berjalan)}</span>
+                    </div>
+                    <div class="kpi2-tile is-green">
+                        <span class="kpi2-tile-label">100% selesai</span>
+                        <span class="kpi2-tile-val" id="st_100persen">${formatNumber(production.bangunan_selesai)}</span>
+                    </div>
+                </div>
+                <div class="kpi2-footer is-red-box">
+                    <span class="kpi2-footer-label"><i data-feather="clock"></i>Terlambat</span>
+                    <span class="kpi2-footer-val" id="st_telat">${formatNumber(production.bangunan_telat)}</span>
+                </div>
+            </div>`;
+    }
+
+    // --------------------------------------------------------------------------
     // 3. Render Role-Aware Primary KPI Cards
     // --------------------------------------------------------------------------
     function renderRoleKpiCards(r) {
@@ -280,10 +383,6 @@
         const dept = roleContext.default_tab || 'operasional';
         const periodLabel = escapeHtml(getActivePeriodLabel());
 
-        const prodOngoing = Number(production.pembangunan_berjalan || 0);
-        const prodTelat = Number(r.pembangunan_telat || production.bangunan_telat || 0);
-        const prodSelesai = Number(r.pembangunan_selesai || production.bangunan_selesai || 0);
-
         let html = '';
 
         if (canViewFinance) {
@@ -292,115 +391,13 @@
             const overdueCount = Number(finance.tagihan_lewat_tempo || 0);
 
             html = `
-                <!-- Card 1: Hasil Akad -->
-                <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}keuangan/hasil-akad/list'">
-                    <div class="kpi-card-head">
-                        <div>
-                            <div class="kpi-label">Perhitungan Hasil Akad</div>
-                            <span class="dashboard-scope-badge scope-period is-mini mt-25">Periode: ${periodLabel}</span>
-                        </div>
-                        <div class="kpi-icon-badge green"><i data-feather="dollar-sign"></i></div>
-                    </div>
-                    <div class="kpi-value-row">
-                        <div class="kpi-value" style="font-size:1.5rem">${formatRupiah(ha.total_hasil_akad)}</div>
-                    </div>
-                    <div class="kpi-stats-row mt-1" style="flex-direction: column; gap: 0.4rem;">
-                        <div class="d-flex justify-content-between w-100">
-                            <span>Pengajuan:</span>
-                            <strong>${formatRupiah(ha.pengajuan_pencairan)}</strong>
-                        </div>
-                        <div class="d-flex justify-content-between w-100">
-                            <span>Sudah Cair:</span>
-                            <strong class="text-success">${formatRupiah(ha.sudah_cair)}</strong>
-                        </div>
-                        <div class="d-flex justify-content-between w-100">
-                            <span>Sisa Cair:</span>
-                            <strong class="text-danger">${formatRupiah(ha.sisa_cair)}</strong>
-                        </div>
-                    </div>
-                </div>
+                ${renderHasilAkadKpiCard(ha, periodLabel)}
 
-                <!-- Card 2: Sales Periode -->
-                <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}list-kavling'">
-                    <div class="kpi-card-head">
-                        <div>
-                            <div class="kpi-label">Sales Periode</div>
-                            <span class="dashboard-scope-badge scope-period is-mini mt-25">Periode: ${periodLabel}</span>
-                        </div>
-                        <div class="kpi-icon-badge amber"><i data-feather="tag"></i></div>
-                    </div>
-                    <div class="sales-kpi-grid">
-                        <div class="sales-kpi-item">
-                            <span class="sales-kpi-label">Booking</span>
-                            <span class="sales-kpi-val text-primary" id="st_booking">${formatNumber(r.booking)}</span>
-                        </div>
-                        <div class="sales-kpi-item">
-                            <span class="sales-kpi-label">Wawancara</span>
-                            <span class="sales-kpi-val text-info" id="st_wawancara">${formatNumber(r.wawancara || 0)}</span>
-                        </div>
-                        <div class="sales-kpi-item">
-                            <span class="sales-kpi-label">SP3K</span>
-                            <span class="sales-kpi-val text-warning" id="st_sp3k">${formatNumber(r.sp3k || 0)}</span>
-                        </div>
-                        <div class="sales-kpi-item">
-                            <span class="sales-kpi-label">Batal</span>
-                            <span class="sales-kpi-val text-danger" id="st_batal">${formatNumber(r.batal || 0)}</span>
-                        </div>
-                        <div class="sales-kpi-item">
-                            <span class="sales-kpi-label">Akad Indent</span>
-                            <span class="sales-kpi-val text-secondary" id="st_akad_indent">${formatNumber(r.akad_indent || 0)}</span>
-                        </div>
-                        <div class="sales-kpi-item">
-                            <span class="sales-kpi-label">Akad AJB</span>
-                            <span class="sales-kpi-val text-success" id="st_akad_ajb">${formatNumber(r.akad_ajb || 0)}</span>
-                        </div>
-                    </div>
-                </div>
+                ${renderSalesKpiCard(r, periodLabel)}
 
-                <!-- Card 3: Keuangan Tagihan -->
-                <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}tagihan/list'">
-                    <div class="kpi-card-head">
-                        <div>
-                            <div class="kpi-label">Keuangan</div>
-                            <span class="dashboard-scope-badge scope-now is-mini mt-25">Saat ini</span>
-                        </div>
-                        <div class="kpi-icon-badge slate"><i data-feather="credit-card"></i></div>
-                    </div>
-                    <div class="kpi-card-caption" style="margin-top:.4rem">Total Belum Dibayar (Saat ini)</div>
-                    <div class="kpi-value-row">
-                        <div class="kpi-value" style="font-size:1.5rem">${formatRupiah(finance.nominal_belum_bayar)}</div>
-                    </div>
-                    <div class="kpi-alert-pill ${overdueCount === 0 ? 'ok' : ''}">
-                        <i data-feather="${overdueCount === 0 ? 'check-circle' : 'alert-circle'}"></i>
-                        <span>${formatNumber(overdueCount)} overdue</span>
-                    </div>
-                    <div class="kpi-card-caption">Masuk periode: <strong>${formatRupiah(finance.pembayaran_masuk)}</strong></div>
-                </div>
+                ${renderKeuanganKpiCard(finance, periodLabel)}
 
-                <!-- Card 4: Produksi Lapangan -->
-                <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}list-kavling'">
-                    <div class="kpi-card-head">
-                        <div>
-                            <div class="kpi-label">Produksi Lapangan</div>
-                            <span class="dashboard-scope-badge scope-period is-mini mt-25">Periode: ${periodLabel}</span>
-                        </div>
-                        <div class="kpi-icon-badge blue"><i data-feather="tool"></i></div>
-                    </div>
-                    <div class="prod-kpi-grid">
-                        <div class="prod-kpi-item">
-                            <div class="prod-kpi-label"><span class="kpi-dot blue"></span>Sedang Dibangun</div>
-                            <div class="prod-kpi-val text-primary" id="dash_prod_active">${formatNumber(prodOngoing)}</div>
-                        </div>
-                        <div class="prod-kpi-item">
-                            <div class="prod-kpi-label"><span class="kpi-dot red"></span>Terlambat</div>
-                            <div class="prod-kpi-val text-danger" id="st_telat">${formatNumber(prodTelat)}</div>
-                        </div>
-                        <div class="prod-kpi-item">
-                            <div class="prod-kpi-label"><span class="kpi-dot green"></span>100% Selesai</div>
-                            <div class="prod-kpi-val text-success" id="st_100persen">${formatNumber(prodSelesai)}</div>
-                        </div>
-                    </div>
-                </div>
+                ${renderProdKpiCard(production, periodLabel)}
             `;
         } else if (dept === 'produksi') {
             // Mode Produksi / Lapangan (Non-Finance)
@@ -629,67 +626,9 @@
         } else {
             // Mode Operasional Umum (Non-Finance)
             html = `
-                <!-- Card 1: Sales Periode -->
-                <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}list-kavling'">
-                    <div class="kpi-card-head">
-                        <div>
-                            <div class="kpi-label">Sales Periode</div>
-                            <span class="dashboard-scope-badge scope-period is-mini mt-25">Periode: ${periodLabel}</span>
-                        </div>
-                        <div class="kpi-icon-badge amber"><i data-feather="tag"></i></div>
-                    </div>
-                    <div class="sales-kpi-grid">
-                        <div class="sales-kpi-item">
-                            <span class="sales-kpi-label">Booking</span>
-                            <span class="sales-kpi-val text-primary" id="st_booking">${formatNumber(r.booking)}</span>
-                        </div>
-                        <div class="sales-kpi-item">
-                            <span class="sales-kpi-label">Wawancara</span>
-                            <span class="sales-kpi-val text-info" id="st_wawancara">${formatNumber(r.wawancara || 0)}</span>
-                        </div>
-                        <div class="sales-kpi-item">
-                            <span class="sales-kpi-label">SP3K</span>
-                            <span class="sales-kpi-val text-warning" id="st_sp3k">${formatNumber(r.sp3k || 0)}</span>
-                        </div>
-                        <div class="sales-kpi-item">
-                            <span class="sales-kpi-label">Batal</span>
-                            <span class="sales-kpi-val text-danger" id="st_batal">${formatNumber(r.batal || 0)}</span>
-                        </div>
-                        <div class="sales-kpi-item">
-                            <span class="sales-kpi-label">Akad Indent</span>
-                            <span class="sales-kpi-val text-secondary" id="st_akad_indent">${formatNumber(r.akad_indent || 0)}</span>
-                        </div>
-                        <div class="sales-kpi-item">
-                            <span class="sales-kpi-label">Akad AJB</span>
-                            <span class="sales-kpi-val text-success" id="st_akad_ajb">${formatNumber(r.akad_ajb || 0)}</span>
-                        </div>
-                    </div>
-                </div>
+                ${renderSalesKpiCard(r, periodLabel)}
 
-                <!-- Card 2: Produksi Lapangan -->
-                <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}list-kavling'">
-                    <div class="kpi-card-head">
-                        <div>
-                            <div class="kpi-label">Produksi Lapangan</div>
-                            <span class="dashboard-scope-badge scope-period is-mini mt-25">Periode: ${periodLabel}</span>
-                        </div>
-                        <div class="kpi-icon-badge blue"><i data-feather="tool"></i></div>
-                    </div>
-                    <div class="prod-kpi-grid">
-                        <div class="prod-kpi-item">
-                            <div class="prod-kpi-label"><span class="kpi-dot blue"></span>Sedang Dibangun</div>
-                            <div class="prod-kpi-val text-primary" id="dash_prod_active">${formatNumber(prodOngoing)}</div>
-                        </div>
-                        <div class="prod-kpi-item">
-                            <div class="prod-kpi-label"><span class="kpi-dot red"></span>Terlambat</div>
-                            <div class="prod-kpi-val text-danger" id="st_telat">${formatNumber(prodTelat)}</div>
-                        </div>
-                        <div class="prod-kpi-item">
-                            <div class="prod-kpi-label"><span class="kpi-dot green"></span>100% Selesai</div>
-                            <div class="prod-kpi-val text-success" id="st_100persen">${formatNumber(prodSelesai)}</div>
-                        </div>
-                    </div>
-                </div>
+                ${renderProdKpiCard(production, periodLabel)}
 
                 <!-- Card 3: Stok Kavling -->
                 <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}list-kavling'">

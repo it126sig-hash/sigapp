@@ -119,7 +119,7 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                             </div>
                             <div class="stock-footer-strip">
                                 <i data-feather="info"></i>
-                                <span>Total booking selama periode: <strong id="stock-periode-total-booking">0</strong> <span class="text-muted">(Booking aktif + NUP + Batal)</span></span>
+                                <span>Total booking selama periode: <strong id="stock-periode-total-booking">0</strong> <span class="text-muted">(Aktif + NUP <b id="stock-periode-fb-aktif">0</b> &middot; Batal <b id="stock-periode-fb-batal">0</b> &middot; Sudah akad <b id="stock-periode-fb-akad">0</b>)</span></span>
                             </div>
                         </div>
 
