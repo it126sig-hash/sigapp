@@ -163,6 +163,8 @@ class PrintService
         $data['proyek'] = $this->proyek->find($id_poryek);
         $data['kavling'] = $this->kavling->getKavlingByIdMkdt($id_mkdt);
 
+        $data['logo'] = $this->resolveProjectLogoForPdf($data['proyek'] ?? null);
+
         $filename = $data['konsumen']->nama_konsumen . '-Kuitansi Pembayaran';
 
         $html[] = view('pdf/kuitansi_pembayaran', $data);
@@ -199,6 +201,8 @@ class PrintService
         $data['proyek'] = $this->proyek->find($id_poryek);
         $data['kavling'] = $this->kavling->getKavlingByIdMkdt($id_mkdt);
 
+        $data['logo'] = $this->resolveProjectLogoForPdf($data['proyek'] ?? null);
+
         $filename = $data['konsumen']->nama_konsumen . '- Kuitansi Pembayaran';
 
         $html[] = view('pdf/kuitansi_pembayaran-uangmuka', $data);
@@ -210,6 +214,103 @@ class PrintService
         $this->mpdf->generate($html, $filename, $header = '', $mg, [210, 148]);
 
         exit();
+    }
+
+    /**
+     * Resolve logo proyek (prioritas logo_pt lalu fallback logo) menjadi Data URI base64 + dimensi eksplisit untuk mPDF.
+     *
+     * @return array{src: string, width: int, height: int}|null
+     */
+    private function resolveProjectLogoForPdf(?object $proyek): ?array
+    {
+        if ($proyek === null) {
+            return null;
+        }
+
+        $candidates = [];
+        foreach ([$proyek->logo_pt ?? '', $proyek->logo ?? ''] as $rawPath) {
+            $trimmed = trim((string) $rawPath);
+            if ($trimmed !== '' && ! in_array($trimmed, $candidates, true)) {
+                $candidates[] = $trimmed;
+            }
+        }
+
+        foreach ($candidates as $logicalPath) {
+            $fullPath = $this->fileAccessService->existingPath($logicalPath);
+            if (! $fullPath || ! is_file($fullPath)) {
+                $clean = ltrim(str_replace('\\', '/', $logicalPath), '/');
+                $clean = (string) preg_replace('#^public/#', '', $clean);
+                if ($clean !== '' && ! str_contains($clean, '..') && ! str_contains($clean, "\0") && defined('FCPATH')) {
+                    $publicCandidate = rtrim(FCPATH, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $clean);
+                    if (is_file($publicCandidate)) {
+                        $fullPath = $publicCandidate;
+                    }
+                }
+            }
+
+            if (! $fullPath || ! is_file($fullPath)) {
+                continue;
+            }
+
+            $imageInfo = @getimagesize($fullPath);
+            if (! is_array($imageInfo) || empty($imageInfo[0]) || empty($imageInfo[1])) {
+                continue;
+            }
+
+            $origWidth = (int) $imageInfo[0];
+            $origHeight = (int) $imageInfo[1];
+            if ($origWidth <= 0 || $origHeight <= 0) {
+                continue;
+            }
+
+            $targetHeight = 50;
+            $maxWidth = 140;
+            $width = (int) round($targetHeight * ($origWidth / $origHeight));
+            $height = $targetHeight;
+            if ($width > $maxWidth) {
+                $width = $maxWidth;
+                $height = max(1, (int) round($maxWidth * ($origHeight / $origWidth)));
+            }
+            $width = max(1, $width);
+
+            $mime = strtolower((string) ($imageInfo['mime'] ?? ''));
+            $dataUri = null;
+
+            if ($mime === 'image/webp') {
+                if (function_exists('imagecreatefromwebp') && function_exists('imagepng')) {
+                    $im = @imagecreatefromwebp($fullPath);
+                    if ($im) {
+                        if (function_exists('imagepalettetotruecolor')) {
+                            @imagepalettetotruecolor($im);
+                        }
+                        @imagealphablending($im, false);
+                        @imagesavealpha($im, true);
+                        ob_start();
+                        $ok = imagepng($im);
+                        $pngBytes = ob_get_clean();
+                        imagedestroy($im);
+                        if ($ok && is_string($pngBytes) && $pngBytes !== '') {
+                            $dataUri = 'data:image/png;base64,' . base64_encode($pngBytes);
+                        }
+                    }
+                }
+            } elseif (in_array($mime, ['image/png', 'image/jpeg', 'image/gif'], true)) {
+                $bytes = @file_get_contents($fullPath);
+                if ($bytes !== false && $bytes !== '') {
+                    $dataUri = 'data:' . $mime . ';base64,' . base64_encode($bytes);
+                }
+            }
+
+            if ($dataUri !== null) {
+                return [
+                    'src'    => $dataUri,
+                    'width'  => $width,
+                    'height' => $height,
+                ];
+            }
+        }
+
+        return null;
     }
 
     private function assertPaymentOwnership(int $idPembayaran, int $idMkdt, mixed $payment): void
@@ -312,13 +413,15 @@ class PrintService
         $resolvedIdProyek = ($resolvedIdMkdt > 0 ? $this->kavling->getIdProyekByIdMkdt($resolvedIdMkdt) : 0)
             ?: (int) ($idProyek ?? 0);
 
+        $proyek = $this->proyek->find($resolvedIdProyek);
         $data = [
             'pembayaran' => $payment,
             'detail'     => $this->lpModel->getDetailRiwayatBayarById($idPembayaran),
             'list'       => $this->keuRepo->getLIKeu(),
             'konsumen'   => $this->konsumen->getKonsumenTransaksi($resolvedIdMkdt),
-            'proyek'     => $this->proyek->find($resolvedIdProyek),
+            'proyek'     => $proyek,
             'kavling'    => $this->kavling->getKavlingByIdMkdt($resolvedIdMkdt),
+            'logo'       => $this->resolveProjectLogoForPdf($proyek),
         ];
 
         $namaKonsumen = trim((string) ($data['konsumen']->nama_konsumen ?? 'Konsumen'));
@@ -363,12 +466,14 @@ class PrintService
 
         $payment->nominal = $installmentAmount;
 
+        $proyek = $this->proyek->find($resolvedIdProyek);
         $data = [
             'pembayaran' => $payment,
             'list'       => $this->keuRepo->getLIKeu(),
             'konsumen'   => $this->konsumen->getKonsumenTransaksi($resolvedIdMkdt),
-            'proyek'     => $this->proyek->find($resolvedIdProyek),
+            'proyek'     => $proyek,
             'kavling'    => $this->kavling->getKavlingByIdMkdt($resolvedIdMkdt),
+            'logo'       => $this->resolveProjectLogoForPdf($proyek),
         ];
 
         $namaKonsumen = trim((string) ($data['konsumen']->nama_konsumen ?? 'Konsumen'));
