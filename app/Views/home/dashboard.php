@@ -13,11 +13,11 @@
 <!-- Configuration Inject -->
 <script>
     window.DASHBOARD_CONFIG = <?= json_encode([
-        'roleContext' => $roleContext ?? null,
-        'csrfName'    => csrf_token(),
-        'csrfHash'    => csrf_hash(),
-        'baseUrl'     => base_url('/'),
-    ]) ?>;
+                                    'roleContext' => $roleContext ?? null,
+                                    'csrfName'    => csrf_token(),
+                                    'csrfHash'    => csrf_hash(),
+                                    'baseUrl'     => base_url('/'),
+                                ]) ?>;
 </script>
 
 <?php
@@ -39,7 +39,7 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                 <div class="dashboard-header-left">
                     <h2>Dashboard</h2>
                     <div class="dashboard-header-meta">
-                        <p class="dashboard-subtitle" id="dashboard-active-proyek">Real-time operational and sales monitoring</p>
+                        <p class="dashboard-subtitle hidden" id="dashboard-active-proyek">Real-time operational and sales monitoring</p>
                         <span class="dashboard-active-period-chip" id="dashboard-active-period-chip">
                             <i data-feather="calendar"></i>
                             <span>Periode: <strong id="dashboard-active-period-label"><?= date('Y-m') ?></strong></span>
@@ -51,6 +51,18 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                     <button type="button" id="filter-6bulan" class="period-pill-control" data-val="<?= date('Y') ?>">Per Tahun <?= date('Y') ?></button>
                     <button type="button" id="filter-1tahun" class="period-pill-control" data-val="<?= date('Y', strtotime('-1 year')) ?>">Per Tahun <?= date('Y', strtotime('-1 year')) ?></button>
                 </div>
+            </div>
+
+
+            <!-- 3. Action Queue Strip (Tugas Saya & Persetujuan Mendesak) -->
+            <div id="dashboard-action-queue-section" class="dashboard-action-queue" style="display: none;">
+                <div class="divider divider-left">
+                    <div class="divider-text d-inline-flex align-items-center flex-wrap" style="gap: .45rem;">
+                        <span><i data-feather="bell" class="mr-50"></i> Tugas Saya &amp; Menunggu Persetujuan</span>
+                        <span class="dashboard-scope-badge scope-now">Saat ini</span>
+                    </div>
+                </div>
+                <div class="action-queue-grid" id="dashboard-action-queue-list"></div>
             </div>
 
             <!-- 2. Project Stock & Sales Blocks (3 Cards in 2 Visual Sections) -->
@@ -160,69 +172,7 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                     </div>
                 </section>
 
-                <!-- Blok 2: Posisi Keseluruhan Proyek -->
-                <section class="dashboard-overall-section" id="dashboard-overall-section" aria-label="Posisi Keseluruhan Proyek">
-                    <div class="dashboard-section-header">
-                        <div class="dashboard-section-heading-wrap">
-                            <span class="dashboard-section-icon is-overall"><i data-feather="layers"></i></span>
-                            <div class="dashboard-section-titles">
-                                <div class="dashboard-section-title-row">
-                                    <h4 class="dashboard-section-title">Posisi Keseluruhan Proyek</h4>
-                                </div>
-                                <p class="dashboard-section-subtitle">Akumulasi sejak awal proyek</p>
-                            </div>
-                        </div>
-                    </div>
 
-                    <!-- Card 3: Status Kavling (Keseluruhan) -->
-                    <div class="stock-sales-card" id="card-stock-total">
-                        <div class="stock-sales-card-header">
-                            <h5 class="stock-sales-card-title">
-                                <span class="stock-sales-title-icon is-slate"><i data-feather="box"></i></span>
-                                <span>Status Kavling</span>
-                            </h5>
-                            <span class="dashboard-scope-badge scope-total">Keseluruhan</span>
-                        </div>
-                        <div class="stock-tiles-grid is-overall">
-                            <div class="stock-tile is-amber">
-                                <div class="stock-tile-head">
-                                    <span class="stock-tile-icon"><i data-feather="calendar"></i></span>
-                                    <span class="stock-tile-label">Total Booking</span>
-                                </div>
-                                <div class="stock-tile-value" id="stock-total-booking-all">-</div>
-                                <div class="stock-tile-sub">Booking aktif + NUP + Batal</div>
-                                <div class="stock-tile-mini">Aktif &amp; NUP: <strong class="stock-tile-mini-val" id="stock-total-booking-aktif">0</strong></div>
-                            </div>
-                            <div class="stock-tile is-green">
-                                <div class="stock-tile-head">
-                                    <span class="stock-tile-icon"><i data-feather="check-circle"></i></span>
-                                    <span class="stock-tile-label">Total Akad</span>
-                                </div>
-                                <div class="stock-tile-value" id="stock-total-akad">-</div>
-                                <div class="stock-tile-sub">Indent + AJB</div>
-                            </div>
-                            <div class="stock-tile is-red">
-                                <div class="stock-tile-head">
-                                    <span class="stock-tile-icon"><i data-feather="x-circle"></i></span>
-                                    <span class="stock-tile-label">Batal</span>
-                                </div>
-                                <div class="stock-tile-value" id="stock-total-batal">-</div>
-                                <div class="stock-tile-sub">Booking status batal</div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-            </div>
-
-            <!-- 3. Action Queue Strip (Tugas Saya & Persetujuan Mendesak) -->
-            <div id="dashboard-action-queue-section" class="dashboard-action-queue" style="display: none;">
-                <div class="divider divider-left">
-                    <div class="divider-text d-inline-flex align-items-center flex-wrap" style="gap: .45rem;">
-                        <span><i data-feather="bell" class="mr-50"></i> Tugas Saya &amp; Menunggu Persetujuan</span>
-                        <span class="dashboard-scope-badge scope-now">Saat ini</span>
-                    </div>
-                </div>
-                <div class="action-queue-grid" id="dashboard-action-queue-list"></div>
             </div>
 
             <!-- 4. Primary KPI Grid (Role-Aware) -->
