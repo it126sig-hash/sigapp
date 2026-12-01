@@ -226,17 +226,22 @@ class CashOutService
         $result = $this->repo->getListV2($filters);
         $rows   = $result['rows'] ?? [];
         if ($rows === []) {
+            if (isset($result['pagination'])) {
+                $result['meta'] = $result['pagination'];
+            }
+
             return $result;
         }
 
-        $cashoutIds    = array_map(static fn (array $row): int => (int) $row['id'], $rows);
-        $allocMap      = $this->alokasiRepo->getByCashoutIds($cashoutIds);
+        $cashoutIds     = array_map(static fn (array $row): int => (int) $row['id'], $rows);
+        $allocMap       = $this->alokasiRepo->getByCashoutIds($cashoutIds);
         $sourcesSummary = $this->repo->getSourcesSummaryByCashoutIds($cashoutIds);
+        $kavlingMetaMap = $this->loadKavlingMetaMapForAllocationMap($allocMap);
 
         $formatted = [];
         foreach ($rows as $row) {
             $id          = (int) $row['id'];
-            $allocations = $allocMap[$id] ?? [];
+            $allocations = $this->enrichAllocationsWithKavlingMeta($allocMap[$id] ?? [], $kavlingMetaMap);
             $sourceInfo  = $sourcesSummary[$id] ?? ['source_count' => 0, 'total_covered' => 0.0];
             $targetMeta  = $this->summarizeTargets($allocations, $row['id_kavling'] ?? null);
             $isVoid      = (int) ($row['is_deleted'] ?? 0) === 1 || (($row['status'] ?? '') === 'void');
@@ -288,10 +293,16 @@ class CashOutService
             ];
         }
 
-        return [
+        $response = [
             'rows'    => $formatted,
             'summary' => $result['summary'],
         ];
+        if (isset($result['pagination'])) {
+            $response['pagination'] = $result['pagination'];
+            $response['meta']       = $result['pagination'];
+        }
+
+        return $response;
     }
 
     public function getDetailV2(int $id, ?int $actorId = null): ?array
@@ -302,6 +313,10 @@ class CashOutService
         }
 
         $allocations  = $this->alokasiRepo->getByCashoutId($id);
+        if ($allocations !== []) {
+            $kavlingMetaMap = $this->loadKavlingMetaMapForAllocationMap([$id => $allocations]);
+            $allocations    = $this->enrichAllocationsWithKavlingMeta($allocations, $kavlingMetaMap);
+        }
         $rawSources   = $this->sourceRepo->getByCashoutId($id);
         $sources      = [];
         $totalCovered = 0.0;
@@ -1471,6 +1486,70 @@ class CashOutService
             'kavling_count'   => $count,
             'kavling_summary' => $summary,
         ];
+    }
+
+    /**
+     * @param array<int|string, array<int, array<string, mixed>>> $allocMap
+     * @return array<int, array<string, mixed>>
+     */
+    private function loadKavlingMetaMapForAllocationMap(array $allocMap): array
+    {
+        $kavlingIds = [];
+        foreach ($allocMap as $allocations) {
+            foreach ($allocations as $alloc) {
+                if (($alloc['target_type'] ?? 'kavling') !== 'kavling') {
+                    continue;
+                }
+                $idKavling = (int) ($alloc['id_kavling'] ?? 0);
+                if ($idKavling > 0) {
+                    $kavlingIds[$idKavling] = $idKavling;
+                }
+            }
+        }
+
+        if ($kavlingIds === []) {
+            return [];
+        }
+
+        return $this->repo->getKavlingMetaMapByIds(array_values($kavlingIds));
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $allocations
+     * @param array<int, array<string, mixed>> $kavlingMetaMap
+     * @return array<int, array<string, mixed>>
+     */
+    private function enrichAllocationsWithKavlingMeta(array $allocations, array $kavlingMetaMap): array
+    {
+        foreach ($allocations as &$alloc) {
+            if (($alloc['target_type'] ?? 'kavling') !== 'kavling') {
+                $alloc['nama_tipe']     = null;
+                $alloc['tipe_rumah']    = null;
+                $alloc['no_tipe_rumah'] = null;
+                continue;
+            }
+
+            $idKavling = (int) ($alloc['id_kavling'] ?? 0);
+            $meta      = $idKavling > 0 ? ($kavlingMetaMap[$idKavling] ?? null) : null;
+
+            if ($meta !== null) {
+                if (($meta['kavling_label'] ?? '') !== '') {
+                    $alloc['kavling_label'] = $meta['kavling_label'];
+                }
+                $namaTipe               = $this->nullableString($meta['nama_tipe'] ?? null);
+                $noTipeRumah            = $this->nullableString($meta['no_tipe_rumah'] ?? null);
+                $alloc['nama_tipe']     = $namaTipe;
+                $alloc['tipe_rumah']    = $namaTipe;
+                $alloc['no_tipe_rumah'] = $noTipeRumah;
+            } else {
+                $alloc['nama_tipe']     = $this->nullableString($alloc['nama_tipe'] ?? ($alloc['tipe_rumah'] ?? null));
+                $alloc['tipe_rumah']    = $alloc['nama_tipe'];
+                $alloc['no_tipe_rumah'] = $this->nullableString($alloc['no_tipe_rumah'] ?? null);
+            }
+        }
+        unset($alloc);
+
+        return $allocations;
     }
 
     private function canCurrentUserAccessLampiran(?int $actorId = null): bool

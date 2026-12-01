@@ -519,19 +519,178 @@ class CashOutRepository extends Model
         }
 
         $summaryNominal = $status === 'void' ? $totalNominalVoid : $totalNominalPaid;
+        $summary        = [
+            'total_count'        => count($rows),
+            'total_transaksi'    => count($rows),
+            'paid_count'         => $paidCount,
+            'void_count'         => $voidCount,
+            'total_nominal'      => $summaryNominal,
+            'total_nominal_paid' => $totalNominalPaid,
+            'total_nominal_void' => $totalNominalVoid,
+        ];
+
+        $hasPage     = array_key_exists('page', $filters) && $filters['page'] !== '' && $filters['page'] !== null;
+        $hasPerPage  = array_key_exists('per_page', $filters) && $filters['per_page'] !== '' && $filters['per_page'] !== null;
+        $isPaginated = $hasPage || $hasPerPage;
+
+        if (! $isPaginated) {
+            return [
+                'rows'    => $rows,
+                'summary' => $summary,
+            ];
+        }
+
+        $totalItems  = count($rows);
+        $page        = $hasPage ? max(1, (int) $filters['page']) : 1;
+        $perPage     = $hasPerPage ? max(1, min(200, (int) $filters['per_page'])) : 25;
+        $totalPages  = $totalItems > 0 ? (int) ceil($totalItems / $perPage) : 0;
+        $offset      = ($page - 1) * $perPage;
+        $pagedRows   = array_slice($rows, $offset, $perPage);
+        $countOnPage = count($pagedRows);
+        $from        = $countOnPage > 0 ? ($offset + 1) : 0;
+        $to          = $countOnPage > 0 ? ($offset + $countOnPage) : 0;
 
         return [
-            'rows'    => $rows,
-            'summary' => [
-                'total_count'        => count($rows),
-                'total_transaksi'    => count($rows),
-                'paid_count'         => $paidCount,
-                'void_count'         => $voidCount,
-                'total_nominal'      => $summaryNominal,
-                'total_nominal_paid' => $totalNominalPaid,
-                'total_nominal_void' => $totalNominalVoid,
+            'rows'       => $pagedRows,
+            'summary'    => $summary,
+            'pagination' => [
+                'page'        => $page,
+                'per_page'    => $perPage,
+                'total'       => $totalItems,
+                'total_items' => $totalItems,
+                'total_pages' => $totalPages,
+                'from'        => $from,
+                'to'          => $to,
             ],
         ];
+    }
+
+    /**
+     * Resolusi lokasi & tipe kavling dengan prioritas: hargajual.id_tipe -> kavling.id_tipe -> kavling.tipe_manual.
+     *
+     * @param int[] $kavlingIds
+     * @return array<int, array<string, mixed>>
+     */
+    public function getKavlingMetaMapByIds(array $kavlingIds): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $kavlingIds),
+            static fn (int $id): bool => $id > 0
+        )));
+        if ($ids === [] || ! $this->db->tableExists('kavling')) {
+            return [];
+        }
+
+        $hasJalan       = $this->db->tableExists('jalan');
+        $hasCluster     = $hasJalan && $this->db->tableExists('cluster');
+        $hasNamaCluster = $hasCluster && $this->db->fieldExists('nama_cluster', 'cluster');
+        $hasTipe        = $this->db->tableExists('tipe') && $this->db->fieldExists('id_tipe', 'kavling');
+        $hasNoTipeRumah = $hasTipe && $this->db->fieldExists('no_tipe_rumah', 'tipe');
+        $hasTipeManual  = $this->db->fieldExists('tipe_manual', 'kavling');
+        $hasHargaJual   = $this->db->tableExists('hargajual');
+        $hasHargaAkhir  = $hasHargaJual && $this->db->fieldExists('harga_akhir', 'kavling');
+        $hasMkdt        = $this->db->tableExists('mkdt');
+        $hasMkdtHj      = $hasHargaJual && $hasMkdt && $this->db->fieldExists('id_hargajual', 'mkdt');
+        $hasHjIdTipe    = $hasHargaJual && $this->db->fieldExists('id_tipe', 'hargajual');
+
+        $hjJoinExpr = null;
+        if ($hasHargaAkhir && $hasMkdtHj) {
+            $hjJoinExpr = 'hj.id = COALESCE(NULLIF(k.harga_akhir, 0), NULLIF(m.id_hargajual, 0))';
+        } elseif ($hasHargaAkhir) {
+            $hjJoinExpr = 'hj.id = k.harga_akhir';
+        } elseif ($hasMkdtHj) {
+            $hjJoinExpr = 'hj.id = m.id_hargajual';
+        }
+
+        $tipeParts = [];
+        if ($hjJoinExpr !== null && $hasHjIdTipe) {
+            if ($hasTipe) {
+                $tipeParts[] = "NULLIF(TRIM(t_hj.tipe_rumah), '')";
+            }
+            $tipeParts[] = "NULLIF(TRIM(hj.id_tipe), '')";
+        }
+        if ($hasTipe) {
+            $tipeParts[] = "NULLIF(TRIM(t.tipe_rumah), '')";
+        }
+        if ($hasTipeManual) {
+            $tipeParts[] = "NULLIF(TRIM(k.tipe_manual), '')";
+        }
+        $tipeExpr = $tipeParts !== [] ? ('COALESCE(' . implode(', ', $tipeParts) . ", '')") : "''";
+
+        if ($hasNoTipeRumah) {
+            $noTipeExpr = ($hjJoinExpr !== null && $hasHjIdTipe)
+                ? "COALESCE(NULLIF(TRIM(t_hj.no_tipe_rumah), ''), NULLIF(TRIM(t.no_tipe_rumah), ''), '')"
+                : "COALESCE(NULLIF(TRIM(t.no_tipe_rumah), ''), '')";
+        } else {
+            $noTipeExpr = "''";
+        }
+
+        $select = [
+            'k.id_kavling',
+            'k.no_kavling',
+            $hasJalan ? 'j.id_jalan' : 'NULL AS id_jalan',
+            $hasJalan ? 'j.nama_jalan' : "'' AS nama_jalan",
+            $hasCluster ? 'cl.id_cluster' : 'NULL AS id_cluster',
+            $hasNamaCluster ? 'cl.nama_cluster' : "'' AS nama_cluster",
+            "{$tipeExpr} AS nama_tipe",
+            "{$noTipeExpr} AS no_tipe_rumah",
+        ];
+
+        $builder = $this->db->table('kavling k')->select(implode(', ', $select), false);
+
+        if ($hasJalan) {
+            $builder->join('jalan j', 'j.id_jalan = k.id_jalan', 'left');
+        }
+        if ($hasCluster) {
+            $builder->join('cluster cl', 'cl.id_cluster = j.id_cluster', 'left');
+        }
+        if ($hasTipe) {
+            $builder->join('tipe t', 't.id_tipe = k.id_tipe', 'left');
+        }
+        if ($hasMkdt) {
+            $builder->join('mkdt m', 'm.id_mkdt = k.id_mkdt', 'left');
+        }
+        if ($hjJoinExpr !== null) {
+            $builder->join('hargajual hj', $hjJoinExpr, 'left', false);
+            if ($hasHjIdTipe && $hasTipe) {
+                $charType = strtolower((string) ($this->db->DBDriver ?? '')) === 'sqlite3' ? 'TEXT' : 'CHAR';
+                $builder->join('tipe t_hj', "CAST(t_hj.id_tipe AS {$charType}) = TRIM(hj.id_tipe)", 'left', false);
+            }
+        }
+
+        $rows = $builder->whereIn('k.id_kavling', $ids)->get()->getResultArray();
+
+        $map = [];
+        foreach ($rows as $row) {
+            $idKavling = (int) $row['id_kavling'];
+            $namaJalan = trim((string) ($row['nama_jalan'] ?? ''));
+            $noKavling = trim((string) ($row['no_kavling'] ?? ''));
+            if ($namaJalan !== '' && $noKavling !== '') {
+                $kavlingLabel = "{$namaJalan} No {$noKavling}";
+            } elseif ($namaJalan !== '') {
+                $kavlingLabel = $namaJalan;
+            } elseif ($noKavling !== '') {
+                $kavlingLabel = "No {$noKavling}";
+            } else {
+                $kavlingLabel = '';
+            }
+            $namaTipe = trim((string) ($row['nama_tipe'] ?? ''));
+
+            $map[$idKavling] = [
+                'id_kavling'    => $idKavling,
+                'id_cluster'    => isset($row['id_cluster']) && $row['id_cluster'] !== null ? (int) $row['id_cluster'] : null,
+                'nama_cluster'  => (string) ($row['nama_cluster'] ?? ''),
+                'id_jalan'      => isset($row['id_jalan']) && $row['id_jalan'] !== null ? (int) $row['id_jalan'] : null,
+                'nama_jalan'    => $namaJalan,
+                'no_kavling'    => $noKavling,
+                'kavling_label' => $kavlingLabel,
+                'tipe_rumah'    => $namaTipe,
+                'nama_tipe'     => $namaTipe,
+                'no_tipe_rumah' => trim((string) ($row['no_tipe_rumah'] ?? '')),
+            ];
+        }
+
+        return $map;
     }
 
     public function findHeaderDetail(int $id): ?object

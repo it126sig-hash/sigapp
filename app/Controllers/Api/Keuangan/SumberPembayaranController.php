@@ -20,10 +20,12 @@ class SumberPembayaranController extends BaseApiController
     private SumberPembayaranService $sumberService;
     private ActiveProyekService $activeProyekService;
 
-    public function __construct()
-    {
-        $this->sumberService       = new SumberPembayaranService();
-        $this->activeProyekService = new ActiveProyekService();
+    public function __construct(
+        ?SumberPembayaranService $sumberService = null,
+        ?ActiveProyekService $activeProyekService = null
+    ) {
+        $this->sumberService       = $sumberService ?? new SumberPembayaranService();
+        $this->activeProyekService = $activeProyekService ?? new ActiveProyekService();
     }
 
     public function meta(): ResponseInterface
@@ -76,6 +78,12 @@ class SumberPembayaranController extends BaseApiController
             'date_to'        => $input['date_to'] ?? '',
             'search'         => $input['search'] ?? '',
         ];
+        if (array_key_exists('page', $input) && $input['page'] !== '' && $input['page'] !== null) {
+            $filters['page'] = (int) $input['page'];
+        }
+        if (array_key_exists('per_page', $input) && $input['per_page'] !== '' && $input['per_page'] !== null) {
+            $filters['per_page'] = (int) $input['per_page'];
+        }
 
         try {
             $result = $this->sumberService->listSources($filters);

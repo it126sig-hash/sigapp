@@ -270,17 +270,52 @@ class SumberPembayaranService
             }
         }
 
+        $summary = [
+            'total_count'    => count($rows),
+            'total_nominal'  => $totalNominal,
+            'total_covered'  => $totalCovered,
+            'total_sisa'     => $totalSisa,
+            'belum_count'    => $belumCount,
+            'sebagian_count' => $sebagianCount,
+            'sudah_count'    => $sudahCount,
+        ];
+
+        $hasPage     = array_key_exists('page', $filters) && $filters['page'] !== '' && $filters['page'] !== null;
+        $hasPerPage  = array_key_exists('per_page', $filters) && $filters['per_page'] !== '' && $filters['per_page'] !== null;
+        $isPaginated = $hasPage || $hasPerPage;
+
+        if (! $isPaginated) {
+            return [
+                'rows'    => $rows,
+                'summary' => $summary,
+            ];
+        }
+
+        $totalItems  = count($rows);
+        $page        = $hasPage ? max(1, (int) $filters['page']) : 1;
+        $perPage     = $hasPerPage ? max(1, min(200, (int) $filters['per_page'])) : 25;
+        $totalPages  = $totalItems > 0 ? (int) ceil($totalItems / $perPage) : 0;
+        $offset      = ($page - 1) * $perPage;
+        $pagedRows   = array_slice($rows, $offset, $perPage);
+        $countOnPage = count($pagedRows);
+        $from        = $countOnPage > 0 ? ($offset + 1) : 0;
+        $to          = $countOnPage > 0 ? ($offset + $countOnPage) : 0;
+
+        $pagination = [
+            'page'        => $page,
+            'per_page'    => $perPage,
+            'total'       => $totalItems,
+            'total_items' => $totalItems,
+            'total_pages' => $totalPages,
+            'from'        => $from,
+            'to'          => $to,
+        ];
+
         return [
-            'rows'    => $rows,
-            'summary' => [
-                'total_count'    => count($rows),
-                'total_nominal'  => $totalNominal,
-                'total_covered'  => $totalCovered,
-                'total_sisa'     => $totalSisa,
-                'belum_count'    => $belumCount,
-                'sebagian_count' => $sebagianCount,
-                'sudah_count'    => $sudahCount,
-            ],
+            'rows'       => $pagedRows,
+            'summary'    => $summary,
+            'pagination' => $pagination,
+            'meta'       => $pagination,
         ];
     }
 
