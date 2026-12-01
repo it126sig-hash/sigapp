@@ -345,6 +345,7 @@ class BookingAkadReportRepository
                 ->orLike('booking_akad.tanggal_transaksi', $searchVal)
                 ->orLike('booking_akad.jenis_laporan', $searchVal)
                 ->orLike('booking_akad.status_mkdt', $searchVal)
+                ->orLike('booking_akad.no_nup', $searchVal)
                 ->groupEnd();
         }
 
@@ -384,9 +385,13 @@ class BookingAkadReportRepository
         $builder = $this->baseMkdtDetailQuery($idProyek)
             ->select('m.id_mkdt AS reference_id')
             ->select('m.id_mkdt, m.id_kavling, m.uniq_id')
+            ->select("COALESCE(m.no_nup, '') AS no_nup", false)
+            ->select("COALESCE(m.nup_source, '') AS nup_source", false)
+            ->select("COALESCE(m.catatan_nup, '') AS catatan_nup", false)
+            ->select('m.nup_at')
             ->select('m.wawancara, m.sp3k, m.sp3k_no, m.akad_indent, m.akad')
             ->select($this->addressSql())
-            ->select("COALESCE(k.no_kavling, '-') AS no_kavling", false)
+            ->select("CASE WHEN m.id_kavling IS NULL OR m.id_kavling = 0 THEN '-' ELSE COALESCE(k.no_kavling, '-') END AS no_kavling", false)
             ->select("COALESCE(j.nama_jalan, '') AS nama_jalan", false)
             ->select("COALESCE(cl.nama_cluster, '') AS nama_cluster", false)
             ->select("COALESCE(p.nama_proyek, '') AS nama_proyek", false)
@@ -416,6 +421,7 @@ class BookingAkadReportRepository
             ->select("
 CASE
     WHEN (COALESCE(m.is_batal, 0) = 1 OR COALESCE(m.status_mkdt, '') = 'Batal') THEN 'Batal'
+    WHEN LOWER(TRIM(COALESCE(m.status_mkdt, ''))) = 'nup' THEN 'NUP'
     WHEN {$ajbCond} THEN 'Akad AJB'
     WHEN {$indentCond} THEN 'Akad Indent'
     WHEN {$sp3kCond} THEN 'SP3K'
@@ -425,6 +431,7 @@ END AS status_terakhir", false)
             ->select("
 CASE
     WHEN (COALESCE(m.is_batal, 0) = 1 OR COALESCE(m.status_mkdt, '') = 'Batal') THEN 'danger'
+    WHEN LOWER(TRIM(COALESCE(m.status_mkdt, ''))) = 'nup' THEN 'info'
     WHEN {$ajbCond} THEN 'success'
     WHEN {$indentCond} THEN 'info'
     WHEN {$sp3kCond} THEN 'primary'
@@ -435,6 +442,12 @@ END AS status_terakhir_badge", false)
 CASE
     WHEN (COALESCE(m.is_batal, 0) = 1 OR COALESCE(m.status_mkdt, '') = 'Batal') 
          THEN {$batalDateExpr}
+    WHEN LOWER(TRIM(COALESCE(m.status_mkdt, ''))) = 'nup'
+         THEN COALESCE(
+             CASE WHEN m.booking_tgl IS NOT NULL AND m.booking_tgl > '1970-01-01' THEN DATE(m.booking_tgl) END,
+             CASE WHEN m.nup_at IS NOT NULL AND m.nup_at > '1970-01-01' THEN DATE(m.nup_at) END,
+             CASE WHEN m.updated_at IS NOT NULL AND m.updated_at > '1970-01-01' THEN DATE(m.updated_at) END
+         )
     WHEN {$ajbCond} 
          THEN {$ajbDateExpr}
     WHEN {$indentCond} 
@@ -445,7 +458,14 @@ CASE
          THEN {$wawancaraDateExpr}
     ELSE m.booking_tgl
 END AS tanggal_status_terakhir", false)
-            ->select("COALESCE(NULLIF(TRIM(m.keterangan_batal), ''), NULLIF(TRIM(m.keterangan), ''), NULLIF(TRIM(m.keterangan_status), ''), '-') AS catatan_mkdt", false);
+            ->select("
+CASE
+    WHEN (COALESCE(m.is_batal, 0) = 1 OR COALESCE(m.status_mkdt, '') = 'Batal')
+         THEN COALESCE(NULLIF(TRIM(m.keterangan_batal), ''), NULLIF(TRIM(m.keterangan), ''), NULLIF(TRIM(m.keterangan_status), ''), NULLIF(TRIM(m.catatan_nup), ''), '-')
+    WHEN LOWER(TRIM(COALESCE(m.status_mkdt, ''))) = 'nup'
+         THEN COALESCE(NULLIF(TRIM(m.catatan_nup), ''), NULLIF(TRIM(m.keterangan), ''), NULLIF(TRIM(m.keterangan_status), ''), '-')
+    ELSE COALESCE(NULLIF(TRIM(m.keterangan_batal), ''), NULLIF(TRIM(m.keterangan), ''), NULLIF(TRIM(m.keterangan_status), ''), NULLIF(TRIM(m.catatan_nup), ''), '-')
+END AS catatan_mkdt", false);
 
         if ($category === 'booking_aktif') {
             return $builder
@@ -607,25 +627,25 @@ END AS tanggal_status_terakhir", false)
     private function baseMkdtQuery(int $idProyek)
     {
         return $this->db->table('mkdt m')
-            ->join('kavling k', 'k.id_kavling = m.id_kavling')
-            ->join('jalan j', 'j.id_jalan = k.id_jalan')
-            ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
-            ->join('proyek p', 'p.id_proyek = cl.id_proyek')
-            ->where('p.id_proyek', $idProyek);
+            ->join('kavling k', 'k.id_kavling = m.id_kavling', 'left')
+            ->join('jalan j', 'j.id_jalan = k.id_jalan', 'left')
+            ->join('cluster cl', 'cl.id_cluster = j.id_cluster', 'left')
+            ->join('proyek p', 'p.id_proyek = cl.id_proyek', 'left')
+            ->where('COALESCE(NULLIF(m.id_proyek, 0), cl.id_proyek) = ' . (int) $idProyek, null, false);
     }
 
     private function baseMkdtDetailQuery(int $idProyek)
     {
         return $this->db->table('mkdt m')
-            ->join('kavling k', 'k.id_kavling = m.id_kavling')
-            ->join('jalan j', 'j.id_jalan = k.id_jalan')
-            ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
-            ->join('proyek p', 'p.id_proyek = cl.id_proyek')
+            ->join('kavling k', 'k.id_kavling = m.id_kavling', 'left')
+            ->join('jalan j', 'j.id_jalan = k.id_jalan', 'left')
+            ->join('cluster cl', 'cl.id_cluster = j.id_cluster', 'left')
+            ->join('proyek p', 'p.id_proyek = cl.id_proyek', 'left')
             ->join('konsumen c', 'c.id_konsumen = m.id_konsumen', 'left')
             ->join('tipe t', 't.id_tipe = k.id_tipe', 'left')
             ->join('hargajual hj', 'hj.id = m.id_hargajual', 'left')
             ->join('tipe thj', 'thj.id_tipe = hj.id_tipe', 'left')
-            ->where('p.id_proyek', $idProyek);
+            ->where('COALESCE(NULLIF(m.id_proyek, 0), cl.id_proyek) = ' . (int) $idProyek, null, false);
     }
 
     private function yearBounds($builder, string $dateColumn): array
@@ -645,7 +665,7 @@ END AS tanggal_status_terakhir", false)
 
     private function addressSql(): string
     {
-        return "TRIM(CONCAT(COALESCE(j.nama_jalan, ''), ' No. ', COALESCE(k.no_kavling, '-'))) AS alamat_kavling";
+        return "CASE WHEN m.id_kavling IS NULL OR m.id_kavling = 0 THEN 'Belum Pilih Kavling' ELSE TRIM(CONCAT(COALESCE(j.nama_jalan, ''), ' No. ', COALESCE(k.no_kavling, '-'))) END AS alamat_kavling";
     }
 
     private function yearDateRange(array $years): array

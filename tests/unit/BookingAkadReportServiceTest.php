@@ -552,4 +552,163 @@ final class BookingAkadReportServiceTest extends CIUnitTestCase
             'order' => [['column' => 3, 'dir' => 'desc']],
         ]);
     }
+
+    /**
+     * Test NUP & Ex-NUP detail formatting, status resolution, date/note fallback, and badge normalization.
+     */
+    public function testDetailFormatsNupAndExNupRows(): void
+    {
+        $repository = $this->createMock(BookingAkadReportRepository::class);
+        $repository->method('getDetailRows')->willReturn([
+            'recordsTotal' => 2,
+            'recordsFiltered' => 2,
+            'data' => [
+                [
+                    'id_mkdt' => 301,
+                    'id_kavling' => null,
+                    'no_nup' => 'NUP-001',
+                    'nup_source' => 'BARU',
+                    'catatan_nup' => 'Antrean tahap 1',
+                    'nup_at' => '2026-04-10 09:00:00',
+                    'nama_jalan' => '',
+                    'no_kavling' => '-',
+                    'sales' => 'Siti',
+                    'nama_konsumen' => 'Dewi Lestari',
+                    'nama_tipe' => '-',
+                    'is_subsidi' => 0,
+                    'status_mkdt' => 'NUP',
+                    'booking_tgl' => '2026-04-10',
+                    'keterangan_batal' => '',
+                    'keterangan' => '',
+                    'keterangan_status' => '',
+                ],
+                [
+                    'id_mkdt' => 302,
+                    'id_kavling' => 52,
+                    'no_nup' => 'NUP-001',
+                    'nup_source' => 'BARU',
+                    'catatan_nup' => 'Antrean tahap 1',
+                    'nup_at' => '2026-04-10 09:00:00',
+                    'nama_jalan' => 'Jalan Mawar',
+                    'no_kavling' => 'A-12',
+                    'sales' => 'Budi',
+                    'nama_konsumen' => 'Dewi Lestari',
+                    'nama_tipe' => '36/60',
+                    'is_subsidi' => 1,
+                    'status_mkdt' => 'Booking',
+                    'booking_tgl' => '2026-04-12',
+                    'keterangan' => 'Sudah pilih kavling',
+                ],
+            ],
+        ]);
+
+        $service = new BookingAkadReportService($repository);
+        $result = $service->getDetail(7, ['year' => 2026, 'month' => 4, 'category' => 'booking']);
+
+        $nupRow = $result['data'][0];
+        $this->assertSame(0, $nupRow['id_kavling']);
+        $this->assertSame('NUP', $nupRow['status_terakhir']);
+        $this->assertSame('info', $nupRow['status_terakhir_badge']);
+        $this->assertSame('NUP-001', $nupRow['no_nup']);
+        $this->assertTrue($nupRow['is_nup']);
+        $this->assertTrue($nupRow['is_from_nup']);
+        $this->assertSame('BARU', $nupRow['nup_source']);
+        $this->assertSame('Belum Pilih Kavling', $nupRow['alamat_kavling']);
+        $this->assertSame('Antrean tahap 1', $nupRow['catatan_mkdt']);
+        $this->assertSame('10-04-2026', $nupRow['tanggal_status_terakhir']);
+
+        $exNupRow = $result['data'][1];
+        $this->assertSame(52, $exNupRow['id_kavling']);
+        $this->assertSame('Booking', $exNupRow['status_terakhir']);
+        $this->assertSame('secondary', $exNupRow['status_terakhir_badge']);
+        $this->assertSame('NUP-001', $exNupRow['no_nup']);
+        $this->assertFalse($exNupRow['is_nup']);
+        $this->assertTrue($exNupRow['is_from_nup']);
+        $this->assertSame('BARU', $exNupRow['nup_source']);
+        $this->assertSame('Jalan Mawar No. A-12', $exNupRow['alamat_kavling']);
+        $this->assertSame('Sudah pilih kavling', $exNupRow['catatan_mkdt']);
+
+        // Direct service helper checks for NUP badge, date fallback, and hierarchy
+        $this->assertSame('info', $service->resolveStatusBadge('nup'));
+        $this->assertSame('info', $service->resolveStatusBadge('NUP'));
+        $this->assertSame('2026-04-10 09:00:00', $service->resolveTanggalStatusTerakhir([
+            'booking_tgl' => null,
+            'nup_at' => '2026-04-10 09:00:00',
+            'updated_at' => '2026-04-11 10:00:00',
+        ], 'NUP'));
+        $this->assertSame('NUP', $service->resolveStatusTerakhir([
+            'status_mkdt' => 'NUP',
+            'wawancara' => 1,
+        ]));
+    }
+
+    /**
+     * Test Bugfix: NUP tarikan with historical wawancara flag/date must resolve to NUP and prioritize catatan_nup.
+     */
+    public function testDetailFormatsNupTarikanWithHistoricalWawancaraAsNup(): void
+    {
+        $repository = $this->createMock(BookingAkadReportRepository::class);
+        $repository->method('getDetailRows')->willReturn([
+            'recordsTotal' => 2,
+            'recordsFiltered' => 2,
+            'data' => [
+                [
+                    'id_mkdt' => 348,
+                    'id_kavling' => null,
+                    'no_nup' => '3',
+                    'nup_source' => 'TARIKAN',
+                    'catatan_nup' => 'Tarik ke NUP',
+                    'nup_at' => '2026-06-10 10:00:00',
+                    'nama_jalan' => '',
+                    'no_kavling' => '-',
+                    'sales' => 'Andi',
+                    'nama_konsumen' => 'Konsumen Tarikan',
+                    'nama_tipe' => '-',
+                    'is_subsidi' => 0,
+                    'status_mkdt' => 'NUP',
+                    'is_batal' => 0,
+                    'wawancara' => 1,
+                    'wawancara_tgl' => '2026-06-05',
+                    'booking_tgl' => '2026-06-01',
+                    'keterangan_batal' => '',
+                    'keterangan' => 'Catatan wawancara lama',
+                    'keterangan_status' => 'Status wawancara lama',
+                ],
+                [
+                    'id_mkdt' => 381,
+                    'id_kavling' => null,
+                    'no_nup' => '3',
+                    'nup_source' => 'TARIKAN',
+                    'catatan_nup' => 'Tarik ke NUP',
+                    'status_mkdt' => 'NUP',
+                    'is_batal' => 1,
+                    'wawancara' => 1,
+                    'wawancara_tgl' => '2026-06-05',
+                    'booking_tgl' => '2026-07-01',
+                    'mkdt_batal_tgl' => '2026-07-10',
+                    'keterangan_batal' => 'Batal karena mengundurkan diri',
+                    'keterangan' => 'Catatan lama',
+                ],
+            ],
+        ]);
+
+        $service = new BookingAkadReportService($repository);
+        $result = $service->getDetail(13, ['year' => 2026, 'month' => 6, 'category' => 'booking']);
+
+        $tarikanAktif = $result['data'][0];
+        $this->assertSame('NUP', $tarikanAktif['status_terakhir']);
+        $this->assertSame('info', $tarikanAktif['status_terakhir_badge']);
+        $this->assertTrue($tarikanAktif['is_nup']);
+        $this->assertTrue($tarikanAktif['is_from_nup']);
+        $this->assertSame('TARIKAN', $tarikanAktif['nup_source']);
+        $this->assertSame('3', $tarikanAktif['no_nup']);
+        $this->assertSame('Tarik ke NUP', $tarikanAktif['catatan_mkdt']);
+        $this->assertSame('01-06-2026', $tarikanAktif['tanggal_status_terakhir']);
+
+        $tarikanBatal = $result['data'][1];
+        $this->assertSame('Batal', $tarikanBatal['status_terakhir']);
+        $this->assertSame('danger', $tarikanBatal['status_terakhir_badge']);
+        $this->assertFalse($tarikanBatal['is_nup']);
+        $this->assertSame('Batal karena mengundurkan diri', $tarikanBatal['catatan_mkdt']);
+    }
 }

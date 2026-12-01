@@ -990,6 +990,7 @@ class ModuleCatalog
                 'models' => [],
                 'shims' => [],
                 'views' => ['home'],
+                'assets_css' => ['dashboard.css'],
                 'assets_js' => ['dashboard.js'],
                 'owner_tables' => [],
                 'shared_tables' => [

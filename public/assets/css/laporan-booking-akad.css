@@ -376,6 +376,19 @@
     line-height: 1.2;
 }
 
+#booking_akad_detail_modal .booking-akad-nup-info {
+    color: #0f766e;
+    display: block;
+    font-size: .73rem;
+    line-height: 1.3;
+}
+
+#booking_akad_detail_modal .booking-akad-nup-info strong {
+    color: #111827;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-weight: 700;
+}
+
 #booking_akad_detail_modal .booking-akad-catatan-text {
     color: #374151;
     display: block;
@@ -432,6 +445,13 @@
     background: #f0fdf4;
     border: 1px solid #bbf7d0;
     color: #15803d;
+}
+
+.booking-akad-report-page .booking-akad-badge-nup,
+#booking_akad_detail_modal .booking-akad-badge-nup {
+    background: #f0fdfa;
+    border: 1px solid #99f6e4;
+    color: #0f766e;
 }
 
 .booking-akad-badge-aktif {

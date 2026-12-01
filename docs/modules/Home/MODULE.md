@@ -2,7 +2,7 @@
 
 **Status:** `MAPPED`  
 **Readiness Score:** `40/100`  
-**Last Synced:** `2026-11-24 13:40:19` @ `84f8fcb`  
+**Last Synced:** `2026-12-01 09:53:41` @ `a90c494`  
 
 ## Purpose
 Dashboard eksekutif dan operasional multi-departemen yang menyajikan ringkasan metrik lintas divisi (MKDT/Sales, Produksi, Legal, Planning, Keuangan), antrean tindakan cepat (*Action Queue*), peringatan dini (*Alerts*) berbasis wewenang role, grafik perbandingan tren transaksi booking & akad, serta pemantauan log aktivitas sistem.
@@ -64,15 +64,16 @@ Dashboard eksekutif dan operasional multi-departemen yang menyajikan ringkasan m
 #### `DashboardService.php`
 - `getRoleContext()`
 - `getDepartmentMetrics(int $idProyek, string $sdate, string $edate)`
+- `getStockAndSalesSummary(int $idProyek, string $sdate, string $edate)`
 - `getActionQueue(int $idProyek, array $roleContext)`
 - `buildRoleAwareAlerts(array $alertCounts, array $production, array $deptMetrics, array $finance, array $roleContext)`
 
 ## File Inventory
 ### Controllers (1)
-- `app/Controllers/Home.php` (624 baris, 11 public methods: `index()`, `dashboard()`, `getData($id_proyek, $sdate, $edate)`, `getDashboard()`, `getBookingAkad($field = 'booking_tgl', $id_proyek = null, $thn = null, $bln = null)`, `loadAktivitas()`, `generateMenu($menu)`, `getMenuBtn()`, `getMenuItemsJson()`, `getKop()`, `getHak($id_user, $nama_hak = null)`)
+- `app/Controllers/Home.php` (713 baris, 11 public methods: `index()`, `dashboard()`, `getData($id_proyek, $sdate, $edate)`, `getDashboard()`, `getBookingAkad($field = 'booking_tgl', $id_proyek = null, $thn = null, $bln = null)`, `loadAktivitas()`, `generateMenu($menu)`, `getMenuBtn()`, `getMenuItemsJson()`, `getKop()`, `getHak($id_user, $nama_hak = null)`)
 
 ### Services (1)
-- `app/Services/DashboardService.php` (577 baris, 4 public methods)
+- `app/Services/DashboardService.php` (773 baris, 5 public methods)
 
 ### Repositories (0)
 
@@ -82,7 +83,7 @@ Dashboard eksekutif dan operasional multi-departemen yang menyajikan ringkasan m
 - `app/Views/home` (1 file: `dashboard.php`)
 
 ### JavaScript (1 file)
-- `public/assets/js/dashboard.js` (1185 baris)
+- `public/assets/js/dashboard.js` (1409 baris)
 
 ## Key Functions
 - **Controller (`app/Controllers/Home.php`):**

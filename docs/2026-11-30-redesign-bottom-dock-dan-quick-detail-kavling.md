@@ -74,9 +74,15 @@
 - **Perubahan:** `public/assets/js/siteplan/quick-detail.js` (L26-31): `getBaseUrl()` kini memprioritaskan lexical global `base_url` (`typeof base_url === 'string' && base_url !== ''`) sebelum `window.base_url` dan `'/'`, dengan normalisasi trailing slash tunggal.
 - **Verifikasi:** `node --check public/assets/js/siteplan/quick-detail.js` lulus (exit 0); 0 trailing whitespace. Menunggu re-test `sigapp-qa` putaran 2.
 
-### [2026-11-30 13:48] Fase 4 / D2 — Sinkronisasi Dokumentasi Lanjutan (Horizontal Scrollbar & Edge Fade Hint) (`sigapp-docs`) — DONE
-- Menambahkan dokumentasi CSS `public/assets/css/siteplan-bottom-dock.css` (`scrollbar-width: thin`, edge fade hint dengan mask subtract / `@supports (animation-timeline: scroll())`, serta fallback `.is-scroll-start` / `.is-scroll-end`).
-- Menambahkan dokumentasi JS `public/assets/js/siteplan/master.js` (`initSiteplanDockScroll()`, `syncSiteplanDockScrollHints()`, konversi mouse wheel `deltaY` ke horizontal `scrollLeft`).
+### [2026-11-30 20:01] Fase 4 / D2 — Penyesuaian Posisi Quick Detail Pojok Kiri Desktop & Redesign Tooltip Hover Konva (`sigapp-docs`) — DONE
+- **Perubahan Lanjutan yang Diselesaikan:**
+  - `public/assets/js/siteplan/quick-detail.js`:
+    - `positionCard()` kini selalu menempatkan `#siteplan-quick-detail-card` di pojok kiri atas `#stage-parent` (`left: 12px`, `top: 12px`) pada desktop (`>= 768px`) dengan `maxHeight` menjaga jarak aman terhadap `#menu_here`, dan mereset inline style pada mobile (`< 768px`).
+  - `public/assets/js/siteplan/master.js`:
+    - Redesign tooltip hover Konva (`tooltip`, `tooltipbg`, `setSiteplanTooltip`) menjadi kartu putih (`#ffffff`), border abu tipis (`#d8dde3`), `cornerRadius: 8`, drop shadow (`rgba(15, 23, 42, 0.16)`, `shadowBlur: 12`), tipografi `'Plus Jakarta Sans'`, serta tepat 2 baris:
+      1. `{{Nama Jalan}} No. {{no Kavling}} ({{Tipe Rumah}})`
+      2. `Harga Jual : {{Harga Jual}}`
+    - Menghapus helper `compositeTooltipLines` & `compositeRowSummary` yang sudah tidak terpakai di `master.js` (`composite-shape.js` tidak diubah).
 - Menjalankan `php spark module:sync Siteplan` dan memperbarui `docs/modules/Siteplan/MODULE.md`.
 - Memverifikasi status dokumen kerja `COMPLETED` dan `git status --short`.
 

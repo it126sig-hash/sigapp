@@ -157,9 +157,7 @@
     function renderHeaderHtml(kavling) {
         const k = kavling || {};
         const noKav = k.no_kavling ? 'No ' + k.no_kavling : 'Kavling #' + (k.id || state.idKavling || '');
-        const titleMain = k.nama_cluster
-            ? k.nama_cluster + ' ' + noKav
-            : (k.nama_jalan ? k.nama_jalan + ' • ' + noKav : noKav);
+        const titleMain = k.nama_jalan ? k.nama_jalan  + noKav : noKav;
 
         const statusInfo = k.status_info || null;
         const statusBadgeHtml = statusInfo && statusInfo.label
@@ -495,7 +493,7 @@
         `;
     }
 
-    function positionCard(shapeNode) {
+    function positionCard() {
         const cardEl = getCardEl();
         const parentEl = getStageParentEl();
         if (!cardEl || !parentEl) return;
@@ -503,17 +501,12 @@
         if (window.innerWidth < 768) {
             cardEl.style.left = '';
             cardEl.style.top = '';
+            cardEl.style.maxHeight = '';
             return;
         }
 
-        const parentWidth = parentEl.clientWidth;
         const parentHeight = parentEl.clientHeight;
-        if (!parentWidth || !parentHeight) return;
-
-        const cardWidth = cardEl.offsetWidth || 344;
-        const cardHeight = cardEl.offsetHeight || 300;
         const edgePad = 12;
-        const gap = 14;
 
         // Clear bottom dock if stage-parent reaches near viewport bottom
         const parentRect = parentEl.getBoundingClientRect();
@@ -527,44 +520,14 @@
             }
         }
 
-        let targetLeft = edgePad;
-        let targetTop = edgePad;
-
-        if (shapeNode && typeof shapeNode.getClientRect === 'function') {
-            const shapeRect = shapeNode.getClientRect({ skipShadow: true });
-            const holderEl = document.getElementById('konva-holder');
-            let offsetX = 0;
-            let offsetY = 0;
-            if (holderEl) {
-                const holderRect = holderEl.getBoundingClientRect();
-                offsetX = holderRect.left - parentRect.left;
-                offsetY = holderRect.top - parentRect.top;
-            }
-
-            const sLeft = shapeRect.x + offsetX;
-            const sTop = shapeRect.y + offsetY;
-            const sRight = sLeft + shapeRect.width;
-
-            // Prefer right of shape; fallback to left; finally clamp
-            if (sRight + gap + cardWidth <= parentWidth - edgePad) {
-                targetLeft = sRight + gap;
-            } else if (sLeft - gap - cardWidth >= edgePad) {
-                targetLeft = sLeft - gap - cardWidth;
-            } else {
-                targetLeft = sRight + gap;
-            }
-
-            targetTop = sTop - 8;
+        cardEl.style.left = edgePad + 'px';
+        cardEl.style.top = edgePad + 'px';
+        if (parentHeight > 0) {
+            const availableHeight = Math.max(180, parentHeight - edgePad - bottomClearance);
+            cardEl.style.maxHeight = Math.min(470, availableHeight) + 'px';
+        } else {
+            cardEl.style.maxHeight = '';
         }
-
-        const maxLeft = Math.max(edgePad, parentWidth - cardWidth - edgePad);
-        const maxTop = Math.max(edgePad, parentHeight - cardHeight - bottomClearance);
-
-        const clampedLeft = Math.round(Math.max(edgePad, Math.min(maxLeft, targetLeft)));
-        const clampedTop = Math.round(Math.max(edgePad, Math.min(maxTop, targetTop)));
-
-        cardEl.style.left = clampedLeft + 'px';
-        cardEl.style.top = clampedTop + 'px';
     }
 
     function abortPendingRequest() {

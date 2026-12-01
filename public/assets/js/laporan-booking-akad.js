@@ -113,6 +113,12 @@
   function statusBadge(status, badgeType) {
     var s = String(status || "Booking").trim();
     var lower = s.toLowerCase();
+    var slug = lower.replace(/\s+/g, "-");
+
+    if (lower === "nup" || slug === "nup") {
+      return '<span class="badge booking-akad-badge-status booking-akad-badge-nup">' + escapeHtml(s) + "</span>";
+    }
+
     var type = badgeType;
 
     if (!type) {
@@ -131,7 +137,6 @@
       }
     }
 
-    var slug = lower.replace(/\s+/g, "-");
     return '<span class="badge badge-light-' + escapeHtml(type) + ' booking-akad-badge-status booking-akad-badge-' + escapeHtml(slug) + '">' + escapeHtml(s) + "</span>";
   }
 
@@ -449,9 +454,20 @@
         name: "kavling",
         className: "text-left",
         render: function (data, type, row) {
+          var idKavling = Number(row.id_kavling || (row.kavling && row.kavling.id_kavling) || 0);
+          var sales = (row.kavling && row.kavling.sales) || row.sales || "-";
+          var hasJalan = Boolean((row.kavling && row.kavling.nama_jalan) || row.nama_jalan);
+          if (idKavling <= 0 || (row.is_nup && !hasJalan)) {
+            var labelKavling = row.alamat_kavling || "Belum Pilih Kavling";
+            return (
+              '<div class="booking-akad-detail-meta">' +
+              '<span class="font-weight-bold text-muted">' + escapeHtml(labelKavling) + "</span>" +
+              '<small class="text-muted d-block">Sales: ' + escapeHtml(sales) + "</small>" +
+              "</div>"
+            );
+          }
           var jalan = (row.kavling && row.kavling.nama_jalan) || row.nama_jalan || "-";
           var no = (row.kavling && row.kavling.no_kavling) || row.no_kavling || "-";
-          var sales = (row.kavling && row.kavling.sales) || row.sales || "-";
           var alamat = escapeHtml(jalan) + " No " + escapeHtml(no);
           return (
             '<div class="booking-akad-detail-meta">' +
@@ -497,10 +513,18 @@
           var status = data || row.status_mkdt || "Booking";
           var badgeType = row.status_terakhir_badge || "";
           var tglStatus = row.tanggal_status_terakhir || "-";
+          var noNup = row.no_nup ? String(row.no_nup).trim() : "";
+          var nupHtml = "";
+          if (noNup && noNup !== "-") {
+            var isCurrentNup = Boolean(row.is_nup) || String(status).trim().toLowerCase() === "nup";
+            var nupLabel = isCurrentNup ? "No. NUP: " : "Ex-NUP: ";
+            nupHtml = '<small class="booking-akad-nup-info">' + nupLabel + "<strong>" + escapeHtml(noNup) + "</strong></small>";
+          }
           return (
             '<div class="booking-akad-status-cell">' +
             '<span class="booking-akad-status-date">' + escapeHtml(tglStatus) + "</span>" +
             statusBadge(status, badgeType) +
+            nupHtml +
             "</div>"
           );
         }
@@ -524,8 +548,8 @@
         className: "text-center",
         width: "70px",
         render: function (data, type, row) {
-          var idKavling = row.id_kavling || (row.kavling && row.kavling.id_kavling);
-          if (!idKavling) return "-";
+          var idKavling = Number(row.id_kavling || (row.kavling && row.kavling.id_kavling) || 0);
+          if (idKavling <= 0) return "-";
           var idMkdt = row.id_mkdt || "";
           var namaJalan = (row.kavling && row.kavling.nama_jalan) || row.nama_jalan || "";
           var noKavling = (row.kavling && row.kavling.no_kavling) || row.no_kavling || "";

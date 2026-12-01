@@ -308,10 +308,10 @@ final class BookingAkadReportLiveDbTest extends CIUnitTestCase
         }
 
         $baseQuery = fn () => $this->liveDb->table('mkdt m')
-            ->join('kavling k', 'k.id_kavling = m.id_kavling')
-            ->join('jalan j', 'j.id_jalan = k.id_jalan')
-            ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
-            ->where('cl.id_proyek', 13);
+            ->join('kavling k', 'k.id_kavling = m.id_kavling', 'left')
+            ->join('jalan j', 'j.id_jalan = k.id_jalan', 'left')
+            ->join('cluster cl', 'cl.id_cluster = j.id_cluster', 'left')
+            ->where('COALESCE(NULLIF(m.id_proyek, 0), cl.id_proyek) = 13', null, false);
 
         $expectedBooking = $baseQuery()
             ->where("m.booking_tgl IS NOT NULL AND m.booking_tgl > '1970-01-01'", null, false)

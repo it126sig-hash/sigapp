@@ -91,49 +91,136 @@
         }
     }
 
-    // State Periode
+    // State Periode & Loading
     let sdate = getFirstDate(0);
     let edate = getLastDate();
     let thn = new Date().getFullYear().toString();
+    let chartThn = thn;
     let aktStart = 0;
     let aktIsLoading = false;
+    let hasLoadedStatistik = false;
+    let lastLoadedYear = thn;
+    let lastLoadedProyekId = null;
+    let activeStatistikXhr = null;
 
     // Cache Chart Kavling
     let bookingKavlingByMonth = Array.from({ length: 12 }, () => []);
     let akadKavlingByMonth = Array.from({ length: 12 }, () => []);
 
+    // Helper Format Label Periode Aktif
+    function getActivePeriodLabel() {
+        const bulanInput = $('#filter-bulan');
+        if (bulanInput.length && bulanInput.hasClass('active')) {
+            const val = String(bulanInput.val() || '');
+            const parts = val.split('-');
+            if (parts.length === 2) {
+                const monthNames = [
+                    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+                    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+                ];
+                const idx = parseInt(parts[1], 10) - 1;
+                const monthLabel = monthNames[idx] || parts[1];
+                return `${monthLabel} ${parts[0]}`;
+            }
+        }
+        return `Tahun ${thn}`;
+    }
+
+    function updateActivePeriodLabels() {
+        const label = getActivePeriodLabel();
+        $('#dashboard-active-period-label').text(label);
+        $('.js-period-label').text(label);
+        return label;
+    }
+
     // --------------------------------------------------------------------------
-    // 1. Render Project Stock & Target Strip
+    // 1. Render 4 Kartu Stok & Penjualan (Per Periode & Keseluruhan)
     // --------------------------------------------------------------------------
-    function renderProjectStockAndTarget(summary, target) {
-        summary = summary || {};
-        target = target || {};
+    function renderStockAndSalesCards(stockSales) {
+        const ss = stockSales || {};
+        const stokPeriode = ss.periode || {};
+        const stokTotal = ss.total || {};
+        const pt = ss.penjualan_target || {};
+        const salesPeriode = pt.periode || {};
+        const salesTotal = pt.total || {};
 
-        $('#stock-val-total').text(formatNumber(summary.total_kavling));
-        $('#stock-val-tersedia').text(formatNumber(summary.kavling_tersedia));
-        $('#stock-val-booking').text(formatNumber(summary.kavling_booking));
-        $('#stock-val-akad').text(formatNumber(summary.kavling_akad));
-        $('#stock-val-lunas').text(formatNumber(summary.kavling_lunas));
-        $('#stock-val-batal').text(formatNumber(summary.kavling_batal));
+        // Card 1: Status Stok & Kavling (Per Periode)
+        $('#stock-periode-total').text(formatNumber(stokPeriode.total_kavling));
+        $('#stock-periode-booking').text(formatNumber(stokPeriode.booking));
+        $('#stock-periode-akad').text(formatNumber(stokPeriode.akad));
 
-        // Target Tahunan
-        const targetTahun = target.tahun || thn;
-        const targetKavling = Number(target.target_kavling || 0);
-        const realBooking = Number(target.realisasi_booking || 0);
-        const realAkad = Number(target.realisasi_akad || 0);
-        const persenBooking = Number(target.persen_booking || 0);
-        const persenAkad = Number(target.persen_akad || 0);
+        // Card 2: Status Stok & Kavling (Total)
+        $('#stock-total-kavling').text(formatNumber(stokTotal.total_kavling));
+        $('#stock-total-booking').text(formatNumber(stokTotal.booking));
+        $('#stock-total-akad').text(formatNumber(stokTotal.akad));
 
-        $('#target-tahun-label').text(targetTahun);
-        $('#target-total-kavling').text(formatNumber(targetKavling));
+        // Card 3: Penjualan Target (Per Periode)
+        const pTargetTotal = Number(salesPeriode.target_total || 0);
+        const pTargetSold = Number(salesPeriode.target_terjual || 0);
+        const pRawPct = pTargetTotal > 0 ? (pTargetSold / pTargetTotal) * 100 : 0;
 
-        $('#target-real-booking').text(formatNumber(realBooking));
-        $('#target-pct-booking').text(formatPercent(persenBooking) + '%');
-        $('#target-bar-booking').css('width', Math.min(100, Math.max(0, persenBooking)) + '%');
+        $('#sales-periode-target').text(`${formatNumber(pTargetSold)} / ${formatNumber(pTargetTotal)} unit`);
+        $('#sales-periode-target-pct').text(`${formatPercent(pRawPct)}%`);
+        $('#sales-periode-target-bar').css('width', `${Math.min(100, Math.max(0, pRawPct))}%`);
+        $('#sales-periode-nontarget').text(`${formatNumber(salesPeriode.non_target)} unit`);
+        $('#sales-periode-total').text(`${formatNumber(salesPeriode.total_penjualan)} unit`);
 
-        $('#target-real-akad').text(formatNumber(realAkad));
-        $('#target-pct-akad').text(formatPercent(persenAkad) + '%');
-        $('#target-bar-akad').css('width', Math.min(100, Math.max(0, persenAkad)) + '%');
+        // Card 4: Penjualan Keseluruhan
+        const tTargetTotal = Number(salesTotal.target_total || 0);
+        const tTargetSold = Number(salesTotal.target_terjual || 0);
+        const tRawPct = tTargetTotal > 0 ? (tTargetSold / tTargetTotal) * 100 : 0;
+        const tahunTargetAll = salesTotal.tahun || thn;
+
+        $('#sales-all-tahun-badge').text(`Keseluruhan \u00B7 Target ${tahunTargetAll}`);
+        $('#sales-all-target').text(`${formatNumber(tTargetSold)} / ${formatNumber(tTargetTotal)} unit`);
+        $('#sales-all-target-pct').text(`${formatPercent(tRawPct)}%`);
+        $('#sales-all-target-bar').css('width', `${Math.min(100, Math.max(0, tRawPct))}%`);
+        $('#sales-all-nontarget').text(`${formatNumber(salesTotal.non_target)} unit`);
+        $('#sales-all-total').text(`${formatNumber(salesTotal.total_penjualan)} unit`);
+    }
+
+    // --------------------------------------------------------------------------
+    // 1b. Skeleton Placeholders (KPI, Alerts, Tiket Masalah)
+    // --------------------------------------------------------------------------
+    function renderKpiSkeleton() {
+        const cards = Array.from({ length: 4 }, () => `
+            <div class="dashboard-kpi-card is-skeleton-card" aria-hidden="true">
+                <div class="kpi-card-head">
+                    <span class="dashboard-skeleton-block skeleton-line w-55"></span>
+                    <span class="dashboard-skeleton-block kpi-icon-badge"></span>
+                </div>
+                <div class="dashboard-skeleton-block skeleton-value"></div>
+                <div class="dashboard-skeleton-block skeleton-bar"></div>
+                <div class="dashboard-skeleton-block skeleton-line w-70"></div>
+            </div>
+        `).join('');
+        $('#dashboard-primary-kpi-grid').html(cards);
+    }
+
+    function renderAlertsSkeleton() {
+        const items = Array.from({ length: 4 }, () => `
+            <div class="dashboard-alert-item is-skeleton-alert" aria-hidden="true">
+                <div class="dashboard-alert-head mb-50">
+                    <span class="dashboard-skeleton-block skeleton-line w-55"></span>
+                    <span class="dashboard-skeleton-block skeleton-line" style="width: 32px; height: 18px;"></span>
+                </div>
+                <span class="dashboard-skeleton-block skeleton-line w-85"></span>
+            </div>
+        `).join('');
+        $('#dashboard-alerts').html(items);
+    }
+
+    function renderTiketSkeleton() {
+        const rows = Array.from({ length: 3 }, () => `
+            <tr class="is-skeleton-row" aria-hidden="true">
+                <td><span class="dashboard-skeleton-block skeleton-line w-85 mb-50"></span><span class="dashboard-skeleton-block skeleton-line w-55"></span></td>
+                <td><span class="dashboard-skeleton-block skeleton-line w-85"></span></td>
+                <td><span class="dashboard-skeleton-block skeleton-line w-70"></span></td>
+                <td><span class="dashboard-skeleton-block skeleton-line w-70"></span></td>
+                <td class="text-center"><span class="dashboard-skeleton-block skeleton-line w-55" style="margin: 0 auto;"></span></td>
+            </tr>
+        `).join('');
+        $('#dashboard-tiket-masalah-body').html(rows);
     }
 
     // --------------------------------------------------------------------------
@@ -186,6 +273,7 @@
 
         const canViewFinance = Boolean(roleContext.can_view_finance && r.finance !== null);
         const dept = roleContext.default_tab || 'operasional';
+        const periodLabel = escapeHtml(getActivePeriodLabel());
 
         const prodOngoing = Number(production.pembangunan_berjalan || 0);
         const prodTelat = Number(r.pembangunan_telat || production.bangunan_telat || 0);
@@ -202,7 +290,10 @@
                 <!-- Card 1: Hasil Akad -->
                 <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}keuangan/hasil-akad/list'">
                     <div class="kpi-card-head">
-                        <div class="kpi-label">Perhitungan Hasil Akad</div>
+                        <div>
+                            <div class="kpi-label">Perhitungan Hasil Akad</div>
+                            <span class="dashboard-scope-badge scope-period is-mini mt-25">Periode: ${periodLabel}</span>
+                        </div>
                         <div class="kpi-icon-badge green"><i data-feather="dollar-sign"></i></div>
                     </div>
                     <div class="kpi-value-row">
@@ -227,7 +318,10 @@
                 <!-- Card 2: Sales Periode -->
                 <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}list-kavling'">
                     <div class="kpi-card-head">
-                        <div class="kpi-label">Sales Periode</div>
+                        <div>
+                            <div class="kpi-label">Sales Periode</div>
+                            <span class="dashboard-scope-badge scope-period is-mini mt-25">Periode: ${periodLabel}</span>
+                        </div>
                         <div class="kpi-icon-badge amber"><i data-feather="tag"></i></div>
                     </div>
                     <div class="sales-kpi-grid">
@@ -261,10 +355,13 @@
                 <!-- Card 3: Keuangan Tagihan -->
                 <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}tagihan/list'">
                     <div class="kpi-card-head">
-                        <div class="kpi-label">Keuangan</div>
+                        <div>
+                            <div class="kpi-label">Keuangan</div>
+                            <span class="dashboard-scope-badge scope-now is-mini mt-25">Saat ini</span>
+                        </div>
                         <div class="kpi-icon-badge slate"><i data-feather="credit-card"></i></div>
                     </div>
-                    <div class="kpi-card-caption" style="margin-top:.4rem">Total Belum Dibayar</div>
+                    <div class="kpi-card-caption" style="margin-top:.4rem">Total Belum Dibayar (Saat ini)</div>
                     <div class="kpi-value-row">
                         <div class="kpi-value" style="font-size:1.5rem">${formatRupiah(finance.nominal_belum_bayar)}</div>
                     </div>
@@ -278,7 +375,10 @@
                 <!-- Card 4: Produksi Lapangan -->
                 <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}list-kavling'">
                     <div class="kpi-card-head">
-                        <div class="kpi-label">Produksi Lapangan</div>
+                        <div>
+                            <div class="kpi-label">Produksi Lapangan</div>
+                            <span class="dashboard-scope-badge scope-period is-mini mt-25">Periode: ${periodLabel}</span>
+                        </div>
                         <div class="kpi-icon-badge blue"><i data-feather="tool"></i></div>
                     </div>
                     <div class="prod-kpi-grid">
@@ -425,7 +525,10 @@
                 <!-- Card 4: BPHTB Monitoring -->
                 <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}list-kavling'">
                     <div class="kpi-card-head">
-                        <div class="kpi-label">Status Pajak BPHTB</div>
+                        <div>
+                            <div class="kpi-label">Status Pajak BPHTB</div>
+                            <span class="dashboard-scope-badge scope-now is-mini mt-25">Saat ini</span>
+                        </div>
                         <div class="kpi-icon-badge amber"><i data-feather="alert-triangle"></i></div>
                     </div>
                     <div class="kpi-value-row">
@@ -445,7 +548,10 @@
                 <!-- Card 1: Total Kavling Proyek -->
                 <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}siteplan/view'">
                     <div class="kpi-card-head">
-                        <div class="kpi-label">Total Kavling Siteplan</div>
+                        <div>
+                            <div class="kpi-label">Total Kavling Siteplan</div>
+                            <span class="dashboard-scope-badge scope-master is-mini mt-25">Master Proyek</span>
+                        </div>
                         <div class="kpi-icon-badge blue"><i data-feather="map"></i></div>
                     </div>
                     <div class="kpi-value-row">
@@ -477,7 +583,10 @@
                 <!-- Card 3: Pemetaan Koordinat -->
                 <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}siteplan/view'">
                     <div class="kpi-card-head">
-                        <div class="kpi-label">Pemetaan Koordinat</div>
+                        <div>
+                            <div class="kpi-label">Pemetaan Koordinat</div>
+                            <span class="dashboard-scope-badge scope-master is-mini mt-25">Master Proyek</span>
+                        </div>
                         <div class="kpi-icon-badge green"><i data-feather="compass"></i></div>
                     </div>
                     <div class="kpi-value-row">
@@ -490,7 +599,10 @@
                 <!-- Card 4: Master Data Infrastruktur -->
                 <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}siteplan/view'">
                     <div class="kpi-card-head">
-                        <div class="kpi-label">Infrastruktur Master</div>
+                        <div>
+                            <div class="kpi-label">Infrastruktur Master</div>
+                            <span class="dashboard-scope-badge scope-master is-mini mt-25">Master Proyek</span>
+                        </div>
                         <div class="kpi-icon-badge teal"><i data-feather="grid"></i></div>
                     </div>
                     <div class="kpi-stats-row mt-1" style="flex-direction: column; gap: 0.4rem;">
@@ -515,7 +627,10 @@
                 <!-- Card 1: Sales Periode -->
                 <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}list-kavling'">
                     <div class="kpi-card-head">
-                        <div class="kpi-label">Sales Periode</div>
+                        <div>
+                            <div class="kpi-label">Sales Periode</div>
+                            <span class="dashboard-scope-badge scope-period is-mini mt-25">Periode: ${periodLabel}</span>
+                        </div>
                         <div class="kpi-icon-badge amber"><i data-feather="tag"></i></div>
                     </div>
                     <div class="sales-kpi-grid">
@@ -549,7 +664,10 @@
                 <!-- Card 2: Produksi Lapangan -->
                 <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}list-kavling'">
                     <div class="kpi-card-head">
-                        <div class="kpi-label">Produksi Lapangan</div>
+                        <div>
+                            <div class="kpi-label">Produksi Lapangan</div>
+                            <span class="dashboard-scope-badge scope-period is-mini mt-25">Periode: ${periodLabel}</span>
+                        </div>
                         <div class="kpi-icon-badge blue"><i data-feather="tool"></i></div>
                     </div>
                     <div class="prod-kpi-grid">
@@ -571,7 +689,10 @@
                 <!-- Card 3: Stok Kavling -->
                 <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}list-kavling'">
                     <div class="kpi-card-head">
-                        <div class="kpi-label">Ketersediaan Unit</div>
+                        <div>
+                            <div class="kpi-label">Ketersediaan Unit</div>
+                            <span class="dashboard-scope-badge scope-now is-mini mt-25">Saat ini</span>
+                        </div>
                         <div class="kpi-icon-badge green"><i data-feather="home"></i></div>
                     </div>
                     <div class="kpi-value-row">
@@ -671,9 +792,6 @@
         $('#prod-stage-50').text(formatNumber(prod.progres_50));
         $('#prod-stage-75').text(formatNumber(prod.progres_75));
         $('#prod-stage-100').text(formatNumber(prod.progres_100));
-
-        $('#prod-val-menunggu').text(formatNumber(prod.menunggu_bangun));
-        $('#prod-val-telat').text(formatNumber(production.bangunan_telat));
 
         $('#prod-util-slf').text(formatNumber(prod.sudah_slf));
         $('#prod-util-listrik').text(formatNumber(prod.sudah_listrik));
@@ -838,9 +956,25 @@
     function showChartKavlingModal(seriesLabel, monthLabel, list) {
         $('#modal-chart-kavling-title').text(seriesLabel + ' — ' + monthLabel);
         if (list && list.length) {
-            $('#modal-chart-kavling-list').html(
-                list.map(k => `<li class="kavling-pill-item">${escapeHtml(k)}</li>`).join('')
-            );
+            const itemsHtml = list.map(item => {
+                if (typeof item === 'string') {
+                    return `<li class="kavling-pill-item">${escapeHtml(item)}</li>`;
+                }
+                if (!item || typeof item !== 'object') {
+                    return '';
+                }
+                if (item.is_nup) {
+                    const noNup = escapeHtml(item.no_nup || '-');
+                    const namaKonsumen = escapeHtml(item.nama_konsumen || '-');
+                    return `<li class="kavling-pill-item is-nup"><span class="kavling-pill-badge is-nup">NUP</span><span class="kavling-pill-text">${noNup} — ${namaKonsumen}</span></li>`;
+                }
+                const kavlingText = escapeHtml(item.kavling_label || item.label || '-');
+                if (item.is_from_nup && item.no_nup) {
+                    return `<li class="kavling-pill-item is-from-nup"><span class="kavling-pill-text">${kavlingText}</span><span class="kavling-pill-badge is-ex-nup">NUP: ${escapeHtml(item.no_nup)}</span></li>`;
+                }
+                return `<li class="kavling-pill-item"><span class="kavling-pill-text">${kavlingText}</span></li>`;
+            }).join('');
+            $('#modal-chart-kavling-list').html(itemsHtml || '<li class="text-muted">Tidak ada unit kavling pada periode ini.</li>');
         } else {
             $('#modal-chart-kavling-list').html('<li class="text-muted">Tidak ada unit kavling pada periode ini.</li>');
         }
@@ -865,7 +999,16 @@
             return;
         }
 
-        $.ajax({
+        const isInitialOrProjectChange = !hasLoadedStatistik || (lastLoadedProyekId !== idProyek);
+        const isYearChange = (lastLoadedYear !== thn);
+        const requestYear = (!statistik && chart) ? chartThn : thn;
+
+        if (statistik && activeStatistikXhr && activeStatistikXhr.readyState !== 4) {
+            activeStatistikXhr.abort();
+        }
+
+        let currentXhr = null;
+        currentXhr = $.ajax({
             type: 'POST',
             url: baseUrl + 'get-dashboard',
             data: {
@@ -876,13 +1019,24 @@
                 chart: chart,
                 sdate: sdate,
                 edate: edate,
-                tahun: thn
+                tahun: requestYear
             },
             dataType: 'json',
             beforeSend: function() {
                 if (statistik) {
-                    $('#stock-val-total, #stock-val-tersedia, #stock-val-booking, #stock-val-akad, #stock-val-lunas, #stock-val-batal').text('-');
-                    $('#dashboard-tiket-masalah-body').html('<tr><td colspan="5" class="text-center">Memuat data...</td></tr>');
+                    $('#card-stock-periode, #card-sales-periode').addClass('is-loading');
+                    if (isInitialOrProjectChange) {
+                        $('#card-stock-total, #card-sales-total').addClass('is-loading');
+                    } else if (isYearChange) {
+                        $('#card-sales-total').addClass('is-loading');
+                    }
+                    $('#dashboard-dept-tab-content').addClass('is-loading');
+                    renderKpiSkeleton();
+                    renderAlertsSkeleton();
+                    renderTiketSkeleton();
+                }
+                if (chart) {
+                    $('.chart-card').addClass('is-loading');
                 }
                 if (aktivitas) {
                     $('#aktivitas-here').html('<div class="activity-empty">Memuat aktivitas...</div>');
@@ -892,7 +1046,7 @@
                 if (r.csrfHash) csrfHash = r.csrfHash;
 
                 if (statistik) {
-                    renderProjectStockAndTarget(r.summary, r.target);
+                    renderStockAndSalesCards(r.stock_sales);
                     renderActionQueue(r.action_queue || []);
                     renderRoleKpiCards(r);
                     renderDashboardAlerts(r.alerts || []);
@@ -901,6 +1055,11 @@
                     if (r.tiket_masalah) {
                         renderDashboardTiketMasalah(r.tiket_masalah.recent_tickets);
                     }
+
+                    updateActivePeriodLabels();
+                    hasLoadedStatistik = true;
+                    lastLoadedYear = thn;
+                    lastLoadedProyekId = idProyek;
                 }
 
                 if (aktivitas) {
@@ -931,7 +1090,7 @@
                         const m = parseInt(v.bulan, 10) - 1;
                         if (m >= 0 && m < 12) {
                             booking[m] = Number(v.jumlah || 0);
-                            bookingKavlingByMonth[m] = v.kavling || [];
+                            bookingKavlingByMonth[m] = (v.items && v.items.length) ? v.items : (v.kavling || []);
                         }
                     });
 
@@ -939,7 +1098,7 @@
                         const m = parseInt(v.bulan, 10) - 1;
                         if (m >= 0 && m < 12) {
                             akad[m] = Number(v.jumlah || 0);
-                            akadKavlingByMonth[m] = v.kavling || [];
+                            akadKavlingByMonth[m] = (v.items && v.items.length) ? v.items : (v.kavling || []);
                         }
                     });
 
@@ -949,7 +1108,15 @@
                 }
             },
             error: function(xhr, status, err) {
+                if (status === 'abort') {
+                    return;
+                }
                 console.error('Error load_dashboard:', err);
+                if (statistik) {
+                    $('#dashboard-primary-kpi-grid').html('<div class="dashboard-kpi-card text-center py-3"><div class="text-danger font-small-3">Gagal memuat indikator utama.</div></div>');
+                    $('#dashboard-alerts').html('<div class="dashboard-alert-item"><div class="dashboard-alert-desc text-danger">Gagal memuat alert dashboard.</div></div>');
+                    $('#dashboard-tiket-masalah-body').html('<tr><td colspan="5" class="text-center text-danger py-2">Gagal memuat data tiket masalah.</td></tr>');
+                }
                 if (typeof toastr !== 'undefined') {
                     toastr.error('Galat saat mengambil data dashboard dari server.', 'Terjadi Kesalahan!', {
                         timeOut: 3000,
@@ -958,8 +1125,27 @@
                         positionClass: 'toast-bottom-right',
                     });
                 }
+            },
+            complete: function(xhr) {
+                if (statistik) {
+                    if (!activeStatistikXhr || xhr === activeStatistikXhr) {
+                        $('#card-stock-periode, #card-stock-total, #card-sales-periode, #card-sales-total, #dashboard-dept-tab-content').removeClass('is-loading');
+                        if (xhr === activeStatistikXhr) {
+                            activeStatistikXhr = null;
+                        }
+                    }
+                }
+                if (chart) {
+                    if (!statistik || !activeStatistikXhr || xhr === activeStatistikXhr) {
+                        $('.chart-card').removeClass('is-loading');
+                    }
+                }
             }
         });
+
+        if (statistik) {
+            activeStatistikXhr = currentXhr;
+        }
     }
 
     // --------------------------------------------------------------------------
@@ -1048,7 +1234,10 @@
                             const list = (it.datasetIndex === 0 ? bookingKavlingByMonth : akadKavlingByMonth)[it.dataIndex] || [];
                             if (!list.length) return [];
                             const preview = list.slice(0, 8);
-                            const lines = preview.map(k => '• ' + k);
+                            const lines = preview.map(k => {
+                                const label = typeof k === 'string' ? k : (k && k.label ? k.label : (k && k.kavling_label ? k.kavling_label : ''));
+                                return '• ' + label;
+                            });
                             if (list.length > preview.length) lines.push(`+${list.length - preview.length} lainnya`);
                             return lines;
                         }
@@ -1078,8 +1267,9 @@
     // 11. Event Handlers & Document Ready
     // --------------------------------------------------------------------------
     $(document).ready(function() {
-        // Init Chart
+        // Init Chart & Active Period Labels
         initChart();
+        updateActivePeriodLabels();
 
         // Check active project
         if (typeof window.activeProyekId === 'function' && window.activeProyekId()) {
@@ -1091,51 +1281,83 @@
             $('#dashboard-active-proyek').text('Proyek: ' + window.SIGAPP.activeProyekName);
         }
 
-        // Filter Pills Event
-        $('#filter-bulan').on('change', function() {
-            $('#filter-statistik-pills .btn').removeClass('active');
-            $(this).addClass('active');
+        function applyMonthFilter(forceReload) {
+            const $bulan = $('#filter-bulan');
+            $('#filter-statistik-pills .period-pill-control').removeClass('active');
+            $bulan.addClass('active');
 
-            let val = $(this).val();
+            let val = $bulan.val();
             if (!val) {
                 const now = new Date();
                 val = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`;
-                $(this).val(val);
+                $bulan.val(val);
             }
             const parts = val.split('-');
             const year = parts[0];
             const month = parts[1];
 
-            sdate = `${year}-${month}-01`;
-            const lastDay = new Date(year, month, 0).getDate();
-            edate = `${year}-${month}-${lastDay.toString().padStart(2, '0')}`;
-            thn = year;
+            const newSdate = `${year}-${month}-01`;
+            const lastDay = new Date(year, parseInt(month, 10), 0).getDate();
+            const newEdate = `${year}-${month}-${lastDay.toString().padStart(2, '0')}`;
+            const prevThn = thn;
+            const yearChanged = (year !== prevThn) || (chartThn !== year);
+            const periodChanged = forceReload || sdate !== newSdate || edate !== newEdate || yearChanged;
 
-            load_dashboard(true, false, false);
+            sdate = newSdate;
+            edate = newEdate;
+            thn = year;
+            updateActivePeriodLabels();
+
+            if (!periodChanged) {
+                return;
+            }
+
+            if (yearChanged) {
+                chartThn = year;
+                $('#chart-judul').text('Trend Sales Tahun ' + year);
+                load_dashboard(true, false, true);
+            } else {
+                load_dashboard(true, false, false);
+            }
+        }
+
+        // Filter Pills Event
+        $('#filter-bulan').on('change', function() {
+            applyMonthFilter(false);
+        });
+
+        $('#filter-bulan').on('click', function() {
+            if (!$(this).hasClass('active')) {
+                applyMonthFilter(true);
+            }
         });
 
         $('#filter-6bulan').on('click', function() {
-            $('#filter-statistik-pills .btn').removeClass('active');
+            $('#filter-statistik-pills .period-pill-control').removeClass('active');
             $(this).addClass('active');
 
             const y = $(this).attr('data-val');
             $('#chart-judul').text('Trend Sales Tahun ' + y);
             thn = y;
+            chartThn = y;
             sdate = `${y}-01-01`;
             edate = `${y}-12-31`;
+            updateActivePeriodLabels();
 
             load_dashboard(true, false, true);
         });
 
         $('#filter-1tahun').on('click', function() {
-            $('#filter-statistik-pills .btn').removeClass('active');
+            $('#filter-statistik-pills .period-pill-control').removeClass('active');
             $(this).addClass('active');
 
             const y = $(this).attr('data-val');
             $('#chart-judul').text('Trend Sales Tahun ' + y);
             thn = y;
+            chartThn = y;
             sdate = `${y}-01-01`;
             edate = `${y}-12-31`;
+            updateActivePeriodLabels();
 
             load_dashboard(true, false, true);
         });
@@ -1143,15 +1365,15 @@
         // Chart dropdown filter
         $('#filter-chart-tahun-sekarang').on('click', function() {
             const curY = new Date().getFullYear().toString();
+            chartThn = curY;
             $('#chart-judul').text('Trend Sales Tahun ' + curY);
-            thn = curY;
             load_dashboard(false, false, true);
         });
 
         $('#filter-chart-tahun-lalu').on('click', function() {
             const prevY = (new Date().getFullYear() - 1).toString();
+            chartThn = prevY;
             $('#chart-judul').text('Trend Sales Tahun ' + prevY);
-            thn = prevY;
             load_dashboard(false, false, true);
         });
 

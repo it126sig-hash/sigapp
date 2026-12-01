@@ -62,12 +62,12 @@ class Home extends BaseController
             COUNT(CASE WHEN mkdt.booking_tgl BETWEEN $sdate AND $edate AND mkdt.status_mkdt = 'Booking' AND COALESCE(mkdt.is_batal, 0) = 0 THEN 1 END) AS jumlah_booking_aktif
         ", false);
 
-        $builder->join('kavling', 'kavling.id_kavling = mkdt.id_kavling')
+        $builder->join('kavling', 'kavling.id_kavling = mkdt.id_kavling', 'left')
             ->join('produksi', 'produksi.id_produksi = kavling.id_produksi', 'left')
-            ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
-            ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
-            ->join('proyek', 'proyek.id_proyek = cluster.id_proyek')
-            ->where("proyek.id_proyek", $id_proyek);
+            ->join('jalan', 'jalan.id_jalan = kavling.id_jalan', 'left')
+            ->join('cluster', 'cluster.id_cluster = jalan.id_cluster', 'left')
+            ->join('proyek', 'proyek.id_proyek = cluster.id_proyek', 'left')
+            ->where('COALESCE(NULLIF(mkdt.id_proyek, 0), cluster.id_proyek) = ' . (int) $id_proyek, null, false);
 
 
 
@@ -100,6 +100,7 @@ class Home extends BaseController
             'booking_batal' => 0,
             'booking_aktif' => 0,
             'summary' => [],
+            'stock_sales' => [],
             'finance' => [],
             'production' => [],
             'target' => [],
@@ -152,6 +153,7 @@ class Home extends BaseController
             $r['booking_aktif'] = (int) ($q->jumlah_booking_aktif ?? 0);
             $r['summary'] = $this->getDashboardProjectSummary($id_proyek, $sdate, $edate);
             $r['summary']['booking_to_akad_rate'] = $r['booking'] > 0 ? round(($r['akad'] / $r['booking']) * 100, 1) : 0;
+            $r['stock_sales'] = $this->dashboardService->getStockAndSalesSummary((int) $id_proyek, $sdate, $edate);
             $roleContext = $this->dashboardService->getRoleContext();
             $deptMetrics = $this->dashboardService->getDepartmentMetrics((int) $id_proyek, $sdate, $edate);
             $actionQueue = $this->dashboardService->getActionQueue((int) $id_proyek, $roleContext);
@@ -169,7 +171,7 @@ class Home extends BaseController
             $alertCounts = $this->siteplanUrgentService->getDashboardAlertCounts($id_proyek);
             $r['alerts'] = $this->dashboardService->buildRoleAwareAlerts($alertCounts, $r['production'], $deptMetrics, $r['finance'] ?? [], $roleContext);
             
-            $r['tiket_masalah'] = $this->getDashboardTiketMasalahSummary($id_proyek);
+            $r['tiket_masalah'] = $this->getDashboardTiketMasalahSummary((int) $id_proyek, $sdate, $edate);
             $r['role_context'] = $roleContext;
             $r['departments'] = $deptMetrics;
             $r['action_queue'] = $actionQueue;
@@ -335,13 +337,21 @@ class Home extends BaseController
 
     private function getDashboardProductionSummary(int $id_proyek, string $sdate, string $edate): array
     {
+        $sdateEsc = $this->db->escape($sdate);
+        $edateEsc = $this->db->escape($edate);
+        $refDate = ((int) substr($edate, 0, 4) < (int) date('Y')) ? $edate : date('Y-m-d');
+        $refDateEsc = $this->db->escape($refDate);
+
+        $startDateExpr = "(CASE WHEN produksi.tanggal_pembangunan IS NOT NULL AND produksi.tanggal_pembangunan > '1000-01-01' THEN produksi.tanggal_pembangunan ELSE DATE(produksi.created_at) END)";
+        $finishDateExpr = "(CASE WHEN produksi.tanggal_selesai_pembangunan IS NOT NULL AND produksi.tanggal_selesai_pembangunan > '1000-01-01' THEN produksi.tanggal_selesai_pembangunan WHEN produksi.tanggal_pembangunan IS NOT NULL AND produksi.tanggal_pembangunan > '1000-01-01' THEN produksi.tanggal_pembangunan ELSE NULL END)";
+
         $row = $this->db->table('produksi')
             ->select("
-                COUNT(DISTINCT produksi.id_produksi) AS total_produksi,
-                COUNT(DISTINCT CASE WHEN produksi.tanggal_pembangunan IS NOT NULL AND COALESCE(produksi.progres_bangunan, 0) < 100 THEN produksi.id_produksi END) AS pembangunan_berjalan,
-                COUNT(DISTINCT CASE WHEN produksi.progres_bangunan = 100 THEN produksi.id_produksi END) AS bangunan_selesai,
-                COUNT(DISTINCT CASE WHEN produksi.tanggal_rencana_selesai_pembangunan < CURDATE() AND produksi.tanggal_selesai_pembangunan IS NULL AND COALESCE(produksi.progres_bangunan, 0) < 100 THEN produksi.id_produksi END) AS bangunan_telat,
-                COALESCE(AVG(produksi.progres_bangunan), 0) AS progres_rata_rata,
+                COUNT(DISTINCT CASE WHEN {$startDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN produksi.id_produksi END) AS total_produksi,
+                COUNT(DISTINCT CASE WHEN produksi.tanggal_pembangunan IS NOT NULL AND produksi.tanggal_pembangunan > '1000-01-01' AND COALESCE(produksi.progres_bangunan, 0) < 100 AND {$startDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN produksi.id_produksi END) AS pembangunan_berjalan,
+                COUNT(DISTINCT CASE WHEN produksi.progres_bangunan = 100 AND {$finishDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN produksi.id_produksi END) AS bangunan_selesai,
+                COUNT(DISTINCT CASE WHEN produksi.tanggal_rencana_selesai_pembangunan IS NOT NULL AND produksi.tanggal_rencana_selesai_pembangunan > '1000-01-01' AND produksi.tanggal_rencana_selesai_pembangunan < {$refDateEsc} AND (produksi.tanggal_selesai_pembangunan IS NULL OR produksi.tanggal_selesai_pembangunan <= '1000-01-01') AND COALESCE(produksi.progres_bangunan, 0) < 100 THEN produksi.id_produksi END) AS bangunan_telat,
+                COALESCE(AVG(CASE WHEN {$startDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN produksi.progres_bangunan END), 0) AS progres_rata_rata,
                 COUNT(DISTINCT CASE WHEN kavling.status_komplain IS NOT NULL AND kavling.status_komplain != 0 THEN kavling.id_kavling END) AS komplain_aktif
             ", false)
             ->join('kavling', 'kavling.id_produksi = produksi.id_produksi')
@@ -491,8 +501,11 @@ class Home extends BaseController
         ];
     }
 
-    private function getDashboardTiketMasalahSummary(int $id_proyek): array
+    private function getDashboardTiketMasalahSummary(int $id_proyek, string $sdate, string $edate): array
     {
+        $startDt = $this->db->escape($sdate . ' 00:00:00');
+        $endDt = $this->db->escape($edate . ' 23:59:59');
+
         $rows = $this->db->table('tiket_masalah tm')
             ->select('
                 tm.id, tm.keterangan, tm.status, tm.prioritas, tm.created_at, tm.updated_at,
@@ -504,6 +517,7 @@ class Home extends BaseController
             ->join('others o', 'o.id = tm.ref_id AND tm.ref_type = "others"', 'left')
             ->join('jalan jo', 'jo.id_jalan = o.id_jalan', 'left')
             ->where('tm.id_proyek', $id_proyek)
+            ->where("COALESCE(tm.updated_at, tm.created_at) >= {$startDt} AND COALESCE(tm.updated_at, tm.created_at) <= {$endDt}", null, false)
             ->orderBy('tm.updated_at', 'DESC')
             ->limit(5)
             ->get()
@@ -514,54 +528,124 @@ class Home extends BaseController
         ];
     }
 
-    function getBookingAkad($field = 'booking_tgl',  $id_proyek = null, $thn = null, $bln = null)
+    function getBookingAkad($field = 'booking_tgl', $id_proyek = null, $thn = null, $bln = null)
     {
-        if (!$thn)
-            return;
-        if ($bln) {
+        $allowedFields = ['booking_tgl', 'akad_tgl', 'akad_indent_tgl', 'sp3k_tgl', 'wawancara_tgl'];
+        if (! in_array($field, $allowedFields, true)) {
+            $field = 'booking_tgl';
+        }
+
+        $id_proyek = (int) $id_proyek;
+        $thn = (int) $thn;
+        if ($thn <= 0) {
+            return [];
+        }
+
+        if ($bln !== null) {
+            $bln = (int) $bln;
+
             return $this->db->table('mkdt')
                 ->select("
-                YEAR($field) AS tahun, 
-                MONTH($field) AS bulan,
-                day(booking_tgl) as hari,
-                COUNT($field) AS jumlah
-            ")
-                ->join('kavling', 'kavling.id_kavling = mkdt.id_kavling')
-                ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
-                ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
-                ->join('proyek', 'proyek.id_proyek = cluster.id_proyek')
-
-                ->where("proyek.id_proyek", $id_proyek)
-
-                ->where("YEAR($field)", $thn)
-                ->where("MONTH($field)", $bln)
-                ->groupBy("YEAR($field), MONTH($field), day(booking_tgl)")
+                    YEAR(mkdt.{$field}) AS tahun,
+                    MONTH(mkdt.{$field}) AS bulan,
+                    DAY(mkdt.{$field}) AS hari,
+                    COUNT(mkdt.{$field}) AS jumlah
+                ", false)
+                ->join('kavling', 'kavling.id_kavling = mkdt.id_kavling', 'left')
+                ->join('jalan', 'jalan.id_jalan = kavling.id_jalan', 'left')
+                ->join('cluster', 'cluster.id_cluster = jalan.id_cluster', 'left')
+                ->join('proyek', 'proyek.id_proyek = cluster.id_proyek', 'left')
+                ->join('konsumen', 'konsumen.id_konsumen = mkdt.id_konsumen', 'left')
+                ->where("COALESCE(NULLIF(mkdt.id_proyek, 0), cluster.id_proyek) = " . $id_proyek, null, false)
+                ->where("mkdt.{$field} IS NOT NULL", null, false)
+                ->where("mkdt.{$field} > '1970-01-01'", null, false)
+                ->where("YEAR(mkdt.{$field})", $thn)
+                ->where("MONTH(mkdt.{$field})", $bln)
+                ->groupBy("YEAR(mkdt.{$field}), MONTH(mkdt.{$field}), DAY(mkdt.{$field})")
                 ->get()->getResult();
         }
+
         $rows = $this->db->table('mkdt')
             ->select("
-                YEAR($field) AS tahun,
-                MONTH($field) AS bulan,
-                COUNT($field) AS jumlah,
-                GROUP_CONCAT(CONCAT(jalan.nama_jalan, ' No. ', kavling.no_kavling) ORDER BY kavling.no_kavling SEPARATOR '||') AS kavling_list
-            ")
-            ->join('kavling', 'kavling.id_kavling = mkdt.id_kavling')
-            ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
-            ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
-            ->join('proyek', 'proyek.id_proyek = cluster.id_proyek')
-
-            ->where("proyek.id_proyek", $id_proyek)
-
-            ->where("YEAR($field)", $thn)
-            ->groupBy("YEAR($field), MONTH($field)")
+                MONTH(mkdt.{$field}) AS bulan,
+                mkdt.id_mkdt,
+                mkdt.id_kavling,
+                mkdt.status_mkdt,
+                mkdt.no_nup,
+                jalan.nama_jalan,
+                kavling.no_kavling,
+                konsumen.nama_konsumen
+            ", false)
+            ->join('kavling', 'kavling.id_kavling = mkdt.id_kavling', 'left')
+            ->join('jalan', 'jalan.id_jalan = kavling.id_jalan', 'left')
+            ->join('cluster', 'cluster.id_cluster = jalan.id_cluster', 'left')
+            ->join('proyek', 'proyek.id_proyek = cluster.id_proyek', 'left')
+            ->join('konsumen', 'konsumen.id_konsumen = mkdt.id_konsumen', 'left')
+            ->where("COALESCE(NULLIF(mkdt.id_proyek, 0), cluster.id_proyek) = " . $id_proyek, null, false)
+            ->where("mkdt.{$field} IS NOT NULL", null, false)
+            ->where("mkdt.{$field} > '1970-01-01'", null, false)
+            ->where("YEAR(mkdt.{$field})", $thn)
+            ->orderBy(
+                "MONTH(mkdt.{$field}) ASC, CASE WHEN LOWER(TRIM(COALESCE(mkdt.status_mkdt, ''))) = 'nup' THEN 1 ELSE 0 END ASC, kavling.no_kavling ASC, mkdt.no_nup ASC, mkdt.id_mkdt ASC",
+                '',
+                false
+            )
             ->get()->getResult();
 
-        foreach ($rows as $row) {
-            $row->kavling = $row->kavling_list ? explode('||', $row->kavling_list) : [];
-            unset($row->kavling_list);
+        $grouped = [];
+        foreach ($rows as $r) {
+            $bulan = (int) ($r->bulan ?? 0);
+            if ($bulan < 1 || $bulan > 12) {
+                continue;
+            }
+
+            $statusMkdt   = trim((string) ($r->status_mkdt ?? ''));
+            $noNup        = trim((string) ($r->no_nup ?? ''));
+            $namaKonsumen = trim((string) ($r->nama_konsumen ?? ''));
+            $idKavling    = (int) ($r->id_kavling ?? 0);
+            $isNup        = (strtolower($statusMkdt) === 'nup') || $idKavling <= 0;
+            $isFromNup    = $noNup !== '';
+            $noKavling    = trim((string) ($r->no_kavling ?? ''));
+            $namaJalan    = trim((string) ($r->nama_jalan ?? ''));
+            $kavlingLabel = ($idKavling > 0 && $noKavling !== '')
+                ? trim(($namaJalan !== '' ? $namaJalan . ' ' : '') . 'No. ' . $noKavling)
+                : '';
+
+            if ($isNup) {
+                $label = trim(preg_replace(
+                    '/\s+/',
+                    ' ',
+                    'NUP ' . ($noNup !== '' ? $noNup : '-') . ($namaKonsumen !== '' ? ' — ' . $namaKonsumen : '')
+                ));
+            } elseif ($isFromNup) {
+                $label = ($kavlingLabel !== '' ? $kavlingLabel : 'Unit') . " (NUP {$noNup})";
+            } else {
+                $label = $kavlingLabel !== '' ? $kavlingLabel : ($namaKonsumen !== '' ? $namaKonsumen : '-');
+            }
+
+            $grouped[$bulan][] = [
+                'label'         => $label,
+                'kavling_label' => $kavlingLabel,
+                'is_nup'        => $isNup,
+                'is_from_nup'   => $isFromNup,
+                'no_nup'        => $noNup !== '' ? $noNup : null,
+                'nama_konsumen' => $namaKonsumen !== '' ? $namaKonsumen : null,
+                'status_mkdt'   => $statusMkdt !== '' ? $statusMkdt : null,
+            ];
         }
 
-        return $rows;
+        $result = [];
+        foreach ($grouped as $bulan => $items) {
+            $result[] = (object) [
+                'tahun'   => $thn,
+                'bulan'   => $bulan,
+                'jumlah'  => count($items),
+                'kavling' => array_column($items, 'label'),
+                'items'   => $items,
+            ];
+        }
+
+        return $result;
     }
     function loadAktivitas()
     {

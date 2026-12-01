@@ -28,6 +28,7 @@ class BookingAkadReportService
         'Akad Indent' => 'info',
         'SP3K'        => 'primary',
         'Wawancara'   => 'warning',
+        'NUP'         => 'info',
         'Booking'     => 'secondary',
     ];
 
@@ -319,6 +320,8 @@ class BookingAkadReportService
             $normalized = 'SP3K';
         } elseif ($normalized === 'Akad Ajb') {
             $normalized = 'Akad AJB';
+        } elseif ($normalized === 'Nup') {
+            $normalized = 'NUP';
         }
 
         return self::STATUS_BADGE_MAP[$normalized] ?? (self::STATUS_BADGE_MAP[$status] ?? 'secondary');
@@ -330,9 +333,13 @@ class BookingAkadReportService
             return (string) $row['status_terakhir'];
         }
 
-        // Hierarki: Batal > Akad AJB > Akad Indent > SP3K > Wawancara > Booking
+        // Hierarki: Batal > NUP > Akad AJB > Akad Indent > SP3K > Wawancara > Booking
         if (! empty($row['is_batal']) || strtolower((string) ($row['status_mkdt'] ?? '')) === 'batal') {
             return 'Batal';
+        }
+
+        if (strtolower(trim((string) ($row['status_mkdt'] ?? ''))) === 'nup') {
+            return 'NUP';
         }
 
         $hasAkad = ! empty($row['akad']) || $this->isValidDate($row['akad_tgl'] ?? ($row['tgl_akad'] ?? null));
@@ -393,6 +400,11 @@ class BookingAkadReportService
                 $row['booking_tgl'] ?? null,
                 $row['updated_at'] ?? null
             ),
+            'NUP'         => $this->firstValidDate(
+                $row['booking_tgl'] ?? null,
+                $row['nup_at'] ?? null,
+                $row['updated_at'] ?? null
+            ),
             default       => $this->firstValidDate(
                 $row['booking_tgl'] ?? null,
                 $row['updated_at'] ?? null
@@ -444,12 +456,23 @@ class BookingAkadReportService
             return trim((string) $row['catatan_mkdt']);
         }
 
+        $isBatal = ! empty($row['is_batal']) || strtolower(trim((string) ($row['status_mkdt'] ?? ''))) === 'batal';
+        if (! $isBatal && strtolower(trim((string) ($row['status_mkdt'] ?? ''))) === 'nup') {
+            $catatanNup = trim((string) ($row['catatan_nup'] ?? ''));
+            if ($catatanNup !== '') {
+                return $catatanNup;
+            }
+        }
+
         $catatan = trim((string) ($row['keterangan_batal'] ?? ''));
         if ($catatan === '') {
             $catatan = trim((string) ($row['keterangan'] ?? ''));
         }
         if ($catatan === '') {
             $catatan = trim((string) ($row['keterangan_status'] ?? ''));
+        }
+        if ($catatan === '') {
+            $catatan = trim((string) ($row['catatan_nup'] ?? ''));
         }
 
         return $catatan !== '' ? $catatan : '-';
@@ -511,9 +534,19 @@ class BookingAkadReportService
         $statusDateRaw = $this->resolveTanggalStatusTerakhir($row, $statusTerakhir);
         $tanggalStatusTerakhirFormatted = $this->formatDate($statusDateRaw);
 
+        $noNup = trim((string) ($row['no_nup'] ?? ''));
+        $nupSource = trim((string) ($row['nup_source'] ?? ''));
+        $alamatKavling = $idKavling <= 0
+            ? 'Belum Pilih Kavling'
+            : trim(($namaJalan !== '-' ? $namaJalan : '') . ' No. ' . $noKavling);
+
         return [
             'id_mkdt'                 => $idMkdt,
             'id_kavling'              => $idKavling,
+            'no_nup'                  => $noNup !== '' ? $noNup : null,
+            'is_nup'                  => ($statusTerakhir === 'NUP'),
+            'is_from_nup'             => ($noNup !== ''),
+            'nup_source'              => ($nupSource !== '' ? $nupSource : null),
             'kavling'                 => [
                 'nama_jalan' => $namaJalan,
                 'no_kavling' => $noKavling,
@@ -538,7 +571,7 @@ class BookingAkadReportService
             'tipe_rumah'              => $tipeRumah,
             'nama_tipe'               => $tipeRumah,
             'is_subsidi'              => $isSubsidi,
-            'alamat_kavling'          => trim(($namaJalan !== '-' ? $namaJalan : '') . ' No. ' . $noKavling),
+            'alamat_kavling'          => $alamatKavling,
             'booking_tgl'             => $bookingDateRaw,
             'tanggal_transaksi'       => $tanggalBookingFormatted,
             'status_mkdt'             => $statusTerakhir,

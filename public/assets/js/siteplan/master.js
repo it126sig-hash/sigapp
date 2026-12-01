@@ -123,20 +123,23 @@ Date.prototype.toDateInputValue = (function() {
         maskedGroup = new Konva.Group(), //group for selection line and number
         tooltip = new Konva.Text({ //tooltip text on hovering at kavling
             text: '',
-            fontFamily: 'Calibri',
+            fontFamily: "'Plus Jakarta Sans', sans-serif",
             fontSize: 12,
-            padding: 5,
-            textFill: 'white',
-            fill: 'black',
-            text: 'vertical align',
-            alpha: 0.75,
+            lineHeight: 1.45,
+            padding: 10,
+            fill: '#111827',
         }),
         tooltipbg = new Konva.Rect({ //tooltip bg on hovering at kavling
-            width: 270,
-            height: 57,
-            stroke: "black",
+            width: 260,
+            height: 54,
+            fill: '#ffffff',
+            stroke: '#d8dde3',
             strokeWidth: 1,
-            fill: "#f2ff7d",
+            cornerRadius: 8,
+            shadowColor: 'rgba(15, 23, 42, 0.16)',
+            shadowBlur: 12,
+            shadowOffset: { x: 0, y: 4 },
+            shadowOpacity: 1,
         })
 
     Konva.hitOnDragEnabled = true; //for zoom on touchscreen
@@ -1978,92 +1981,36 @@ Date.prototype.toDateInputValue = (function() {
         });
     }
 
-    function compositeRowSummary(row) {
-        const segments = row.segments || [];
-        const showRatio = segments.length > 1;
-        const labels = segments.map(function(segment) {
-            const ratio = Math.round((Number(segment.ratio) || 0) * 100);
-            return segment.config_name + (showRatio ? ' ' + ratio + '%' : '');
-        });
-        const markers = (row.markers || []).map(function(marker) {
-            return marker.config_name;
-        });
-
-        return labels.concat(markers.map(function(marker) { return 'Penanda ' + marker; })).join(' / ');
-    }
-
-    function compositeTooltipLines(row) {
-        if (typeof SiteplanCompositeShape !== 'undefined' && typeof SiteplanCompositeShape.tooltipLines === 'function') {
-            return SiteplanCompositeShape.tooltipLines(row);
-        }
-
-        return [(row.label || row.key) + ': ' + compositeRowSummary(row)];
-    }
-
     function setSiteplanTooltip(attrs) {
         if (!attrs.data || !attrs.data.nama_jalan || !attrs.data.no_kavling) {
             return false;
         }
 
         const data2 = attrs.data2 || {};
-        const luasTanah = (attrs.data.luas_tanah !== null && attrs.data.luas_tanah !== undefined && String(attrs.data.luas_tanah).trim() !== '') ? attrs.data.luas_tanah : '-';
-        const statusTanah = (attrs.data.status_tanah !== null && attrs.data.status_tanah !== undefined && String(attrs.data.status_tanah).trim() !== '') ? attrs.data.status_tanah : '-';
-        const hargaAkhir = (data2.harga_akhir !== null && data2.harga_akhir !== undefined && String(data2.harga_akhir).trim() !== '') ? data2.harga_akhir : '-';
+        const hargaAkhir = (data2.harga_akhir !== null && data2.harga_akhir !== undefined && String(data2.harga_akhir).trim() !== '') ? String(data2.harga_akhir).trim() : '-';
         const hasMasterTipe = Boolean((data2.id_tipe && Number(data2.id_tipe) > 0) || (data2.tipe_rumah && String(data2.tipe_rumah).trim() !== ''));
 
+        let tipeDisplay = 'Belum ditetapkan';
+        if (hasMasterTipe) {
+            const rawTipe = String(data2.tipe_rumah || data2.no_tipe_rumah || '').trim();
+            tipeDisplay = rawTipe || '-';
+        } else if (data2.tipe_manual && String(data2.tipe_manual).trim() !== '') {
+            tipeDisplay = 'Rencana: ' + String(data2.tipe_manual).trim();
+        }
+
         const lines = [
-            attrs.data.nama_jalan + ' No. ' + attrs.data.no_kavling
+            attrs.data.nama_jalan + ' No. ' + attrs.data.no_kavling + ' (' + tipeDisplay + ')',
+            'Harga Jual : ' + (hargaAkhir !== '-' ? ('Rp ' + hargaAkhir) : '-')
         ];
 
-        if (!hasMasterTipe) {
-            lines.push('Tipe: Belum ditetapkan');
-            const tipeManual = data2.tipe_manual ? String(data2.tipe_manual).trim() : '';
-            if (tipeManual) {
-                lines.push('Rencana: ' + tipeManual);
-            }
-            lines.push('( ' + luasTanah + ' / ' + statusTanah + ')');
-        } else {
-            const noTipe = data2.no_tipe_rumah ? String(data2.no_tipe_rumah).trim() : '';
-            const tipeRumah = data2.tipe_rumah ? String(data2.tipe_rumah).trim() : '';
-            if (noTipe) {
-                lines.push(noTipe);
-            }
-            lines.push((tipeRumah || '-') + ' ( ' + luasTanah + ' / ' + statusTanah + ')');
-        }
-
-        lines.push('HJ: Rp. ' + hargaAkhir);
-
-        if (isTargetFilterActive()) {
-            const targetInfo = attrs.data2 ? attrs.data2.target : null;
-            const activeYear = selectedTargetYear();
-            const matchesTarget = targetInfo && (!activeYear || String(targetInfo.tahun_target) === activeYear);
-            let targetLine = matchesTarget ? ('Target Penjualan: Tahun ' + targetInfo.tahun_target) : 'Target Penjualan: Bukan Target';
-            if (matchesTarget && targetInfo) {
-                const targetTipe = String(targetInfo.target_tipe_rumah || targetInfo.tipe_manual || targetInfo.tipe_label || '').trim();
-                if (targetTipe) {
-                    targetLine += ' (' + targetTipe + ')';
-                }
-            }
-            lines.push(targetLine);
-        }
-
-        (attrs.tooltipRows || attrs.visualRows || []).forEach(function(row) {
-            compositeTooltipLines(row).forEach(function(line) {
-                lines.push(line);
-            });
-        });
-
-        if (Number(attrs.data.is_selesai_backfill || 0) === 1) {
-            const akadRaw = String(attrs.data.backfill_jenis_akad || '').trim().toLowerCase();
-            const akadLabel = akadRaw === 'subsidi'
-                ? 'Akad Subsidi'
-                : (akadRaw === 'komersil' ? 'Akad Komersil' : 'Selesai');
-            const tahunStr = attrs.data.backfill_tahun ? (' (' + attrs.data.backfill_tahun + ')') : '';
-            lines.push('Backfill Selesai: ' + akadLabel + tahunStr);
-        }
-
+        tooltip.width('auto');
         tooltip.text(lines.join('\n'));
-        tooltipbg.height(Math.max(57, tooltip.height() + 10));
+        const measuredWidth = Math.ceil(tooltip.width());
+        if (measuredWidth > 360) {
+            tooltip.width(360);
+        }
+        tooltipbg.width(Math.max(180, Math.ceil(tooltip.width())));
+        tooltipbg.height(Math.max(48, Math.ceil(tooltip.height())));
         return true;
     }
 

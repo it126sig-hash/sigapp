@@ -36,78 +36,150 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
 
             <!-- 1. Dashboard Header & Period Filter Pills -->
             <div class="dashboard-header-row">
-                <div>
+                <div class="dashboard-header-left">
                     <h2>Dashboard</h2>
-                    <p class="dashboard-subtitle" id="dashboard-active-proyek">Real-time operational and sales monitoring</p>
+                    <div class="dashboard-header-meta">
+                        <p class="dashboard-subtitle" id="dashboard-active-proyek">Real-time operational and sales monitoring</p>
+                        <span class="dashboard-active-period-chip" id="dashboard-active-period-chip">
+                            <i data-feather="calendar"></i>
+                            <span>Periode: <strong id="dashboard-active-period-label"><?= date('Y-m') ?></strong></span>
+                        </span>
+                    </div>
                 </div>
-                <div class="dashboard-period-pills" id="filter-statistik-pills">
-                    <input type="month" id="filter-bulan" class="btn active" max="<?= date('Y-m') ?>" value="<?= date('Y-m') ?>" onclick="try { this.showPicker(); } catch(e) {}">
-                    <button type="button" id="filter-6bulan" class="btn" data-val="<?= date('Y') ?>">Per Tahun <?= date('Y') ?></button>
-                    <button type="button" id="filter-1tahun" class="btn" data-val="<?= date('Y', strtotime('-1 year')) ?>">Per Tahun <?= date('Y', strtotime('-1 year')) ?></button>
+                <div class="dashboard-period-pills" id="filter-statistik-pills" role="group" aria-label="Filter Periode Dashboard">
+                    <input type="month" id="filter-bulan" class="period-pill-control active" max="<?= date('Y-m') ?>" value="<?= date('Y-m') ?>" onclick="try { this.showPicker(); } catch(e) {}" aria-label="Pilih Bulan">
+                    <button type="button" id="filter-6bulan" class="period-pill-control" data-val="<?= date('Y') ?>">Per Tahun <?= date('Y') ?></button>
+                    <button type="button" id="filter-1tahun" class="period-pill-control" data-val="<?= date('Y', strtotime('-1 year')) ?>">Per Tahun <?= date('Y', strtotime('-1 year')) ?></button>
                 </div>
             </div>
 
-            <!-- 2. Project Stock & Target Strip -->
-            <div class="project-stock-target-card">
-                <div class="stock-target-header">
-                    <h5 class="stock-target-title">
-                        <i data-feather="pie-chart"></i>
-                        <span>Status Stok Kavling & Realisasi Target</span>
-                    </h5>
-                    <div class="text-muted font-small-3">
-                        Tahun Target: <strong id="target-tahun-label" class="text-primary"><?= date('Y') ?></strong> &middot; Target: <strong id="target-total-kavling">0</strong> unit
+            <!-- 2. Project Stock & Sales Grid (4 Cards: 2x2 Desktop, 1 Column Mobile) -->
+            <div class="stock-sales-grid" id="dashboard-stock-sales-grid">
+                <!-- Card 1: Status Stok & Kavling (Per Periode) -->
+                <div class="stock-sales-card" id="card-stock-periode">
+                    <div class="stock-sales-card-header">
+                        <h5 class="stock-sales-card-title">
+                            <span class="stock-sales-title-icon"><i data-feather="pie-chart"></i></span>
+                            <span>Status Stok &amp; Kavling</span>
+                        </h5>
+                        <span class="dashboard-scope-badge scope-period">Periode: <span class="js-period-label">-</span></span>
+                    </div>
+                    <div class="stock-metrics-row">
+                        <div class="stock-metric-box is-total">
+                            <div class="stock-metric-label">Total Kavling</div>
+                            <div class="stock-metric-value" id="stock-periode-total">-</div>
+                            <div class="stock-metric-sub">Seluruh unit proyek</div>
+                        </div>
+                        <div class="stock-metric-box is-booking">
+                            <div class="stock-metric-label">Booking</div>
+                            <div class="stock-metric-value" id="stock-periode-booking">-</div>
+                            <div class="stock-metric-sub">Akad Indent = 0 &amp; AJB = 0, incl. NUP</div>
+                        </div>
+                        <div class="stock-metric-box is-akad">
+                            <div class="stock-metric-label">Akad</div>
+                            <div class="stock-metric-value" id="stock-periode-akad">-</div>
+                            <div class="stock-metric-sub">Indent / AJB / Backfill</div>
+                        </div>
                     </div>
                 </div>
 
-                <!-- 6 Mini Stock Cards -->
-                <div class="stock-grid">
-                    <div class="stock-item stock-total">
-                        <div class="stock-label">Total Kavling</div>
-                        <div class="stock-value" id="stock-val-total">-</div>
+                <!-- Card 2: Status Stok & Kavling (Total) -->
+                <div class="stock-sales-card" id="card-stock-total">
+                    <div class="stock-sales-card-header">
+                        <h5 class="stock-sales-card-title">
+                            <span class="stock-sales-title-icon is-slate"><i data-feather="layers"></i></span>
+                            <span>Status Stok &amp; Kavling</span>
+                        </h5>
+                        <span class="dashboard-scope-badge scope-total">Keseluruhan</span>
                     </div>
-                    <div class="stock-item stock-tersedia">
-                        <div class="stock-label">Tersedia</div>
-                        <div class="stock-value" id="stock-val-tersedia">-</div>
-                    </div>
-                    <div class="stock-item stock-booking">
-                        <div class="stock-label">Booking</div>
-                        <div class="stock-value" id="stock-val-booking">-</div>
-                    </div>
-                    <div class="stock-item stock-akad">
-                        <div class="stock-label">Akad</div>
-                        <div class="stock-value" id="stock-val-akad">-</div>
-                    </div>
-                    <div class="stock-item stock-lunas">
-                        <div class="stock-label">Lunas</div>
-                        <div class="stock-value" id="stock-val-lunas">-</div>
-                    </div>
-                    <div class="stock-item stock-batal">
-                        <div class="stock-label">Batal</div>
-                        <div class="stock-value" id="stock-val-batal">-</div>
+                    <div class="stock-metrics-row">
+                        <div class="stock-metric-box is-total">
+                            <div class="stock-metric-label">Total Kavling</div>
+                            <div class="stock-metric-value" id="stock-total-kavling">-</div>
+                            <div class="stock-metric-sub">Akumulasi master kavling</div>
+                        </div>
+                        <div class="stock-metric-box is-booking">
+                            <div class="stock-metric-label">Booking</div>
+                            <div class="stock-metric-value" id="stock-total-booking">-</div>
+                            <div class="stock-metric-sub">Total booking aktif &amp; NUP</div>
+                        </div>
+                        <div class="stock-metric-box is-akad">
+                            <div class="stock-metric-label">Akad</div>
+                            <div class="stock-metric-value" id="stock-total-akad">-</div>
+                            <div class="stock-metric-sub">Total terealisasi akad</div>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Target Progress Bars -->
-                <div class="target-bar-section">
-                    <div class="target-bar-wrapper">
-                        <!-- Realisasi Booking -->
-                        <div class="target-col-item">
-                            <div class="target-col-header">
-                                <span class="target-col-label"><i data-feather="bookmark" style="width:13px;height:13px;"></i> Realisasi Booking</span>
-                                <span class="target-col-metric"><span id="target-real-booking">0</span> unit (<span id="target-pct-booking">0%</span>)</span>
+                <!-- Card 3: Penjualan Target (Per Periode) -->
+                <div class="stock-sales-card" id="card-sales-periode">
+                    <div class="stock-sales-card-header">
+                        <h5 class="stock-sales-card-title">
+                            <span class="stock-sales-title-icon"><i data-feather="trending-up"></i></span>
+                            <span>Penjualan Target</span>
+                        </h5>
+                        <span class="dashboard-scope-badge scope-period">Periode: <span class="js-period-label">-</span></span>
+                    </div>
+                    <div class="sales-metrics-list">
+                        <div class="sales-metric-row is-target">
+                            <div class="sales-metric-top">
+                                <span class="sales-metric-label">Penjualan Kavling Target</span>
+                                <span class="sales-metric-value text-primary" id="sales-periode-target">0 / 0 unit</span>
                             </div>
-                            <div class="target-col-progress">
-                                <div class="target-col-progress-bar bar-booking" id="target-bar-booking"></div>
+                            <div class="sales-target-progress-wrap">
+                                <div class="sales-target-progress">
+                                    <div class="sales-target-progress-bar" id="sales-periode-target-bar"></div>
+                                </div>
+                                <span class="sales-target-pct" id="sales-periode-target-pct">0%</span>
                             </div>
                         </div>
-                        <!-- Realisasi Akad -->
-                        <div class="target-col-item">
-                            <div class="target-col-header">
-                                <span class="target-col-label"><i data-feather="check-square" style="width:13px;height:13px;"></i> Realisasi Akad</span>
-                                <span class="target-col-metric"><span id="target-real-akad">0</span> unit (<span id="target-pct-akad">0%</span>)</span>
+                        <div class="sales-metric-row">
+                            <div class="sales-metric-top">
+                                <span class="sales-metric-label">Penjualan Non-Target</span>
+                                <span class="sales-metric-value" id="sales-periode-nontarget">0 unit</span>
                             </div>
-                            <div class="target-col-progress">
-                                <div class="target-col-progress-bar bar-akad" id="target-bar-akad"></div>
+                        </div>
+                        <div class="sales-metric-row is-highlight">
+                            <div class="sales-metric-top">
+                                <span class="sales-metric-label">Total Penjualan (Target &amp; Non-Target)</span>
+                                <span class="sales-metric-value text-primary" id="sales-periode-total">0 unit</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 4: Penjualan Keseluruhan -->
+                <div class="stock-sales-card" id="card-sales-total">
+                    <div class="stock-sales-card-header">
+                        <h5 class="stock-sales-card-title">
+                            <span class="stock-sales-title-icon is-slate"><i data-feather="award"></i></span>
+                            <span>Penjualan Keseluruhan</span>
+                        </h5>
+                        <span class="dashboard-scope-badge scope-total" id="sales-all-tahun-badge">Keseluruhan &middot; Target <?= date('Y') ?></span>
+                    </div>
+                    <div class="sales-metrics-list">
+                        <div class="sales-metric-row is-target">
+                            <div class="sales-metric-top">
+                                <span class="sales-metric-label">Penjualan Kavling Target</span>
+                                <span class="sales-metric-value text-primary" id="sales-all-target">0 / 0 unit</span>
+                            </div>
+                            <div class="sales-target-progress-wrap">
+                                <div class="sales-target-progress">
+                                    <div class="sales-target-progress-bar is-all" id="sales-all-target-bar"></div>
+                                </div>
+                                <span class="sales-target-pct" id="sales-all-target-pct">0%</span>
+                            </div>
+                        </div>
+                        <div class="sales-metric-row">
+                            <div class="sales-metric-top">
+                                <span class="sales-metric-label">Penjualan Non-Target</span>
+                                <span class="sales-metric-value" id="sales-all-nontarget">0 unit</span>
+                            </div>
+                        </div>
+                        <div class="sales-metric-row is-highlight">
+                            <div class="sales-metric-top">
+                                <span class="sales-metric-label">Total Penjualan (Target &amp; Non-Target)</span>
+                                <span class="sales-metric-value text-primary" id="sales-all-total">0 unit</span>
                             </div>
                         </div>
                     </div>
@@ -117,7 +189,10 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
             <!-- 3. Action Queue Strip (Tugas Saya & Persetujuan Mendesak) -->
             <div id="dashboard-action-queue-section" class="dashboard-action-queue" style="display: none;">
                 <div class="divider divider-left">
-                    <div class="divider-text"><i data-feather="bell" class="mr-50"></i> Tugas Saya & Menunggu Persetujuan</div>
+                    <div class="divider-text d-inline-flex align-items-center flex-wrap" style="gap: .45rem;">
+                        <span><i data-feather="bell" class="mr-50"></i> Tugas Saya &amp; Menunggu Persetujuan</span>
+                        <span class="dashboard-scope-badge scope-now">Saat ini</span>
+                    </div>
                 </div>
                 <div class="action-queue-grid" id="dashboard-action-queue-list"></div>
             </div>
@@ -152,6 +227,19 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                         <div class="card-body">
                             <div id="sales-visit-chart" class="mt-50" style="height:100%">
                                 <canvas id="myLineChart"></canvas>
+                                <div class="chart-skeleton-overlay" aria-hidden="true">
+                                    <div class="dashboard-skeleton-block chart-skeleton-title"></div>
+                                    <div class="chart-skeleton-bars">
+                                        <span class="dashboard-skeleton-block" style="height: 38%;"></span>
+                                        <span class="dashboard-skeleton-block" style="height: 62%;"></span>
+                                        <span class="dashboard-skeleton-block" style="height: 48%;"></span>
+                                        <span class="dashboard-skeleton-block" style="height: 78%;"></span>
+                                        <span class="dashboard-skeleton-block" style="height: 55%;"></span>
+                                        <span class="dashboard-skeleton-block" style="height: 85%;"></span>
+                                        <span class="dashboard-skeleton-block" style="height: 64%;"></span>
+                                    </div>
+                                    <div class="dashboard-skeleton-block chart-skeleton-axis"></div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -160,8 +248,9 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                 <!-- Alert Perlu Tindakan (Clickable) -->
                 <div class="col-lg-4 col-12">
                     <div class="card alerts-card">
-                        <div class="card-header border-bottom pb-1">
+                        <div class="card-header border-bottom pb-1 d-flex justify-content-between align-items-center flex-wrap" style="gap: .4rem;">
                             <h4 class="card-title mb-0">Alert Perlu Tindakan</h4>
+                            <span class="dashboard-scope-badge scope-now">Saat ini</span>
                         </div>
                         <div class="card-body py-1" id="dashboard-alerts" style="overflow-y:auto">
                             <div class="dashboard-alert-item">
@@ -240,8 +329,13 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                 <?php if (in_array('mkdt_sales', $visibleTabs, true)): ?>
                     <div class="tab-pane fade <?= $defaultTab === 'mkdt_sales' ? 'show active' : '' ?>" id="panel-mkdt_sales" role="tabpanel">
                         <div class="dept-panel-card">
-                            <h5 class="mb-50 font-weight-bold text-primary"><i data-feather="filter" class="mr-50"></i> Funnel Pipeline Penjualan & MKDT</h5>
-                            <p class="text-muted font-small-3 mb-1">Tahapan proses penjualan konsumen dari NUP hingga siap akad kredit.</p>
+                            <div class="dept-panel-header">
+                                <div>
+                                    <h5 class="mb-50 font-weight-bold text-primary"><i data-feather="filter" class="mr-50"></i> Funnel Pipeline Penjualan &amp; MKDT</h5>
+                                    <p class="text-muted font-small-3 mb-0">Tahapan proses penjualan konsumen dari NUP hingga siap akad kredit.</p>
+                                </div>
+                                <span class="dashboard-scope-badge scope-period">Periode: <span class="js-period-label">-</span></span>
+                            </div>
 
                             <!-- Funnel Steps -->
                             <div class="funnel-grid">
@@ -304,8 +398,13 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                 <?php if (in_array('produksi', $visibleTabs, true)): ?>
                     <div class="tab-pane fade <?= $defaultTab === 'produksi' ? 'show active' : '' ?>" id="panel-produksi" role="tabpanel">
                         <div class="dept-panel-card">
-                            <h5 class="mb-50 font-weight-bold text-primary"><i data-feather="tool" class="mr-50"></i> Distribusi Tahapan Fisik Bangunan</h5>
-                            <p class="text-muted font-small-3 mb-1">Status dan sebaran tahapan konstruksi kavling di lapangan.</p>
+                            <div class="dept-panel-header">
+                                <div>
+                                    <h5 class="mb-50 font-weight-bold text-primary"><i data-feather="tool" class="mr-50"></i> Distribusi Tahapan Fisik Bangunan</h5>
+                                    <p class="text-muted font-small-3 mb-0">Status dan sebaran tahapan konstruksi kavling di lapangan.</p>
+                                </div>
+                                <span class="dashboard-scope-badge scope-period">Periode: <span class="js-period-label">-</span></span>
+                            </div>
 
                             <!-- Stage Progress Distribution -->
                             <div class="prod-progress-grid">
@@ -363,19 +462,30 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                 <?php if ($canViewFinance && in_array('keuangan', $visibleTabs, true)): ?>
                     <div class="tab-pane fade <?= $defaultTab === 'keuangan' ? 'show active' : '' ?>" id="panel-keuangan" role="tabpanel">
                         <div class="dept-panel-card">
-                            <h5 class="mb-50 font-weight-bold text-primary"><i data-feather="credit-card" class="mr-50"></i> Ringkasan Keuangan & Arus Kas</h5>
-                            <p class="text-muted font-small-3 mb-1">Status tagihan konsumen, pencairan akad bank, dan kewajiban pengeluaran proyek.</p>
+                            <div class="dept-panel-header">
+                                <div>
+                                    <h5 class="mb-50 font-weight-bold text-primary"><i data-feather="credit-card" class="mr-50"></i> Ringkasan Keuangan &amp; Arus Kas</h5>
+                                    <p class="text-muted font-small-3 mb-0">Status tagihan konsumen, pencairan akad bank, dan kewajiban pengeluaran proyek.</p>
+                                </div>
+                                <span class="dashboard-scope-badge scope-period">Periode: <span class="js-period-label">-</span></span>
+                            </div>
 
                             <div class="finance-grid">
                                 <div class="finance-box">
-                                    <div class="finance-box-label">Tagihan Belum Dibayar</div>
+                                    <div class="d-flex justify-content-between align-items-center" style="gap:.35rem;">
+                                        <div class="finance-box-label">Tagihan Belum Dibayar</div>
+                                        <span class="dashboard-scope-badge scope-now is-mini">Saat ini</span>
+                                    </div>
                                     <div class="finance-box-val text-danger" id="fin-nominal-unpaid">Rp 0</div>
-                                    <div class="text-muted font-small-2"><span id="fin-tagihan-unpaid">0</span> berkas tagihan</div>
+                                    <div class="text-muted font-small-2"><span class="finance-box-sub-val" id="fin-tagihan-unpaid">0</span> berkas tagihan</div>
                                 </div>
                                 <div class="finance-box">
-                                    <div class="finance-box-label">Tagihan Lewat Tempo</div>
+                                    <div class="d-flex justify-content-between align-items-center" style="gap:.35rem;">
+                                        <div class="finance-box-label">Tagihan Lewat Tempo</div>
+                                        <span class="dashboard-scope-badge scope-now is-mini">Saat ini</span>
+                                    </div>
                                     <div class="finance-box-val text-danger" id="fin-tagihan-overdue">0</div>
-                                    <div class="text-muted font-small-2">Jatuh tempo 7 hari: <strong id="fin-tagihan-due">0</strong></div>
+                                    <div class="text-muted font-small-2">Jatuh tempo 7 hari: <strong class="finance-box-sub-val" id="fin-tagihan-due">0</strong></div>
                                 </div>
                                 <div class="finance-box">
                                     <div class="finance-box-label">Pembayaran Masuk Periode</div>
@@ -385,7 +495,7 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                                 <div class="finance-box">
                                     <div class="finance-box-label">Total Cashout Periode</div>
                                     <div class="finance-box-val text-dark" id="fin-cashout-total">Rp 0</div>
-                                    <div class="text-muted font-small-2">Pengeluaran operasional & bahan</div>
+                                    <div class="text-muted font-small-2">Pengeluaran operasional &amp; bahan</div>
                                 </div>
                                 <div class="finance-box">
                                     <div class="finance-box-label">Subkon Jatuh Tempo</div>
@@ -406,14 +516,19 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                 <?php if (in_array('legal', $visibleTabs, true)): ?>
                     <div class="tab-pane fade <?= $defaultTab === 'legal' ? 'show active' : '' ?>" id="panel-legal" role="tabpanel">
                         <div class="dept-panel-card">
-                            <h5 class="mb-50 font-weight-bold text-primary"><i data-feather="file-text" class="mr-50"></i> Status Legalitas & Sertifikasi Unit</h5>
-                            <p class="text-muted font-small-3 mb-1">Monitoring pemecahan sertifikat, perizinan gedung, dan validasi pajak pembeli.</p>
+                            <div class="dept-panel-header">
+                                <div>
+                                    <h5 class="mb-50 font-weight-bold text-primary"><i data-feather="file-text" class="mr-50"></i> Status Legalitas &amp; Sertifikasi Unit</h5>
+                                    <p class="text-muted font-small-3 mb-0">Monitoring pemecahan sertifikat, perizinan gedung, dan validasi pajak pembeli.</p>
+                                </div>
+                                <span class="dashboard-scope-badge scope-period">Periode: <span class="js-period-label">-</span></span>
+                            </div>
 
                             <div class="legal-docs-grid">
                                 <div class="legal-doc-item">
                                     <div class="legal-doc-label">Unit Terjual Membutuhkan Legal</div>
                                     <div class="legal-doc-value" id="legal-terjual">0</div>
-                                    <div class="text-muted font-small-2">Belum ada berkas: <strong class="text-danger" id="legal-belum">0</strong></div>
+                                    <div class="text-muted font-small-2">Belum ada berkas: <strong class="text-danger legal-doc-sub-val" id="legal-belum">0</strong></div>
                                 </div>
                                 <div class="legal-doc-item">
                                     <div class="legal-doc-label">Sertifikat Split HGB</div>
@@ -433,7 +548,7 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                                 <div class="legal-doc-item">
                                     <div class="legal-doc-label">Pecah NOP PBB</div>
                                     <div class="legal-doc-value" id="legal-pbb">0</div>
-                                    <div class="text-muted font-small-2">Pajak bumi & bangunan per unit</div>
+                                    <div class="text-muted font-small-2">Pajak bumi &amp; bangunan per unit</div>
                                 </div>
                                 <div class="legal-doc-item">
                                     <div class="legal-doc-label">Akta Jual Beli (AJB)</div>
@@ -446,7 +561,10 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                                     <div class="text-muted font-small-2">Pajak perolehan hak sah</div>
                                 </div>
                                 <div class="legal-doc-item">
-                                    <div class="legal-doc-label">BPHTB Mendekati Jatuh Tempo</div>
+                                    <div class="d-flex justify-content-between align-items-start" style="gap:.35rem;">
+                                        <div class="legal-doc-label">BPHTB Mendekati Jatuh Tempo</div>
+                                        <span class="dashboard-scope-badge scope-now is-mini">Saat ini</span>
+                                    </div>
                                     <div class="legal-doc-value text-warning" id="legal-bphtb-tempo">0</div>
                                     <div class="text-muted font-small-2">Perlu segera disetorkan</div>
                                 </div>
@@ -459,8 +577,13 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                 <?php if (in_array('planning', $visibleTabs, true)): ?>
                     <div class="tab-pane fade <?= $defaultTab === 'planning' ? 'show active' : '' ?>" id="panel-planning" role="tabpanel">
                         <div class="dept-panel-card">
-                            <h5 class="mb-50 font-weight-bold text-primary"><i data-feather="map" class="mr-50"></i> Master Planning & Pemetaan Siteplan</h5>
-                            <p class="text-muted font-small-3 mb-1">Status persetujuan permohonan kavling baru dan data infrastruktur proyek.</p>
+                            <div class="dept-panel-header">
+                                <div>
+                                    <h5 class="mb-50 font-weight-bold text-primary"><i data-feather="map" class="mr-50"></i> Master Planning &amp; Pemetaan Siteplan</h5>
+                                    <p class="text-muted font-small-3 mb-0">Status persetujuan permohonan kavling baru dan data infrastruktur proyek.</p>
+                                </div>
+                                <span class="dashboard-scope-badge scope-period">Periode: <span class="js-period-label">-</span></span>
+                            </div>
 
                             <div class="planning-grid">
                                 <div class="planning-box">
@@ -484,7 +607,10 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                                 </div>
 
                                 <div class="planning-box">
-                                    <h6 class="font-weight-bold text-dark mb-1"><i data-feather="grid" class="mr-50"></i> Infrastruktur & Koordinat Kavling</h6>
+                                    <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap" style="gap:.4rem;">
+                                        <h6 class="font-weight-bold text-dark mb-0"><i data-feather="grid" class="mr-50"></i> Infrastruktur &amp; Koordinat Kavling</h6>
+                                        <span class="dashboard-scope-badge scope-master is-mini">Master Proyek</span>
+                                    </div>
                                     <div class="planning-stat-row">
                                         <span>Total Cluster</span>
                                         <strong id="plan-infra-cluster">0</strong>
@@ -515,8 +641,13 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                 <?php if (in_array('operasional', $visibleTabs, true)): ?>
                     <div class="tab-pane fade <?= $defaultTab === 'operasional' ? 'show active' : '' ?>" id="panel-operasional" role="tabpanel">
                         <div class="dept-panel-card">
-                            <h5 class="mb-50 font-weight-bold text-primary"><i data-feather="activity" class="mr-50"></i> Aktivitas Operasional Proyek</h5>
-                            <p class="text-muted font-small-3 mb-1">Ringkasan aktivitas harian dan pemantauan kendala lapangan.</p>
+                            <div class="dept-panel-header">
+                                <div>
+                                    <h5 class="mb-50 font-weight-bold text-primary"><i data-feather="activity" class="mr-50"></i> Aktivitas Operasional Proyek</h5>
+                                    <p class="text-muted font-small-3 mb-0">Ringkasan aktivitas harian dan pemantauan kendala lapangan.</p>
+                                </div>
+                                <span class="dashboard-scope-badge scope-period">Periode: <span class="js-period-label">-</span></span>
+                            </div>
                             <div class="alert alert-primary mb-0" role="alert">
                                 <div class="alert-body font-small-3">
                                     Silakan gunakan tab departemen di atas atau pilih proyek pada bilah navigasi utama untuk melihat data operasional terperinci.
@@ -533,8 +664,9 @@ $canViewFinance = !empty($roleContext['can_view_finance']);
                 <!-- Tiket Masalah -->
                 <div class="col-lg-8 col-12">
                     <div class="card dashboard-table-card">
-                        <div class="card-header border-bottom">
-                            <h4 class="card-title">Riwayat Tiket Masalah (Update Terakhir)</h4>
+                        <div class="card-header border-bottom d-flex justify-content-between align-items-center flex-wrap" style="gap:.5rem;">
+                            <h4 class="card-title mb-0">Riwayat Tiket Masalah (Update Terakhir)</h4>
+                            <span class="dashboard-scope-badge scope-period">Periode: <span class="js-period-label">-</span></span>
                         </div>
                         <div class="table-responsive">
                             <table class="table table-hover mb-0">
