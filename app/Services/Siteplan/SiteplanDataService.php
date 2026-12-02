@@ -96,7 +96,7 @@ class SiteplanDataService
             return $result;
         }
 
-        $limit = max(1, min(50, (int) ($params['history_limit'] ?? 10)));
+        $limit = max(1, min(200, (int) ($params['history_limit'] ?? 10)));
         $offset = max(0, (int) ($params['history_offset'] ?? 0));
         $total = $this->othersRepository->countProgressHistory($id);
         $history = $this->othersRepository->getProgressHistory($id, $limit, $offset);

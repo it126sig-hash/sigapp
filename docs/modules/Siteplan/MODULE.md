@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-02 15:46:48` @ `4738096`  
+**Last Synced:** `2026-12-02 16:58:24` @ `bed883f`  
 
 ## Purpose
 Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial visual.
@@ -221,12 +221,12 @@ Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial
 - `app/Views/misc` (1 file: `kalender.php`)
 
 ### JavaScript (11 file)
-- `public/assets/js/siteplan/master.js` (7019 baris)
+- `public/assets/js/siteplan/master.js` (7220 baris)
 - `public/assets/js/siteplan/composite-shape.js` (440 baris)
 - `public/assets/js/siteplan/interaction-highlight.js` (143 baris)
 - `public/assets/js/siteplan/shape-filter.js` (65 baris)
 - `public/assets/js/siteplan/polygon-clip.js` (312 baris)
-- `public/assets/js/siteplan-detail-modal.js` (2854 baris)
+- `public/assets/js/siteplan-detail-modal.js` (3064 baris)
 - `public/assets/js/siteplan/target.js` (3628 baris)
 - `public/assets/js/siteplan/target-kerja.js` (2518 baris)
 - `public/assets/js/siteplan/tiket-overlay.js` (462 baris)
@@ -444,6 +444,11 @@ _Jalankan `php spark module:deadcode Siteplan` untuk mengaudit dead code kandida
   - `app/Services/Siteplan/TargetSiteplanService.php` (`__construct()`, L31-33): masih menginstansiasi `TargetSiteplanModel`, `TargetSiteplanKavlingModel`, dan `TargetSiteplanHistoryModel` ke properti yang tidak terpakai.
 
 ## Change Log
+- **`2026-12-02` [`UI_REPORT`] — Label Segmen Jalan Langsung Mengikuti Arah Jalan (A → B) Tanpa Kotak & Border:**
+  - **View / CSS / JS (`public/assets/js/siteplan/master.js`):**
+    - `angleAlongJalanPolyline()` & `sliceJalanPolyline()` kini menghitung dan mengembalikan `midAngle` (sudut tangen arah jalan ternormalisasi ke `[-90°, 90°]` agar tetap terbaca tegak).
+    - `syncSiteplanJalanOverlay()` mengganti `Konva.Label` + `Konva.Tag` (kotak & border) menjadi `Konva.Text` langsung di atas bar jalan berotasi sejajar arah jalan (`fill: '#ffffff'`, `stroke: 'rgba(15, 23, 42, 0.85)'`, `strokeWidth: 2.5`, `fillAfterStrokeEnabled: true`), 2 baris untuk jalan lebar (`>= 26px`) dan 1 baris ringkas untuk jalan sempit.
+  - **Verification:** Terverifikasi QA independen (`PASS` — `node --check`, `git diff --check`, 0 broken callers, Playwright E2E `DAHAYU RAYA 1` tanpa `Konva.Label`/`Konva.Tag`, `rotation` sejajar sudut jalan, 0 console/network error).
 - **`2026-11-30` [`FEATURE`] — Penambahan Opsi Toggle "Abaikan Konsumen" pada Penambahan Kavling Target (Eksklusif Admin):**
   - **Routes & Public Contracts:** Kontrak endpoint `POST /api/target/add-kavling` (`App\Controllers\Api\Siteplan\TargetController::addKavling()`) kini menerima parameter opsional `ignore_active_consumer` (`permit_empty|in_list[0,1,true,false]`, khusus Admin `in_groups(['1'])`; non-Admin ditolak HTTP `403` Full JSON).
   - **Controller / Service / Repo / Model:**

@@ -1826,7 +1826,7 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
                     <div id="detail_produksi_jalan_history_wrap" class="card mb-0 produksi-jalan-history-card d-none">
                         <div class="card-body">
                             <div class="divider divider-left mt-0">
-                                <div class="divider-text">History Progres</div>
+                                <div class="divider-text">History Progres per Tahap</div>
                             </div>
                             <div id="detail_produksi_jalan_history"></div>
                         </div>

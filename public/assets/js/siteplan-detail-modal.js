@@ -34,9 +34,13 @@ function lihat_detail() {
         }
     }
 
-    function detail_others(sh) {
+    function detail_others(sh, explicitIdOthers) {
         const $modal = $("#modal_othersdetail");
-        const idOthers = Number(String(sh && sh.id ? sh.id : (editdtt[0] ? editdtt[0].id : "")).replace(/^others/, "")) || 0;
+        const idOthers = Number(
+            explicitIdOthers
+            || (sh && sh.data && sh.data.id)
+            || String(sh && sh.id ? sh.id : (editdtt[0] ? editdtt[0].id : "")).replace(/^others/, "")
+        ) || 0;
         const tipe = sh && sh.data && sh.data.tipe ? String(sh.data.tipe).toLowerCase() : "";
 
         $("#f_detail_progres_jalan").val(0);
@@ -54,7 +58,7 @@ function lihat_detail() {
             data: {
                 [csrfName]: csrfHash,
                 id_kavling: idOthers,
-                history_limit: PRODUKSI_JALAN_HISTORY_LIMIT,
+                history_limit: 200,
                 history_offset: 0
             },
             dataType: 'json',
@@ -89,10 +93,14 @@ function lihat_detail() {
                     $("#detail_jalan_segments_wrap").toggleClass("d-none", !isJalan);
                     if (isJalan) {
                         renderDetailJalanSegments(Array.isArray(d.segments) ? d.segments : []);
+                        renderDetailJalanHistoryCards(
+                            "#detail_produksi_jalan_history",
+                            Array.isArray(d.segments) ? d.segments : [],
+                            Array.isArray(r.history) ? r.history : []
+                        );
                     }
 
                     $("#detail_produksi_jalan_history_wrap").toggleClass("d-none", !isJalan);
-                    renderProduksiJalanHistoryTimeline("#detail_produksi_jalan_history", r.history || [], r, false);
                 }
             },
             error: function(xhr) {
@@ -157,6 +165,208 @@ function lihat_detail() {
             );
         });
     }
+
+    function renderDetailJalanHistoryItemHtml(item) {
+        let photos = "";
+        $.each(item.foto_urls || [], function(fotoIndex, url) {
+            const safeUrl = detailSafeUrl(url);
+            if (!safeUrl) return;
+            const escapedUrl = escapeProduksiJalanHistoryValue(safeUrl);
+            photos +=
+                '<a href="' + escapedUrl + '" target="_blank" rel="noopener" class="mr-50 mb-50 d-inline-block">' +
+                '<img src="' + escapedUrl + '" class="img-thumbnail produksi-jalan-timeline-photo" alt="Foto progres jalan" />' +
+                '</a>';
+        });
+
+        const hasRange = item.titik_awal !== null && item.titik_awal !== undefined
+            && item.titik_akhir !== null && item.titik_akhir !== undefined;
+        const rangeBadge = hasRange
+            ? '<span class="prod-seg-range-pill mr-50">' + Number(item.titik_awal) + '% &ndash; ' + Number(item.titik_akhir) + '%</span>'
+            : '';
+        const jobBadge = item.jenis_pekerjaan
+            ? '<span class="prod-seg-job-pill mr-50">' + escapeProduksiJalanHistoryValue(item.jenis_pekerjaan) + '</span>'
+            : '';
+        const progresVal = item.progres !== null && item.progres !== undefined ? item.progres : 0;
+
+        return (
+            '<div class="produksi-jalan-timeline-item">' +
+                '<div class="d-flex justify-content-between align-items-start flex-wrap" style="gap:.4rem;">' +
+                    '<div class="produksi-jalan-timeline-title d-flex flex-wrap align-items-center">' +
+                        rangeBadge + jobBadge + '<span>Progres ' + escapeProduksiJalanHistoryValue(progresVal) + '%</span>' +
+                    '</div>' +
+                    '<div class="produksi-jalan-timeline-meta">' + escapeProduksiJalanHistoryValue(format_datetime(item.created_at)) + '</div>' +
+                '</div>' +
+                '<div class="produksi-jalan-timeline-meta mb-50">Oleh: ' +
+                    escapeProduksiJalanHistoryValue(item.username || '-') +
+                    (item.produksi_luas ? (' &bull; Luas: ' + escapeProduksiJalanHistoryValue(item.produksi_luas)) : '') +
+                '</div>' +
+                '<div class="small">' + escapeProduksiJalanHistoryValue(item.keterangan || '-') + '</div>' +
+                (photos ? '<div class="mt-75">' + photos + '</div>' : '') +
+            '</div>'
+        );
+    }
+
+    function renderDetailJalanHistoryCards(targetSelector, segments, history) {
+        const $target = $(targetSelector);
+        if (!$target.length) return;
+
+        const segmentList = Array.isArray(segments) ? segments : [];
+        const historyList = Array.isArray(history) ? history : [];
+
+        const activeGroups = [];
+        const archivedGroups = [];
+        let generalGroup = null;
+        const groupMap = {};
+
+        segmentList.forEach(function(seg) {
+            const segId = Number(seg && seg.id ? seg.id : 0);
+            if (segId <= 0) return;
+            const key = String(segId);
+            const hasStart = seg.titik_awal !== null && seg.titik_awal !== undefined;
+            const hasEnd = seg.titik_akhir !== null && seg.titik_akhir !== undefined;
+            const start = hasStart ? Math.round(Number(seg.titik_awal) || 0) : null;
+            const end = hasEnd ? Math.round(Number(seg.titik_akhir) || 0) : null;
+            const progres = Math.max(0, Math.min(100, Math.round(Number(seg.progres) || 0)));
+            const nama = seg.nama_segmen || (hasStart && hasEnd ? ("Segmen " + start + "% - " + end + "%") : ("Tahap #" + key));
+
+            const group = {
+                key: key,
+                nama: nama,
+                titik_awal: start,
+                titik_akhir: end,
+                jenis_pekerjaan: seg.jenis_pekerjaan || "",
+                progres: progres,
+                isArchived: false,
+                isGeneral: false,
+                items: [],
+            };
+            groupMap[key] = group;
+            activeGroups.push(group);
+        });
+
+        historyList.forEach(function(item) {
+            const rawId = item && item.id_segmen !== null && item.id_segmen !== undefined && String(item.id_segmen).trim() !== ""
+                ? Number(item.id_segmen)
+                : 0;
+            const key = rawId > 0 ? String(rawId) : "__general__";
+
+            if (!groupMap[key]) {
+                if (key === "__general__") {
+                    generalGroup = {
+                        key: key,
+                        nama: "Riwayat Umum / Tanpa Tahap",
+                        titik_awal: null,
+                        titik_akhir: null,
+                        jenis_pekerjaan: "",
+                        progres: null,
+                        isArchived: false,
+                        isGeneral: true,
+                        items: [],
+                    };
+                    groupMap[key] = generalGroup;
+                } else {
+                    const hasStart = item.titik_awal !== null && item.titik_awal !== undefined;
+                    const hasEnd = item.titik_akhir !== null && item.titik_akhir !== undefined;
+                    const start = hasStart ? Math.round(Number(item.titik_awal) || 0) : null;
+                    const end = hasEnd ? Math.round(Number(item.titik_akhir) || 0) : null;
+                    const progres = item.progres !== null && item.progres !== undefined
+                        ? Math.max(0, Math.min(100, Math.round(Number(item.progres) || 0)))
+                        : null;
+                    const archivedGroup = {
+                        key: key,
+                        nama: item.nama_segmen || (hasStart && hasEnd ? ("Segmen " + start + "% - " + end + "%") : ("Segmen #" + key)),
+                        titik_awal: start,
+                        titik_akhir: end,
+                        jenis_pekerjaan: item.jenis_pekerjaan || "",
+                        progres: progres,
+                        isArchived: true,
+                        isGeneral: false,
+                        items: [],
+                    };
+                    groupMap[key] = archivedGroup;
+                    archivedGroups.push(archivedGroup);
+                }
+            }
+
+            groupMap[key].items.push(item);
+        });
+
+        const groups = activeGroups.concat(archivedGroups, generalGroup ? [generalGroup] : []);
+        if (!groups.length) {
+            $target.html('<div class="text-muted small">Belum ada history progres.</div>');
+            return;
+        }
+
+        let cardsHtml = '<div class="detail-tahap-list">';
+        groups.forEach(function(group, idx) {
+            const bodyId = "detail-tahap-body-" + idx;
+            const hasProg = group.progres !== null && group.progres !== undefined;
+            const stateCls = hasProg
+                ? (group.progres >= 100 ? "is-done" : (group.progres > 0 ? "is-partial" : "is-zero"))
+                : "";
+            const progBadgeHtml = hasProg
+                ? '<span class="badge badge-pill detail-progres-badge ' + stateCls + '">' + group.progres + '%</span>'
+                : '';
+
+            const hasRange = group.titik_awal !== null && group.titik_awal !== undefined
+                && group.titik_akhir !== null && group.titik_akhir !== undefined;
+            const rangePillHtml = hasRange
+                ? '<span class="prod-seg-range-pill">' + Number(group.titik_awal) + '% &ndash; ' + Number(group.titik_akhir) + '%</span>'
+                : '';
+            const jobPillHtml = group.jenis_pekerjaan
+                ? '<span class="prod-seg-job-pill">' + escapeProduksiJalanHistoryValue(group.jenis_pekerjaan) + '</span>'
+                : '';
+            const archivedHtml = group.isArchived
+                ? '<span class="badge badge-light-secondary">Terarsip</span>'
+                : '';
+
+            const countLabel = group.items.length + ' riwayat';
+            const bodyContentHtml = group.items.length > 0
+                ? '<div class="produksi-jalan-timeline">' + group.items.map(renderDetailJalanHistoryItemHtml).join("") + '</div>'
+                : '<div class="detail-tahap-empty">Belum ada riwayat update</div>';
+
+            cardsHtml +=
+                '<div class="detail-tahap-card ' + stateCls + '" data-tahap-key="' + escapeProduksiJalanHistoryValue(group.key) + '">' +
+                    '<button type="button" class="detail-tahap-card-header" aria-expanded="false" aria-controls="' + bodyId + '">' +
+                        '<div class="detail-tahap-card-title-wrap">' +
+                            '<span class="detail-tahap-card-title">' + escapeProduksiJalanHistoryValue(group.nama) + '</span>' +
+                            rangePillHtml +
+                            jobPillHtml +
+                            archivedHtml +
+                        '</div>' +
+                        '<div class="detail-tahap-card-meta">' +
+                            progBadgeHtml +
+                            '<span class="detail-tahap-count-pill">' + countLabel + '</span>' +
+                            '<i class="fas fa-chevron-down detail-tahap-chevron" aria-hidden="true"></i>' +
+                        '</div>' +
+                    '</button>' +
+                    '<div class="detail-tahap-card-body" id="' + bodyId + '" hidden>' +
+                        bodyContentHtml +
+                    '</div>' +
+                '</div>';
+        });
+        cardsHtml += '</div>';
+
+        $target.html(cardsHtml);
+    }
+
+    $(document)
+        .off("click.detailTahapCard", "#modal_othersdetail .detail-tahap-card-header")
+        .on("click.detailTahapCard", "#modal_othersdetail .detail-tahap-card-header", function() {
+            const $btn = $(this);
+            const $card = $btn.closest(".detail-tahap-card");
+            const $body = $card.find(".detail-tahap-card-body").first();
+            const isExpanded = $btn.attr("aria-expanded") === "true";
+            const nextExpanded = !isExpanded;
+
+            $btn.attr("aria-expanded", nextExpanded ? "true" : "false");
+            $card.toggleClass("is-expanded", nextExpanded);
+            if (nextExpanded) {
+                $body.removeAttr("hidden");
+            } else {
+                $body.attr("hidden", true);
+            }
+        });
 
     const PRODUKSI_JALAN_HISTORY_LIMIT = 5;
 

@@ -153,14 +153,14 @@
 									<div class="prod-seg-occupied-wrap mb-75">
 										<div class="d-flex justify-content-between prod-seg-scale-label mb-25">
 											<span>Segmen Terpakai</span>
-											<span id="prod-seg-active-range-label">0% &rarr; 100%</span>
+											<span id="prod-seg-active-range-label">Belum dipilih</span>
 										</div>
 										<div id="prod-seg-occupied-track" class="prod-seg-occupied-track" aria-label="Indikator segmen terpakai"></div>
 									</div>
 
 									<!-- Dual-Handle noUiSlider -->
 									<div class="px-50 pt-50 pb-75">
-										<div id="prod-seg-range-slider" class="prod-seg-nouislider"></div>
+										<div id="prod-seg-range-slider" class="prod-seg-nouislider is-unselected"></div>
 									</div>
 									<div class="d-flex justify-content-between prod-seg-scale-ticks mb-75">
 										<span>0% (Titik Awal)</span>
@@ -173,7 +173,7 @@
 											<label for="prod_seg_titik_awal">Titik Awal A (%)</label>
 											<div class="input-group input-group-sm">
 												<input type="number" class="form-control" id="prod_seg_titik_awal" name="titik_awal"
-													min="0" max="99" step="1" value="0" />
+													min="0" max="99" step="1" value="" placeholder="0-99" />
 												<div class="input-group-append"><span class="input-group-text">%</span></div>
 											</div>
 										</div>
@@ -181,7 +181,7 @@
 											<label for="prod_seg_titik_akhir">Titik Akhir B (%)</label>
 											<div class="input-group input-group-sm">
 												<input type="number" class="form-control" id="prod_seg_titik_akhir" name="titik_akhir"
-													min="1" max="100" step="1" value="100" />
+													min="1" max="100" step="1" value="" placeholder="1-100" />
 												<div class="input-group-append"><span class="input-group-text">%</span></div>
 											</div>
 										</div>

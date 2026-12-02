@@ -494,6 +494,175 @@
     color: #ffffff;
 }
 
+/* Jalan (Others) Quick Detail Section & Footer */
+#siteplan-quick-detail-card .sqd-jalan-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+#siteplan-quick-detail-card .sqd-jalan-tahap-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+#siteplan-quick-detail-card .sqd-jalan-tahap-item {
+    padding: 0.5rem 0.6rem;
+    background: var(--sqd-surface-subtle);
+    border: 1px solid var(--sqd-border-subtle);
+    border-left: 3px solid var(--sqd-primary);
+    border-radius: 7px;
+}
+
+#siteplan-quick-detail-card .sqd-jalan-tahap-item.is-done {
+    border-left-color: #10b981;
+}
+
+#siteplan-quick-detail-card .sqd-jalan-tahap-item.is-partial {
+    border-left-color: #ea580c;
+}
+
+#siteplan-quick-detail-card .sqd-jalan-tahap-item.is-zero {
+    border-left-color: #9ca3af;
+}
+
+#siteplan-quick-detail-card .sqd-jalan-tahap-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.45rem;
+}
+
+#siteplan-quick-detail-card .sqd-jalan-tahap-name {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--sqd-text);
+    overflow-wrap: anywhere;
+}
+
+#siteplan-quick-detail-card .sqd-jalan-tahap-pct {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--sqd-text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+#siteplan-quick-detail-card .sqd-jalan-tahap-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.22rem;
+}
+
+#siteplan-quick-detail-card .sqd-jalan-range-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    background: var(--sqd-primary-soft);
+    color: var(--sqd-primary);
+    border: 1px solid #cbdcf5;
+    font-size: 0.66rem;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+#siteplan-quick-detail-card .sqd-jalan-job-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    background: #f3f4f6;
+    color: var(--sqd-text-secondary);
+    border: 1px solid var(--sqd-border);
+    font-size: 0.66rem;
+    font-weight: 700;
+}
+
+#siteplan-quick-detail-card .sqd-jalan-tahap-meta {
+    margin-top: 0.2rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--sqd-muted);
+}
+
+#siteplan-quick-detail-card .sqd-jalan-tahap-note {
+    margin-top: 0.22rem;
+    font-size: 0.72rem;
+    color: var(--sqd-text-secondary);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+#siteplan-quick-detail-card .sqd-jalan-empty {
+    padding: 0.55rem 0.65rem;
+    background: var(--sqd-surface-subtle);
+    border: 1px dashed var(--sqd-border);
+    border-radius: 7px;
+    color: var(--sqd-muted);
+    font-size: 0.74rem;
+}
+
+#siteplan-quick-detail-card .sqd-jalan-general-note {
+    margin-top: 0.35rem;
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--sqd-border-subtle);
+    color: var(--sqd-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+#siteplan-quick-detail-card .sqd-jalan-footer {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--sqd-border);
+}
+
+#siteplan-quick-detail-card .sqd-footer-btn {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.32rem;
+    padding: 0.44rem 0.6rem;
+    border-radius: 7px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+#siteplan-quick-detail-card .sqd-footer-btn--secondary {
+    background: var(--sqd-surface);
+    border: 1px solid var(--sqd-border);
+    color: var(--sqd-text-secondary);
+}
+
+#siteplan-quick-detail-card .sqd-footer-btn--secondary:hover,
+#siteplan-quick-detail-card .sqd-footer-btn--secondary:focus-visible {
+    outline: none;
+    background: var(--sqd-primary-soft);
+    border-color: var(--sqd-primary);
+    color: var(--sqd-primary);
+}
+
+#siteplan-quick-detail-card .sqd-footer-btn--primary {
+    background: var(--sqd-primary);
+    border: 1px solid var(--sqd-primary);
+    color: #ffffff;
+}
+
+#siteplan-quick-detail-card .sqd-footer-btn--primary:hover,
+#siteplan-quick-detail-card .sqd-footer-btn--primary:focus-visible {
+    outline: none;
+    background: var(--sqd-primary-dark);
+    border-color: var(--sqd-primary-dark);
+}
+
 /* Narrow container adjustments */
 @container (max-width: 290px) {
     #siteplan-quick-detail-card .sqd-header {
@@ -568,6 +737,19 @@
 .dark-layout #siteplan-quick-detail-card .sqd-skeleton-box {
     background: linear-gradient(90deg, #1f273b 25%, #2d3852 50%, #1f273b 75%);
     background-size: 200% 100%;
+}
+
+.dark-layout #siteplan-quick-detail-card .sqd-jalan-range-pill {
+    border-color: rgba(96, 165, 250, 0.4);
+}
+
+.dark-layout #siteplan-quick-detail-card .sqd-jalan-job-pill {
+    background: rgba(156, 163, 175, 0.16);
+    border-color: rgba(156, 163, 175, 0.32);
+}
+
+.dark-layout #siteplan-quick-detail-card .sqd-footer-btn--primary {
+    color: #ffffff;
 }
 
 /* Mobile Responsive (< 768px): compact floating bottom card above mobile bottom nav */

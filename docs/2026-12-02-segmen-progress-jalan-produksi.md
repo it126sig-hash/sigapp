@@ -3,7 +3,7 @@
 - **Tanggal Mulai:** 2026-12-02
 - **Modul Terkait:** `Siteplan`, `Produksi`
 - **Mode Tugas:** `FEATURE` *(Tier: `FULL`)*
-- **Status Keseluruhan:** `COMPLETED`
+- **Status Keseluruhan:** `COMPLETED` (`DONE`)
 
 ---
 
@@ -14,6 +14,9 @@
 4. **Penonaktifan Tambah Jalan Manual Produksi:** Menu manual `produksi_tambah_jalan*` dinonaktifkan melalui migrasi `siteplan_menu_items` dan digantikan tombol `Progress Jalan` untuk memilih jalan Planning; endpoint `POST /api/produksi/add_jalan` didepresiasi (`410`).
 5. **Sidebar Drawer Non-Blocking (`#modal_fothersproduksi`):** Modal tambah/ubah progres jalan (`#modal_fothersproduksi`) diubah menjadi right sidebar drawer (`.modal-slide-in`, `480px` di desktop tanpa backdrop gelap, `pointer-events: none` pada wrapper agar kanvas kiri tetap bisa di-pan/zoom/klik; sementara `#modal_divisi7` dan `#modal_othersdetail` tetap memakai layout eksisting).
 6. **Pilih Segmen Langsung di Kanvas + Auto-Snap:** User dapat memilih Titik A → Titik B langsung dengan mengklik jalan pada kanvas KonvaJS (proyeksi ortogonal ke *centerline* `arah_points` / fallback sumbu, *live preview*, auto-snap `±2%` ke ujung `0%`/`100%` dan batas segmen aktif, serta auto-collapse drawer di mobile `< 768px`).
+7. **Bar Selebar Jalan, Label Nama Jalan & Pekerjaan, & Zoom Dekat:** Bar progres segmen di kanvas memakai lebar penuh poligon jalan (Konva `clipFunc` poligon `item.points`), menampilkan ringkasan `<nama_segmen> • <jenis_pekerjaan> (<progres>%)` + `<nama_jalan>`, tooltip di-clamp ke viewport, dan `focusSiteplanRoadForDrawer()` memakai minimum working zoom `>= 1.25x` agar tidak menjauh pada jalan panjang.
+8. **Hapus Tombol `Progress Jalan` & Segmen Manual Kosong:** Menu `produksi_progress_jalan` dinonaktifkan (`is_active = 0`), dan saat klik `Isi/ubah Data` form segmen baru kosong (`"Belum dipilih"`) tanpa *auto-fill* rentang.
+9. **Quick Detail Jalan & Expandable History per Tahap:** Klik jalan di kanvas memunculkan `#siteplan-quick-detail-card` (tahap + progres + catatan); klik `Lihat Detail` menampilkan history dikelompokkan per tahap sebagai card yang dapat di-expand/collapse.
 
 ---
 
@@ -32,6 +35,11 @@
 | **Fase E2** | Proyeksi Klik Kanvas, Snap Batas Segmen, Live Preview, Toolbar `#prod-seg-canvas-bar`, & Guard Event | `sigapp-frontend` | `DONE` | `SiteplanJalanHelper`, `focusSiteplanRoadForDrawer`, `renderProduksiSegmentPickOverlay`, snap `±2%`, & guard event lulus `node --check`. |
 | **Fase F1** | QA Independen Lanjutan (`codegraph`, Playwright E2E drawer & klik kanvas `$sigapp-local-testing`) | `sigapp-qa` | `DONE` | Sertifikat QA **PASS** (0 console/network errors; drawer `480px`, 2-klik kanvas + snap `±2%`, mobile auto-collapse/restore, & cleanup lulus). |
 | **Fase F2** | Sinkronisasi Docs (`MODULE.md` & Finalisasi Work Doc) | `sigapp-docs` | `DONE` | `php spark module:sync` Produksi & Siteplan sukses; `MODULE.md` diperbarui; work doc final. |
+| **Fase G** | Migration Nonaktifkan `Progress Jalan`, `SiteplanMenuService`, & Limit History `SiteplanDataService` | `sigapp-engineer` | `DONE` | Migration `Batch 54`, `LIST_EXCLUDED_ITEM_KEYS`, & `history_limit` maks `200` lulus `php -l`, rollback/re-migrate, & 9/9 PHPUnit. |
+| **Fase H1** | Kanvas Siteplan: Bar Full Poligon, Label Jalan & Pekerjaan, Tooltip Clamping, Zoom Dekat, & Klik Quick Detail | `sigapp-frontend` | `DONE` | `master.js` (`clipFunc` bar selebar jalan, label 2 baris, tooltip clamping, zoom dekat jalan, `openForOthers`) lulus `node --check`. |
+| **Fase H2** | Form Manual Tanpa Auto-Fill, Quick Detail Card Jalan, & Expandable History per Tahap | `sigapp-frontend` | `DONE` | `hasRangeSelection`, `SiteplanQuickDetail.openForOthers()`, & expandable `.detail-tahap-card` lulus `php -l`, `node --check`, `git diff --check`. |
+| **Fase I1** | QA Independen 7 Poin (`codegraph`, Playwright E2E `$sigapp-local-testing`) | `sigapp-qa` | `DONE` | Sertifikat QA **PASS** (19/19 PHPUnit, `0` broken callers, ke-7 poin terverifikasi E2E pada `DAHAYU RAYA 1` & `CALYA RAYA`). |
+| **Fase I2** | Sinkronisasi Docs (`MODULE.md` & Finalisasi Work Doc) | `sigapp-docs` | `DONE` | Disinkronkan via `php spark module:sync` & finalisasi work doc. |
 
 ---
 
@@ -124,6 +132,47 @@
   - Menjalankan `php spark module:sync Produksi` dan `php spark module:sync Siteplan`.
   - Memperbarui `docs/modules/Produksi/MODULE.md` dan `docs/modules/Siteplan/MODULE.md` dengan entri Change Log tanggal `2026-12-02` yang merangkum konversi `#modal_fothersproduksi` menjadi sidebar drawer non-blocking (`480px`), penambahan fitur pilih segmen Titik A→B langsung di kanvas (`SiteplanJalanHelper`, `focusSiteplanRoadForDrawer`, `startProduksiSegmentPick`, auto-snap `±2%`).
   - Memastikan status keseluruhan work doc menjadi `COMPLETED`, seluruh baris pelacak progres per fase berstatus `DONE`, dan daftar file final 100% sinkron dengan `git status --short`.
+
+### [2026-12-02 16:31] Fase 1 (Lanjutan 7 Poin) — Eksplorasi & Plan Disetujui (`sigapp-explorer`)
+- **Temuan:** `computeJalanAxisMetrics` membatasi `width` bar maksimal `14px` (42% lebar); `focusSiteplanRoadForDrawer` membagi AABB dengan `2.6` sehingga jalan panjang menjauh ke `0.35x`; `applyProduksiJalanPayload` memanggil `suggestAvailableSegmentRange` (*auto-fill* segmen); `siteplan.on('click tap')` menutup `SiteplanQuickDetail` pada shape `others`; `detail_others` memakai `history_limit = 5` dan timeline datar.
+- **Keputusan:** Plan perbaikan 7 poin (`Fase G`–`I2`) disetujui User pada `2026-12-02 16:31`.
+
+### [2026-12-02 16:33] Fase G — Backend Menu & History Limit (`sigapp-engineer`)
+- **Perubahan:**
+  - `app/Database/Migrations/2026-12-02-000004_DisableProgressJalanMenuButton.php`: Nonaktifkan `produksi_progress_jalan` (`is_active = 0`).
+  - `app/Services/Settings/SiteplanMenuService.php`: Tambahkan `'produksi_progress_jalan'` ke `LIST_EXCLUDED_ITEM_KEYS`.
+  - `app/Services/Siteplan/SiteplanDataService.php`: Perluas batas `history_limit` di `getOthers()` menjadi `1..200`.
+- **Debugging / Temuan:** Tidak ada.
+- **Verifikasi:** `php -l` 3 file lulus; uji `migrate` / `rollback` / re-`migrate` (`Batch 54`) sukses; `vendor/bin/phpunit --no-coverage tests/unit/SiteplanDataServiceTest.php` -> 9/9 passed (74 assertions).
+
+### [2026-12-02 16:38] Fase H1 — Kanvas Siteplan (`master.js`) (`sigapp-frontend`)
+- **Perubahan:**
+  - `public/assets/js/siteplan/master.js`:
+    - `computeJalanAxisMetrics()` memakai `width: Math.max(4, shortSide)` penuh; `createPolygonClipFunc()` & `syncSiteplanJalanOverlay()` mem-clip bar selebar jalan mengikuti poligon `item.points`.
+    - Label segmen menampilkan `nama_jalan` & `<nama_segmen> • <jenis_pekerjaan> (<prog>%)`; `positionSiteplanTooltip()` melakukan edge clamping agar tooltip tidak terpotong.
+    - `focusSiteplanRoadForDrawer()` memakai padding konstan & minimum working zoom `>= 1.35x` untuk jalan panjang (`findFirstJalanGapMidpointPercent()`).
+    - `siteplan.on('click tap')` memanggil `SiteplanQuickDetail.openForOthers(sh, idOthers)` saat mengklik jalan.
+- **Debugging / Temuan:** Tidak ada.
+- **Verifikasi:** `node --check public/assets/js/siteplan/master.js` dan `git diff --check` lulus.
+
+### [2026-12-02 16:46] Fase H2 — Form Manual, Quick Detail Jalan, & Expandable History (`sigapp-frontend`)
+- **Perubahan:**
+  - `app/Views/siteplan/produksi.php`, `public/assets/js/siteplan/produksi.js`, & `public/assets/css/produksi.css`: Hapus `suggestAvailableSegmentRange()`, kosongkan nilai awal `#prod_seg_titik_awal` & `#prod_seg_titik_akhir` (`"Belum dipilih"`), tambah `hasRangeSelection` & `.is-unselected`, dan nonaktifkan tombol Simpan sebelum rentang dipilih manual.
+  - `public/assets/js/siteplan/quick-detail.js` & `public/assets/css/siteplan-quick-detail.css`: Tambah `SiteplanQuickDetail.openForOthers()` yang menampilkan tahap + progres + catatan jalan + tombol aksi `Lihat Detail` & `Isi / Ubah Data`.
+  - `public/assets/js/siteplan-detail-modal.js`, `app/Views/siteplan/master.php`, & `public/assets/css/produksi.css`: Kirim `history_limit: 200` pada `detail_others()` dan render riwayat terkelompok per tahap dalam `.detail-tahap-card` yang awalnya collapsed dan dapat di-expand saat diklik.
+- **Debugging / Temuan:** Tidak ada.
+- **Verifikasi:** `php -l` (`produksi.php`, `master.php`), `node --check` (`produksi.js`, `quick-detail.js`, `siteplan-detail-modal.js`), dan `git diff --check` lulus.
+
+### [2026-12-02 16:57] Fase I1 — QA Independen 7 Poin (`sigapp-qa`) — Status: `PASS`
+- **Codegraph & CLI:** `0` broken callers (`suggestAvailableSegmentRange` bersih); `DisableProgressJalanMenuButton` Batch `54`; `vendor/bin/phpunit` (`SiteplanDataServiceTest`, `ProduksiJalanSegmenTest`) -> `19 tests, 120 assertions` LULUS; `php -l` & `node --check` lulus; `module:deadcode` `0` dead code baru.
+- **Playwright E2E (`http://localhost/sigapp.dev`, akun Produksi `alika`, Proyek `13`):**
+  - Poin 4: `#produksi_progress_jalan_btn` `count === 0`.
+  - Poin 6: Klik `DAHAYU RAYA 1` / `CALYA RAYA` membuka `#siteplan-quick-detail-card` (tahap + progres + catatan + tombol aksi).
+  - Poin 5: `Isi/ubah Data` membuka drawer dengan `"Belum dipilih"`, input kosong `""`, `.is-unselected`, dan Simpan `disabled`.
+  - Poin 3: Pilih kanvas pada jalan panjang `CALYA RAYA` menjaga zoom dekat `1.35x` di kiri drawer.
+  - Poin 1 & 2: Bar penuh selebar jalan (`clipFunc` poligon + `strokeWidth` full `shortSide`), label `nama_jalan` & `<nama_segmen> • <jenis_pekerjaan> (<prog>%)`, tooltip clamping di tepi kanan (`883.81 <= 951`).
+  - Poin 7: `.detail-tahap-card` di `#modal_othersdetail` collapsed di awal dan expand/collapse saat diklik.
+  - Cleanup segmen uji `Tahap QA 1` bersih (`0` console error / JS error / API error pada kode perubahan).
 
 ---
 

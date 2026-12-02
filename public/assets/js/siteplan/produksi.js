@@ -911,8 +911,9 @@ const prodJalanState = {
   history: [],
   editingSegmentId: 0,
   syncingSlider: false,
+  hasRangeSelection: false,
   hasOverlap: false,
-  isRangeValid: true,
+  isRangeValid: false,
   selectedFiles: [],
   historyFilterSegmentId: "",
 };
@@ -1217,7 +1218,7 @@ window.cancelProduksiSegmentPick = function (silent) {
   if (!prodSegPickState || !prodSegPickState.active) return;
   window.stopProduksiSegmentPick(Boolean(silent));
 
-  if (!silent && prodJalanState.mode === "jalan" && prodJalanState.idOthers > 0 && prodJalanState.isRangeValid) {
+  if (!silent && prodJalanState.mode === "jalan" && prodJalanState.idOthers > 0 && prodJalanState.hasRangeSelection && prodJalanState.isRangeValid) {
     const start = Math.max(0, Math.min(100, Math.round(Number($("#prod_seg_titik_awal").val()) || 0)));
     const end = Math.max(0, Math.min(100, Math.round(Number($("#prod_seg_titik_akhir").val()) || 100)));
     if (end > start && typeof window.previewProduksiJalanSegment === "function") {
@@ -1451,30 +1452,6 @@ function findSegmentOverlap(titikAwal, titikAkhir, excludeSegmentId) {
   }) || null;
 }
 
-function suggestAvailableSegmentRange(segments) {
-  const sorted = (segments || [])
-    .map((s) => ({
-      start: Math.max(0, Math.min(100, Number(s.titik_awal) || 0)),
-      end: Math.max(0, Math.min(100, Number(s.titik_akhir) || 0)),
-    }))
-    .filter((s) => s.end > s.start)
-    .sort((a, b) => a.start - b.start);
-
-  let cursor = 0;
-  for (let i = 0; i < sorted.length; i++) {
-    if (sorted[i].start > cursor) {
-      return [cursor, sorted[i].start];
-    }
-    if (sorted[i].end > cursor) {
-      cursor = sorted[i].end;
-    }
-  }
-  if (cursor < 100) {
-    return [cursor, 100];
-  }
-  return [0, 100];
-}
-
 function syncProduksiJalanFilesInput() {
   const input = document.getElementById("produksi_jalan_foto");
   if (input && typeof DataTransfer !== "undefined") {
@@ -1548,8 +1525,40 @@ function updateSaveFotherProduksiButtonState() {
     $btn.prop("disabled", false).text("Simpan");
     return;
   }
-  const disabled = !prodJalanState.idOthers || !prodJalanState.isRangeValid || prodJalanState.hasOverlap;
+  const disabled = !prodJalanState.idOthers || !prodJalanState.hasRangeSelection || !prodJalanState.isRangeValid || prodJalanState.hasOverlap;
   $btn.prop("disabled", disabled).text(prodJalanState.editingSegmentId > 0 ? "Simpan Perubahan Segmen" : "Simpan Segmen");
+}
+
+function clearProduksiSegmentRangeSelection() {
+  prodJalanState.hasRangeSelection = false;
+  prodJalanState.isRangeValid = false;
+  prodJalanState.hasOverlap = false;
+
+  $("#prod_seg_titik_awal").val("");
+  $("#prod_seg_titik_akhir").val("");
+  $("#prod-seg-active-range-label").text("Belum dipilih");
+  $("#prod-seg-overlap-alert").addClass("d-none").empty();
+
+  const slider = ensureProduksiSegmentRangeSlider();
+  const sliderEl = document.getElementById("prod-seg-range-slider");
+  if (sliderEl) {
+    $(sliderEl).addClass("is-unselected");
+  }
+  if (slider) {
+    prodJalanState.syncingSlider = true;
+    try {
+      slider.set([0, 100]);
+    } finally {
+      prodJalanState.syncingSlider = false;
+    }
+  }
+
+  renderProduksiJalanOccupiedTrack(null, null);
+  updateSaveFotherProduksiButtonState();
+
+  if (typeof window.clearProduksiJalanSegmentPreview === "function") {
+    window.clearProduksiJalanSegmentPreview();
+  }
 }
 
 function onProduksiSegmentRangeChange(a, b) {
@@ -1600,32 +1609,42 @@ function ensureProduksiSegmentRangeSlider() {
   if (!sliderEl || typeof noUiSlider === "undefined") return null;
 
   if (!sliderEl.noUiSlider) {
-    noUiSlider.create(sliderEl, {
-      start: [0, 100],
-      connect: true,
-      step: 1,
-      margin: 1,
-      range: { min: 0, max: 100 },
-      format: {
-        to: function (val) {
-          return Math.round(Number(val) || 0);
+    prodJalanState.syncingSlider = true;
+    try {
+      noUiSlider.create(sliderEl, {
+        start: [0, 100],
+        connect: true,
+        step: 1,
+        margin: 1,
+        range: { min: 0, max: 100 },
+        format: {
+          to: function (val) {
+            return Math.round(Number(val) || 0);
+          },
+          from: function (val) {
+            return Number(val) || 0;
+          },
         },
-        from: function (val) {
-          return Number(val) || 0;
-        },
-      },
-    });
+      });
+    } finally {
+      prodJalanState.syncingSlider = false;
+    }
 
-    sliderEl.noUiSlider.on("update", function (values) {
+    const handleSliderUserInput = function (values) {
       if (prodJalanState.syncingSlider) return;
       const a = Math.round(Number(values[0]) || 0);
       const b = Math.round(Number(values[1]) || 0);
+      prodJalanState.hasRangeSelection = true;
+      $(sliderEl).removeClass("is-unselected");
       $("#prod_seg_titik_awal").val(a);
       $("#prod_seg_titik_akhir").val(b);
       if (prodJalanState.mode === "jalan") {
         onProduksiSegmentRangeChange(a, b);
       }
-    });
+    };
+
+    sliderEl.noUiSlider.on("slide", handleSliderUserInput);
+    sliderEl.noUiSlider.on("change", handleSliderUserInput);
   }
 
   return sliderEl.noUiSlider;
@@ -1634,6 +1653,8 @@ function ensureProduksiSegmentRangeSlider() {
 function setProduksiSegmentRangeValues(a, b) {
   const start = Math.max(0, Math.min(100, Math.round(Number(a) || 0)));
   const end = Math.max(0, Math.min(100, Math.round(Number(b) || 0)));
+  prodJalanState.hasRangeSelection = true;
+  $("#prod-seg-range-slider").removeClass("is-unselected");
   $("#prod_seg_titik_awal").val(start);
   $("#prod_seg_titik_akhir").val(end);
 
@@ -1742,7 +1763,7 @@ function renderProduksiJalanSegmentList() {
   });
 }
 
-function resetProduksiSegmentForm(useSuggestedGap) {
+function resetProduksiSegmentForm() {
   prodJalanState.editingSegmentId = 0;
   $("#prod_seg_id").val("");
   $("#prod_seg_nama").val("");
@@ -1757,10 +1778,7 @@ function resetProduksiSegmentForm(useSuggestedGap) {
   $("#prod-seg-form-title").html("Tambah Segmen Baru (Titik A &rarr; Titik B)");
   $("#btn-prod-cancel-edit-segment").addClass("d-none");
 
-  const range = useSuggestedGap
-    ? suggestAvailableSegmentRange(prodJalanState.segments)
-    : [0, 100];
-  setProduksiSegmentRangeValues(range[0], range[1]);
+  clearProduksiSegmentRangeSelection();
   renderProduksiJalanSegmentList();
 }
 
@@ -1899,7 +1917,7 @@ function applyProduksiJalanPayload(payload) {
   renderProduksiJalanSummary(jalan);
   syncProduksiJalanHistoryFilterOptions();
   renderProduksiJalanHistoryFromState();
-  resetProduksiSegmentForm(true);
+  resetProduksiSegmentForm();
 }
 
 function loadProduksiJalanSegments(idOthers) {
@@ -1913,10 +1931,7 @@ function loadProduksiJalanSegments(idOthers) {
     $("#prod-jalan-summary-box").addClass("d-none");
     $("#prod-jalan-segments-card, #prod-jalan-segment-form-wrap").addClass("d-none");
     $("#produksi_jalan_history").empty();
-    if (typeof window.clearProduksiJalanSegmentPreview === "function") {
-      window.clearProduksiJalanSegmentPreview();
-    }
-    updateSaveFotherProduksiButtonState();
+    clearProduksiSegmentRangeSelection();
     return;
   }
 
@@ -2046,6 +2061,9 @@ function deleteProduksiJalanSegment(idSegmen) {
           if (typeof load_kavling === "function") {
             load_kavling();
           }
+          if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.refreshIfOpen === "function") {
+            window.SiteplanQuickDetail.refreshIfOpen();
+          }
         } else {
           Swal.fire({
             icon: "error",
@@ -2115,6 +2133,15 @@ function save_fotherproduksi() {
     if (!prodJalanState.idOthers) {
       return Swal.fire({ icon: "warning", title: "Pilih jalan Planning terlebih dahulu", timer: 1600, showConfirmButton: false });
     }
+    if (!prodJalanState.hasRangeSelection) {
+      return Swal.fire({
+        icon: "warning",
+        title: "Rentang Segmen Belum Dipilih",
+        text: "Silakan tentukan Titik Awal (A) dan Titik Akhir (B) melalui kanvas, slider, atau input persentase terlebih dahulu.",
+        timer: 2200,
+        showConfirmButton: false,
+      });
+    }
     if (!prodJalanState.isRangeValid || prodJalanState.hasOverlap) {
       return Swal.fire({ icon: "error", title: "Rentang segmen tidak valid atau bertabrakan", timer: 1800, showConfirmButton: false });
     }
@@ -2173,6 +2200,9 @@ function save_fotherproduksi() {
           }
           if (typeof load_kavling === "function") {
             load_kavling();
+          }
+          if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.refreshIfOpen === "function") {
+            window.SiteplanQuickDetail.refreshIfOpen();
           }
         } else {
           Swal.fire({
@@ -2279,7 +2309,7 @@ $(document).ready(function () {
     if (typeof window.stopProduksiSegmentPick === "function") {
       window.stopProduksiSegmentPick(true);
     }
-    resetProduksiSegmentForm(true);
+    resetProduksiSegmentForm();
   });
 
   $(document).on("click", ".btn-prod-edit-segment", function () {
@@ -2298,11 +2328,30 @@ $(document).ready(function () {
   });
 
   $("#prod_seg_titik_awal, #prod_seg_titik_akhir").on("input change", function () {
-    const a = Number($("#prod_seg_titik_awal").val());
-    const b = Number($("#prod_seg_titik_akhir").val());
+    const rawA = String($("#prod_seg_titik_awal").val() || "").trim();
+    const rawB = String($("#prod_seg_titik_akhir").val() || "").trim();
+    if (rawA === "" || rawB === "") {
+      prodJalanState.hasRangeSelection = false;
+      prodJalanState.isRangeValid = false;
+      prodJalanState.hasOverlap = false;
+      $("#prod-seg-active-range-label").text("Belum dipilih");
+      $("#prod-seg-range-slider").addClass("is-unselected");
+      $("#prod-seg-overlap-alert").addClass("d-none").empty();
+      renderProduksiJalanOccupiedTrack(null, null);
+      updateSaveFotherProduksiButtonState();
+      if (typeof window.clearProduksiJalanSegmentPreview === "function") {
+        window.clearProduksiJalanSegmentPreview();
+      }
+      return;
+    }
+
+    const a = Number(rawA);
+    const b = Number(rawB);
     if (Number.isFinite(a) && Number.isFinite(b)) {
       const clampedA = Math.max(0, Math.min(100, Math.round(a)));
       const clampedB = Math.max(0, Math.min(100, Math.round(b)));
+      prodJalanState.hasRangeSelection = true;
+      $("#prod-seg-range-slider").removeClass("is-unselected");
       const slider = ensureProduksiSegmentRangeSlider();
       if (slider && clampedA < clampedB) {
         prodJalanState.syncingSlider = true;

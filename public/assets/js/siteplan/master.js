@@ -562,7 +562,7 @@ Date.prototype.toDateInputValue = (function() {
 
                 return {
                     axis: [startPt, endPt],
-                    width: Math.max(4, Math.min(14, shortSide * 0.42))
+                    width: Math.max(4, shortSide)
                 };
             }
         }
@@ -584,7 +584,7 @@ Date.prototype.toDateInputValue = (function() {
 
         return {
             axis: axis,
-            width: Math.max(4, Math.min(14, shortSide * 0.42))
+            width: Math.max(4, shortSide)
         };
     }
 
@@ -715,15 +715,44 @@ Date.prototype.toDateInputValue = (function() {
         };
     }
 
+    function angleAlongJalanPolyline(pointsList, cum, totalLen, targetDist) {
+        if (!Array.isArray(pointsList) || pointsList.length < 2 || totalLen <= 0.001) {
+            return 0;
+        }
+        const clamped = Math.max(0, Math.min(totalLen, targetDist));
+        let fallbackAngle = 0;
+        for (let i = 1; i < cum.length; i++) {
+            const ax = Number(pointsList[i - 1].x) || 0;
+            const ay = Number(pointsList[i - 1].y) || 0;
+            const bx = Number(pointsList[i].x) || 0;
+            const by = Number(pointsList[i].y) || 0;
+            const dx = bx - ax;
+            const dy = by - ay;
+            if (Math.hypot(dx, dy) > 0.0001) {
+                let angleDeg = Math.atan2(dy, dx) * 180 / Math.PI;
+                if (angleDeg > 90) {
+                    angleDeg -= 180;
+                } else if (angleDeg < -90) {
+                    angleDeg += 180;
+                }
+                fallbackAngle = angleDeg;
+                if (clamped <= cum[i] || i === cum.length - 1) {
+                    return angleDeg;
+                }
+            }
+        }
+        return fallbackAngle;
+    }
+
     function sliceJalanPolyline(pointsList, startPct, endPct) {
         if (!Array.isArray(pointsList) || pointsList.length < 2) {
-            return { points: [], mid: null, start: null, end: null };
+            return { points: [], mid: null, midAngle: 0, start: null, end: null };
         }
 
         const a = Math.max(0, Math.min(100, Number(startPct) || 0));
         const b = Math.max(0, Math.min(100, Number(endPct) || 0));
         if (b <= a) {
-            return { points: [], mid: null, start: null, end: null };
+            return { points: [], mid: null, midAngle: 0, start: null, end: null };
         }
 
         const metrics = getJalanPolylineMetrics(pointsList);
@@ -731,7 +760,7 @@ Date.prototype.toDateInputValue = (function() {
         const totalLen = metrics.totalLen;
 
         if (totalLen <= 0.001) {
-            return { points: [], mid: null, start: null, end: null };
+            return { points: [], mid: null, midAngle: 0, start: null, end: null };
         }
 
         const distStart = (a / 100) * totalLen;
@@ -741,6 +770,7 @@ Date.prototype.toDateInputValue = (function() {
         const startPt = pointAlongJalanPolyline(pointsList, cum, totalLen, distStart);
         const endPt = pointAlongJalanPolyline(pointsList, cum, totalLen, distEnd);
         const midPt = pointAlongJalanPolyline(pointsList, cum, totalLen, distMid);
+        const midAngle = angleAlongJalanPolyline(pointsList, cum, totalLen, distMid);
 
         const flat = [startPt.x, startPt.y];
         for (let i = 1; i < pointsList.length - 1; i++) {
@@ -750,7 +780,7 @@ Date.prototype.toDateInputValue = (function() {
         }
         flat.push(endPt.x, endPt.y);
 
-        return { points: flat, mid: midPt, start: startPt, end: endPt };
+        return { points: flat, mid: midPt, midAngle: midAngle, start: startPt, end: endPt };
     }
 
     window.SiteplanJalanHelper = {
@@ -766,6 +796,20 @@ Date.prototype.toDateInputValue = (function() {
         if (val >= 100) return '#28c76f';
         if (val > 0) return '#ff9f43';
         return '#6c757d';
+    }
+
+    function createPolygonClipFunc(flatPoly) {
+        if (!Array.isArray(flatPoly) || flatPoly.length < 6) {
+            return null;
+        }
+        return function(ctx) {
+            ctx.beginPath();
+            ctx.moveTo(Number(flatPoly[0]) || 0, Number(flatPoly[1]) || 0);
+            for (let i = 2; i + 1 < flatPoly.length; i += 2) {
+                ctx.lineTo(Number(flatPoly[i]) || 0, Number(flatPoly[i + 1]) || 0);
+            }
+            ctx.closePath();
+        };
     }
 
     function clearSiteplanJalanOverlay() {
@@ -784,6 +828,8 @@ Date.prototype.toDateInputValue = (function() {
             return;
         }
 
+        const labelsGroup = new Konva.Group({ listening: false });
+
         siteplanJalanItems.forEach(function(item) {
             const baseNode = siteplan.findOne('#others' + item.id);
             if (baseNode && typeof baseNode.visible === 'function' && !baseNode.visible()) {
@@ -793,11 +839,24 @@ Date.prototype.toDateInputValue = (function() {
             if (!segments.length) return;
 
             const polyPoints = parseJalanCoordsList(item.points);
-            const flatPoly = [];
+            let flatPoly = [];
             polyPoints.forEach(function(pt) { flatPoly.push(pt.x, pt.y); });
+            if (flatPoly.length < 6 && baseNode && typeof baseNode.points === 'function') {
+                flatPoly = baseNode.points() || [];
+            }
 
             const resolved = resolveJalanCenterlineAndWidth(item.arah_points, flatPoly);
             if (!resolved.line.length) return;
+
+            const roadStrokeWidth = Math.max(4, (resolved.strokeWidth || 8) * 1.15);
+            const clipFn = createPolygonClipFunc(flatPoly);
+            const barGroup = clipFn
+                ? new Konva.Group({ listening: false, clipFunc: clipFn })
+                : new Konva.Group({ listening: false });
+
+            const roadName = (item.nama_jalan && String(item.nama_jalan).trim() !== '')
+                ? String(item.nama_jalan).trim()
+                : ('Jalan #' + (item.id || '-'));
 
             segments.forEach(function(seg) {
                 const sliced = sliceJalanPolyline(resolved.line, seg.titik_awal, seg.titik_akhir);
@@ -806,20 +865,20 @@ Date.prototype.toDateInputValue = (function() {
                 const prog = Math.max(0, Math.min(100, Math.round(Number(seg.progres) || 0)));
                 const color = getJalanSegmentColor(prog);
 
-                jalanOverlayLayer.add(new Konva.Line({
+                barGroup.add(new Konva.Line({
                     points: sliced.points,
                     stroke: '#ffffff',
-                    strokeWidth: resolved.strokeWidth + 2,
+                    strokeWidth: roadStrokeWidth + 2,
                     opacity: 0.78,
                     lineCap: 'butt',
                     lineJoin: 'round',
                     listening: false
                 }));
 
-                jalanOverlayLayer.add(new Konva.Line({
+                barGroup.add(new Konva.Line({
                     points: sliced.points,
                     stroke: color,
-                    strokeWidth: resolved.strokeWidth,
+                    strokeWidth: roadStrokeWidth,
                     opacity: 0.92,
                     lineCap: 'butt',
                     lineJoin: 'round',
@@ -827,35 +886,48 @@ Date.prototype.toDateInputValue = (function() {
                 }));
 
                 if (sliced.mid) {
-                    const badge = new Konva.Label({
+                    const segName = (seg.nama_segmen && String(seg.nama_segmen).trim() !== '')
+                        ? String(seg.nama_segmen).trim()
+                        : ('Segmen ' + (seg.titik_awal ?? 0) + '%–' + (seg.titik_akhir ?? 0) + '%');
+                    const jobName = (seg.jenis_pekerjaan && String(seg.jenis_pekerjaan).trim() !== '')
+                        ? String(seg.jenis_pekerjaan).trim()
+                        : '';
+                    const detailParts = [segName];
+                    if (jobName && jobName.toLowerCase() !== segName.toLowerCase()) {
+                        detailParts.push(jobName);
+                    }
+                    const detailText = detailParts.join(' • ') + ' (' + prog + '%)';
+                    const labelText = roadStrokeWidth >= 26
+                        ? (roadName + '\n' + detailText)
+                        : (roadName + ' • ' + detailText);
+                    const labelFontSize = Math.max(8, Math.min(11, Math.round(roadStrokeWidth * 0.22)));
+
+                    const textNode = new Konva.Text({
                         x: sliced.mid.x,
                         y: sliced.mid.y,
+                        text: labelText,
+                        fontFamily: "'Plus Jakarta Sans', sans-serif",
+                        fontSize: labelFontSize,
+                        fontStyle: 'bold',
+                        lineHeight: 1.15,
+                        align: 'center',
+                        fill: '#ffffff',
+                        stroke: 'rgba(15, 23, 42, 0.85)',
+                        strokeWidth: 2.5,
+                        fillAfterStrokeEnabled: true,
+                        rotation: sliced.midAngle || 0,
                         listening: false
                     });
-                    badge.add(new Konva.Tag({
-                        fill: color,
-                        stroke: '#ffffff',
-                        strokeWidth: 1,
-                        cornerRadius: 4,
-                        shadowColor: 'rgba(15, 23, 42, 0.25)',
-                        shadowBlur: 3,
-                        shadowOffset: { x: 0, y: 1 }
-                    }));
-                    badge.add(new Konva.Text({
-                        text: prog + '%',
-                        fontFamily: "'Plus Jakarta Sans', sans-serif",
-                        fontSize: 9,
-                        fontStyle: 'bold',
-                        padding: 2.5,
-                        fill: '#ffffff'
-                    }));
-                    badge.offsetX(badge.width() / 2);
-                    badge.offsetY(badge.height() / 2);
-                    jalanOverlayLayer.add(badge);
+                    textNode.offsetX(textNode.width() / 2);
+                    textNode.offsetY(textNode.height() / 2);
+                    labelsGroup.add(textNode);
                 }
             });
+
+            jalanOverlayLayer.add(barGroup);
         });
 
+        jalanOverlayLayer.add(labelsGroup);
         jalanOverlayLayer.batchDraw();
     }
 
@@ -889,7 +961,12 @@ Date.prototype.toDateInputValue = (function() {
             arahPoints = cached.arah_points || '';
         }
 
-        return resolveJalanCenterlineAndWidth(arahPoints, polyPoints);
+        const resolved = resolveJalanCenterlineAndWidth(arahPoints, polyPoints);
+        return {
+            line: resolved.line,
+            strokeWidth: resolved.strokeWidth,
+            polyPoints: Array.isArray(polyPoints) ? polyPoints : []
+        };
     }
 
     window.previewProduksiJalanSegment = function(idOthers, titikAwal, titikAkhir) {
@@ -903,28 +980,37 @@ Date.prototype.toDateInputValue = (function() {
         const sliced = sliceJalanPolyline(resolved.line, titikAwal, titikAkhir);
         if (sliced.points.length < 4) return;
 
+        const roadStrokeWidth = Math.max(4, (resolved.strokeWidth || 8) * 1.15);
+        const clipFn = createPolygonClipFunc(resolved.polyPoints);
+
         const previewGroup = new Konva.Group({
             id: 'prod-jalan-segment-preview-group',
             listening: false
         });
 
-        previewGroup.add(new Konva.Line({
+        const stripGroup = clipFn
+            ? new Konva.Group({ listening: false, clipFunc: clipFn })
+            : new Konva.Group({ listening: false });
+
+        stripGroup.add(new Konva.Line({
             points: sliced.points,
             stroke: '#ffffff',
-            strokeWidth: resolved.strokeWidth + 5,
+            strokeWidth: roadStrokeWidth + 3,
             opacity: 0.92,
-            lineCap: 'round',
+            lineCap: 'butt',
             lineJoin: 'round'
         }));
 
-        previewGroup.add(new Konva.Line({
+        stripGroup.add(new Konva.Line({
             points: sliced.points,
             stroke: '#2057a3',
-            strokeWidth: resolved.strokeWidth + 1.5,
-            opacity: 0.96,
-            lineCap: 'round',
+            strokeWidth: roadStrokeWidth,
+            opacity: 0.95,
+            lineCap: 'butt',
             lineJoin: 'round'
         }));
+
+        previewGroup.add(stripGroup);
 
         if (sliced.start) {
             previewGroup.add(new Konva.Circle({
@@ -1007,6 +1093,9 @@ Date.prototype.toDateInputValue = (function() {
             ? state.centerline
             : (resolved ? resolved.line : []);
         const strokeWidth = resolved && resolved.strokeWidth ? resolved.strokeWidth : 8;
+        const roadStrokeWidth = Math.max(4, strokeWidth * 1.15);
+        const polyPoints = resolved && Array.isArray(resolved.polyPoints) ? resolved.polyPoints : [];
+        const clipFn = createPolygonClipFunc(polyPoints);
 
         if (!Array.isArray(centerline) || centerline.length < 2) {
             return;
@@ -1022,11 +1111,11 @@ Date.prototype.toDateInputValue = (function() {
             flatCenterline.push(Number(pt.x) || 0, Number(pt.y) || 0);
         });
 
-        // 1. Centerline guide
+        // 1. Centerline guide (tetap tipis agar bar progres dan badan jalan terbaca jelas)
         overlayGroup.add(new Konva.Line({
             points: flatCenterline,
             stroke: '#ffffff',
-            strokeWidth: Math.max(4, strokeWidth * 0.65),
+            strokeWidth: Math.min(8, Math.max(3, strokeWidth * 0.28)),
             opacity: 0.85,
             lineCap: 'round',
             lineJoin: 'round'
@@ -1034,14 +1123,14 @@ Date.prototype.toDateInputValue = (function() {
         overlayGroup.add(new Konva.Line({
             points: flatCenterline,
             stroke: '#2057a3',
-            strokeWidth: Math.max(2, strokeWidth * 0.4),
+            strokeWidth: Math.min(5, Math.max(2, strokeWidth * 0.16)),
             dash: [6, 4],
             opacity: 0.82,
             lineCap: 'round',
             lineJoin: 'round'
         }));
 
-        // 2. Preview strip from pointA -> hoverPct when pointA is chosen
+        // 2. Preview strip from pointA -> hoverPct when pointA is chosen (full lebar jalan + clipFunc poligon)
         const hasPointA = state.pointA !== null && state.pointA !== undefined && Number.isFinite(Number(state.pointA));
         const hasHover = state.hoverPct !== null && state.hoverPct !== undefined && Number.isFinite(Number(state.hoverPct));
         const hasConflict = Boolean(state.conflictSegment);
@@ -1057,22 +1146,27 @@ Date.prototype.toDateInputValue = (function() {
                 const sliced = sliceJalanPolyline(centerline, lo, hi);
                 if (sliced.points.length >= 4) {
                     const stripColor = hasConflict ? '#ea5455' : '#2057a3';
-                    overlayGroup.add(new Konva.Line({
+                    const stripGroup = clipFn
+                        ? new Konva.Group({ listening: false, clipFunc: clipFn })
+                        : new Konva.Group({ listening: false });
+
+                    stripGroup.add(new Konva.Line({
                         points: sliced.points,
                         stroke: '#ffffff',
-                        strokeWidth: strokeWidth + 5,
-                        opacity: 0.92,
-                        lineCap: 'round',
+                        strokeWidth: roadStrokeWidth + 3,
+                        opacity: 0.9,
+                        lineCap: 'butt',
                         lineJoin: 'round'
                     }));
-                    overlayGroup.add(new Konva.Line({
+                    stripGroup.add(new Konva.Line({
                         points: sliced.points,
                         stroke: stripColor,
-                        strokeWidth: strokeWidth + 1.5,
-                        opacity: 0.95,
-                        lineCap: 'round',
+                        strokeWidth: roadStrokeWidth,
+                        opacity: 0.92,
+                        lineCap: 'butt',
                         lineJoin: 'round'
                     }));
+                    overlayGroup.add(stripGroup);
                 }
             }
         }
@@ -2775,9 +2869,11 @@ Date.prototype.toDateInputValue = (function() {
 
             tooltip.width('auto');
             tooltip.text(lines.join('\n'));
+            const stageW = (typeof stage !== 'undefined' && stage && typeof stage.width === 'function') ? stage.width() : 800;
+            const maxTooltipWidth = Math.min(380, Math.max(200, stageW - 24));
             const measuredWidth = Math.ceil(tooltip.width());
-            if (measuredWidth > 380) {
-                tooltip.width(380);
+            if (measuredWidth > maxTooltipWidth) {
+                tooltip.width(maxTooltipWidth);
             }
             tooltipbg.width(Math.max(200, Math.ceil(tooltip.width())));
             tooltipbg.height(Math.max(48, Math.ceil(tooltip.height())));
@@ -2807,13 +2903,60 @@ Date.prototype.toDateInputValue = (function() {
 
         tooltip.width('auto');
         tooltip.text(lines.join('\n'));
+        const stageW = (typeof stage !== 'undefined' && stage && typeof stage.width === 'function') ? stage.width() : 800;
+        const maxTooltipWidth = Math.min(360, Math.max(180, stageW - 24));
         const measuredWidth = Math.ceil(tooltip.width());
-        if (measuredWidth > 360) {
-            tooltip.width(360);
+        if (measuredWidth > maxTooltipWidth) {
+            tooltip.width(maxTooltipWidth);
         }
         tooltipbg.width(Math.max(180, Math.ceil(tooltip.width())));
         tooltipbg.height(Math.max(48, Math.ceil(tooltip.height())));
         return true;
+    }
+
+    function positionSiteplanTooltip() {
+        if (typeof stage === 'undefined' || !stage || typeof group === 'undefined' || !group) {
+            return;
+        }
+
+        const pointer = typeof stage.getPointerPosition === 'function' ? stage.getPointerPosition() : null;
+        if (!pointer) {
+            const relPos = typeof stage.getRelativePointerPosition === 'function' ? stage.getRelativePointerPosition() : null;
+            if (relPos) {
+                group.position({ x: relPos.x + 20, y: relPos.y + 5 });
+            }
+            return;
+        }
+
+        const scaleX = (typeof stage.scaleX === 'function' && Number.isFinite(stage.scaleX()) && stage.scaleX() > 0) ? stage.scaleX() : 1;
+        const scaleY = (typeof stage.scaleY === 'function' && Number.isFinite(stage.scaleY()) && stage.scaleY() > 0) ? stage.scaleY() : 1;
+        group.scale({ x: 1 / scaleX, y: 1 / scaleY });
+
+        const boxWidth = Math.max(Number(tooltipbg.width()) || 0, Number(tooltip.width()) || 0);
+        const boxHeight = Math.max(Number(tooltipbg.height()) || 0, Number(tooltip.height()) || 0);
+        const stageW = stage.width();
+        const stageH = stage.height();
+        const pad = 8;
+        const offsetX = 16;
+        const offsetY = 8;
+
+        let screenX = pointer.x + offsetX;
+        let screenY = pointer.y + offsetY;
+
+        if (screenX + boxWidth > stageW - 12) {
+            screenX = pointer.x - boxWidth - offsetX;
+        }
+        if (screenY + boxHeight > stageH - pad) {
+            screenY = pointer.y - boxHeight - offsetY;
+        }
+
+        screenX = Math.max(pad, Math.min(screenX, Math.max(pad, stageW - boxWidth - pad)));
+        screenY = Math.max(pad, Math.min(screenY, Math.max(pad, stageH - boxHeight - pad)));
+
+        group.position({
+            x: (screenX - stage.x()) / scaleX,
+            y: (screenY - stage.y()) / scaleY
+        });
     }
 
     function set_keterangan_warna() {
@@ -4116,17 +4259,15 @@ Date.prototype.toDateInputValue = (function() {
 
     //panggil tooltip saat di tap di ponsel
     siteplan.on('tap', function(e) {
-        var data = e.target.attrs;
+        var k = e.target;
+        if (k && typeof k.hasName === 'function' && k.hasName('subShape') && k.parent) {
+            k = k.parent;
+        }
+        var data = k ? k.attrs : null;
 
-        //posisi tooltip
-        var mousePos = stage.getRelativePointerPosition();
-        group.position({
-            x: mousePos.x + 20,
-            y: mousePos.y + 5,
-        });
-
-        //text tooltip
+        //text tooltip terlebih dahulu agar dimensi tooltip aktual diketahui sebelum clamping posisi
         if (setSiteplanTooltip(data)) {
+            positionSiteplanTooltip();
             group.moveToTop();
             group.show(); //show tooltip
         }
@@ -4149,7 +4290,11 @@ Date.prototype.toDateInputValue = (function() {
             id_kavling = ''
 
         if (!sh.id) return false;
-        id_kavling = sh.id.substr(3)
+        const rawShapeId = String(sh.id);
+        const isOthersShape = rawShapeId.startsWith('others');
+        id_kavling = isOthersShape
+            ? String((sh.data && sh.data.id) ? sh.data.id : rawShapeId.replace(/^others/, ''))
+            : (rawShapeId.startsWith('kav') ? rawShapeId.replace(/^kav/, '') : rawShapeId.substr(3));
 
         if (typeof window.isExportCropModeActive === 'function' && window.isExportCropModeActive()) {
             return;
@@ -4202,17 +4347,29 @@ Date.prototype.toDateInputValue = (function() {
 
             hideKavlingHover();
 
-            const isKavlingShape = String(sh.id).startsWith('kav') && sh.data && sh.data.tipe === 'kavling';
-            if (editdtt.length > 1 || hasModifierKey || !isPrimaryPointer || !isKavlingShape) {
-                if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.close === 'function') {
+            const isKavlingShape = rawShapeId.startsWith('kav') && sh.data && sh.data.tipe === 'kavling';
+            const isJalanShape = isOthersShape && sh.data && sh.data.tipe === 'jalan';
+            if (editdtt.length === 1 && !hasModifierKey && isPrimaryPointer && isKavlingShape) {
+                if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.openForShape === 'function') {
+                    const opened = window.SiteplanQuickDetail.openForShape(k, sh, id_kavling);
+                    if (opened && e.type === 'tap') {
+                        group.hide();
+                        masked.batchDraw();
+                    }
+                }
+            } else if (editdtt.length === 1 && !hasModifierKey && isPrimaryPointer && isJalanShape) {
+                const idOthers = Number((sh.data && sh.data.id) ? sh.data.id : rawShapeId.replace(/^others/, '')) || 0;
+                if (idOthers > 0 && window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.openForOthers === 'function') {
+                    const opened = window.SiteplanQuickDetail.openForOthers(sh, idOthers);
+                    if (opened && e.type === 'tap') {
+                        group.hide();
+                        masked.batchDraw();
+                    }
+                } else if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.close === 'function') {
                     window.SiteplanQuickDetail.close();
                 }
-            } else if (editdtt.length === 1 && window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.openForShape === 'function') {
-                const opened = window.SiteplanQuickDetail.openForShape(k, sh, id_kavling);
-                if (opened && e.type === 'tap') {
-                    group.hide();
-                    masked.batchDraw();
-                }
+            } else if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.close === 'function') {
+                window.SiteplanQuickDetail.close();
             }
         }
     })
@@ -4303,14 +4460,9 @@ Date.prototype.toDateInputValue = (function() {
         data = k.attrs;
         // console.log(data);
 
-        //posisi tooltip
-        mousePos = stage.getRelativePointerPosition();
-        group.position({
-            x: mousePos.x + 20,
-            y: mousePos.y + 5,
-        });
-        //text tooltip
+        //text tooltip terlebih dahulu agar dimensi tooltip aktual diketahui sebelum clamping posisi
         if (setSiteplanTooltip(data)) {
+            positionSiteplanTooltip();
             group.moveToTop();
             group.show(); //show tooltip
 
@@ -6359,6 +6511,46 @@ Date.prototype.toDateInputValue = (function() {
         return true;
     }
 
+    function findFirstJalanGapMidpointPercent(segments) {
+        if (!Array.isArray(segments) || segments.length === 0) {
+            return 50;
+        }
+        const intervals = segments
+            .map(function(seg) {
+                const a = Math.max(0, Math.min(100, Number(seg.titik_awal) || 0));
+                const b = Math.max(0, Math.min(100, Number(seg.titik_akhir) || 0));
+                return a < b ? [a, b] : (b < a ? [b, a] : null);
+            })
+            .filter(Boolean)
+            .sort(function(x, y) { return x[0] - y[0]; });
+
+        if (!intervals.length) {
+            return 50;
+        }
+
+        const merged = [intervals[0].slice()];
+        for (let i = 1; i < intervals.length; i++) {
+            const last = merged[merged.length - 1];
+            if (intervals[i][0] <= last[1]) {
+                last[1] = Math.max(last[1], intervals[i][1]);
+            } else {
+                merged.push(intervals[i].slice());
+            }
+        }
+
+        let cursor = 0;
+        for (let i = 0; i < merged.length; i++) {
+            if (merged[i][0] - cursor >= 1) {
+                return (cursor + merged[i][0]) / 2;
+            }
+            cursor = Math.max(cursor, merged[i][1]);
+        }
+        if (100 - cursor >= 1) {
+            return (cursor + 100) / 2;
+        }
+        return 50;
+    }
+
     window.focusSiteplanRoadForDrawer = function(idOthers, options) {
         const cleanId = Number(idOthers) || 0;
         if (cleanId <= 0 || typeof siteplan === 'undefined' || !siteplan || typeof stage === 'undefined' || !stage) {
@@ -6402,13 +6594,48 @@ Date.prototype.toDateInputValue = (function() {
 
         const visibleWidth = Math.max(220, viewportWidth - drawerOverlap);
         const fitScale = Math.min(
-            visibleWidth / Math.max(bounds.width * 2.6, 1),
-            viewportHeight / Math.max(bounds.height * 2.6, 1),
-            1.6
+            Math.max(40, visibleWidth - 72) / Math.max(bounds.width, 1),
+            Math.max(40, viewportHeight - 72) / Math.max(bounds.height, 1),
+            2.2
         );
-        const targetScale = Math.max(0.35, fitScale);
-        const centerX = bounds.x + (bounds.width / 2);
-        const centerY = bounds.y + (bounds.height / 2);
+        const currentScale = (typeof stage.scaleX === 'function' && Number.isFinite(stage.scaleX()) && stage.scaleX() > 0)
+            ? stage.scaleX()
+            : 1;
+        const targetScale = fitScale >= 1.25
+            ? Math.min(2.2, fitScale)
+            : Math.min(2.2, Math.max(currentScale >= 1.25 ? currentScale : 1.35, 1.35));
+
+        let centerX = bounds.x + (bounds.width / 2);
+        let centerY = bounds.y + (bounds.height / 2);
+
+        const hasExplicitFocus = opts.focusPercent !== undefined && opts.focusPercent !== null && Number.isFinite(Number(opts.focusPercent));
+        if (hasExplicitFocus || fitScale < 1.25) {
+            const resolved = resolveSiteplanJalanGeometry(cleanId);
+            if (resolved && Array.isArray(resolved.line) && resolved.line.length >= 2) {
+                let focusPct = hasExplicitFocus
+                    ? Math.max(0, Math.min(100, Number(opts.focusPercent)))
+                    : null;
+
+                if (focusPct === null) {
+                    const nodeData = typeof node.getAttr === 'function' ? node.getAttr('data') : null;
+                    const cachedItem = Array.isArray(siteplanJalanItems)
+                        ? siteplanJalanItems.find(function(it) { return Number(it.id) === cleanId; })
+                        : null;
+                    const segments = Array.isArray(opts.segments)
+                        ? opts.segments
+                        : ((nodeData && Array.isArray(nodeData.segments) && nodeData.segments.length)
+                            ? nodeData.segments
+                            : (cachedItem && Array.isArray(cachedItem.segments) ? cachedItem.segments : []));
+                    focusPct = findFirstJalanGapMidpointPercent(segments);
+                }
+
+                const focusPt = interpolatePointAtPercent(resolved.line, focusPct);
+                if (focusPt && Number.isFinite(focusPt.x) && Number.isFinite(focusPt.y)) {
+                    centerX = focusPt.x;
+                    centerY = focusPt.y;
+                }
+            }
+        }
 
         if (typeof group !== 'undefined' && group) {
             group.scale({

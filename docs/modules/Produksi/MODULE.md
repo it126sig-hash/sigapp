@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-02 15:46:48` @ `4738096`  
+**Last Synced:** `2026-12-02 16:58:18` @ `bed883f`  
 
 ## Purpose
 Manajemen konstruksi lapangan perumahan, monitoring tahapan serah terima fisik (ST 0%, 25%, 50%, 75%, 100%), pelaporan komplain paska serah terima, pengawasan sub-kontraktor (subkon), pengelolaan gambar kerja & SLF, serta sistem checklist inspeksi lapangan berbasis hierarki grup, item, dan sub-item.
@@ -200,7 +200,7 @@ Manajemen konstruksi lapangan perumahan, monitoring tahapan serah terima fisik (
 - `app/Views/direksi` (1 file: `list-tagihan-pending.php`)
 
 ### JavaScript (3 file)
-- `public/assets/js/siteplan/produksi.js` (3206 baris)
+- `public/assets/js/siteplan/produksi.js` (3255 baris)
 - `public/assets/js/siteplan/produksi_mobile.js` (354 baris)
 - `public/assets/js/siteplan/direksi.js` (131 baris)
 

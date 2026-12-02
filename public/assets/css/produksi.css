@@ -1481,6 +1481,20 @@
 	cursor: grabbing;
 }
 
+#modal_fothersproduksi .prod-seg-nouislider.is-unselected.noUi-target {
+	background: #e5e7eb;
+}
+
+#modal_fothersproduksi .prod-seg-nouislider.is-unselected .noUi-connect {
+	background: transparent;
+}
+
+#modal_fothersproduksi .prod-seg-nouislider.is-unselected .noUi-handle {
+	border-color: #9ca3af;
+	background: #f3f4f6;
+	box-shadow: none;
+}
+
 #modal_fothersproduksi .prod-seg-progress-box {
 	display: flex;
 	align-items: center;
@@ -1827,6 +1841,132 @@
 	border-radius: 6px;
 }
 
+/* Expandable History Card per Tahap (#modal_othersdetail) */
+#modal_othersdetail .detail-tahap-list {
+	display: flex;
+	flex-direction: column;
+	gap: .65rem;
+}
+
+#modal_othersdetail .detail-tahap-card {
+	background: #fff;
+	border: 1px solid #e5e7eb;
+	border-left: 4px solid #2057a3;
+	border-radius: 8px;
+	overflow: hidden;
+	transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+#modal_othersdetail .detail-tahap-card.is-done {
+	border-left-color: #28c76f;
+}
+
+#modal_othersdetail .detail-tahap-card.is-partial {
+	border-left-color: #ff9f43;
+}
+
+#modal_othersdetail .detail-tahap-card.is-zero {
+	border-left-color: #6c757d;
+}
+
+#modal_othersdetail .detail-tahap-card.is-expanded {
+	border-color: #cbdcf5;
+	border-left-color: #2057a3;
+	box-shadow: 0 6px 16px rgba(32, 87, 163, .08);
+}
+
+#modal_othersdetail .detail-tahap-card.is-done.is-expanded {
+	border-left-color: #28c76f;
+}
+
+#modal_othersdetail .detail-tahap-card.is-partial.is-expanded {
+	border-left-color: #ff9f43;
+}
+
+#modal_othersdetail .detail-tahap-card-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: .65rem;
+	width: 100%;
+	padding: .75rem .9rem;
+	border: 0;
+	background: #f9fafb;
+	color: #111827;
+	text-align: left;
+	cursor: pointer;
+	transition: background-color .15s ease;
+}
+
+#modal_othersdetail .detail-tahap-card-header:hover,
+#modal_othersdetail .detail-tahap-card-header:focus-visible {
+	background: #edf4ff;
+	outline: none;
+}
+
+#modal_othersdetail .detail-tahap-card-title-wrap {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .4rem;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+#modal_othersdetail .detail-tahap-card-title {
+	font-size: .88rem;
+	font-weight: 700;
+	color: #111827;
+	overflow-wrap: anywhere;
+}
+
+#modal_othersdetail .detail-tahap-card-meta {
+	display: inline-flex;
+	align-items: center;
+	gap: .45rem;
+	flex: 0 0 auto;
+}
+
+#modal_othersdetail .detail-tahap-count-pill {
+	display: inline-flex;
+	align-items: center;
+	padding: .16rem .5rem;
+	border-radius: 999px;
+	background: #f3f4f6;
+	color: #4b5563;
+	border: 1px solid #d1d5db;
+	font-size: .72rem;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+#modal_othersdetail .detail-tahap-chevron {
+	color: #6b7280;
+	font-size: .78rem;
+	transition: transform .2s ease;
+}
+
+#modal_othersdetail .detail-tahap-card.is-expanded .detail-tahap-chevron {
+	transform: rotate(180deg);
+	color: #2057a3;
+}
+
+#modal_othersdetail .detail-tahap-card-body {
+	padding: .75rem .9rem .45rem;
+	border-top: 1px solid #e5e7eb;
+	background: #fff;
+}
+
+#modal_othersdetail .detail-tahap-card-body[hidden] {
+	display: none !important;
+}
+
+#modal_othersdetail .detail-tahap-empty {
+	padding: .35rem 0 .55rem;
+	color: #6b7280;
+	font-size: .8rem;
+}
+
 /* Bar Pindah Lokasi Non-Jalan (fasos/rth/fasum) */
 #prod-others-move-bar {
 	position: sticky;
@@ -2046,6 +2186,54 @@
 .dark-layout #modal_othersdetail .produksi-jalan-timeline-item {
 	background: #1e293b;
 	border-color: rgba(255, 255, 255, .08);
+}
+
+.dark-layout #modal_othersdetail .detail-tahap-card {
+	background: #283046;
+	border-color: rgba(255, 255, 255, .08);
+}
+
+.dark-layout #modal_othersdetail .detail-tahap-card-header {
+	background: #1e293b;
+	color: #f8fafc;
+}
+
+.dark-layout #modal_othersdetail .detail-tahap-card-header:hover,
+.dark-layout #modal_othersdetail .detail-tahap-card-header:focus-visible {
+	background: rgba(32, 87, 163, .24);
+}
+
+.dark-layout #modal_othersdetail .detail-tahap-card-title,
+.dark-layout #modal_othersdetail .produksi-jalan-timeline-title {
+	color: #f8fafc;
+}
+
+.dark-layout #modal_othersdetail .detail-tahap-card-body {
+	background: #283046;
+	border-top-color: rgba(255, 255, 255, .08);
+}
+
+.dark-layout #modal_othersdetail .detail-tahap-count-pill {
+	background: rgba(156, 163, 175, .16);
+	color: #d1d5db;
+	border-color: rgba(156, 163, 175, .32);
+}
+
+.dark-layout #modal_othersdetail .detail-tahap-empty {
+	color: #94a3b8;
+}
+
+.dark-layout #modal_fothersproduksi .prod-seg-nouislider.is-unselected.noUi-target {
+	background: rgba(255, 255, 255, .12);
+}
+
+.dark-layout #modal_fothersproduksi .prod-seg-nouislider.is-unselected .noUi-connect {
+	background: transparent;
+}
+
+.dark-layout #modal_fothersproduksi .prod-seg-nouislider.is-unselected .noUi-handle {
+	border-color: #64748b;
+	background: #334155;
 }
 
 /* Dark Layout: Sidebar Drawer #modal_fothersproduksi */

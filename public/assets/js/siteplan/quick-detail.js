@@ -6,7 +6,9 @@
 
     const state = {
         isOpen: false,
+        mode: 'kavling',
         idKavling: 0,
+        idOthers: 0,
         shapeNode: null,
         shapeAttrs: null,
         abortController: null,
@@ -493,6 +495,191 @@
         `;
     }
 
+    function resolveRoleId() {
+        if (typeof roleid !== 'undefined') return Number(roleid) || 0;
+        if (typeof window.roleid !== 'undefined') return Number(window.roleid) || 0;
+        return 0;
+    }
+
+    function canEditOthersJalan() {
+        const rid = resolveRoleId();
+        return (rid === 1 || rid === 7) && (typeof window.open_fotherproduksi === 'function' || typeof window.isi_data === 'function');
+    }
+
+    function normalizeOthersShapeAttrs(sh, idOthers) {
+        const raw = (sh && typeof sh === 'object') ? sh : {};
+        const rawData = (raw.data && typeof raw.data === 'object') ? raw.data : {};
+        return Object.assign({}, raw, {
+            id: raw.id || ('others' + idOthers),
+            data: Object.assign({ id: idOthers, tipe: 'jalan' }, rawData),
+        });
+    }
+
+    function buildInstantOthersData(sh, idOthers) {
+        const attrs = sh || {};
+        const d = attrs.data || {};
+        return {
+            id: idOthers,
+            nama_jalan: d.nama_jalan || d.nama || ('Jalan #' + idOthers),
+            nama_cluster: d.nama_cluster || '',
+            progres: d.progres !== undefined && d.progres !== null ? d.progres : 0,
+            planning_luas: d.planning_luas || '',
+            produksi_luas: d.produksi_luas || '',
+            produksi_keterangan: d.produksi_keterangan || '',
+            segments: Array.isArray(d.segments) ? d.segments : [],
+        };
+    }
+
+    function renderOthersHeaderHtml(jalan) {
+        const j = jalan || {};
+        const pct = clampPercent(j.progres);
+        const titleMain = j.nama_jalan ? String(j.nama_jalan) : ('Jalan #' + (j.id || state.idOthers || ''));
+        const badgeTone = pct >= 100 ? 'success' : (pct > 0 ? 'warning' : 'secondary');
+
+        const subtitleParts = [];
+        if (j.nama_cluster) {
+            subtitleParts.push('<strong>' + escapeHtml(j.nama_cluster) + '</strong>');
+        }
+        if (j.planning_luas) {
+            subtitleParts.push('Siteplan: ' + escapeHtml(j.planning_luas) + ' m²');
+        }
+        if (j.produksi_luas) {
+            subtitleParts.push('Lapangan: ' + escapeHtml(j.produksi_luas) + ' m²');
+        }
+        const subtitleHtml = subtitleParts.length > 0
+            ? `<p class="sqd-subtitle">${subtitleParts.join(' &middot; ')}</p>`
+            : '';
+
+        return `
+            <header class="sqd-header">
+                <div class="sqd-header-top">
+                    <div class="sqd-title-wrap">
+                        <span class="sqd-pin-icon" aria-hidden="true"><i class="fas fa-road"></i></span>
+                        <div class="sqd-title-group">
+                            <div class="sqd-title-line">
+                                <h3 class="sqd-title">${escapeHtml(titleMain)}</h3>
+                                <span class="sqd-badge sqd-badge--${badgeTone}">Progres Total: ${escapeHtml(pct)}%</span>
+                            </div>
+                            ${subtitleHtml}
+                        </div>
+                    </div>
+                    <div class="sqd-actions">
+                        <button type="button" class="sqd-icon-btn sqd-icon-btn--primary" data-sqd-action="detail" title="Lihat Detail Lengkap" aria-label="Lihat Detail Lengkap">
+                            <i class="fas fa-eye" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="sqd-icon-btn" data-sqd-action="close" title="Tutup" aria-label="Tutup Ringkasan">
+                            <i class="fas fa-times" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+            </header>
+        `;
+    }
+
+    function renderOthersBodyHtml(jalan, options) {
+        const opts = options || {};
+        const j = jalan || {};
+        const segments = Array.isArray(j.segments) ? j.segments : [];
+        const canEdit = canEditOthersJalan();
+
+        let segmentsHtml = '';
+        if (segments.length > 0) {
+            const itemsHtml = segments.map(function (seg) {
+                const start = Math.max(0, Math.min(100, Math.round(Number(seg.titik_awal) || 0)));
+                const end = Math.max(0, Math.min(100, Math.round(Number(seg.titik_akhir) || 0)));
+                const prog = clampPercent(seg.progres);
+                const stateCls = prog >= 100 ? 'is-done' : (prog > 0 ? 'is-partial' : 'is-zero');
+                const progCls = prog >= 100 ? 'sqd-progress--akad' : (prog > 0 ? 'sqd-progress--tagihan' : 'sqd-progress--bangunan');
+                const namaSegmen = seg.nama_segmen ? String(seg.nama_segmen) : ('Segmen ' + start + '% - ' + end + '%');
+                const jobPill = seg.jenis_pekerjaan
+                    ? `<span class="sqd-jalan-job-pill">${escapeHtml(seg.jenis_pekerjaan)}</span>`
+                    : '';
+                const noteText = seg.keterangan ? String(seg.keterangan).trim() : '';
+                const luasText = seg.produksi_luas ? String(seg.produksi_luas).trim() : '';
+
+                return `
+                    <div class="sqd-jalan-tahap-item ${stateCls}">
+                        <div class="sqd-jalan-tahap-top">
+                            <span class="sqd-jalan-tahap-name">${escapeHtml(namaSegmen)}</span>
+                            <span class="sqd-jalan-tahap-pct">${escapeHtml(prog)}%</span>
+                        </div>
+                        <div class="sqd-jalan-tahap-pills">
+                            <span class="sqd-jalan-range-pill">${escapeHtml(start)}% &ndash; ${escapeHtml(end)}%</span>
+                            ${jobPill}
+                        </div>
+                        <progress class="sqd-progress ${progCls}" max="100" value="${escapeHtml(prog)}" aria-label="Progres ${escapeHtml(namaSegmen)} ${escapeHtml(prog)}%"></progress>
+                        ${luasText ? `<div class="sqd-jalan-tahap-meta">Luas: ${escapeHtml(luasText)}</div>` : ''}
+                        ${noteText ? `<div class="sqd-jalan-tahap-note">${escapeHtml(noteText)}</div>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            segmentsHtml = `<div class="sqd-jalan-tahap-list">${itemsHtml}</div>`;
+        } else if (opts.isLoading) {
+            segmentsHtml = `
+                <div class="sqd-skeleton" role="status" aria-label="Memuat tahap jalan">
+                    <div class="sqd-skeleton-box"></div>
+                    <div class="sqd-skeleton-box"></div>
+                </div>
+            `;
+        } else {
+            const ketJalan = j.produksi_keterangan ? String(j.produksi_keterangan).trim() : '';
+            segmentsHtml = `
+                <div class="sqd-jalan-empty">
+                    <div>Belum ada tahap / segmen progres jalan yang tercatat.</div>
+                    ${ketJalan ? `<div class="sqd-jalan-general-note"><strong>Catatan Jalan:</strong> ${escapeHtml(ketJalan)}</div>` : ''}
+                </div>
+            `;
+        }
+
+        const errorBannerHtml = opts.errorMessage
+            ? `
+                <div class="sqd-error" role="alert">
+                    <span>${escapeHtml(opts.errorMessage)}</span>
+                    <button type="button" class="sqd-retry-btn" data-sqd-action="retry">Muat Ulang</button>
+                </div>
+            `
+            : '';
+
+        const editBtnHtml = canEdit
+            ? `
+                <button type="button" class="sqd-footer-btn sqd-footer-btn--primary" data-sqd-action="edit-others">
+                    <i class="fas fa-edit" aria-hidden="true"></i>
+                    <span>Isi / Ubah Data</span>
+                </button>
+            `
+            : '';
+
+        return `
+            <div class="sqd-body">
+                ${errorBannerHtml}
+                <div class="sqd-jalan-section">
+                    <div class="sqd-section-head">
+                        <h4 class="sqd-section-title">
+                            <i class="fas fa-layer-group" aria-hidden="true"></i>
+                            <span>Tahap / Segmen (${escapeHtml(segments.length)})</span>
+                        </h4>
+                    </div>
+                    ${segmentsHtml}
+                </div>
+                <div class="sqd-jalan-footer">
+                    <button type="button" class="sqd-footer-btn sqd-footer-btn--secondary" data-sqd-action="detail">
+                        <i class="fas fa-eye" aria-hidden="true"></i>
+                        <span>Lihat Detail</span>
+                    </button>
+                    ${editBtnHtml}
+                </div>
+            </div>
+        `;
+    }
+
+    function renderOthersContent(jalan, options) {
+        const cardEl = getCardEl();
+        if (!cardEl) return;
+
+        cardEl.innerHTML = renderOthersHeaderHtml(jalan) + renderOthersBodyHtml(jalan, options);
+    }
+
     function positionCard() {
         const cardEl = getCardEl();
         const parentEl = getStageParentEl();
@@ -569,7 +756,7 @@
                 return response.json();
             })
             .then(function (json) {
-                if (seq !== state.requestSeq || !state.isOpen || state.idKavling !== idKavling) {
+                if (seq !== state.requestSeq || !state.isOpen || state.mode !== 'kavling' || state.idKavling !== idKavling) {
                     return;
                 }
                 if (!json || !json.success || !json.data) {
@@ -584,7 +771,7 @@
                 if (err && err.name === 'AbortError') {
                     return;
                 }
-                if (seq !== state.requestSeq || !state.isOpen || state.idKavling !== idKavling) {
+                if (seq !== state.requestSeq || !state.isOpen || state.mode !== 'kavling' || state.idKavling !== idKavling) {
                     return;
                 }
                 const cardEl = getCardEl();
@@ -592,6 +779,75 @@
 
                 const instantData = buildInstantDataFromShape(state.shapeAttrs, idKavling);
                 cardEl.innerHTML = renderHeaderHtml(instantData.kavling) + renderErrorBodyHtml('Gagal memuat ringkasan kavling.');
+                positionCard(state.shapeNode);
+            });
+    }
+
+    function fetchOthersQuickDetail(idOthers) {
+        abortPendingRequest();
+
+        const seq = ++state.requestSeq;
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        state.abortController = controller;
+
+        const bodyParams = new URLSearchParams();
+        if (typeof window.csrfName === 'string' && window.csrfName && typeof window.csrfHash === 'string') {
+            bodyParams.append(window.csrfName, window.csrfHash);
+        }
+        bodyParams.append('id_kavling', String(idOthers));
+        bodyParams.append('history_limit', '5');
+        bodyParams.append('history_offset', '0');
+
+        const url = getBaseUrl() + 'siteplan/get_others';
+        const fetchOptions = {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            credentials: 'same-origin',
+            body: bodyParams.toString(),
+        };
+        if (controller) {
+            fetchOptions.signal = controller.signal;
+        }
+
+        fetch(url, fetchOptions)
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error('HTTP ' + response.status);
+                }
+                return response.json();
+            })
+            .then(function (json) {
+                if (json && json.token && typeof window.csrfHash !== 'undefined') {
+                    window.csrfHash = json.token;
+                }
+                if (seq !== state.requestSeq || !state.isOpen || state.mode !== 'others' || state.idOthers !== idOthers) {
+                    return;
+                }
+                if (!json || !Array.isArray(json.data) || !json.data[0]) {
+                    throw new Error('Data jalan tidak tersedia.');
+                }
+
+                const jalan = json.data[0];
+                state.lastPayload = jalan;
+                renderOthersContent(jalan, { isLoading: false });
+                positionCard(state.shapeNode);
+            })
+            .catch(function (err) {
+                if (err && err.name === 'AbortError') {
+                    return;
+                }
+                if (seq !== state.requestSeq || !state.isOpen || state.mode !== 'others' || state.idOthers !== idOthers) {
+                    return;
+                }
+                const instantJalan = buildInstantOthersData(state.shapeAttrs, idOthers);
+                renderOthersContent(instantJalan, {
+                    isLoading: false,
+                    errorMessage: 'Gagal memuat detail terbaru jalan.',
+                });
                 positionCard(state.shapeNode);
             });
     }
@@ -625,7 +881,13 @@
             }
 
             if (action === 'retry') {
-                if (state.isOpen && state.idKavling > 0) {
+                if (state.isOpen && state.mode === 'others' && state.idOthers > 0) {
+                    const instantJalan = buildInstantOthersData(state.shapeAttrs, state.idOthers);
+                    renderOthersContent(instantJalan, {
+                        isLoading: !Array.isArray(instantJalan.segments) || instantJalan.segments.length === 0,
+                    });
+                    fetchOthersQuickDetail(state.idOthers);
+                } else if (state.isOpen && state.idKavling > 0) {
                     const instantData = buildInstantDataFromShape(state.shapeAttrs, state.idKavling);
                     cardEl.innerHTML = renderHeaderHtml(instantData.kavling) + renderSkeletonBodyHtml();
                     fetchQuickDetail(state.idKavling);
@@ -634,11 +896,28 @@
             }
 
             if (action === 'detail') {
+                const mode = state.mode;
                 const shapeAttrs = state.shapeAttrs;
                 const kavId = state.idKavling;
+                const othersId = state.idOthers;
                 close();
-                if (kavId > 0 && typeof window.detail_kavling === 'function') {
+                if (mode === 'others') {
+                    if (othersId > 0 && typeof window.detail_others === 'function') {
+                        window.detail_others(shapeAttrs, othersId);
+                    }
+                } else if (kavId > 0 && typeof window.detail_kavling === 'function') {
                     window.detail_kavling(shapeAttrs, kavId);
+                }
+                return;
+            }
+
+            if (action === 'edit-others') {
+                const shapeAttrs = state.shapeAttrs;
+                close();
+                if (typeof window.open_fotherproduksi === 'function') {
+                    window.open_fotherproduksi(shapeAttrs);
+                } else if (typeof window.isi_data === 'function') {
+                    window.isi_data();
                 }
                 return;
             }
@@ -704,7 +983,9 @@
         }
 
         state.isOpen = true;
+        state.mode = 'kavling';
         state.idKavling = resolvedId;
+        state.idOthers = 0;
         state.shapeNode = shapeNode;
         state.shapeAttrs = shapeAttrs;
         state.lastPayload = null;
@@ -718,11 +999,50 @@
         return true;
     }
 
+    function openForOthers(sh, idOthers) {
+        bindCardEvents();
+
+        const cardEl = getCardEl();
+        if (!cardEl) return false;
+
+        const rawId = idOthers
+            || (sh && sh.data && sh.data.id)
+            || (sh && String(sh.id || '').replace(/^others/, ''));
+        const resolvedId = parseInt(rawId, 10);
+
+        if (!Number.isFinite(resolvedId) || resolvedId <= 0) {
+            close();
+            return false;
+        }
+
+        const normalizedAttrs = normalizeOthersShapeAttrs(sh, resolvedId);
+
+        state.isOpen = true;
+        state.mode = 'others';
+        state.idKavling = 0;
+        state.idOthers = resolvedId;
+        state.shapeNode = null;
+        state.shapeAttrs = normalizedAttrs;
+        state.lastPayload = null;
+
+        const instantJalan = buildInstantOthersData(normalizedAttrs, resolvedId);
+        renderOthersContent(instantJalan, {
+            isLoading: !Array.isArray(instantJalan.segments) || instantJalan.segments.length === 0,
+        });
+        cardEl.hidden = false;
+
+        positionCard(null);
+        fetchOthersQuickDetail(resolvedId);
+        return true;
+    }
+
     function close() {
         abortPendingRequest();
         state.requestSeq += 1;
         state.isOpen = false;
+        state.mode = 'kavling';
         state.idKavling = 0;
+        state.idOthers = 0;
         state.shapeNode = null;
         state.shapeAttrs = null;
         state.lastPayload = null;
@@ -735,8 +1055,14 @@
     }
 
     function refreshIfOpen() {
-        if (!state.isOpen || state.idKavling <= 0) return;
-        fetchQuickDetail(state.idKavling);
+        if (!state.isOpen) return;
+        if (state.mode === 'others' && state.idOthers > 0) {
+            fetchOthersQuickDetail(state.idOthers);
+            return;
+        }
+        if (state.idKavling > 0) {
+            fetchQuickDetail(state.idKavling);
+        }
     }
 
     function isOpen() {
@@ -751,6 +1077,7 @@
 
     window.SiteplanQuickDetail = {
         openForShape: openForShape,
+        openForOthers: openForOthers,
         close: close,
         refreshIfOpen: refreshIfOpen,
         isOpen: isOpen,

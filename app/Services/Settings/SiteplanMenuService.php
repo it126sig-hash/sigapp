@@ -45,6 +45,7 @@ class SiteplanMenuService
         'produksi_tambah_jalan_undo',
         'produksi_tambah_jalan_batal',
         'produksi_tambah_jalan_hint',
+        'produksi_progress_jalan',
         'keuangan_hapus_seleksi',
         'mkdt_hapus_seleksi',
         'produksi_hapus_seleksi',
