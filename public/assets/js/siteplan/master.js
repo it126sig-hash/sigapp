@@ -777,6 +777,7 @@ Date.prototype.toDateInputValue = (function() {
         filterwarnahitung = {};
         $('#keterangan-warna-here').empty();
         updateSiteplanRenderStats();
+        updateSiteplanFilteredCountSummary();
         siteplan.batchDraw();
         masked.batchDraw();
     }
@@ -1981,6 +1982,81 @@ Date.prototype.toDateInputValue = (function() {
         });
     }
 
+    function collectLegendCountKeys(useComposite, legendRows, hit) {
+        if (!useComposite) {
+            const groupName = (hit && hit.tipe) ? hit.tipe : 'Status';
+            const configName = (hit && hit.fill) ? hit.fill : 'Def';
+            return [groupName + ':' + configName];
+        }
+
+        const seen = {};
+        const keys = [];
+        (legendRows || []).forEach(function(row) {
+            const groupName = row.label || row.key || 'Status';
+            const items = (Array.isArray(row.segments) ? row.segments : [])
+                .concat(Array.isArray(row.markers) ? row.markers : []);
+
+            items.forEach(function(item) {
+                const configName = (item && item.config_name) ? item.config_name : 'Def';
+                const countKey = groupName + ':' + configName;
+                if (!seen[countKey]) {
+                    seen[countKey] = true;
+                    keys.push(countKey);
+                }
+            });
+        });
+        return keys;
+    }
+
+    function parseShapeFilterKeyToCountKey(shapeKey) {
+        if (typeof shapeKey !== 'string' || !shapeKey) return null;
+        try {
+            const parsed = JSON.parse(shapeKey);
+            if (Array.isArray(parsed) && parsed.length >= 2) {
+                return String(parsed[0]) + ':' + String(parsed[1]);
+            }
+        } catch (err) {
+            return null;
+        }
+        return null;
+    }
+
+    function addNodeLegendCounts(node) {
+        if (!node || typeof node.getAttr !== 'function') return;
+        let countKeys = node.getAttr('legendCountKeys');
+        if (!Array.isArray(countKeys)) {
+            const rawKeys = node.getAttr('legendKeys');
+            countKeys = Array.isArray(rawKeys)
+                ? rawKeys.map(parseShapeFilterKeyToCountKey).filter(Boolean)
+                : [];
+        }
+        const seen = {};
+        countKeys.forEach(function(countKey) {
+            if (!countKey || seen[countKey]) return;
+            seen[countKey] = true;
+            filterwarnahitung[countKey] = (filterwarnahitung[countKey] || 0) + 1;
+        });
+    }
+
+    function recalculateSiteplanLegendCounts() {
+        filterwarnahitung = {};
+        const dateFilterActive = typeof SiteplanDateFilter !== 'undefined' && SiteplanDateFilter.isActive();
+
+        siteplan.find('.siteplan-kavling').forEach(function(node) {
+            const rowData = typeof node.getAttr === 'function' ? node.getAttr('data') : null;
+            if (dateFilterActive && !SiteplanDateFilter.matches(rowData)) {
+                return;
+            }
+            addNodeLegendCounts(node);
+        });
+
+        siteplan.find('.siteplan-other').forEach(function(node) {
+            addNodeLegendCounts(node);
+        });
+
+        set_keterangan_warna();
+    }
+
     function setSiteplanTooltip(attrs) {
         if (!attrs.data || !attrs.data.nama_jalan || !attrs.data.no_kavling) {
             return false;
@@ -2091,6 +2167,37 @@ Date.prototype.toDateInputValue = (function() {
         $('#keterangan-warna-here .siteplan-shape-filter-checkbox').prop('checked', false);
     }
 
+    function updateSiteplanFilteredCountSummary() {
+        const $summary = $('#siteplan-kavling-count-summary');
+        if (!$summary.length) {
+            return;
+        }
+
+        const kavlingNodes = (typeof siteplan !== 'undefined' && siteplan && typeof siteplan.find === 'function')
+            ? siteplan.find('.siteplan-kavling')
+            : [];
+        const totalCount = kavlingNodes.length;
+        let visibleCount = 0;
+
+        kavlingNodes.forEach(function(node) {
+            if (typeof node.visible === 'function' ? node.visible() : true) {
+                visibleCount += 1;
+            }
+        });
+
+        const $text = $summary.find('.siteplan-filtered-count-text');
+        if ($text.length) {
+            $text.empty()
+                .append('Menampilkan ')
+                .append($('<strong>').text(visibleCount))
+                .append(' dari ')
+                .append($('<strong>').text(totalCount))
+                .append(' kavling');
+        } else {
+            $summary.text('Menampilkan ' + visibleCount + ' dari ' + totalCount + ' kavling');
+        }
+    }
+
     function applyShapeVisibilityFilter() {
         if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.close === 'function') {
             window.SiteplanQuickDetail.close();
@@ -2099,18 +2206,83 @@ Date.prototype.toDateInputValue = (function() {
         hideKavlingHover();
         group.hide();
 
+        const dateFilterActive = typeof SiteplanDateFilter !== 'undefined' && SiteplanDateFilter.isActive();
+
         siteplan.find('.siteplan-data-shape').forEach(function(node) {
             const filterable = typeof node.hasName === 'function' && node.hasName('siteplan-kavling');
             const legendKeys = typeof node.getAttr === 'function' ? node.getAttr('legendKeys') : [];
-            node.visible(SiteplanShapeFilter.shouldShow(filterable, legendKeys, selectedShapeLegendKeys));
+            const nodeData = typeof node.getAttr === 'function' ? node.getAttr('data') : null;
+            const shapeVisible = SiteplanShapeFilter.shouldShow(filterable, legendKeys, selectedShapeLegendKeys);
+            const dateVisible = !filterable || !dateFilterActive || SiteplanDateFilter.matches(nodeData);
+            node.visible(shapeVisible && dateVisible);
         });
 
+        syncSiteplanTiketOverlay();
         syncSiteplanTargetOverlay();
         syncSiteplanTargetKerjaOverlay();
         syncSiteplanUntypedOverlay();
+        updateSiteplanFilteredCountSummary();
         siteplan.batchDraw();
         masked.batchDraw();
     }
+
+    function syncSiteplanDateFilterClearButton() {
+        const hasValue = Boolean($('#filter-tanggal-mulai').val() || $('#filter-tanggal-selesai').val());
+        $('#btn-clear-filter-tanggal').prop('hidden', !hasValue);
+    }
+
+    function initSiteplanDateFilterUI() {
+        if (typeof SiteplanDateFilter === 'undefined') return;
+        const $select = $('#filter-tanggal-jenis');
+        if (!$select.length) return;
+
+        const currentVal = $select.val();
+        const types = SiteplanDateFilter.getTypes();
+        $select.empty();
+        types.forEach(function(item) {
+            $select.append($('<option>').val(item.key).text(item.label));
+        });
+
+        if (currentVal && types.some(function(item) { return item.key === currentVal; })) {
+            $select.val(currentVal);
+        }
+        syncSiteplanDateFilterClearButton();
+    }
+
+    function applyClientDateFilter() {
+        if (typeof SiteplanDateFilter === 'undefined') return;
+
+        const jenis = $('#filter-tanggal-jenis').val() || '';
+        const startYm = $('#filter-tanggal-mulai').val() || '';
+        const endYm = $('#filter-tanggal-selesai').val() || '';
+
+        if (!startYm && !endYm) {
+            SiteplanDateFilter.clear();
+        } else {
+            const active = SiteplanDateFilter.setActive(jenis, startYm, endYm);
+            if (active.startYm !== startYm) {
+                $('#filter-tanggal-mulai').val(active.startYm);
+            }
+            if (active.endYm !== endYm) {
+                $('#filter-tanggal-selesai').val(active.endYm);
+            }
+        }
+
+        syncSiteplanDateFilterClearButton();
+        recalculateSiteplanLegendCounts();
+        applyShapeVisibilityFilter();
+        renderActiveFilterTags();
+    }
+
+    $(document).on('change', '#filter-tanggal-jenis, #filter-tanggal-mulai, #filter-tanggal-selesai', function() {
+        applyClientDateFilter();
+    });
+
+    $(document).on('click', '#btn-clear-filter-tanggal', function() {
+        $('#filter-tanggal-mulai').val('');
+        $('#filter-tanggal-selesai').val('');
+        applyClientDateFilter();
+    });
 
     $(document).on('change', '#keterangan-warna-here .siteplan-shape-filter-checkbox', function() {
         const shapeKey = $(this).data('shapeKey');
@@ -2756,6 +2928,8 @@ Date.prototype.toDateInputValue = (function() {
 
                     const tooltipRows = (useUnifiedFill && hit.tipe === 'Tipe') ? paintRows : visualRows;
 
+                    const legendCountKeys = collectLegendCountKeys(useCompositeShape, legendRows, hit);
+
                     if (useCompositeShape) {
                         registerCompositeLegend(legendRows);
                     } else {
@@ -2792,6 +2966,10 @@ Date.prototype.toDateInputValue = (function() {
                         akad_tgl: r[p].akad_tgl,
                         akad_indent: r[p].akad_indent,
                         akad_indent_tgl: r[p].akad_indent_tgl,
+                        booking_tgl: r[p].booking_tgl || null,
+                        perintah_bangun_tgl: r[p].perintah_bangun_tgl || null,
+                        tanggal_pembangunan: r[p].tanggal_pembangunan || null,
+                        tanggal_selesai_pembangunan: r[p].tanggal_selesai_pembangunan || null,
                         nama_konsumen: r[p].nama_konsumen || null,
                         is_selesai_backfill: Number(r[p].is_selesai_backfill || 0),
                         backfill_jenis_akad: r[p].backfill_jenis_akad || null,
@@ -2842,6 +3020,7 @@ Date.prototype.toDateInputValue = (function() {
                             visualRows: paintRows,
                             tooltipRows: tooltipRows,
                             legendKeys: legendKeys,
+                            legendCountKeys: legendCountKeys,
                             strokeWidthResolver: get_kategori_stroke_width,
                             stroke: undefined,
                             strokeWidth: 0,
@@ -2867,6 +3046,7 @@ Date.prototype.toDateInputValue = (function() {
                             data2: data2Obj,
                             visualRows: visualRows,
                             legendKeys: legendKeys,
+                            legendCountKeys: legendCountKeys,
                             id: 'kav' + r[p].id_kavling,
                             name: 'siteplan-kavling siteplan-data-shape'
                         });
@@ -2898,7 +3078,13 @@ Date.prototype.toDateInputValue = (function() {
                     && typeof window.renderTargetKerjaCanvasHighlights === 'function') {
                     window.renderTargetKerjaCanvasHighlights();
                 }
-                set_keterangan_warna()
+                if (typeof SiteplanDateFilter !== 'undefined' && SiteplanDateFilter.isActive()) {
+                    recalculateSiteplanLegendCounts();
+                    applyShapeVisibilityFilter();
+                } else {
+                    set_keterangan_warna();
+                    updateSiteplanFilteredCountSummary();
+                }
                 cek_tanggal_pembangunan(refresh)
                 handlePendingSiteplanUrgentAction()
                 handlePendingSiteplanTiketAction()
@@ -2957,6 +3143,8 @@ Date.prototype.toDateInputValue = (function() {
                     else if (r[p].tipe == "ruko")
                         set_fill("#2057a3", "#000", "0", null) // warna biru utama SIGAPP
 
+                    let otherLegendKeys = [];
+                    let otherLegendCountKeys = [];
                     if (activeKategori.includes('Masalah')) {
                         const prio = r[p].prioritas_masalah ? r[p].prioritas_masalah.toLowerCase() : 'normal';
                         let hitFill = 'Masalah Normal';
@@ -2970,6 +3158,8 @@ Date.prototype.toDateInputValue = (function() {
                             config_name: hitFill
                         }, 'fill');
                         hitung_kavling({fill: hitFill, tipe: 'Filter'});
+                        otherLegendKeys = [SiteplanShapeFilter.key('Filter', hitFill)];
+                        otherLegendCountKeys = ['Filter:' + hitFill];
                     }
 
                     kav = new Konva.Line({
@@ -2984,6 +3174,8 @@ Date.prototype.toDateInputValue = (function() {
                             nama_jalan: r[p].nama_jalan,
                         },
                         data2: {},
+                        legendKeys: otherLegendKeys,
+                        legendCountKeys: otherLegendCountKeys,
                         id: 'others' + r[p].id,
                         name: 'siteplan-other siteplan-data-shape'
                     });
@@ -3010,7 +3202,12 @@ Date.prototype.toDateInputValue = (function() {
                 }
                 
                 if (activeKategori.includes('Masalah')) {
-                    set_keterangan_warna();
+                    if (typeof SiteplanDateFilter !== 'undefined' && SiteplanDateFilter.isActive()) {
+                        recalculateSiteplanLegendCounts();
+                        applyShapeVisibilityFilter();
+                    } else {
+                        set_keterangan_warna();
+                    }
                 }
                 handlePendingSiteplanTiketAction();
             },
@@ -3596,6 +3793,16 @@ Date.prototype.toDateInputValue = (function() {
         $('#filter-target-other-mode').val('default');
         $('#filter-target-kavling-mode').val('default');
         $('#filter-target-tahun-container').stop(true, true).slideUp(200);
+        $('#filter-tanggal-mulai').val('');
+        $('#filter-tanggal-selesai').val('');
+        if (typeof SiteplanDateFilter !== 'undefined') {
+            SiteplanDateFilter.clear();
+            const dateTypes = SiteplanDateFilter.getTypes();
+            if (dateTypes.length > 0) {
+                $('#filter-tanggal-jenis').val(dateTypes[0].key);
+            }
+        }
+        syncSiteplanDateFilterClearButton();
         syncTargetMenuVisibility();
         checkMasalahOptions();
         checkPeriodeOptions();
@@ -3607,6 +3814,7 @@ Date.prototype.toDateInputValue = (function() {
 
     $(document).ready(function() {
         applyTargetGapBridgeUI(getSavedTargetGapBridge(), false);
+        initSiteplanDateFilterUI();
         fetch_kategori_options();
     });
 
@@ -3697,10 +3905,31 @@ Date.prototype.toDateInputValue = (function() {
             html += `<span class="badge badge-light-primary siteplan-target-active-badge mr-50 mb-50" style="cursor:pointer;" onclick="removeFilterTag('target')">${targetLabel} &times;</span>`;
         }
 
+        if (typeof SiteplanDateFilter !== 'undefined' && SiteplanDateFilter.isActive()) {
+            const dateState = SiteplanDateFilter.getActive();
+            const dateRangeText = dateState.startYm && dateState.endYm
+                ? (dateState.startYm === dateState.endYm ? dateState.startYm : (dateState.startYm + ' s/d ' + dateState.endYm))
+                : (dateState.startYm ? ('>= ' + dateState.startYm) : ('<= ' + dateState.endYm));
+            const dateLabel = escapeSiteplanHtml(dateState.label + ': ' + dateRangeText);
+            html += `<span class="badge badge-light-primary siteplan-date-filter-active-badge mr-50 mb-50" style="cursor:pointer;" onclick="removeFilterTag('date_month')">${dateLabel} &times;</span>`;
+        }
+
         $('#active-filter-tags').html(html);
     }
 
     window.removeFilterTag = function(type, val = null) {
+        if (type === 'date_month') {
+            $('#filter-tanggal-mulai').val('');
+            $('#filter-tanggal-selesai').val('');
+            if (typeof SiteplanDateFilter !== 'undefined') {
+                SiteplanDateFilter.clear();
+            }
+            syncSiteplanDateFilterClearButton();
+            recalculateSiteplanLegendCounts();
+            applyShapeVisibilityFilter();
+            renderActiveFilterTags();
+            return;
+        }
         if (type === 'cluster') {
             if (val === 'all') {
                 $('#filter-id_cluster').val([]).trigger('change.select2');

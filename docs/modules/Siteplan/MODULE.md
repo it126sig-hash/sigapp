@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-30 20:02:23` @ `a90c494`  
+**Last Synced:** `2026-12-02 10:24:08` @ `a37dd9d`  
 
 ## Purpose
 Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial visual.
@@ -221,7 +221,7 @@ Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial
 - `app/Views/misc` (1 file: `kalender.php`)
 
 ### JavaScript (11 file)
-- `public/assets/js/siteplan/master.js` (5939 baris)
+- `public/assets/js/siteplan/master.js` (6134 baris)
 - `public/assets/js/siteplan/composite-shape.js` (440 baris)
 - `public/assets/js/siteplan/interaction-highlight.js` (143 baris)
 - `public/assets/js/siteplan/shape-filter.js` (65 baris)
@@ -747,6 +747,17 @@ _Jalankan `php spark module:deadcode Siteplan` untuk mengaudit dead code kandida
     - `app/Services/Siteplan/SiteplanService.php`: Inject opsional `App\Services\Settings\SiteplanMenuService` di konstruktor, menambahkan helper privat `resolvePrimaryRoleId(int $userId)`, serta mengembalikan `permissions.{role_id, is_admin, has_project_access}` dan `siteplan_menus` pada `getMeta(?int $idProyek, int $userId)`.
     - `app/Services/Settings/SiteplanMenuService.php`: Menambahkan `getMenusForSpa(int $roleId)` dan `formatSpaMenuItem()` untuk menyusun menu floating & context actions Siteplan dalam JSON murni bebas HTML.
   - **View / CSS / JS:** Tidak ada perubahan view legacy `sigapp.dev` (Zero-Downtime terjaga).
+  - **Deprecations:** Tidak ada.
+- **`2026-12-02` [`UI_REPORT`] — Indikator Ringkasan Jumlah Kavling Terfilter Siteplan (Tier LITE):**
+  - **View / CSS / JS:** Menambahkan `#siteplan-kavling-count-summary` (`Menampilkan X dari Y kavling`) di atas `#keterangan-warna-here` pada `app/Views/siteplan/master.php`, styling `.siteplan-filtered-count-summary` (termasuk `.dark-layout`) di `public/assets/css/siteplan-date-filter.css`, dan helper `updateSiteplanFilteredCountSummary()` di `public/assets/js/siteplan/master.js` yang sinkron otomatis saat load, clear, filter tanggal bulanan, checkbox legenda, dan reset.
+- **`2026-12-02` [`UI_REPORT`] — Fitur Filter Tanggal Bulanan Client-Side & Kalkulasi Ulang Legenda Siteplan:**
+  - **Routes & Public Contracts:** Tidak ada perubahan backend/route.
+  - **Controller / Service / Repo / Model:** Tidak ada.
+  - **View / CSS / JS:**
+    - `public/assets/js/siteplan/date-filter.js` (baru): Modul `SiteplanDateFilter` untuk registrasi, pengambilan jenis tanggal (Akad, Booking, Turun Pembangunan, Pembangunan, Selesai Pembangunan), set/clear status, dan pencocokan range bulan `YYYY-MM` (dengan normalisasi format tanggal).
+    - `public/assets/css/siteplan-date-filter.css` (baru): Styling untuk kontainer filter tanggal bulanan.
+    - `app/Views/siteplan/master.php`: Penambahan kotak `#filter-tanggal-bulanan-container` dan pemuatan asset CSS/JS dengan cache busting `?v=filemtime`.
+    - `public/assets/js/siteplan/master.js`: Menambahkan `recalculateSiteplanLegendCounts()` untuk kalkulasi ulang angka legenda client-side tanpa request server, `applyClientDateFilter()`, integrasi `applyShapeVisibilityFilter()`, filter tag `date_month`, dan tombol reset.
   - **Deprecations:** Tidak ada.
 - **`2026-11-13` [`REFACTOR`] — Refaktor Penuh Arsitektur Modular Siteplan, Pemisahan Web/Api Controller, Service & Repository Layer, serta Full JSON API (`RAW_JSON_READY`):**
   - **Routes & Public Contracts:**

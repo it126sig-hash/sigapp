@@ -1,0 +1,195 @@
+/* ==========================================================================
+   MODUL: SITEPLAN DATE FILTER (CLIENT-SIDE BULANAN)
+   Scope: #filter-side .siteplan-date-filter-*, #filter-side #active-filter-tags
+   ========================================================================== */
+
+#filter-side .siteplan-date-filter-box {
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+    padding: .65rem .75rem;
+    transition: border-color .18s ease, background-color .18s ease;
+}
+
+#filter-side .siteplan-date-filter-box:focus-within {
+    background: #f3f7fd;
+    border-color: #2057a3;
+}
+
+#filter-side .siteplan-date-filter-header {
+    align-items: center;
+    display: flex;
+    gap: .4rem;
+    justify-content: space-between;
+    margin-bottom: .5rem;
+}
+
+#filter-side .siteplan-date-filter-title {
+    color: #111827;
+    font-size: .84rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+#filter-side .siteplan-date-filter-title i {
+    color: #2057a3;
+}
+
+#filter-side .siteplan-date-filter-clear-btn {
+    align-items: center;
+    background: #ffffff;
+    border: 1px solid #d8dde3;
+    border-radius: 6px;
+    color: #6b7280;
+    display: inline-flex;
+    flex-shrink: 0;
+    font-size: .72rem;
+    font-weight: 600;
+    gap: .25rem;
+    height: 24px;
+    padding: 0 .45rem;
+    transition: border-color .18s ease, color .18s ease, background-color .18s ease;
+}
+
+#filter-side .siteplan-date-filter-clear-btn[hidden] {
+    display: none !important;
+}
+
+#filter-side .siteplan-date-filter-clear-btn:hover,
+#filter-side .siteplan-date-filter-clear-btn:focus-visible {
+    background-color: #edf4ff;
+    border-color: #2057a3;
+    color: #2057a3;
+    outline: none;
+}
+
+#filter-side .siteplan-date-filter-field {
+    margin-bottom: .5rem;
+}
+
+#filter-side .siteplan-date-filter-label {
+    color: #6b7280;
+    display: block;
+    font-size: .72rem;
+    font-weight: 700;
+    margin-bottom: .25rem;
+}
+
+#filter-side .siteplan-date-filter-select,
+#filter-side .siteplan-date-filter-input {
+    background-color: #ffffff;
+    border: 1px solid #d8dde3;
+    border-radius: 6px;
+    color: #111827;
+    font-size: .78rem;
+    font-weight: 600;
+    height: calc(1.7rem + 2px);
+    padding: .2rem .45rem;
+}
+
+#filter-side .siteplan-date-filter-select:focus,
+#filter-side .siteplan-date-filter-input:focus {
+    border-color: #2057a3;
+    box-shadow: 0 0 0 .18rem rgba(32, 87, 163, .16);
+    outline: none;
+}
+
+#filter-side #active-filter-tags .siteplan-date-filter-active-badge {
+    background-color: #edf4ff;
+    border: 1px solid #c7daf7;
+    color: #2057a3;
+    font-weight: 600;
+}
+
+#filter-side .siteplan-filtered-count-summary {
+    align-items: center;
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    color: #374151;
+    display: flex;
+    font-size: .78rem;
+    font-weight: 500;
+    gap: .45rem;
+    line-height: 1.35;
+    margin-bottom: .75rem;
+    padding: .45rem .65rem;
+}
+
+#filter-side .siteplan-filtered-count-summary i {
+    color: #2057a3;
+    flex-shrink: 0;
+    font-size: .8rem;
+}
+
+#filter-side .siteplan-filtered-count-summary strong {
+    color: #2057a3;
+    font-weight: 700;
+}
+
+/* Dark Layout Support - Sidebar Date Filter */
+.dark-layout #filter-side .siteplan-date-filter-box {
+    background: #283046;
+    border-color: rgba(255, 255, 255, .1);
+}
+
+.dark-layout #filter-side .siteplan-date-filter-box:focus-within {
+    background: #2d3650;
+    border-color: #4c86d4;
+}
+
+.dark-layout #filter-side .siteplan-date-filter-title {
+    color: #d0d2d6;
+}
+
+.dark-layout #filter-side .siteplan-date-filter-title i {
+    color: #60a5fa;
+}
+
+.dark-layout #filter-side .siteplan-date-filter-clear-btn {
+    background-color: #161d31;
+    border-color: #3b4253;
+    color: #b4b7bd;
+}
+
+.dark-layout #filter-side .siteplan-date-filter-clear-btn:hover,
+.dark-layout #filter-side .siteplan-date-filter-clear-btn:focus-visible {
+    background-color: rgba(32, 87, 163, .28);
+    border-color: #4c86d4;
+    color: #bfdbfe;
+}
+
+.dark-layout #filter-side .siteplan-date-filter-label {
+    color: #b4b7bd;
+}
+
+.dark-layout #filter-side .siteplan-date-filter-select,
+.dark-layout #filter-side .siteplan-date-filter-input {
+    background-color: #161d31;
+    border-color: #3b4253;
+    color: #d0d2d6;
+}
+
+.dark-layout #filter-side .siteplan-date-filter-select:focus,
+.dark-layout #filter-side .siteplan-date-filter-input:focus {
+    border-color: #4c86d4;
+    box-shadow: 0 0 0 .18rem rgba(76, 134, 212, .22);
+}
+
+.dark-layout #filter-side #active-filter-tags .siteplan-date-filter-active-badge {
+    background-color: rgba(32, 87, 163, .28);
+    border-color: rgba(96, 165, 250, .35);
+    color: #bfdbfe;
+}
+
+.dark-layout #filter-side .siteplan-filtered-count-summary {
+    background: #283046;
+    border-color: rgba(255, 255, 255, .1);
+    color: #d0d2d6;
+}
+
+.dark-layout #filter-side .siteplan-filtered-count-summary i,
+.dark-layout #filter-side .siteplan-filtered-count-summary strong {
+    color: #60a5fa;
+}

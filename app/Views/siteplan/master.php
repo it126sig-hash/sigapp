@@ -951,6 +951,7 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-backfill.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-backfill.css') ?>">
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-bottom-dock.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-bottom-dock.css') ?>">
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-quick-detail.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-quick-detail.css') ?>">
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-date-filter.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-date-filter.css') ?>">
 <!-- END: Vendor CSS-->
 
 <!-- BEGIN: Content-->
@@ -1144,6 +1145,34 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
                                     </div>
                                 </div>
 
+                                <div id="filter-tanggal-bulanan-container" class="siteplan-date-filter-box">
+                                    <div class="siteplan-date-filter-header">
+                                        <span class="siteplan-date-filter-title">
+                                            <i class="far fa-calendar-alt mr-25" aria-hidden="true"></i>Filter Tanggal (Bulan)
+                                        </span>
+                                        <button type="button"
+                                            id="btn-clear-filter-tanggal"
+                                            class="btn btn-sm siteplan-date-filter-clear-btn"
+                                            title="Hapus filter tanggal bulanan"
+                                            aria-label="Hapus filter tanggal bulanan"
+                                            hidden>
+                                            <i class="fas fa-times" aria-hidden="true"></i> Reset
+                                        </button>
+                                    </div>
+                                    <div class="siteplan-date-filter-field">
+                                        <label for="filter-tanggal-jenis" class="siteplan-date-filter-label">Jenis Tanggal</label>
+                                        <select id="filter-tanggal-jenis" class="form-control form-control-sm siteplan-date-filter-select"></select>
+                                    </div>
+                                    <div class="siteplan-date-filter-field">
+                                        <label for="filter-tanggal-mulai" class="siteplan-date-filter-label">Dari Bulan</label>
+                                        <input type="month" id="filter-tanggal-mulai" class="form-control form-control-sm siteplan-date-filter-input">
+                                    </div>
+                                    <div class="siteplan-date-filter-field mb-0">
+                                        <label for="filter-tanggal-selesai" class="siteplan-date-filter-label">Sampai Bulan</label>
+                                        <input type="month" id="filter-tanggal-selesai" class="form-control form-control-sm siteplan-date-filter-input">
+                                    </div>
+                                </div>
+
                                 <div class="divider divider-left mt-2 filter-masalah-options" style="display:none;">
                                     <div class="divider-text">Opsi Masalah</div>
                                 </div>
@@ -1176,6 +1205,10 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
                                 <!-- Rendered by JS: badges showing active filters -->
                             </div>
 
+                            <div id="siteplan-kavling-count-summary" class="siteplan-filtered-count-summary" aria-live="polite">
+                                <i class="fas fa-layer-group" aria-hidden="true"></i>
+                                <span class="siteplan-filtered-count-text">Menampilkan <strong>0</strong> dari <strong>0</strong> kavling</span>
+                            </div>
 
                             <div id="keterangan-warna-here"></div>
                             <hr class="siteplan-filter-export-divider">
@@ -1212,6 +1245,7 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
 <script src="<?= base_url() ?>assets/js/siteplan/interaction-highlight.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/interaction-highlight.js') ?>"></script>
 <script src="<?= base_url() ?>assets/js/siteplan/filter-state.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/filter-state.js') ?>"></script>
 <script src="<?= base_url() ?>assets/js/siteplan/shape-filter.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/shape-filter.js') ?>"></script>
+<script src="<?= base_url() ?>assets/js/siteplan/date-filter.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/date-filter.js') ?>"></script>
 <script src="<?= base_url() ?>assets/js/siteplan/tiket-overlay.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/tiket-overlay.js') ?>"></script>
 <script src="<?= base_url() ?>assets/js/siteplan/export-helper.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/export-helper.js') ?>"></script>
 <script src="<?= base_url() ?>assets/js/siteplan/target-overlay.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/target-overlay.js') ?>"></script>
