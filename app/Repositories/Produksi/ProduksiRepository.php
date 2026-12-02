@@ -3,16 +3,17 @@
 namespace App\Repositories\Produksi;
 
 use App\Services\HistoryService;
+use CodeIgniter\Database\BaseConnection;
 
 class ProduksiRepository
 {
     protected $db;
     protected HistoryService $historyService;
 
-    public function __construct()
+    public function __construct(?BaseConnection $db = null, ?HistoryService $historyService = null)
     {
-        $this->db = \Config\Database::connect();
-        $this->historyService = new HistoryService();
+        $this->db = $db ?? \Config\Database::connect();
+        $this->historyService = $historyService ?? new HistoryService();
     }
 
     public function getFilesByKavling(int $idKavling): array
@@ -399,9 +400,240 @@ class ProduksiRepository
         return $this->db->tableExists('produksi_jalan_progress_history');
     }
 
+    public function hasJalanSegmenTable(): bool
+    {
+        return $this->db->tableExists('produksi_jalan_segmen');
+    }
+
     public function insertJalanProgressHistory(array $fields): bool
     {
         return (bool) $this->db->table('produksi_jalan_progress_history')->insert($fields);
+    }
+
+    public function getJalanListForProduksi(int $idProyek): array
+    {
+        if ($idProyek <= 0) {
+            return [];
+        }
+
+        return $this->db->table('others')
+            ->select('others.*, j.nama_jalan, j.id_cluster, c.nama_cluster, c.id_proyek')
+            ->join('jalan j', 'j.id_jalan = others.id_jalan')
+            ->join('cluster c', 'c.id_cluster = j.id_cluster')
+            ->where('c.id_proyek', $idProyek)
+            ->where('others.tipe', 'jalan')
+            ->orderBy('c.nama_cluster', 'ASC')
+            ->orderBy('j.nama_jalan', 'ASC')
+            ->orderBy('others.id', 'ASC')
+            ->get()
+            ->getResult();
+    }
+
+    public function getJalanOtherDetail(int $idOthers): ?object
+    {
+        if ($idOthers <= 0) {
+            return null;
+        }
+
+        return $this->db->table('others')
+            ->select('others.*, j.nama_jalan, j.id_cluster, c.nama_cluster, c.id_proyek')
+            ->join('jalan j', 'j.id_jalan = others.id_jalan', 'left')
+            ->join('cluster c', 'c.id_cluster = j.id_cluster', 'left')
+            ->where('others.id', $idOthers)
+            ->get()
+            ->getRow() ?: null;
+    }
+
+    public function getJalanSegmentsByOthersId(int $idOthers): array
+    {
+        if ($idOthers <= 0 || !$this->hasJalanSegmenTable()) {
+            return [];
+        }
+
+        return $this->db->table('produksi_jalan_segmen')
+            ->where('id_others', $idOthers)
+            ->where('deleted_at', null)
+            ->orderBy('titik_awal', 'ASC')
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResult();
+    }
+
+    /**
+     * @param array<int, int|string> $othersIds
+     * @return array<int, array<int, object>>
+     */
+    public function getJalanSegmentsByOthersIds(array $othersIds): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $othersIds),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        if ($ids === [] || !$this->hasJalanSegmenTable()) {
+            return [];
+        }
+
+        $rows = $this->db->table('produksi_jalan_segmen')
+            ->whereIn('id_others', $ids)
+            ->where('deleted_at', null)
+            ->orderBy('titik_awal', 'ASC')
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResult();
+
+        $map = [];
+        foreach ($rows as $row) {
+            $othersId = (int) ($row->id_others ?? 0);
+            if ($othersId <= 0) {
+                continue;
+            }
+            $map[$othersId][] = $row;
+        }
+
+        return $map;
+    }
+
+    public function getJalanSegmentById(int $idSegmen): ?object
+    {
+        if ($idSegmen <= 0 || !$this->hasJalanSegmenTable()) {
+            return null;
+        }
+
+        return $this->db->table('produksi_jalan_segmen')
+            ->where('id', $idSegmen)
+            ->where('deleted_at', null)
+            ->get()
+            ->getRow() ?: null;
+    }
+
+    public function findOverlappingJalanSegments(
+        int $idOthers,
+        int $titikAwal,
+        int $titikAkhir,
+        ?int $excludeSegmentId = null
+    ): array {
+        if ($idOthers <= 0 || !$this->hasJalanSegmenTable()) {
+            return [];
+        }
+
+        $builder = $this->db->table('produksi_jalan_segmen')
+            ->where('id_others', $idOthers)
+            ->where('deleted_at', null)
+            ->where('titik_awal <', $titikAkhir)
+            ->where('titik_akhir >', $titikAwal);
+
+        if ($excludeSegmentId !== null && $excludeSegmentId > 0) {
+            $builder->where('id !=', $excludeSegmentId);
+        }
+
+        return $builder
+            ->orderBy('titik_awal', 'ASC')
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResult();
+    }
+
+    public function insertJalanSegment(array $data): int
+    {
+        if (!$this->hasJalanSegmenTable()) {
+            return 0;
+        }
+
+        if (!$this->db->table('produksi_jalan_segmen')->insert($data)) {
+            return 0;
+        }
+
+        return (int) $this->db->insertID();
+    }
+
+    public function updateJalanSegment(int $idSegmen, array $data): bool
+    {
+        if ($idSegmen <= 0 || !$this->hasJalanSegmenTable()) {
+            return false;
+        }
+
+        return (bool) $this->db->table('produksi_jalan_segmen')
+            ->where('id', $idSegmen)
+            ->where('deleted_at', null)
+            ->update($data);
+    }
+
+    public function softDeleteJalanSegment(int $idSegmen, int $userId): bool
+    {
+        if ($idSegmen <= 0 || !$this->hasJalanSegmenTable()) {
+            return false;
+        }
+
+        $now = date('Y-m-d H:i:s');
+
+        return (bool) $this->db->table('produksi_jalan_segmen')
+            ->where('id', $idSegmen)
+            ->where('deleted_at', null)
+            ->update([
+                'edit_by'    => $userId > 0 ? $userId : null,
+                'updated_at' => $now,
+                'deleted_at' => $now,
+            ]);
+    }
+
+    public function getJalanProgressHistory(int $idOthers, ?int $idSegmen = null, int $limit = 50, int $offset = 0): array
+    {
+        if ($idOthers <= 0 || !$this->hasJalanProgressHistoryTable()) {
+            return [];
+        }
+
+        $limit  = max(1, min(100, $limit));
+        $offset = max(0, $offset);
+
+        $builder = $this->db->table('produksi_jalan_progress_history h')
+            ->select('h.*, users.username')
+            ->join('users', 'users.id = h.add_by', 'left')
+            ->where('h.id_others', $idOthers);
+
+        if ($idSegmen !== null && $idSegmen > 0 && $this->db->fieldExists('id_segmen', 'produksi_jalan_progress_history')) {
+            $builder->where('h.id_segmen', $idSegmen);
+        }
+
+        return $builder
+            ->orderBy('h.id', 'DESC')
+            ->limit($limit, $offset)
+            ->get()
+            ->getResult();
+    }
+
+    public function recalculateOthersProgres(int $idOthers, ?int $userId = null): int
+    {
+        if ($idOthers <= 0) {
+            return 0;
+        }
+
+        $segments    = $this->getJalanSegmentsByOthersId($idOthers);
+        $weightedSum = 0;
+
+        foreach ($segments as $segment) {
+            $titikAwal  = (int) ($segment->titik_awal ?? 0);
+            $titikAkhir = (int) ($segment->titik_akhir ?? 0);
+            $span       = max(0, $titikAkhir - $titikAwal);
+            $progres    = max(0, min(100, (int) ($segment->progres ?? 0)));
+            $weightedSum += ($span * $progres);
+        }
+
+        $totalProgres = $segments === [] ? 0 : (int) round($weightedSum / 100);
+        $totalProgres = max(0, min(100, $totalProgres));
+
+        $fields = [
+            'progres'             => $totalProgres,
+            'produksi_updated_at' => date('Y-m-d H:i:s'),
+        ];
+
+        if ($userId !== null && $userId > 0) {
+            $fields['produksi_edit_by'] = $userId;
+        }
+
+        $this->updateOthers($idOthers, $fields);
+
+        return $totalProgres;
     }
 
     // ─── EXTENDED PROD DOMAIN ACCESS (ZERO CONTROLLER LAYER VIOLATIONS) ───

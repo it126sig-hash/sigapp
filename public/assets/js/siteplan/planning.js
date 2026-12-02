@@ -355,6 +355,8 @@
         renderPlanningTipePreview("")
         syncPlanningBatchTipeNote(false)
         syncPlanningTipeManualVisibility()
+        planningSetArahPointsValue("", { renderPreview: false })
+        syncPlanningArahJalanVisibility()
         $("#rotation").val("");
         $("#ui-rotation").val("");
         $("#rotation-icon").css("transform", "rotate(0deg)");
@@ -408,6 +410,8 @@ var act;
 if (typeof siteplan !== "undefined") {
   siteplan.on("dblclick dbltap", function (e) {
     if (typeof window.isExportCropModeActive === "function" && window.isExportCropModeActive()) return;
+    if (typeof window.isPlanningArahPickActive === "function" && window.isPlanningArahPickActive()) return;
+    if (typeof window.isProduksiSegmentPickActive === "function" && window.isProduksiSegmentPickActive()) return;
     if (typeof window.isTargetKerjaCanvasPickActive === "function" && window.isTargetKerjaCanvasPickActive()) return;
     if (typeof isManualSelectionActive === "function" ? isManualSelectionActive() : $("#tambah_jalan").prop("checked")) return;
 
@@ -578,6 +582,8 @@ function edit_kavling_batch() {
   renderPlanningTipePreview("");
   syncPlanningBatchTipeNote(false);
   syncPlanningTipeManualVisibility();
+  planningSetArahPointsValue("", { renderPreview: false });
+  syncPlanningArahJalanVisibility();
   $("#rotation").val("");
   $("#ui-rotation").val("");
   $("#rotation-icon").css("transform", "rotate(0deg)");
@@ -673,6 +679,16 @@ function edit_kavling_batch() {
           $("#f_luas").val(r[0].planning_luas);
           $("#f_nama").val(r[0].nama);
           $("#f_planning_keterangan").val(r[0].planning_keterangan);
+
+          if (tipe === "jalan") {
+            const savedArahPoints = (r[0].arah_points !== undefined && r[0].arah_points !== null && String(r[0].arah_points).trim() !== "")
+              ? r[0].arah_points
+              : (editdtt[0] && editdtt[0].data && editdtt[0].data.arah_points ? editdtt[0].data.arah_points : "");
+            planningSetArahPointsValue(savedArahPoints, { renderPreview: true });
+          } else {
+            planningSetArahPointsValue("", { renderPreview: false });
+          }
+          syncPlanningArahJalanVisibility();
 
           let d = r[0];
 
@@ -813,10 +829,15 @@ function edit_kavling() {
     url = base_url + "/siteplan/edit_kavling";
   }
 
+  let editRequestData = $("#fm-add_kavling").serialize() + "&" + csrfName + "=" + csrfHash;
+  if ($("#fm-add_kavling #id_jenis").val() === "jalan" && !/(?:^|&)arah_points=/.test(editRequestData)) {
+    editRequestData += "&arah_points=" + encodeURIComponent($("#planning_arah_points").val() || "");
+  }
+
   $.ajax({
     url: url,
     type: "post",
-    data: $("#fm-add_kavling").serialize() + "&" + csrfName + "=" + csrfHash, // /converting the form data into array and sending it to server
+    data: editRequestData, // /converting the form data into array and sending it to server
     dataType: "json",
     beforeSend: function () {
       $("#add-form-btn").html(
@@ -829,6 +850,8 @@ function edit_kavling() {
       if (response.success === true) {
         $("#tambah_jalan").prop("checked", false).trigger('change');
         planning_forget_hidden_move_nodes();
+        planningResetArahPickMode(true);
+        planningClearArahJalanPreview();
         Swal.fire({
           //position: 'bottom-end',
           icon: "success",
@@ -946,11 +969,16 @@ function add_kavling() {
   const safeNamaJalan = String($("#fm-add_kavling #id_jalan option:selected").text() || $("#fm-add_kavling #id_jalan").text() || "").trim();
   par += `&nama_jalan=${encodeURIComponent(safeNamaJalan)}&nama_tipe=${encodeURIComponent(safeNamaTipe)}`;
 
+  let addSerialized = $("#fm-add_kavling").serialize();
+  if ($("#fm-add_kavling #id_jenis").val() === "jalan" && !/(?:^|&)arah_points=/.test(addSerialized)) {
+    par += "&arah_points=" + encodeURIComponent($("#planning_arah_points").val() || "");
+  }
+
   $.ajax({
     url: base_url + "/siteplan/add_kavling",
     type: "post",
     data:
-      $("#fm-add_kavling").serialize() + par + "&" + csrfName + "=" + csrfHash, // /converting the form data into array and sending it to server
+      addSerialized + par + "&" + csrfName + "=" + csrfHash, // /converting the form data into array and sending it to server
     dataType: "json",
     beforeSend: function () {
       $("#add-form-btn").html(
@@ -971,6 +999,8 @@ function add_kavling() {
         }).then(function () {
           $("#modals-slide-in").modal("hide");
           $("#tambah_jalan").prop("checked", false).trigger('change');
+          planningResetArahPickMode(true);
+          planningClearArahJalanPreview();
           load_kavling();
           hapus_seleksi();
         });
@@ -1177,6 +1207,8 @@ $(document).on("click", "#modals-slide-in [data-planning-cancel-edit]", function
   planning_restore_hidden_move_nodes();
   planning_reset_move_state();
   planning_reset_simplify_state();
+  planningResetArahPickMode(true);
+  planningClearArahJalanPreview();
 });
 
 (function () {
@@ -1357,6 +1389,7 @@ $(document).on("click", "#modals-slide-in [data-planning-cancel-edit]", function
       renderPlanningTipePreview("");
     }
     syncPlanningTipeManualVisibility();
+    syncPlanningArahJalanVisibility();
   });
 
   $(document).on("click", "#planning-tipe-preview .planning-tipe-thumb-btn", function () {
@@ -1394,6 +1427,7 @@ $(document).ready(function() {
     // 4. Klik luar shape otomatis deselect
     if (typeof stage !== 'undefined') {
         stage.on('click.planningDeselect tap.planningDeselect', function(e) {
+            if (typeof window.isPlanningArahPickActive === 'function' && window.isPlanningArahPickActive()) return;
             if (typeof window.isTargetSetModeActive === 'function' && window.isTargetSetModeActive()) return;
             if (typeof window.isRequestKavlingCanvasPickActive === 'function' && window.isRequestKavlingCanvasPickActive()) return;
             if (typeof window.isTargetKerjaCanvasPickActive === 'function' && window.isTargetKerjaCanvasPickActive()) return;
@@ -1645,3 +1679,647 @@ function interactiveFacadeArrow(pointsArr, callback) {
         stage.on('tap.facade', clickHandler);
     }, 100);
 }
+
+
+/**************************** Arah Jalan (Planning) *****************************/
+var planningArahState = {
+    picking: false,
+    previousPoints: "",
+    draftCoords: [],
+    cursorPos: null,
+    pickDelayTimer: null,
+};
+
+window.isPlanningArahPickActive = function () {
+    return Boolean(planningArahState.picking);
+};
+
+function planningRoundCoord(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return 0;
+    return Math.round(num * 10) / 10;
+}
+
+function planningParseArahCoords(raw, options) {
+    const opts = options || {};
+    const minNumbers = opts.allowPartial ? 2 : 4;
+    let parts = [];
+
+    if (Array.isArray(raw)) {
+        parts = raw;
+    } else if (typeof raw === "string") {
+        const trimmed = raw.trim().replace(/^;+|;+$/g, "");
+        if (!trimmed) return [];
+        parts = trimmed.split(/\s*[,;]\s*/);
+    } else {
+        return [];
+    }
+
+    const nums = [];
+    for (let i = 0; i < parts.length; i++) {
+        if (parts[i] === "" || parts[i] === null || parts[i] === undefined) continue;
+        const parsed = Number(parts[i]);
+        if (!Number.isFinite(parsed)) {
+            return [];
+        }
+        nums.push(planningRoundCoord(parsed));
+    }
+
+    const evenLen = nums.length - (nums.length % 2);
+    if (evenLen < minNumbers) return [];
+    return nums.slice(0, evenLen);
+}
+
+function planningFormatArahCoords(coords) {
+    if (!Array.isArray(coords) || coords.length < 4 || coords.length % 2 !== 0) {
+        return "";
+    }
+    return coords.map(planningRoundCoord).join(",");
+}
+
+function planningGetArahLayer() {
+    if (typeof masked !== "undefined" && masked) return masked;
+    if (typeof siteplan !== "undefined" && siteplan) return siteplan;
+    if (typeof stage !== "undefined" && stage && typeof stage.getLayers === "function") {
+        const layers = stage.getLayers();
+        return layers && layers.length ? layers[0] : null;
+    }
+    return null;
+}
+
+function planningClearArahJalanPreview() {
+    const layer = planningGetArahLayer();
+    if (typeof stage !== "undefined" && stage && typeof stage.find === "function") {
+        const existing = stage.find("#planning-arah-preview-group");
+        if (existing && existing.length) {
+            existing.forEach(function (node) {
+                node.destroy();
+            });
+        }
+    }
+    if (layer && typeof layer.batchDraw === "function") {
+        layer.batchDraw();
+    }
+}
+
+function planningCreateArahBadgeLabel(x, y, text, bgColor, pointerDirection) {
+    const label = new Konva.Label({
+        x: x,
+        y: y,
+        listening: false,
+    });
+    label.add(
+        new Konva.Tag({
+            fill: bgColor,
+            stroke: "#ffffff",
+            strokeWidth: 1,
+            cornerRadius: 4,
+            pointerDirection: pointerDirection,
+            pointerWidth: 8,
+            pointerHeight: 5,
+            shadowColor: "rgba(15, 23, 42, 0.25)",
+            shadowBlur: 4,
+            shadowOffset: { x: 0, y: 1 },
+        }),
+    );
+    label.add(
+        new Konva.Text({
+            text: text,
+            fontFamily: "'Plus Jakarta Sans', sans-serif",
+            fontSize: 11,
+            fontStyle: "bold",
+            padding: 4,
+            fill: "#ffffff",
+        }),
+    );
+    return label;
+}
+
+function planningRenderArahPreview(coordsOrRaw, options) {
+    planningClearArahJalanPreview();
+    const layer = planningGetArahLayer();
+    if (!layer || typeof Konva === "undefined") return;
+
+    const opts = Object.assign({ previewCursor: null }, options || {});
+    const coords = Array.isArray(coordsOrRaw)
+        ? coordsOrRaw.slice()
+        : planningParseArahCoords(coordsOrRaw, { allowPartial: true });
+
+    if (coords.length < 2) {
+        layer.batchDraw();
+        return;
+    }
+
+    const previewGroup = new Konva.Group({
+        id: "planning-arah-preview-group",
+        listening: false,
+    });
+
+    if (
+        opts.previewCursor &&
+        Number.isFinite(opts.previewCursor.x) &&
+        Number.isFinite(opts.previewCursor.y)
+    ) {
+        const lastX = coords[coords.length - 2];
+        const lastY = coords[coords.length - 1];
+        const curX = planningRoundCoord(opts.previewCursor.x);
+        const curY = planningRoundCoord(opts.previewCursor.y);
+        if (Math.hypot(curX - lastX, curY - lastY) >= 4) {
+            previewGroup.add(
+                new Konva.Arrow({
+                    points: [lastX, lastY, curX, curY],
+                    stroke: "#2057a3",
+                    fill: "#2057a3",
+                    strokeWidth: 3,
+                    dash: [6, 4],
+                    pointerLength: 10,
+                    pointerWidth: 8,
+                    opacity: 0.78,
+                    lineCap: "round",
+                    lineJoin: "round",
+                }),
+            );
+        }
+    }
+
+    if (coords.length >= 4) {
+        previewGroup.add(
+            new Konva.Line({
+                points: coords,
+                stroke: "#ffffff",
+                strokeWidth: 7,
+                opacity: 0.92,
+                lineCap: "round",
+                lineJoin: "round",
+            }),
+        );
+        previewGroup.add(
+            new Konva.Arrow({
+                points: coords,
+                stroke: "#2057a3",
+                fill: "#2057a3",
+                strokeWidth: 4,
+                pointerLength: 12,
+                pointerWidth: 10,
+                lineCap: "round",
+                lineJoin: "round",
+            }),
+        );
+    }
+
+    for (let i = 2; i <= coords.length - 4; i += 2) {
+        previewGroup.add(
+            new Konva.Circle({
+                x: coords[i],
+                y: coords[i + 1],
+                radius: 4,
+                fill: "#2057a3",
+                stroke: "#ffffff",
+                strokeWidth: 1.5,
+            }),
+        );
+    }
+
+    const startX = coords[0];
+    const startY = coords[1];
+    previewGroup.add(
+        new Konva.Circle({
+            x: startX,
+            y: startY,
+            radius: 6,
+            fill: "#2a9d8f",
+            stroke: "#ffffff",
+            strokeWidth: 2,
+        }),
+    );
+    previewGroup.add(planningCreateArahBadgeLabel(startX, startY - 9, "Awal 0%", "#15803d", "down"));
+
+    if (coords.length >= 4) {
+        const endX = coords[coords.length - 2];
+        const endY = coords[coords.length - 1];
+        previewGroup.add(
+            new Konva.Circle({
+                x: endX,
+                y: endY,
+                radius: 6,
+                fill: "#2057a3",
+                stroke: "#ffffff",
+                strokeWidth: 2,
+            }),
+        );
+        previewGroup.add(planningCreateArahBadgeLabel(endX, endY + 9, "Akhir 100%", "#2057a3", "up"));
+    }
+
+    layer.add(previewGroup);
+    previewGroup.moveToTop();
+    layer.batchDraw();
+}
+
+function planningUpdateArahStatusUi(coords) {
+    const $status = $("#planning-arah-status");
+    const valid = Array.isArray(coords) && coords.length >= 4 && coords.length % 2 === 0;
+    const vertexCount = valid ? coords.length / 2 : 0;
+
+    if ($status.length) {
+        if (valid) {
+            $status
+                .text("Awal \u2192 Akhir (" + vertexCount + " titik)")
+                .removeClass("is-empty")
+                .addClass("is-set");
+        } else {
+            $status
+                .text("Belum ditentukan")
+                .removeClass("is-set")
+                .addClass("is-empty");
+        }
+    }
+
+    $("#btn-planning-reverse-arah, #btn-planning-reset-arah").prop("disabled", !valid);
+}
+
+function planningSetArahPointsValue(raw, options) {
+    const opts = options || {};
+    const coords = planningParseArahCoords(raw);
+    const formatted = planningFormatArahCoords(coords);
+
+    $("#planning_arah_points").val(formatted);
+    planningUpdateArahStatusUi(coords);
+
+    const isJalan = String($("#fm-add_kavling #id_jenis").val() || "").trim() === "jalan";
+    if (opts.renderPreview && isJalan && coords.length >= 4) {
+        planningRenderArahPreview(coords);
+    } else if (!coords.length) {
+        planningClearArahJalanPreview();
+    }
+
+    return coords;
+}
+
+function syncPlanningArahJalanVisibility() {
+    const $box = $("#planning-arah-jalan-box");
+    const $input = $("#planning_arah_points");
+    if (!$box.length || !$input.length) return;
+
+    const jenisVal = String($("#fm-add_kavling #id_jenis").val() || "").trim();
+    const isJalan = jenisVal === "jalan";
+
+    if (isJalan) {
+        $input.prop("disabled", false);
+        $box.removeAttr("hidden").show();
+        const coords = planningParseArahCoords($input.val());
+        planningUpdateArahStatusUi(coords);
+        if (coords.length >= 4 && $("#modals-slide-in").hasClass("show")) {
+            planningRenderArahPreview(coords);
+        }
+    } else {
+        $input.prop("disabled", true);
+        $box.attr("hidden", true).hide();
+        if (!planningArahState.picking) {
+            planningClearArahJalanPreview();
+        }
+    }
+}
+
+function planningComputeAutoArahFromPolygon() {
+    const isEditMode = act === "edit" && typeof editdtt !== "undefined" && editdtt.length > 0;
+    const workingPoints = planning_get_working_points(isEditMode);
+    let rawPoly = workingPoints.length > 0 ? workingPoints[0] : "";
+
+    if ((!rawPoly || rawPoly === "") && isEditMode && editdtt[0] && editdtt[0].points) {
+        rawPoly = editdtt[0].points;
+    }
+
+    const polyCoords = planningParseArahCoords(rawPoly, { allowPartial: true });
+    if (polyCoords.length < 6) {
+        return null;
+    }
+
+    if (typeof PolygonClip !== "undefined" && typeof PolygonClip.computeMABR === "function") {
+        const mabr = PolygonClip.computeMABR(polyCoords);
+        if (mabr && Array.isArray(mabr.points) && mabr.points.length >= 8) {
+            const p0 = { x: mabr.points[0], y: mabr.points[1] };
+            const p1 = { x: mabr.points[2], y: mabr.points[3] };
+            const p2 = { x: mabr.points[4], y: mabr.points[5] };
+            const p3 = { x: mabr.points[6], y: mabr.points[7] };
+
+            const len01 = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+            const len12 = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+
+            let startPt, endPt;
+            if (len01 >= len12) {
+                startPt = { x: (p0.x + p3.x) / 2, y: (p0.y + p3.y) / 2 };
+                endPt = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+            } else {
+                startPt = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 };
+                endPt = { x: (p3.x + p2.x) / 2, y: (p3.y + p2.y) / 2 };
+            }
+
+            return [
+                planningRoundCoord(startPt.x),
+                planningRoundCoord(startPt.y),
+                planningRoundCoord(endPt.x),
+                planningRoundCoord(endPt.y),
+            ];
+        }
+    }
+
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i < polyCoords.length; i += 2) {
+        if (polyCoords[i] < minX) minX = polyCoords[i];
+        if (polyCoords[i] > maxX) maxX = polyCoords[i];
+        if (polyCoords[i + 1] < minY) minY = polyCoords[i + 1];
+        if (polyCoords[i + 1] > maxY) maxY = polyCoords[i + 1];
+    }
+
+    const width = maxX - minX;
+    const height = maxY - minY;
+    if (width >= height) {
+        const midY = planningRoundCoord((minY + maxY) / 2);
+        return [planningRoundCoord(minX), midY, planningRoundCoord(maxX), midY];
+    }
+
+    const midX = planningRoundCoord((minX + maxX) / 2);
+    return [midX, planningRoundCoord(minY), midX, planningRoundCoord(maxY)];
+}
+
+function planningReverseArahPoints() {
+    const coords = planningParseArahCoords($("#planning_arah_points").val());
+    if (coords.length < 4) return;
+
+    const reversed = [];
+    for (let i = coords.length - 2; i >= 0; i -= 2) {
+        reversed.push(coords[i], coords[i + 1]);
+    }
+    planningSetArahPointsValue(reversed, { renderPreview: true });
+}
+
+function ensurePlanningArahCanvasBar() {
+    const $stageParent = $("#stage-parent");
+    if (!$stageParent.length) return $();
+
+    let $bar = $("#planning-arah-canvas-bar");
+    if ($bar.length) return $bar;
+
+    const barHtml =
+        '<div id="planning-arah-canvas-bar" hidden role="region" aria-label="Toolbar Penentuan Arah Jalan">' +
+            '<div class="planning-arah-bar-info">' +
+                '<span class="planning-arah-bar-badge" id="planning-arah-bar-count">0 titik</span>' +
+                '<span class="planning-arah-bar-hint" id="planning-arah-bar-hint">Klik titik Awal (0%) di kanvas</span>' +
+            '</div>' +
+            '<div class="planning-arah-bar-actions">' +
+                '<button type="button" class="btn btn-sm btn-outline-secondary" id="btn-planning-arah-undo" disabled>' +
+                    '<i class="fas fa-undo mr-25"></i>Undo' +
+                '</button>' +
+                '<button type="button" class="btn btn-sm btn-outline-danger" id="btn-planning-arah-cancel">Batal</button>' +
+                '<button type="button" class="btn btn-sm btn-primary planning-arah-bar-done" id="btn-planning-arah-done" disabled>' +
+                    '<i class="fas fa-check mr-25"></i>Selesai' +
+                '</button>' +
+            '</div>' +
+        '</div>';
+
+    $stageParent.prepend(barHtml);
+    $bar = $("#planning-arah-canvas-bar");
+
+    $bar.on("click", "#btn-planning-arah-undo", function () {
+        if (!planningArahState.picking || planningArahState.draftCoords.length < 2) return;
+        planningArahState.draftCoords.splice(-2, 2);
+        updatePlanningArahCanvasBar();
+        planningRenderArahPreview(planningArahState.draftCoords, {
+            previewCursor: planningArahState.cursorPos,
+        });
+    });
+
+    $bar.on("click", "#btn-planning-arah-cancel", function () {
+        window.cancelPlanningArahPick(false);
+    });
+
+    $bar.on("click", "#btn-planning-arah-done", function () {
+        finishPlanningArahPickMode();
+    });
+
+    return $bar;
+}
+
+function updatePlanningArahCanvasBar() {
+    const $bar = ensurePlanningArahCanvasBar();
+    if (!$bar.length) return;
+
+    const vertexCount = Math.floor(planningArahState.draftCoords.length / 2);
+    $("#planning-arah-bar-count").text(vertexCount + " titik");
+
+    if (vertexCount === 0) {
+        $("#planning-arah-bar-hint").text("Klik titik Awal (0%) di kanvas");
+    } else if (vertexCount === 1) {
+        $("#planning-arah-bar-hint").text("Titik Awal (0%) terpasang. Klik titik Akhir (100%) atau belokan berikutnya");
+    } else {
+        $("#planning-arah-bar-hint").text("Jalur Awal \u2192 Akhir (" + vertexCount + " titik). Klik lagi untuk tambah belokan, atau Selesai");
+    }
+
+    $("#btn-planning-arah-undo").prop("disabled", vertexCount < 1);
+    $("#btn-planning-arah-done").prop("disabled", vertexCount < 2);
+}
+
+function planningUnbindArahPickListeners() {
+    if (planningArahState.pickDelayTimer) {
+        clearTimeout(planningArahState.pickDelayTimer);
+        planningArahState.pickDelayTimer = null;
+    }
+    if (typeof stage !== "undefined" && stage) {
+        stage.off("click.planningArah tap.planningArah mousemove.planningArah");
+        if (typeof stage.container === "function" && stage.container()) {
+            stage.container().style.cursor = "default";
+        }
+    }
+    $(document).off("keydown.planningArah");
+}
+
+function planningResetArahPickMode(silent) {
+    planningArahState.picking = false;
+    planningArahState.draftCoords = [];
+    planningArahState.cursorPos = null;
+    planningUnbindArahPickListeners();
+
+    const $bar = $("#planning-arah-canvas-bar");
+    if ($bar.length) {
+        $bar.attr("hidden", true).hide();
+    }
+
+    if (!silent && $("#modals-slide-in").length) {
+        $("#modals-slide-in").modal("show");
+    }
+}
+
+window.cancelPlanningArahPick = function (silent) {
+    if (!planningArahState.picking) return;
+    const prev = planningArahState.previousPoints || "";
+    planningResetArahPickMode(Boolean(silent));
+
+    if (silent) {
+        planningSetArahPointsValue(prev, { renderPreview: false });
+        planningClearArahJalanPreview();
+    } else {
+        planningSetArahPointsValue(prev, { renderPreview: true });
+    }
+};
+
+function finishPlanningArahPickMode() {
+    if (!planningArahState.picking) return;
+    if (planningArahState.draftCoords.length < 4) {
+        Swal.fire({
+            icon: "warning",
+            title: "Titik Arah Belum Lengkap",
+            text: "Minimal pilih 2 titik di kanvas (Titik Awal 0% dan Titik Akhir 100%).",
+            timer: 1800,
+            showConfirmButton: false,
+        });
+        return;
+    }
+
+    const finalCoords = planningArahState.draftCoords.slice();
+    planningResetArahPickMode(false);
+    planningSetArahPointsValue(finalCoords, { renderPreview: true });
+}
+
+function planningGetStageRelativePos() {
+    if (typeof stage === "undefined" || !stage) return null;
+    if (typeof stage.getRelativePointerPosition === "function") {
+        const rel = stage.getRelativePointerPosition();
+        if (rel && Number.isFinite(rel.x) && Number.isFinite(rel.y)) {
+            return rel;
+        }
+    }
+    const pos = typeof stage.getPointerPosition === "function" ? stage.getPointerPosition() : null;
+    if (!pos) return null;
+    const t = stage.getAbsoluteTransform().copy();
+    t.invert();
+    return t.point(pos);
+}
+
+function startPlanningArahPickMode() {
+    if (typeof stage === "undefined" || !stage || !$("#stage-parent").length) {
+        Swal.fire({
+            icon: "warning",
+            title: "Kanvas Tidak Tersedia",
+            text: "Penentuan arah jalan di kanvas hanya dapat digunakan pada halaman Siteplan.",
+        });
+        return;
+    }
+
+    if (typeof window.SiteplanQuickDetail !== "undefined" && typeof window.SiteplanQuickDetail.close === "function") {
+        window.SiteplanQuickDetail.close();
+    }
+
+    planningUnbindArahPickListeners();
+
+    planningArahState.picking = true;
+    planningArahState.previousPoints = $("#planning_arah_points").val() || "";
+    planningArahState.draftCoords = [];
+    planningArahState.cursorPos = null;
+
+    $("#modals-slide-in").modal("hide");
+    planningClearArahJalanPreview();
+
+    const $bar = ensurePlanningArahCanvasBar();
+    updatePlanningArahCanvasBar();
+    $bar.removeAttr("hidden").show();
+
+    if (typeof stage.container === "function" && stage.container()) {
+        stage.container().style.cursor = "crosshair";
+    }
+
+    stage.on("mousemove.planningArah", function () {
+        if (!planningArahState.picking || planningArahState.draftCoords.length < 2) return;
+        const pos = planningGetStageRelativePos();
+        if (!pos) return;
+        planningArahState.cursorPos = pos;
+        planningRenderArahPreview(planningArahState.draftCoords, { previewCursor: pos });
+    });
+
+    $(document).on("keydown.planningArah", function (e) {
+        if (!planningArahState.picking) return;
+        if (e.key === "Escape") {
+            e.preventDefault();
+            window.cancelPlanningArahPick(false);
+            return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key && e.key.toLowerCase() === "z") {
+            e.preventDefault();
+            if (planningArahState.draftCoords.length >= 2) {
+                planningArahState.draftCoords.splice(-2, 2);
+                updatePlanningArahCanvasBar();
+                planningRenderArahPreview(planningArahState.draftCoords, {
+                    previewCursor: planningArahState.cursorPos,
+                });
+            }
+        }
+    });
+
+    planningArahState.pickDelayTimer = setTimeout(function () {
+        if (!planningArahState.picking) return;
+        stage.on("click.planningArah tap.planningArah", function (e) {
+            if (!planningArahState.picking) return;
+            const evt = e && e.evt ? e.evt : null;
+            if (evt && e.type !== "tap" && typeof evt.button === "number" && evt.button !== 0) {
+                return;
+            }
+            if (typeof stage.isDragging === "function" && stage.isDragging()) {
+                return;
+            }
+
+            const pos = planningGetStageRelativePos();
+            if (!pos) return;
+
+            const rx = planningRoundCoord(pos.x);
+            const ry = planningRoundCoord(pos.y);
+            const len = planningArahState.draftCoords.length;
+            if (len >= 2 && Math.hypot(rx - planningArahState.draftCoords[len - 2], ry - planningArahState.draftCoords[len - 1]) < 2) {
+                return;
+            }
+
+            planningArahState.draftCoords.push(rx, ry);
+            planningArahState.cursorPos = { x: rx, y: ry };
+            updatePlanningArahCanvasBar();
+            planningRenderArahPreview(planningArahState.draftCoords);
+        });
+    }, 80);
+}
+
+$(document).ready(function () {
+    $(document).on("click", "#btn-planning-set-arah", function () {
+        startPlanningArahPickMode();
+    });
+
+    $(document).on("click", "#btn-planning-auto-arah", function () {
+        const autoCoords = planningComputeAutoArahFromPolygon();
+        if (!autoCoords) {
+            Swal.fire({
+                icon: "warning",
+                title: "Poligon Tidak Valid",
+                text: "Poligon jalan minimal memiliki 3 titik untuk menghitung arah otomatis.",
+                timer: 2000,
+                showConfirmButton: false,
+            });
+            return;
+        }
+        planningSetArahPointsValue(autoCoords, { renderPreview: true });
+    });
+
+    $(document).on("click", "#btn-planning-reverse-arah", function () {
+        planningReverseArahPoints();
+    });
+
+    $(document).on("click", "#btn-planning-reset-arah", function () {
+        planningSetArahPointsValue("", { renderPreview: false });
+    });
+
+    $("#modals-slide-in").on("shown.bs.modal", function () {
+        syncPlanningArahJalanVisibility();
+    });
+
+    $("#modals-slide-in").on("hidden.bs.modal", function () {
+        if (planningArahState.picking) return;
+        if (typeof planningMoveState !== "undefined" && planningMoveState.active) return;
+        if (typeof isFacadeArrowActive !== "undefined" && isFacadeArrowActive) return;
+        planningClearArahJalanPreview();
+    });
+});

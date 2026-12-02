@@ -1027,6 +1027,10 @@ $routes->group('api/produksi', ['namespace' => 'App\Controllers\Api\Produksi', '
     $routes->post('get_gambarkerja',          'ProduksiController::get_gambarkerja');
     $routes->post('add_jalan',                'ProduksiController::add_jalan');
     $routes->post('edit_others',              'ProduksiController::edit_others');
+    $routes->get('jalan/list',                'ProduksiController::jalanList');
+    $routes->get('jalan/(:num)/segments',     'ProduksiController::jalanSegments/$1');
+    $routes->post('jalan/segment/save',       'ProduksiController::saveJalanSegment');
+    $routes->post('jalan/segment/delete',     'ProduksiController::deleteJalanSegment');
 
     // Sales API sub-group
     $routes->group('sales', function ($routes) {

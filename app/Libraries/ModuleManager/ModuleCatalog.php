@@ -586,6 +586,7 @@ class ModuleCatalog
                     'ChecklistItemModel.php',
                     'ChecklistSubItemModel.php',
                     'ChecklistWorkModel.php',
+                    'ProduksiJalanSegmenModel.php',
                 ],
                 'shims' => [
                     'app/Controllers/Produksi.php',

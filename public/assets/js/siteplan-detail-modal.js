@@ -35,70 +35,126 @@ function lihat_detail() {
     }
 
     function detail_others(sh) {
-        // alert(sh.data.tipe)
-        $("#f_detail_progres_jalan").val(0)
-        $(".t_luas_planning, .t_keterangan_planning, .t_luas_legal, .t_keterangan_legal, .t_luas_produksi, .t_keterangan_produksi, .r_progres").html("-")
-        $("#detail_produksi_jalan_history_wrap").addClass("d-none")
-        resetProduksiJalanHistoryTimeline("#detail_produksi_jalan_history")
+        const $modal = $("#modal_othersdetail");
+        const idOthers = Number(String(sh && sh.id ? sh.id : (editdtt[0] ? editdtt[0].id : "")).replace(/^others/, "")) || 0;
+        const tipe = sh && sh.data && sh.data.tipe ? String(sh.data.tipe).toLowerCase() : "";
+
+        $("#f_detail_progres_jalan").val(0);
+        $modal.find(".t_luas_planning, .t_keterangan_planning, .t_luas_legal, .t_keterangan_legal, .t_luas_produksi, .t_keterangan_produksi").html("-");
+        $modal.find(".r_progres").html("0");
+        $modal.find(".detail-progres-badge").removeClass("is-done is-partial is-zero").addClass("is-zero");
+        $("#detail_jalan_segments_wrap").addClass("d-none");
+        $("#detail_jalan_segments_list").empty();
+        $("#detail_produksi_jalan_history_wrap").addClass("d-none");
+        resetProduksiJalanHistoryTimeline("#detail_produksi_jalan_history");
+
         $.ajax({
             url: base_url + 'siteplan/get_others',
             type: 'post',
             data: {
                 [csrfName]: csrfHash,
-                id_kavling: editdtt[0].id.substr(6),
+                id_kavling: idOthers,
                 history_limit: PRODUKSI_JALAN_HISTORY_LIMIT,
                 history_offset: 0
             },
             dataType: 'json',
             success: function(r) {
-                csrfHash = r.token;
+                if (r && r.token) csrfHash = r.token;
 
-                if (r.data) {
+                if (r && r.data && r.data[0]) {
                     let d = r.data[0],
-                        progres = (d.progres) ? d.progres : 0;
-                    // $(".id_kavling").val(d.id)
-                    // $(".t_luas_legal, .t_luas_produksi").html("-")
+                        progres = Math.max(0, Math.min(100, Math.round(Number(d.progres) || 0)));
 
                     if (d.planning_luas) {
-                        $(".t_luas_planning").html(d.planning_luas + "  m&sup2  (" + d.planning_edit + ": " + format_datetime(d.planning_updated_at) + ")")
-                        $(".t_keterangan_planning").html(d.planning_keterangan)
+                        $modal.find(".t_luas_planning").html(escapeProduksiJalanHistoryValue(d.planning_luas) + " m&sup2; (" + escapeProduksiJalanHistoryValue(d.planning_edit || "-") + ": " + format_datetime(d.planning_updated_at) + ")");
+                        $modal.find(".t_keterangan_planning").html(escapeProduksiJalanHistoryValue(d.planning_keterangan || "-"));
                     }
 
                     if (d.legal_luas) {
-                        $(".t_luas_legal").html(d.legal_luas + "  m&sup2  (" + d.legal_edit + ": " + format_datetime(d.legal_updated_at) + ")")
-                        $(".t_keterangan_legal").html(d.legal_keterangan)
+                        $modal.find(".t_luas_legal").html(escapeProduksiJalanHistoryValue(d.legal_luas) + " m&sup2; (" + escapeProduksiJalanHistoryValue(d.legal_edit || "-") + ": " + format_datetime(d.legal_updated_at) + ")");
+                        $modal.find(".t_keterangan_legal").html(escapeProduksiJalanHistoryValue(d.legal_keterangan || "-"));
                     }
 
                     if (d.produksi_luas) {
-                        $(".t_luas_produksi").html(d.produksi_luas + "  m&sup2  (" + d.produksi_edit + ": " + format_datetime(d.produksi_updated_at) + ")")
-                        $(".t_keterangan_produksi").html(d.produksi_keterangan)
+                        $modal.find(".t_luas_produksi").html(escapeProduksiJalanHistoryValue(d.produksi_luas) + " m&sup2; (" + escapeProduksiJalanHistoryValue(d.produksi_edit || "-") + ": " + format_datetime(d.produksi_updated_at) + ")");
+                        $modal.find(".t_keterangan_produksi").html(escapeProduksiJalanHistoryValue(d.produksi_keterangan || "-"));
                     }
-                    $("#f_detail_progres_jalan").val(progres)
-                    $(".r_progres").html(progres)
-                    $("#detail_produksi_jalan_history_wrap").toggleClass("d-none", d.tipe !== "jalan")
-                    renderProduksiJalanHistoryTimeline("#detail_produksi_jalan_history", r.history || [], r, false)
 
+                    $("#f_detail_progres_jalan").val(progres);
+                    $modal.find(".r_progres").html(String(progres));
+                    const badgeCls = progres >= 100 ? "is-done" : (progres > 0 ? "is-partial" : "is-zero");
+                    $modal.find(".detail-progres-badge").removeClass("is-done is-partial is-zero").addClass(badgeCls);
+
+                    const isJalan = String(d.tipe || tipe).toLowerCase() === "jalan";
+                    $("#detail_jalan_segments_wrap").toggleClass("d-none", !isJalan);
+                    if (isJalan) {
+                        renderDetailJalanSegments(Array.isArray(d.segments) ? d.segments : []);
+                    }
+
+                    $("#detail_produksi_jalan_history_wrap").toggleClass("d-none", !isJalan);
+                    renderProduksiJalanHistoryTimeline("#detail_produksi_jalan_history", r.history || [], r, false);
                 }
-
             },
-            error: function() {
+            error: function(xhr) {
+                if (xhr && xhr.responseJSON && xhr.responseJSON.token) {
+                    csrfHash = xhr.responseJSON.token;
+                }
                 Swal.fire({
-
                     icon: 'error',
                     title: "Terjadi kesalahan",
                     showConfirmButton: false,
-                    //timer: 1500
-                })
-                return;
+                    timer: 1500
+                });
             }
         });
 
-
-
-        $(".label_alamat").html("<b>" + dt_proyek.nama_proyek + "</b>" + "<br/> <span class='capitalize'>" + sh.data.tipe + "<span>: " + sh.data.nama_jalan + "");
-        $('#modal_othersdetail').modal({
+        const proyekName = siteplanActiveProyekName();
+        const titleTarget = (sh && sh.data && (sh.data.nama_jalan || sh.data.nama)) || "-";
+        $("#label_detail_others").html(
+            (proyekName ? "<b>" + escapeProduksiJalanHistoryValue(proyekName) + "</b><br/>" : "") +
+            "<span class='capitalize'>" + escapeProduksiJalanHistoryValue(tipe || "Area") + "</span>: " +
+            escapeProduksiJalanHistoryValue(titleTarget)
+        );
+        $modal.modal({
             backdrop: 'static',
             keyboard: false
+        });
+    }
+
+    function renderDetailJalanSegments(segments) {
+        const $list = $("#detail_jalan_segments_list").empty();
+        if (!Array.isArray(segments) || segments.length === 0) {
+            $list.html('<div class="text-muted small">Belum ada segmen progres jalan yang tercatat.</div>');
+            return;
+        }
+
+        segments.forEach(function(seg) {
+            const prog = Math.max(0, Math.min(100, Math.round(Number(seg.progres) || 0)));
+            const cls = prog >= 100 ? "is-done" : (prog > 0 ? "is-partial" : "is-zero");
+            const color = prog >= 100 ? "#28c76f" : (prog > 0 ? "#ff9f43" : "#6c757d");
+            const nama = seg.nama_segmen || ("Segmen " + (seg.titik_awal ?? 0) + "% - " + (seg.titik_akhir ?? 0) + "%");
+            const job = seg.jenis_pekerjaan ? '<span class="prod-seg-job-pill">' + escapeProduksiJalanHistoryValue(seg.jenis_pekerjaan) + '</span>' : '';
+
+            const metaParts = [];
+            if (seg.produksi_luas) metaParts.push("Luas: " + escapeProduksiJalanHistoryValue(seg.produksi_luas));
+            if (seg.keterangan) metaParts.push(escapeProduksiJalanHistoryValue(seg.keterangan));
+
+            $list.append(
+                '<div class="prod-jalan-segment-item ' + cls + '">' +
+                    '<div class="d-flex flex-wrap align-items-center mb-25" style="gap:.35rem;">' +
+                        '<strong>' + escapeProduksiJalanHistoryValue(nama) + '</strong>' +
+                        '<span class="prod-seg-range-pill">' + Number(seg.titik_awal ?? 0) + '% &rarr; ' + Number(seg.titik_akhir ?? 0) + '%</span>' +
+                        job +
+                    '</div>' +
+                    '<div class="d-flex align-items-center" style="gap:.6rem;">' +
+                        '<div class="prod-seg-item-progress flex-grow-1">' +
+                            '<div style="width:' + prog + '%;height:100%;background:' + color + ';"></div>' +
+                        '</div>' +
+                        '<span class="font-weight-bold small" style="color:' + color + ';min-width:38px;text-align:right;">' + prog + '%</span>' +
+                    '</div>' +
+                    (metaParts.length ? '<div class="text-muted small mt-25">' + metaParts.join(' &bull; ') + '</div>' : '') +
+                '</div>'
+            );
         });
     }
 
@@ -141,23 +197,36 @@ function lihat_detail() {
         $.each(history, function(index, item) {
             let photos = "";
             $.each(item.foto_urls || [], function(fotoIndex, url) {
+                const safeUrl = escapeProduksiJalanHistoryValue(url);
                 photos +=
-                    '<a href="' + url + '" target="_blank" class="mr-1 mb-1 d-inline-block">' +
-                    '<img src="' + url + '" class="img-thumbnail produksi-jalan-timeline-photo" />' +
+                    '<a href="' + safeUrl + '" target="_blank" rel="noopener" class="mr-50 mb-50 d-inline-block">' +
+                    '<img src="' + safeUrl + '" class="img-thumbnail produksi-jalan-timeline-photo" alt="Foto progres jalan" />' +
                     '</a>';
             });
 
+            const hasRange = item.titik_awal !== null && item.titik_awal !== undefined
+                && item.titik_akhir !== null && item.titik_akhir !== undefined;
+            const rangeBadge = hasRange
+                ? '<span class="prod-seg-range-pill mr-50">' + Number(item.titik_awal) + '% &ndash; ' + Number(item.titik_akhir) + '%</span>'
+                : '';
+            const jobBadge = item.jenis_pekerjaan
+                ? '<span class="prod-seg-job-pill mr-50">' + escapeProduksiJalanHistoryValue(item.jenis_pekerjaan) + '</span>'
+                : '';
+
             $timeline.append(
                 '<div class="produksi-jalan-timeline-item">' +
-                    '<div class="d-flex justify-content-between align-items-start flex-wrap">' +
-                        '<div class="produksi-jalan-timeline-title">Progres ' +
-                            escapeProduksiJalanHistoryValue(item.progres) + '%</div>' +
+                    '<div class="d-flex justify-content-between align-items-start flex-wrap" style="gap:.4rem;">' +
+                        '<div class="produksi-jalan-timeline-title d-flex flex-wrap align-items-center">' +
+                            rangeBadge + jobBadge + '<span>Progres ' + escapeProduksiJalanHistoryValue(item.progres) + '%</span>' +
+                        '</div>' +
                         '<div class="produksi-jalan-timeline-meta">' + format_datetime(item.created_at) + '</div>' +
                     '</div>' +
-                    '<div class="produksi-jalan-timeline-meta mb-1">Oleh: ' +
-                        escapeProduksiJalanHistoryValue(item.username || '-') + '</div>' +
-                    '<div>' + escapeProduksiJalanHistoryValue(item.keterangan || '-') + '</div>' +
-                    (photos ? '<div class="mt-1">' + photos + '</div>' : '') +
+                    '<div class="produksi-jalan-timeline-meta mb-50">Oleh: ' +
+                        escapeProduksiJalanHistoryValue(item.username || '-') +
+                        (item.produksi_luas ? (' &bull; Luas: ' + escapeProduksiJalanHistoryValue(item.produksi_luas)) : '') +
+                    '</div>' +
+                    '<div class="small">' + escapeProduksiJalanHistoryValue(item.keterangan || '-') + '</div>' +
+                    (photos ? '<div class="mt-75">' + photos + '</div>' : '') +
                 '</div>'
             );
         });

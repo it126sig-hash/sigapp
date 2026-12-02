@@ -383,8 +383,17 @@ class SiteplanController extends BaseApiController
 
     public function add_kavling(): ResponseInterface
     {
-        $post   = $this->getRequestData();
-        $result = $this->siteplanService->addKavlingOrOthers($post, $this->currentUserId());
+        if ($denied = $this->ensurePlanningAccess()) {
+            return $denied;
+        }
+
+        $post = $this->getRequestData();
+
+        try {
+            $result = $this->siteplanService->addKavlingOrOthers($post, $this->currentUserId());
+        } catch (ServiceException $e) {
+            return $this->error($e->getMessage(), $e->getStatusCode(), $e->getErrors() ?: null);
+        }
 
         if ($this->wantsEnvelope()) {
             if (! ($result['success'] ?? false)) {
@@ -415,8 +424,17 @@ class SiteplanController extends BaseApiController
 
     public function edit_others(): ResponseInterface
     {
-        $post   = $this->getRequestData();
-        $result = $this->siteplanService->editOthers($post, $this->currentUserId());
+        if ($denied = $this->ensurePlanningAccess()) {
+            return $denied;
+        }
+
+        $post = $this->getRequestData();
+
+        try {
+            $result = $this->siteplanService->editOthers($post, $this->currentUserId());
+        } catch (ServiceException $e) {
+            return $this->error($e->getMessage(), $e->getStatusCode(), $e->getErrors() ?: null);
+        }
 
         if ($this->wantsEnvelope()) {
             if (! ($result['success'] ?? false)) {
@@ -537,6 +555,15 @@ class SiteplanController extends BaseApiController
     private function currentUserId(): int
     {
         return function_exists('user_id') ? (int) (user_id() ?? 0) : 0;
+    }
+
+    private function ensurePlanningAccess(): ?ResponseInterface
+    {
+        if (! function_exists('in_groups') || ! in_groups(['1', '6'])) {
+            return $this->error('Anda tidak memiliki izin untuk mengelola data siteplan planning.', 403);
+        }
+
+        return null;
     }
 
     private function wantsEnvelope(): bool

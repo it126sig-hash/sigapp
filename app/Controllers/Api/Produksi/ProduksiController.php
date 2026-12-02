@@ -3,6 +3,7 @@
 namespace App\Controllers\Api\Produksi;
 
 use App\Controllers\Api\BaseApiController;
+use App\Exceptions\ServiceException;
 use App\Libraries\Mpdf_lib;
 use App\Repositories\Produksi\ProduksiRepository;
 use App\Services\FileAccessService;
@@ -381,42 +382,150 @@ class ProduksiController extends BaseApiController
         ]);
     }
 
+    public function jalanList(): ResponseInterface
+    {
+        if ($guard = $this->guardProduksiJalanAccess()) {
+            return $guard;
+        }
+
+        try {
+            $data              = $this->readRequestData();
+            $requestedProyekId = (int) ($data['id_proyek'] ?? $this->request->getVar('id_proyek') ?? 0);
+            $idProyek          = $requestedProyekId > 0
+                ? $requestedProyekId
+                : (int) ($this->activeProyekService->getActiveId() ?? 0);
+
+            if ($idProyek <= 0) {
+                return $this->error('Proyek aktif belum dipilih', 422, ['id_proyek' => 'ID proyek wajib dipilih']);
+            }
+
+            $items = $this->produksiService->getJalanListForProduksi($idProyek);
+
+            return $this->success([
+                'id_proyek' => $idProyek,
+                'items'     => $items,
+            ], 'Daftar jalan produksi berhasil dimuat');
+        } catch (ServiceException $e) {
+            return $this->error($e->getMessage(), $e->getStatusCode(), $e->getErrors() !== [] ? $e->getErrors() : null);
+        } catch (\Throwable $e) {
+            log_message('error', '[ProduksiController::jalanList] {message}', ['message' => $e->getMessage()]);
+
+            return $this->error('Gagal memuat daftar jalan produksi.', 500);
+        }
+    }
+
+    public function jalanSegments(int $idOthers = 0): ResponseInterface
+    {
+        if ($guard = $this->guardProduksiJalanAccess()) {
+            return $guard;
+        }
+
+        try {
+            $result = $this->produksiService->getJalanSegments($idOthers);
+
+            return $this->success($result, 'Data segmen jalan berhasil dimuat');
+        } catch (ServiceException $e) {
+            return $this->error($e->getMessage(), $e->getStatusCode(), $e->getErrors() !== [] ? $e->getErrors() : null);
+        } catch (\Throwable $e) {
+            log_message('error', '[ProduksiController::jalanSegments] {message}', ['message' => $e->getMessage()]);
+
+            return $this->error('Gagal memuat data segmen jalan.', 500);
+        }
+    }
+
+    public function saveJalanSegment(): ResponseInterface
+    {
+        if ($guard = $this->guardProduksiJalanAccess()) {
+            return $guard;
+        }
+
+        try {
+            $userId        = (int) user_id();
+            $postVars      = array_merge((array) $this->request->getVar(), $this->readRequestData());
+            $uploadedFiles = (array) $this->request->getFiles();
+
+            $result = $this->produksiService->saveJalanSegment($postVars, $uploadedFiles, $userId);
+
+            return $this->success($result, 'Segmen progres jalan berhasil disimpan');
+        } catch (ServiceException $e) {
+            return $this->error($e->getMessage(), $e->getStatusCode(), $e->getErrors() !== [] ? $e->getErrors() : null);
+        } catch (\Throwable $e) {
+            log_message('error', '[ProduksiController::saveJalanSegment] {message}', ['message' => $e->getMessage()]);
+
+            return $this->error('Gagal menyimpan segmen progres jalan.', 500);
+        }
+    }
+
+    public function deleteJalanSegment(): ResponseInterface
+    {
+        if ($guard = $this->guardProduksiJalanAccess()) {
+            return $guard;
+        }
+
+        try {
+            $userId   = (int) user_id();
+            $data     = $this->readRequestData();
+            $idSegmen = (int) ($data['id_segmen'] ?? $data['id'] ?? $this->request->getVar('id_segmen') ?? $this->request->getVar('id') ?? 0);
+
+            if ($idSegmen <= 0) {
+                return $this->error('ID segmen tidak valid', 422, ['id_segmen' => 'ID segmen wajib diisi']);
+            }
+
+            $result = $this->produksiService->deleteJalanSegment($idSegmen, $userId);
+
+            return $this->success($result, 'Segmen jalan berhasil dihapus');
+        } catch (ServiceException $e) {
+            return $this->error($e->getMessage(), $e->getStatusCode(), $e->getErrors() !== [] ? $e->getErrors() : null);
+        } catch (\Throwable $e) {
+            log_message('error', '[ProduksiController::deleteJalanSegment] {message}', ['message' => $e->getMessage()]);
+
+            return $this->error('Gagal menghapus segmen jalan.', 500);
+        }
+    }
+
+    /**
+     * @deprecated Penambahan jalan manual oleh Produksi sudah dinonaktifkan.
+     */
     public function add_jalan(): ResponseInterface
     {
-        $userId  = (int) user_id();
-        $roleIds = function_exists('user') && user()
-            ? array_map('intval', array_keys(user()->getRoles()))
-            : [];
-        if ($roleIds === [] && $userId > 0) {
-            $roleIds = $this->fileAccessService->getUserRoles($userId);
-        }
-
-        if (!in_array(1, $roleIds, true) && !in_array(7, $roleIds, true)) {
-            return $this->response->setJSON([
-                'token'    => csrf_hash(),
-                'success'  => false,
-                'messages' => 'Kamu tidak memiliki akses untuk menambahkan jalan produksi',
-            ]);
-        }
-
-        $data   = array_merge((array) $this->request->getVar(), $this->readRequestData());
-        $result = $this->produksiService->addJalan($data, $userId);
-        $result['token'] = csrf_hash();
-
-        return $this->response->setJSON($result);
+        return $this->error(
+            'Penambahan jalan manual oleh Produksi sudah dinonaktifkan. Pilih jalan yang telah di-plot Planning melalui menu Progress Jalan.',
+            410
+        );
     }
 
     public function edit_others(): ResponseInterface
     {
+        if ($guard = $this->guardProduksiJalanAccess()) {
+            return $guard;
+        }
+
         $postVars      = array_merge((array) $this->request->getVar(), $this->readRequestData());
         $id            = (int) ($postVars['id_kavling'] ?? $postVars['id'] ?? $this->request->getVar('id_kavling') ?? 0);
         $uploadedFiles = (array) $this->request->getFiles();
         $userId        = (int) user_id();
 
         $result = $this->produksiService->editOthers($id, $postVars, $uploadedFiles, $userId);
-        $result['token'] = csrf_hash();
+        if (! ($result['success'] ?? false)) {
+            return $this->error((string) ($result['messages'] ?? 'Data gagal diperbaharui!'), 422);
+        }
 
-        return $this->response->setJSON($result);
+        return $this->success(['id' => $id], (string) ($result['messages'] ?? 'Data berhasil diperbaharui'));
+    }
+
+    private function guardProduksiJalanAccess(): ?ResponseInterface
+    {
+        $userId = (int) (user_id() ?? 0);
+        if ($userId <= 0) {
+            return $this->error('Silakan login terlebih dahulu', 401);
+        }
+
+        $roleIds = $this->resolveUserRoleIds($userId);
+        if (! in_array(1, $roleIds, true) && ! in_array(7, $roleIds, true)) {
+            return $this->error('Anda tidak memiliki akses untuk mengelola progres jalan produksi', 403);
+        }
+
+        return null;
     }
 
     private function resolveUserRoleIds(int $userId): array

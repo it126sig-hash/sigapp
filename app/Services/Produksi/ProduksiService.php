@@ -2,6 +2,7 @@
 
 namespace App\Services\Produksi;
 
+use App\Exceptions\ServiceException;
 use App\Repositories\Keuangan\CashoutSourceRepository;
 use App\Repositories\Produksi\ProduksiRepository;
 use App\Services\FileAccessService;
@@ -795,6 +796,271 @@ class ProduksiService
         ];
     }
 
+    public function getJalanListForProduksi(int $idProyek): array
+    {
+        if ($idProyek <= 0) {
+            return [];
+        }
+
+        $rows = $this->repo->getJalanListForProduksi($idProyek);
+        $othersIds = [];
+        foreach ($rows as $row) {
+            $id = (int) ($row->id ?? 0);
+            if ($id > 0) {
+                $othersIds[] = $id;
+            }
+        }
+
+        $segmentsMap = $othersIds !== []
+            ? $this->repo->getJalanSegmentsByOthersIds($othersIds)
+            : [];
+
+        foreach ($rows as $row) {
+            $id = (int) ($row->id ?? 0);
+            $row->segments = $id > 0 ? ($segmentsMap[$id] ?? []) : [];
+        }
+
+        return $rows;
+    }
+
+    public function getJalanSegments(int $idOthers): array
+    {
+        $jalan = $this->assertJalanOther($idOthers);
+        $segments = $this->repo->getJalanSegmentsByOthersId($idOthers);
+        $jalan->segments = $segments;
+
+        $history = $this->enrichJalanHistoryFotos(
+            $this->repo->getJalanProgressHistory($idOthers, null, 50, 0)
+        );
+
+        return [
+            'jalan'    => $jalan,
+            'segments' => $segments,
+            'history'  => $history,
+        ];
+    }
+
+    public function saveJalanSegment(array $postVars, array $uploadedFiles, int $userId): array
+    {
+        $idOthers = (int) ($postVars['id_others'] ?? 0);
+        $jalan = $this->assertJalanOther($idOthers);
+
+        if (!$this->repo->hasJalanSegmenTable() || !$this->repo->hasJalanProgressHistoryTable()) {
+            throw new ServiceException('Tabel segmen atau history progres jalan belum tersedia. Jalankan migration terlebih dahulu.', 500);
+        }
+
+        $idSegmen = (int) ($postVars['id_segmen'] ?? $postVars['id'] ?? 0);
+        if ($idSegmen > 0) {
+            $existingSegment = $this->repo->getJalanSegmentById($idSegmen);
+            if (!$existingSegment || (int) ($existingSegment->id_others ?? 0) !== $idOthers) {
+                throw new ServiceException('Data segmen jalan tidak ditemukan.', 404);
+            }
+        }
+
+        $errors     = [];
+        $titikAwal  = $this->parseStrictInt($postVars['titik_awal'] ?? null);
+        $titikAkhir = $this->parseStrictInt($postVars['titik_akhir'] ?? null);
+        $progresRaw = array_key_exists('progres', $postVars)
+            ? $postVars['progres']
+            : ($postVars['f_progres_jalan'] ?? null);
+        $progres    = $this->parseStrictInt($progresRaw);
+
+        if ($titikAwal === null || $titikAwal < 0 || $titikAwal > 100) {
+            $errors['titik_awal'] = 'Titik awal harus berupa bilangan bulat antara 0 sampai 100.';
+        }
+
+        if ($titikAkhir === null || $titikAkhir < 0 || $titikAkhir > 100) {
+            $errors['titik_akhir'] = 'Titik akhir harus berupa bilangan bulat antara 0 sampai 100.';
+        }
+
+        if ($titikAwal !== null && $titikAkhir !== null && !isset($errors['titik_awal'], $errors['titik_akhir']) && $titikAwal >= $titikAkhir) {
+            $errors['titik_akhir'] = 'Titik akhir harus lebih besar dari titik awal (0 <= titik_awal < titik_akhir <= 100).';
+        }
+
+        if ($progres === null || $progres < 0 || $progres > 100) {
+            $errors['progres'] = 'Progres segmen harus berupa bilangan bulat antara 0 sampai 100.';
+        }
+
+        $jenisPekerjaanRaw = trim((string) ($postVars['jenis_pekerjaan'] ?? ''));
+        $jenisPekerjaan    = $jenisPekerjaanRaw !== '' ? $jenisPekerjaanRaw : 'Basecourse';
+        if (mb_strlen($jenisPekerjaan) > 50) {
+            $errors['jenis_pekerjaan'] = 'Jenis pekerjaan maksimal 50 karakter.';
+        }
+
+        $namaSegmenRaw = trim((string) ($postVars['nama_segmen'] ?? ''));
+        if ($namaSegmenRaw !== '' && mb_strlen($namaSegmenRaw) > 120) {
+            $errors['nama_segmen'] = 'Nama segmen maksimal 120 karakter.';
+        }
+
+        $produksiLuas = $postVars['produksi_luas'] ?? $postVars['f_produksi_luas'] ?? null;
+        $produksiLuas = $produksiLuas !== null ? trim((string) $produksiLuas) : null;
+        if ($produksiLuas === '') {
+            $produksiLuas = null;
+        }
+        if ($produksiLuas !== null && mb_strlen($produksiLuas) > 100) {
+            $errors['produksi_luas'] = 'Luas produksi maksimal 100 karakter.';
+        }
+
+        if ($errors !== []) {
+            throw new ServiceException('Validasi segmen jalan gagal.', 422, $errors);
+        }
+
+        $namaSegmen = $namaSegmenRaw !== ''
+            ? $namaSegmenRaw
+            : sprintf('Segmen %d%% - %d%%', $titikAwal, $titikAkhir);
+        if (mb_strlen($namaSegmen) > 120) {
+            throw new ServiceException('Validasi segmen jalan gagal.', 422, [
+                'nama_segmen' => 'Nama segmen maksimal 120 karakter.',
+            ]);
+        }
+
+        $overlaps = $this->repo->findOverlappingJalanSegments(
+            $idOthers,
+            $titikAwal,
+            $titikAkhir,
+            $idSegmen > 0 ? $idSegmen : null
+        );
+        if ($overlaps !== []) {
+            $conflict      = $overlaps[0];
+            $conflictName  = (string) ($conflict->nama_segmen ?? 'Segmen lain');
+            $conflictRange = (int) ($conflict->titik_awal ?? 0) . '% - ' . (int) ($conflict->titik_akhir ?? 0) . '%';
+            $conflictMsg   = sprintf(
+                'Rentang segmen (%d%% - %d%%) bertabrakan dengan %s (%s).',
+                $titikAwal,
+                $titikAkhir,
+                $conflictName,
+                $conflictRange
+            );
+            throw new ServiceException($conflictMsg, 422, [
+                'titik_awal'  => $conflictMsg,
+                'titik_akhir' => $conflictMsg,
+            ]);
+        }
+
+        $keterangan = $postVars['keterangan'] ?? $postVars['produksi_keterangan'] ?? $postVars['f_produksi_keterangan'] ?? null;
+        $keterangan = $keterangan !== null ? trim((string) $keterangan) : null;
+        if ($keterangan === '') {
+            $keterangan = null;
+        }
+
+        $foto = $this->uploadJalanProgressFotos($uploadedFiles);
+        $now  = date('Y-m-d H:i:s');
+
+        $segmentPayload = [
+            'id_others'       => $idOthers,
+            'nama_segmen'     => $namaSegmen,
+            'titik_awal'      => $titikAwal,
+            'titik_akhir'     => $titikAkhir,
+            'progres'         => $progres,
+            'jenis_pekerjaan' => $jenisPekerjaan,
+            'produksi_luas'   => $produksiLuas,
+            'keterangan'      => $keterangan,
+            'edit_by'         => $userId > 0 ? $userId : null,
+            'updated_at'      => $now,
+        ];
+
+        $this->db->transStart();
+        try {
+            if ($idSegmen > 0) {
+                $updated = $this->repo->updateJalanSegment($idSegmen, $segmentPayload);
+                if (!$updated) {
+                    throw new ServiceException('Gagal memperbarui segmen jalan.', 500);
+                }
+                $savedSegmentId = $idSegmen;
+            } else {
+                $segmentPayload['add_by']     = $userId > 0 ? $userId : null;
+                $segmentPayload['created_at'] = $now;
+                $savedSegmentId = $this->repo->insertJalanSegment($segmentPayload);
+                if ($savedSegmentId <= 0) {
+                    throw new ServiceException('Gagal menyimpan segmen jalan.', 500);
+                }
+            }
+
+            $historyInserted = $this->repo->insertJalanProgressHistory([
+                'id_others'       => $idOthers,
+                'id_segmen'       => $savedSegmentId,
+                'titik_awal'      => $titikAwal,
+                'titik_akhir'     => $titikAkhir,
+                'jenis_pekerjaan' => $jenisPekerjaan,
+                'progres'         => $progres,
+                'produksi_luas'   => $produksiLuas,
+                'keterangan'      => $keterangan,
+                'foto'            => $foto,
+                'add_by'          => $userId > 0 ? $userId : null,
+                'created_at'      => $now,
+            ]);
+            if (!$historyInserted) {
+                throw new ServiceException('Gagal mencatat riwayat progres segmen jalan.', 500);
+            }
+
+            $progresTotal = $this->repo->recalculateOthersProgres($idOthers, $userId);
+            $this->db->transComplete();
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
+
+        if ($this->db->transStatus() === false) {
+            throw new ServiceException('Gagal menyimpan progres segmen jalan.', 500);
+        }
+
+        $updatedJalan = $this->repo->getJalanOtherDetail($idOthers) ?? $jalan;
+        $segments     = $this->repo->getJalanSegmentsByOthersId($idOthers);
+        $savedSegment = $this->repo->getJalanSegmentById($savedSegmentId);
+        $updatedJalan->segments = $segments;
+        $history = $this->enrichJalanHistoryFotos(
+            $this->repo->getJalanProgressHistory($idOthers, null, 50, 0)
+        );
+
+        return [
+            'jalan'         => $updatedJalan,
+            'segment'       => $savedSegment,
+            'segments'      => $segments,
+            'history'       => $history,
+            'progres_total' => $progresTotal,
+        ];
+    }
+
+    public function deleteJalanSegment(int $idSegmen, int $userId): array
+    {
+        $segment = $this->repo->getJalanSegmentById($idSegmen);
+        if (!$segment) {
+            throw new ServiceException('Data segmen jalan tidak ditemukan.', 404);
+        }
+
+        $idOthers = (int) ($segment->id_others ?? 0);
+
+        $this->db->transStart();
+        try {
+            $deleted = $this->repo->softDeleteJalanSegment($idSegmen, $userId);
+            if (!$deleted) {
+                throw new ServiceException('Gagal menghapus segmen jalan.', 500);
+            }
+
+            $progresTotal = $this->repo->recalculateOthersProgres($idOthers, $userId);
+            $this->db->transComplete();
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
+
+        if ($this->db->transStatus() === false) {
+            throw new ServiceException('Gagal menghapus segmen jalan.', 500);
+        }
+
+        $segments = $this->repo->getJalanSegmentsByOthersId($idOthers);
+
+        return [
+            'deleted_id'    => $idSegmen,
+            'id_others'     => $idOthers,
+            'progres_total' => $progresTotal,
+            'segments'      => $segments,
+        ];
+    }
+
+    /**
+     * @deprecated Penambahan jalan manual oleh Produksi sudah dinonaktifkan; gunakan segmen progres pada jalan Planning.
+     */
     public function addJalan(array $postVars, int $userId): array
     {
         $idJalan = (int) ($postVars['id_jalan'] ?? 0);
@@ -853,37 +1119,10 @@ class ProduksiService
         }
 
         if ($isJalan) {
-            $files = $uploadedFiles['produksi_jalan_foto'] ?? [];
-            if (!is_array($files)) {
-                $files = [$files];
-            }
-
-            $paths = [];
-            $allowedMime = ['image/jpg', 'image/jpeg', 'image/gif', 'image/png', 'image/webp'];
-
-            foreach ($files as $img) {
-                if (!$img instanceof UploadedFile || $img->getError() === UPLOAD_ERR_NO_FILE) {
-                    continue;
-                }
-                if (!$img->isValid()) {
-                    return ['success' => false, 'messages' => 'Foto kondisi jalan tidak valid'];
-                }
-                if (!in_array($img->getMimeType(), $allowedMime, true)) {
-                    return ['success' => false, 'messages' => 'Foto kondisi jalan harus berupa gambar'];
-                }
-                if ($img->getSize() > 12000 * 1024) {
-                    return ['success' => false, 'messages' => 'Ukuran foto kondisi jalan maksimal 12MB'];
-                }
-                $paths[] = $this->fileAccessService->storeAs(
-                    $img,
-                    'uploads/produksi_jalan_progress/' . date('Ymd') . '/',
-                    $img->getRandomName()
-                );
-            }
-
-            $foto = implode(';', $paths);
-            if ($foto !== '') {
-                $foto .= ';';
+            try {
+                $foto = $this->uploadJalanProgressFotos($uploadedFiles);
+            } catch (ServiceException $e) {
+                return ['success' => false, 'messages' => $e->getMessage()];
             }
         }
 
@@ -904,7 +1143,7 @@ class ProduksiService
         $this->repo->updateOthers($id, $fields);
 
         if ($isJalan) {
-            $this->repo->insertJalanProgressHistory([
+            $historyPayload = [
                 'id_others'       => $id,
                 'progres'         => $progres,
                 'produksi_luas'   => $fields['produksi_luas'],
@@ -912,7 +1151,14 @@ class ProduksiService
                 'foto'            => $foto,
                 'add_by'          => $userId,
                 'created_at'      => $now,
-            ]);
+            ];
+
+            if ($this->db->fieldExists('jenis_pekerjaan', 'produksi_jalan_progress_history')) {
+                $jenisPekerjaan = trim((string) ($postVars['slf_jenis'] ?? $postVars['jenis_pekerjaan'] ?? ''));
+                $historyPayload['jenis_pekerjaan'] = $jenisPekerjaan !== '' ? mb_substr($jenisPekerjaan, 0, 50) : null;
+            }
+
+            $this->repo->insertJalanProgressHistory($historyPayload);
         }
 
         $this->db->transComplete();
@@ -922,6 +1168,96 @@ class ProduksiService
             'success'  => $success,
             'messages' => $success ? 'Data berhasil diperbaharui' : 'Data gagal diperbaharui!',
         ];
+    }
+
+    private function assertJalanOther(int $idOthers): object
+    {
+        if ($idOthers <= 0) {
+            throw new ServiceException('Data jalan tidak ditemukan.', 404);
+        }
+
+        $jalan = $this->repo->getJalanOtherDetail($idOthers);
+        if (!$jalan || strtolower((string) ($jalan->tipe ?? '')) !== 'jalan') {
+            throw new ServiceException('Data jalan tidak ditemukan.', 404);
+        }
+
+        return $jalan;
+    }
+
+    private function parseStrictInt(mixed $value): ?int
+    {
+        if (is_bool($value) || $value === null) {
+            return null;
+        }
+
+        if (is_int($value)) {
+            return $value;
+        }
+
+        if (is_string($value)) {
+            $trimmed = trim($value);
+            if ($trimmed === '' || !preg_match('/^-?\d+$/', $trimmed)) {
+                return null;
+            }
+
+            return (int) $trimmed;
+        }
+
+        return null;
+    }
+
+    private function enrichJalanHistoryFotos(array $history): array
+    {
+        foreach ($history as $item) {
+            $item->foto_urls = $this->fileAccessService->pathUrlsFromDelimitedString(
+                $item->foto ?? '',
+                'produksi_jalan_progress'
+            );
+        }
+
+        return $history;
+    }
+
+    private function uploadJalanProgressFotos(array $uploadedFiles): string
+    {
+        $files = $uploadedFiles['produksi_jalan_foto'] ?? [];
+        if (!is_array($files)) {
+            $files = [$files];
+        }
+
+        $paths       = [];
+        $allowedMime = ['image/jpg', 'image/jpeg', 'image/gif', 'image/png', 'image/webp'];
+
+        foreach ($files as $img) {
+            if (!$img instanceof UploadedFile || $img->getError() === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            if (!$img->isValid()) {
+                throw new ServiceException('Foto kondisi jalan tidak valid', 422, [
+                    'produksi_jalan_foto' => 'Foto kondisi jalan tidak valid',
+                ]);
+            }
+            if (!in_array($img->getMimeType(), $allowedMime, true)) {
+                throw new ServiceException('Foto kondisi jalan harus berupa gambar', 422, [
+                    'produksi_jalan_foto' => 'Foto kondisi jalan harus berupa gambar',
+                ]);
+            }
+            if ($img->getSize() > 12000 * 1024) {
+                throw new ServiceException('Ukuran foto kondisi jalan maksimal 12MB', 422, [
+                    'produksi_jalan_foto' => 'Ukuran foto kondisi jalan maksimal 12MB',
+                ]);
+            }
+
+            $paths[] = $this->fileAccessService->storeAs(
+                $img,
+                'uploads/produksi_jalan_progress/' . date('Ymd') . '/',
+                $img->getRandomName()
+            );
+        }
+
+        $foto = implode(';', $paths);
+
+        return $foto !== '' ? $foto . ';' : '';
     }
 
     public function saveSlf(array $postVars, int $userId): bool

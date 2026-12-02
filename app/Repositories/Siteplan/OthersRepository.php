@@ -122,6 +122,43 @@ class OthersRepository
         return $this->db->tableExists('produksi_jalan_progress_history');
     }
 
+    /**
+     * Mengambil daftar segmen jalan aktif per id_others.
+     *
+     * @param array<int, int|string> $othersIds
+     * @return array<int, array<int, object>>
+     */
+    public function getSegmentsByOthersIds(array $othersIds): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $othersIds),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        if ($ids === [] || ! $this->db->tableExists('produksi_jalan_segmen')) {
+            return [];
+        }
+
+        $rows = $this->db->table('produksi_jalan_segmen')
+            ->whereIn('id_others', $ids)
+            ->where('deleted_at', null)
+            ->orderBy('titik_awal', 'ASC')
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResult();
+
+        $map = [];
+        foreach ($rows as $row) {
+            $othersId = (int) ($row->id_others ?? 0);
+            if ($othersId <= 0) {
+                continue;
+            }
+            $map[$othersId][] = $row;
+        }
+
+        return $map;
+    }
+
     public function countProgressHistory(int $idOthers): int
     {
         return $this->db->table('produksi_jalan_progress_history')

@@ -1,153 +1,255 @@
 <link rel="stylesheet" href="<?= base_url('assets/css/produksi.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/produksi.css') ?>">
-<div class="modal fade text-left" id="modal_produksi_add_jalan" tabindex="-1" role="dialog"
-	aria-labelledby="modal_produksi_add_jalan" aria-hidden="true">
-	<div class="modal-dialog modal-sm" role="document">
+<div class="modal modal-slide-in fade text-left" id="modal_fothersproduksi" tabindex="-1" role="dialog"
+	aria-labelledby="modal_fothersproduksi_title" aria-hidden="true">
+	<div class="modal-dialog sidebar-lg" role="document">
 		<div class="modal-content">
 			<div class="modal-header">
-				<h5 class="modal-title">Tambah Jalan Produksi</h5>
+				<div class="d-flex align-items-center" style="gap:.6rem;">
+					<span class="prod-others-title-icon"><i class="fas fa-road"></i></span>
+					<h5 class="modal-title mb-0" id="modal_fothersproduksi_title">Progress Jalan Produksi</h5>
+				</div>
 				<button type="button" class="close" data-dismiss="modal" aria-label="Close">
 					<span aria-hidden="true">&times;</span>
 				</button>
 			</div>
-			<form id="fm-produksi-add-jalan" class="add-new-record modal-content pt-0">
+			<form id="fm-fotherproduksi" enctype="multipart/form-data" class="add-new-record prod-others-form">
 				<div class="modal-body">
-					<input type="hidden" class="form-control" id="prod_jalan_points" name="points" value="" />
-
-					<div class="form-group">
-						<label for="prod_jalan_id_cluster">Cluster</label>
-						<select id="prod_jalan_id_cluster" name="id_cluster" class="select2 form-control"></select>
-					</div>
-
-					<div class="form-group">
-						<label for="prod_jalan_id_jalan">Blok/Jalan</label>
-						<select disabled id="prod_jalan_id_jalan" name="id_jalan" class="select2 form-control"></select>
-					</div>
-
-					<div class="form-group">
-						<label for="prod_jalan_progres">Progres</label>
-						<input type="range" onInput="$('.prod_jalan_r_progres').html($(this).val())" class="form-control-range"
-							min="0" max="100" step="1" id="prod_jalan_progres" name="f_progres_jalan" value="0">
-						<span class="prod_jalan_r_progres">0</span><span>%</span>
-					</div>
-
-					<div class="form-group">
-						<label for="prod_jalan_luas">Luas Dilapangan</label>
-						<input type="text" class="form-control" id="prod_jalan_luas" name="f_produksi_luas"
-							placeholder="Luas jalan dilapangan" />
-					</div>
-
-					<div class="form-group">
-						<label for="prod_jalan_keterangan">Keterangan</label>
-						<textarea class="form-control" id="prod_jalan_keterangan" name="f_produksi_keterangan" rows="3"
-							placeholder="Keterangan"></textarea>
-					</div>
-				</div>
-				<div class="modal-footer">
-					<button type="button" id="save_produksi_add_jalan-btn" class="btn btn-primary data-submit mr-1"
-						onclick="save_jalan_produksi()" href="javascript:void(0)">Simpan</button>
-					<button type="button" class="btn btn-outline-secondary" onclick="cancel_tambah_jalan_produksi()">Cancel</button>
-				</div>
-			</form>
-		</div>
-	</div>
-</div>
-<div class="modal fade text-left" id="modal_fothersproduksi" tabindex="-1" role="dialog"
-	aria-labelledby="modal_fothersproduksi" aria-hidden="true">
-	<div class="modal-dialog modal-lg" role="document">
-		<div class="modal-content">
-			<div class="modal-header">
-				<h5 class="modal-title" id="exampleModalLabel">Progres Jalan Produksi</h5>
-				<button type="button" class="close" data-dismiss="modal" aria-label="Close">
-					<span aria-hidden="true">&times;</span>
-				</button>
-			</div>
-			<form id="fm-fotherproduksi" enctype="multipart/form-data" class="add-new-record modal-content pt-0">
-				<div class="modal-body">
-					<p class="modal-title label_alamat" id="label_fothersproduksi"></p>
 					<input type="hidden" class="form-control id_kavling" name="id_kavling" value="" />
 					<input type="hidden" class="form-control" id="fother_points" name="points" value="" />
-					<input type="hidden" class="form-control" id="id_proyek" name="id_produksi" value="" />
+					<input type="hidden" class="form-control" id="fother_id_produksi" name="id_produksi" value="" />
+					<input type="hidden" id="f_progres_jalan" name="f_progres_jalan" value="0" />
+
+					<!-- Ringkasan & Pemilih Jalan Planning (Mode Jalan) -->
+					<div class="card mb-1 produksi-jalan-only" id="prod-jalan-picker-wrap">
+						<div class="card-body">
+							<div class="divider divider-left mt-0">
+								<div class="divider-text">Jalan Planning</div>
+							</div>
+							<div class="form-group mb-1">
+								<label for="prod-jalan-select">Pilih Jalan dari Planning</label>
+								<select id="prod-jalan-select" class="form-control"></select>
+							</div>
+							<div id="prod-jalan-picker-empty" class="alert alert-info mb-0 d-none" role="alert">
+								Pilih jalan Planning pada daftar di atas untuk melihat atau mengisi progres segmen A &rarr; B.
+							</div>
+							<div id="prod-jalan-summary-box">
+								<p class="modal-title label_alamat mb-75" id="label_fothersproduksi"></p>
+								<div class="prod-jalan-summary-grid">
+									<div class="info-row mb-0">
+										<div class="info-label">Luas Siteplan</div>
+										<div class="info-value t_luas_planning">-</div>
+									</div>
+									<div class="info-row mb-0">
+										<div class="info-label">Luas Sertifikat</div>
+										<div class="info-value t_luas_legal">-</div>
+									</div>
+									<div class="info-row mb-0">
+										<div class="info-label">Progres Total</div>
+										<div class="info-value">
+											<span class="badge prod-jalan-total-badge" id="prod-jalan-total-progres">0%</span>
+										</div>
+									</div>
+									<div class="info-row mb-0">
+										<div class="info-label">Arah Jalan Planning</div>
+										<div class="info-value">
+											<span class="prod-jalan-arah-badge is-fallback" id="prod-jalan-arah-status">Default sumbu</span>
+										</div>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<!-- Ringkasan Fasilitas Non-Jalan (fasos/rth/fasum) -->
+					<div class="card mb-1 produksi-nonjalan-only d-none" id="prod-nonjalan-summary-wrap">
+						<div class="card-body">
+							<p class="modal-title label_alamat mb-75" id="label_fothernonjalan_produksi"></p>
+							<div class="row">
+								<div class="col-md-6 mb-50 mb-md-0">
+									<div class="info-row mb-0">
+										<div class="info-label">Luas di Siteplan</div>
+										<div class="info-value t_luas_planning">-</div>
+									</div>
+								</div>
+								<div class="col-md-6">
+									<div class="info-row mb-0">
+										<div class="info-label">Luas di Sertifikat</div>
+										<div class="info-value t_luas_legal">-</div>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
 
 					<ul class="nav nav-tabs" role="tablist">
 						<li class="nav-item">
 							<a class="nav-link active" id="prod-jalan-progress-tab" data-toggle="tab"
-								href="#prod-jalan-progress" role="tab" aria-selected="true">Progres</a>
+								href="#prod-jalan-progress" role="tab" aria-selected="true">
+								<i class="fas fa-tasks mr-50"></i>Progres
+							</a>
 						</li>
 						<li class="nav-item produksi-jalan-only">
 							<a class="nav-link" id="prod-jalan-history-tab" data-toggle="tab" href="#prod-jalan-history"
-								role="tab" aria-selected="false">History</a>
+								role="tab" aria-selected="false">
+								<i class="fas fa-history mr-50"></i>History
+							</a>
 						</li>
 					</ul>
 
-					<div class="tab-content pt-1">
-						<div class="tab-pane active" id="prod-jalan-progress" aria-labelledby="prod-jalan-progress-tab"
-							role="tabpanel">
-							<div class="row">
-								<div class="col-md-6">
-									<span>Luas di Siteplan : <br>
-										<span class='t_luas_planning'></span>
-									</span>
+					<div class="tab-content">
+						<div class="tab-pane active" id="prod-jalan-progress" aria-labelledby="prod-jalan-progress-tab" role="tabpanel">
+							<!-- Daftar Segmen Jalan -->
+							<div class="produksi-jalan-only" id="prod-jalan-segments-card">
+								<div class="d-flex flex-wrap align-items-center justify-content-between mb-75" style="gap:.5rem;">
+									<div class="divider divider-left flex-grow-1 mb-0 mt-0">
+										<div class="divider-text">Daftar Segmen Jalan</div>
+									</div>
+									<button type="button" id="btn-prod-new-segment" class="btn btn-sm btn-outline-primary">
+										<i class="fas fa-plus mr-25"></i>+ Segmen Baru
+									</button>
 								</div>
-								<div class="col-md-6">
-									<span>Luas di Sertifikat : <br>
-										<span class='t_luas_legal'></span>
-									</span>
-								</div>
+								<div id="prod-jalan-segment-list" class="mb-1"></div>
 							</div>
-							<hr>
 
-							<div class="form-group">
-								<label for="f_progres_jalan">Progres</label>
-								<input type="range" onInput="$('.r_progres').html($(this).val())" class="form-control-range"
-									min="0" max="100" step="1" id="f_progres_jalan" name="f_progres_jalan">
-								<span class="r_progres"></span><span>%</span>
-							</div>
-							<div class="form-group">
-								<label for="f_progres_jalan">Status</label>
-								<select id="slf_jenis" name="slf_jenis" class="form-control">
-									<option value="">Basecourse</option>
-									<option value="Basecourse">Basecourse</option>
-									<option value="Paving">Paving</option>
-								</select>
+							<!-- Form Segmen Titik A -> Titik B -->
+							<div class="produksi-jalan-only" id="prod-jalan-segment-form-wrap">
+								<div class="divider divider-left">
+									<div class="divider-text" id="prod-seg-form-title">Tambah Segmen Baru (Titik A &rarr; Titik B)</div>
+								</div>
+								<input type="hidden" id="prod_seg_id" name="id_segmen" value="" />
+
+								<div class="row">
+									<div class="col-md-7">
+										<div class="form-group">
+											<label for="prod_seg_nama">Nama Segmen <span class="text-muted font-weight-normal">(Opsional)</span></label>
+											<input type="text" class="form-control" id="prod_seg_nama" name="nama_segmen"
+												maxlength="120" placeholder="Contoh: Segmen Awal Gerbang (otomatis jika kosong)" />
+										</div>
+									</div>
+									<div class="col-md-5">
+										<div class="form-group">
+											<label for="slf_jenis">Jenis Pekerjaan</label>
+											<select id="slf_jenis" name="jenis_pekerjaan" class="form-control">
+												<option value="Basecourse">Basecourse</option>
+												<option value="Paving">Paving</option>
+											</select>
+										</div>
+									</div>
+								</div>
+
+								<div class="form-group prod-seg-slider-box">
+									<div class="d-flex flex-wrap justify-content-between align-items-center mb-25" style="gap:.4rem;">
+										<label class="mb-0">Rentang Segmen (Titik A &rarr; Titik B)</label>
+										<button type="button" id="btn-prod-pick-canvas" class="btn btn-sm btn-outline-primary">
+											<i class="fas fa-crosshairs mr-25"></i>Pilih di Kanvas
+										</button>
+									</div>
+									<div class="d-flex flex-wrap justify-content-between align-items-center mb-50" style="gap:.35rem;">
+										<small id="prod-seg-pick-hint" class="text-muted">Klik Titik A lalu Titik B pada jalan di kanvas atau geser slider</small>
+										<small class="text-muted">Arah Planning (0% &rarr; 100%)</small>
+									</div>
+
+									<!-- Track Indikator Terpakai -->
+									<div class="prod-seg-occupied-wrap mb-75">
+										<div class="d-flex justify-content-between prod-seg-scale-label mb-25">
+											<span>Segmen Terpakai</span>
+											<span id="prod-seg-active-range-label">0% &rarr; 100%</span>
+										</div>
+										<div id="prod-seg-occupied-track" class="prod-seg-occupied-track" aria-label="Indikator segmen terpakai"></div>
+									</div>
+
+									<!-- Dual-Handle noUiSlider -->
+									<div class="px-50 pt-50 pb-75">
+										<div id="prod-seg-range-slider" class="prod-seg-nouislider"></div>
+									</div>
+									<div class="d-flex justify-content-between prod-seg-scale-ticks mb-75">
+										<span>0% (Titik Awal)</span>
+										<span>50%</span>
+										<span>100% (Titik Akhir)</span>
+									</div>
+
+									<div class="row">
+										<div class="col-6">
+											<label for="prod_seg_titik_awal">Titik Awal A (%)</label>
+											<div class="input-group input-group-sm">
+												<input type="number" class="form-control" id="prod_seg_titik_awal" name="titik_awal"
+													min="0" max="99" step="1" value="0" />
+												<div class="input-group-append"><span class="input-group-text">%</span></div>
+											</div>
+										</div>
+										<div class="col-6">
+											<label for="prod_seg_titik_akhir">Titik Akhir B (%)</label>
+											<div class="input-group input-group-sm">
+												<input type="number" class="form-control" id="prod_seg_titik_akhir" name="titik_akhir"
+													min="1" max="100" step="1" value="100" />
+												<div class="input-group-append"><span class="input-group-text">%</span></div>
+											</div>
+										</div>
+									</div>
+
+									<div id="prod-seg-overlap-alert" class="alert alert-danger mt-75 mb-0 d-none" role="alert"></div>
+								</div>
+
+								<div class="form-group">
+									<label for="prod_seg_progres">Progres Segmen</label>
+									<div class="prod-seg-progress-box">
+										<input type="range" class="form-control-range" min="0" max="100" step="1"
+											id="prod_seg_progres" name="progres" value="0" />
+										<span class="prod-seg-progress-value"><span class="r_seg_progres">0</span>%</span>
+									</div>
+								</div>
 							</div>
 
 							<div class="form-group">
 								<label for="f_produksi_luas">Luas Dilapangan</label>
 								<input type="text" class="form-control" id="f_produksi_luas" name="f_produksi_luas"
-									placeholder="Luas jalan dilapangan" />
+									placeholder="Luas jalan / area dilapangan" />
 							</div>
 
 							<div class="form-group">
 								<label for="f_produksi_keterangan">Keterangan</label>
 								<textarea class="form-control" id="f_produksi_keterangan" name="f_produksi_keterangan" rows="3"
-									placeholder="Keterangan"></textarea>
+									placeholder="Keterangan progres / kondisi lapangan"></textarea>
 							</div>
 
 							<button id="pindah_lokasi_btn_produksi" onclick="pindah_others_produksi()" type="button"
-								class="btn btn-outline-primary btn-block waves-effect mb-1">Pindah Lokasi</button>
+								class="btn btn-outline-primary btn-block waves-effect mb-1 produksi-nonjalan-only d-none">
+								<i class="fas fa-map-marker-alt mr-50"></i>Pindah Lokasi
+							</button>
 
-							<div class="form-group produksi-jalan-only">
+							<div class="form-group mb-0 produksi-jalan-only">
 								<label for="produksi_jalan_foto">Foto Kondisi Jalan Saat Ini</label>
-								<div class="custom-file">
-									<input type="file" class="custom-file-input" accept="image/*" multiple
-										name="produksi_jalan_foto[]" id="produksi_jalan_foto"
-										onchange="displayUploadedFiles(this, 'list_produksi_jalan_foto')" />
-									<label class="custom-file-label" id="label_produksi_jalan_foto"
-										for="produksi_jalan_foto">Bisa lebih dari 1 foto</label>
+								<div id="prod-jalan-dropzone" class="bpb-dropzone prod-jalan-dropzone" tabindex="0">
+									<i class="fas fa-cloud-upload-alt mr-50"></i>
+									<span id="label_produksi_jalan_foto">Klik atau seret foto ke sini (bisa lebih dari 1 foto)</span>
+									<input type="file" class="prod-jalan-file-input" accept="image/*" multiple
+										name="produksi_jalan_foto[]" id="produksi_jalan_foto" />
 								</div>
 								<div id="list_produksi_jalan_foto" class="mt-1"></div>
 							</div>
 						</div>
-						<div class="tab-pane produksi-jalan-only" id="prod-jalan-history" aria-labelledby="prod-jalan-history-tab"
-							role="tabpanel">
-							<div id="produksi_jalan_history" class="pt-1"></div>
+						<div class="tab-pane produksi-jalan-only" id="prod-jalan-history" aria-labelledby="prod-jalan-history-tab" role="tabpanel">
+							<div class="d-flex flex-wrap align-items-center justify-content-between mb-75" style="gap:.5rem;">
+								<div class="divider divider-left flex-grow-1 mb-0 mt-0">
+									<div class="divider-text">Riwayat Progres Jalan</div>
+								</div>
+								<div style="min-width:210px;">
+									<select id="prod-jalan-history-filter" class="form-control form-control-sm">
+										<option value="">Semua Segmen</option>
+									</select>
+								</div>
+							</div>
+							<div id="produksi_jalan_history" class="pt-50"></div>
 						</div>
 					</div>
 				</div>
 				<div class="modal-footer">
+					<button type="button" id="btn-prod-cancel-edit-segment" class="btn btn-outline-secondary mr-auto d-none">
+						Batal Edit Segmen
+					</button>
 					<button type="button" id="save_fotherproduksi-btn" class="btn btn-primary data-submit mr-1"
-						onclick="save_fotherproduksi()" href="javascript:void(0)">Simpan</button>
-					<button type="reset" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>
+						onclick="save_fotherproduksi()">Simpan</button>
+					<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Tutup</button>
 				</div>
 			</form>
 		</div>

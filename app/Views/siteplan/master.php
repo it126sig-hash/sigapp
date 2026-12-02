@@ -18,6 +18,8 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
     href="<?= base_url() ?>app-assets/vendors/css/pickers/flatpickr/flatpickr.min.css">
 <link rel="stylesheet" type="text/css" href="<?= base_url() ?>app-assets/vendors/css/extensions/sweetalert2.min.css">
 <link rel="stylesheet" type="text/css" href="<?= base_url() ?>app-assets/vendors/css/forms/select/select2.min.css">
+<link rel="stylesheet" type="text/css" href="<?= base_url() ?>app-assets/vendors/css/extensions/nouislider.min.css">
+<link rel="stylesheet" type="text/css" href="<?= base_url() ?>app-assets/css/plugins/extensions/ext-component-sliders.css">
 <link rel="stylesheet" type="text/css" href="<?= base_url() ?>assets/css/richtext.min.css">
 <script>
     const rolename = '<?= $v ?>';
@@ -952,6 +954,9 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-bottom-dock.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-bottom-dock.css') ?>">
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-quick-detail.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-quick-detail.css') ?>">
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-date-filter.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-date-filter.css') ?>">
+<?php if ($k != 7 && $k != 1): ?>
+    <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/produksi.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/produksi.css') ?>">
+<?php endif; ?>
 <!-- END: Vendor CSS-->
 
 <!-- BEGIN: Content-->
@@ -1236,6 +1241,8 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
 <script src="<?= base_url() ?>assets/js/jquery.richtext.min.js"></script>
 <script src="<?= base_url() ?>app-assets/vendors/js/extensions/sweetalert2.all.min.js"></script>
 <script src="<?= base_url() ?>app-assets/vendors/js/forms/select/select2.full.min.js"></script>
+<script src="<?= base_url() ?>app-assets/vendors/js/extensions/wNumb.min.js"></script>
+<script src="<?= base_url() ?>app-assets/vendors/js/extensions/nouislider.min.js"></script>
 <script src="<?= base_url() ?>app-assets/vendors/js/html2canvas/html2canvas.min.js"></script>
 <script src="<?= base_url() ?>app-assets/js/scripts/charts/chart.js"></script>
 <!-- <script src="<?= base_url() ?>assets/js/scripts.js"></script> -->
@@ -1749,39 +1756,85 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
         </div>
     </div>
 </div>
-<div class="fade modal text-left" id="modal_othersdetail" aria-labelledby="modal_othersdetail" role="dialog"
+<div class="fade modal text-left" id="modal_othersdetail" aria-labelledby="modal_othersdetail_title" role="dialog"
     aria-hidden="true" tabindex="-1">
     <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="exampleModalLabel">Detail</h5><button class="close" type="button"
-                    data-dismiss="modal" aria-label="Close"><span aria-hidden="true">x</span></button>
+                <div class="d-flex align-items-center" style="gap:.6rem;">
+                    <span class="detail-others-icon"><i class="fas fa-road"></i></span>
+                    <h5 class="modal-title mb-0" id="modal_othersdetail_title">Detail</h5>
+                </div>
+                <button class="close" type="button" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
             </div>
-            <form class="modal-content pt-0 add-new-record" id="fm-fotherproduksi">
+            <form class="others-detail-form add-new-record" id="fm-detail-others">
                 <div class="modal-body">
-                    <p class="modal-title label_alamat" id="label_fothersproduksi"></p><br><span><strong>Luas di
-                            Siteplan :</strong><br><span
-                            class="t_luas_planning"></span></span><br><span><strong>Keterangan Planning
-                            :</strong><br><span class="t_keterangan_planning"></span></span><br><br><span><strong>Luas
-                            di Sertifikat :</strong><br><span
-                            class="t_luas_legal"></span></span><br><span><strong>Keterangan Legal :</strong><br><span
-                            class="t_keterangan_legal"></span></span><br><br><span><strong>Luas di Lapangan
-                            :</strong><br><span class="t_luas_produksi"></span></span><br><span><strong>Keterangan
-                            Produksi :</strong><br><span class="t_keterangan_produksi"></span></span>
-                    <hr>
-                    <div class="form-group"><label for="f_progres_jalan">Progres</label> <input
-                            name="f_detail_progres_jalan" class="form-control-range" id="f_detail_progres_jalan"
-                            disabled type="range" max="100" min="0" oninput='$(".r_progres").html($(this).val())'
-                            step="5"> <span class="r_progres"></span><span>%</span></div>
-                    <div id="detail_produksi_jalan_history_wrap" class="produksi-jalan-history-card mt-2 d-none">
-                        <div class="divider divider-left mb-1">
-                            <div class="divider-text font-weight-bold">History Progres</div>
+                    <div class="card mb-1">
+                        <div class="card-body">
+                            <p class="modal-title label_alamat mb-75" id="label_detail_others"></p>
+                            <div class="row">
+                                <div class="col-md-4 mb-50 mb-md-0">
+                                    <div class="info-row">
+                                        <div class="info-label">Luas di Siteplan</div>
+                                        <div class="info-value t_luas_planning">-</div>
+                                        <div class="info-label mt-50">Keterangan Planning</div>
+                                        <div class="info-value t_keterangan_planning">-</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4 mb-50 mb-md-0">
+                                    <div class="info-row">
+                                        <div class="info-label">Luas di Sertifikat</div>
+                                        <div class="info-value t_luas_legal">-</div>
+                                        <div class="info-label mt-50">Keterangan Legal</div>
+                                        <div class="info-value t_keterangan_legal">-</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="info-row">
+                                        <div class="info-label">Luas di Lapangan</div>
+                                        <div class="info-value t_luas_produksi">-</div>
+                                        <div class="info-label mt-50">Keterangan Produksi</div>
+                                        <div class="info-value t_keterangan_produksi">-</div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        <div id="detail_produksi_jalan_history"></div>
+                    </div>
+
+                    <div class="card mb-1">
+                        <div class="card-body">
+                            <div class="divider divider-left mt-0">
+                                <div class="divider-text">Progres Total</div>
+                            </div>
+                            <div class="d-flex align-items-center" style="gap:.75rem;">
+                                <input name="f_detail_progres_jalan" class="form-control-range flex-grow-1" id="f_detail_progres_jalan"
+                                    disabled type="range" max="100" min="0" step="1">
+                                <span class="badge badge-pill detail-progres-badge"><span class="r_progres">0</span>%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="detail_jalan_segments_wrap" class="card mb-1 d-none">
+                        <div class="card-body">
+                            <div class="divider divider-left mt-0">
+                                <div class="divider-text">Segmen Progres Jalan (Titik A &rarr; Titik B)</div>
+                            </div>
+                            <div id="detail_jalan_segments_list"></div>
+                        </div>
+                    </div>
+
+                    <div id="detail_produksi_jalan_history_wrap" class="card mb-0 produksi-jalan-history-card d-none">
+                        <div class="card-body">
+                            <div class="divider divider-left mt-0">
+                                <div class="divider-text">History Progres</div>
+                            </div>
+                            <div id="detail_produksi_jalan_history"></div>
+                        </div>
                     </div>
                 </div>
-                <div class="modal-footer"><button class="btn btn-outline-secondary" type="reset"
-                        data-dismiss="modal">Tutup</button></div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary" type="reset" data-dismiss="modal">Tutup</button>
+                </div>
             </form>
         </div>
     </div>

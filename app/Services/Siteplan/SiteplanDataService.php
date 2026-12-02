@@ -56,8 +56,34 @@ class SiteplanDataService
         $id = self::normalizeOptionalId($params['id_kavling'] ?? null);
         $idProyek = (int) ($params['id_proyek'] ?? 0);
         $clusterIds = self::normalizeIdList($params['id_cluster'] ?? null);
+        $othersRows = $this->othersRepository->getAll($id, $idProyek, $clusterIds, $this->categoryFilters($params));
+
+        $othersIds = [];
+        foreach ($othersRows as $row) {
+            $rowId = is_object($row)
+                ? (int) ($row->id ?? 0)
+                : (is_array($row) ? (int) ($row['id'] ?? 0) : 0);
+            if ($rowId > 0) {
+                $othersIds[] = $rowId;
+            }
+        }
+
+        $segmentsMap = $othersIds !== []
+            ? $this->othersRepository->getSegmentsByOthersIds($othersIds)
+            : [];
+
+        foreach ($othersRows as $index => $row) {
+            if (is_object($row)) {
+                $rowId = (int) ($row->id ?? 0);
+                $row->segments = $rowId > 0 ? ($segmentsMap[$rowId] ?? []) : [];
+            } elseif (is_array($row)) {
+                $rowId = (int) ($row['id'] ?? 0);
+                $othersRows[$index]['segments'] = $rowId > 0 ? ($segmentsMap[$rowId] ?? []) : [];
+            }
+        }
+
         $result = [
-            'data' => $this->othersRepository->getAll($id, $idProyek, $clusterIds, $this->categoryFilters($params)),
+            'data' => $othersRows,
             'history' => [],
             'history_total' => 0,
             'history_limit' => 0,

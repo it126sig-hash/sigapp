@@ -125,6 +125,35 @@
                         <textarea class="form-control" id="f_planning_keterangan" name="f_planning_keterangan" rows="3"
                             placeholder="Keterangan"></textarea>
                     </div>
+                    <input type="hidden" id="planning_arah_points" name="arah_points" value="" />
+                    <div id="planning-arah-jalan-box" class="planning-arah-jalan-box" hidden>
+                        <div class="divider divider-left mb-75">
+                            <div class="divider-text">Arah Jalan (Titik Awal &rarr; Akhir)</div>
+                        </div>
+                        <div class="planning-arah-status-row">
+                            <span class="planning-arah-status-label">Status Arah:</span>
+                            <span id="planning-arah-status" class="planning-arah-status-badge is-empty">Belum ditentukan</span>
+                        </div>
+                        <p class="planning-arah-help">
+                            Tentukan arah progres jalan dari titik <strong>Awal (0%)</strong> menuju <strong>Akhir (100%)</strong> untuk pemetaan segmen produksi.
+                        </p>
+                        <div class="planning-arah-actions">
+                            <button type="button" id="btn-planning-set-arah" class="btn btn-primary btn-sm planning-arah-btn-primary">
+                                <i class="fas fa-route mr-25"></i>Tentukan Arah di Kanvas
+                            </button>
+                            <div class="planning-arah-secondary-actions">
+                                <button type="button" id="btn-planning-auto-arah" class="btn btn-outline-primary btn-sm">
+                                    <i class="fas fa-magic mr-25"></i>Auto dari Poligon
+                                </button>
+                                <button type="button" id="btn-planning-reverse-arah" class="btn btn-outline-secondary btn-sm" disabled>
+                                    <i class="fas fa-exchange-alt mr-25"></i>Balik Arah
+                                </button>
+                                <button type="button" id="btn-planning-reset-arah" class="btn btn-outline-danger btn-sm" disabled>
+                                    <i class="fas fa-undo mr-25"></i>Reset
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <button id="pindah_lokasi_btn" onclick="pindah_kavling()" type="button"
                     class="btn btn-outline-primary btn-block waves-effect">Pindah Lokasi</button>

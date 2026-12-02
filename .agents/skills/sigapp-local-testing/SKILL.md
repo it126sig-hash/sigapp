@@ -30,7 +30,7 @@ Choose the account that matches the department being tested:
 | **Planning** | Proyek, Cluster, Jalan, Tipe, Kavling, Siteplan | `purnama` | `purnama123` |
 | **Legal** | Legal, HGB, PBB, PBG, AJB | `marlina` | `marlina123` |
 | **Promosi** | MGM, Promosi, Event | `benny` | `benny123` |
-| **Produksi** | Produksi, BPB, SPK, Gudang, TiketMasalah | `alika` | `alikas123` |
+| **Produksi** | Produksi, BPB, SPK, Gudang, TiketMasalah | `alika` | `alika123` |
 
 When the requested department is unclear and the behavior is department-specific, infer it from the feature owner or acceptance criteria when reliable; otherwise ask which department to use. Do not guess credentials for departments not listed here.
 

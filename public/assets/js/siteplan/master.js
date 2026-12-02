@@ -101,6 +101,7 @@ Date.prototype.toDateInputValue = (function() {
     //declare layer
     var siteplan = new Konva.Layer(), //siteplan layer
         masked = new Konva.Layer(), //selection layer
+        jalanOverlayLayer = new Konva.Layer({ listening: false }), // overlay segmen progres jalan layer
         targetOverlayLayer = new Konva.Layer({ listening: false }), // overlay border luar target layer
         targetKerjaOverlayLayer = new Konva.Layer({ listening: false }), // overlay multi-border target kerja layer
         untypedOverlayLayer = new Konva.Layer({ listening: false }), // overlay kavling belum bertipe layer
@@ -165,6 +166,7 @@ Date.prototype.toDateInputValue = (function() {
     let siteplanTargetItems = [];
     let siteplanTargetKerjaGroups = [];
     let siteplanUntypedItems = [];
+    let siteplanJalanItems = [];
 
     function targetGapBridgeStorageKey() {
         const proyekId = (typeof dt_proyek !== 'undefined' && dt_proyek && dt_proyek.id_proyek)
@@ -472,7 +474,7 @@ Date.prototype.toDateInputValue = (function() {
         }).play();
 
         return true;
-    };
+    }
 
     function clearSiteplanUntypedOverlay() {
         if (typeof SiteplanUntypedOverlay !== 'undefined' && typeof SiteplanUntypedOverlay.clearOverlay === 'function') {
@@ -507,6 +509,670 @@ Date.prototype.toDateInputValue = (function() {
         };
         SiteplanTiketOverlay.buildOverlayShapes(Konva, tiketOverlayLayer, allProblemItems, conf, isBaseVisible);
     }
+
+    function parseJalanCoordsList(raw) {
+        if (Array.isArray(raw)) {
+            const nums = raw.map(Number).filter(Number.isFinite);
+            const pts = [];
+            for (let i = 0; i + 1 < nums.length; i += 2) {
+                pts.push({ x: nums[i], y: nums[i + 1] });
+            }
+            return pts;
+        }
+        if (typeof raw === 'string' && raw.trim() !== '') {
+            const nums = raw.replace(/[\[\]]/g, '').split(',').map(function(v) {
+                return Number(String(v).trim());
+            }).filter(Number.isFinite);
+            const pts = [];
+            for (let i = 0; i + 1 < nums.length; i += 2) {
+                pts.push({ x: nums[i], y: nums[i + 1] });
+            }
+            return pts;
+        }
+        return [];
+    }
+
+    function computeJalanAxisMetrics(flatPoints) {
+        const nums = Array.isArray(flatPoints) ? flatPoints.map(Number).filter(Number.isFinite) : [];
+        if (nums.length < 6) {
+            return { axis: [], width: 8 };
+        }
+
+        if (typeof PolygonClip !== 'undefined' && typeof PolygonClip.computeMABR === 'function') {
+            const mabr = PolygonClip.computeMABR(nums);
+            if (mabr && Array.isArray(mabr.points) && mabr.points.length >= 8) {
+                const p0 = { x: mabr.points[0], y: mabr.points[1] };
+                const p1 = { x: mabr.points[2], y: mabr.points[3] };
+                const p2 = { x: mabr.points[4], y: mabr.points[5] };
+                const p3 = { x: mabr.points[6], y: mabr.points[7] };
+
+                const len01 = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+                const len12 = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+                const shortSide = Math.min(len01, len12);
+
+                let startPt;
+                let endPt;
+                if (len01 >= len12) {
+                    startPt = { x: (p0.x + p3.x) / 2, y: (p0.y + p3.y) / 2 };
+                    endPt = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+                } else {
+                    startPt = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 };
+                    endPt = { x: (p3.x + p2.x) / 2, y: (p3.y + p2.y) / 2 };
+                }
+
+                return {
+                    axis: [startPt, endPt],
+                    width: Math.max(4, Math.min(14, shortSide * 0.42))
+                };
+            }
+        }
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (let i = 0; i + 1 < nums.length; i += 2) {
+            if (nums[i] < minX) minX = nums[i];
+            if (nums[i] > maxX) maxX = nums[i];
+            if (nums[i + 1] < minY) minY = nums[i + 1];
+            if (nums[i + 1] > maxY) maxY = nums[i + 1];
+        }
+
+        const w = maxX - minX;
+        const h = maxY - minY;
+        const shortSide = Math.min(w, h);
+        const axis = w >= h
+            ? [{ x: minX, y: (minY + maxY) / 2 }, { x: maxX, y: (minY + maxY) / 2 }]
+            : [{ x: (minX + maxX) / 2, y: minY }, { x: (minX + maxX) / 2, y: maxY }];
+
+        return {
+            axis: axis,
+            width: Math.max(4, Math.min(14, shortSide * 0.42))
+        };
+    }
+
+    function resolveJalanCenterlineAndWidth(arahPoints, flatPolyPoints) {
+        const metrics = computeJalanAxisMetrics(flatPolyPoints);
+        const arahList = parseJalanCoordsList(arahPoints);
+        return {
+            line: arahList.length >= 2 ? arahList : metrics.axis,
+            strokeWidth: metrics.width
+        };
+    }
+
+    function getJalanPolylineMetrics(pointsList) {
+        if (!Array.isArray(pointsList) || pointsList.length === 0) {
+            return { cum: [0], totalLen: 0 };
+        }
+        const cum = [0];
+        let totalLen = 0;
+        for (let i = 1; i < pointsList.length; i++) {
+            const dx = (Number(pointsList[i].x) || 0) - (Number(pointsList[i - 1].x) || 0);
+            const dy = (Number(pointsList[i].y) || 0) - (Number(pointsList[i - 1].y) || 0);
+            totalLen += Math.hypot(dx, dy);
+            cum.push(totalLen);
+        }
+        return { cum: cum, totalLen: totalLen };
+    }
+
+    function pointAlongJalanPolyline(pointsList, cum, totalLen, targetDist) {
+        if (!Array.isArray(pointsList) || pointsList.length === 0) {
+            return null;
+        }
+        if (pointsList.length === 1 || totalLen <= 0.001) {
+            return { x: Number(pointsList[0].x) || 0, y: Number(pointsList[0].y) || 0 };
+        }
+        const clamped = Math.max(0, Math.min(totalLen, targetDist));
+        for (let i = 1; i < cum.length; i++) {
+            if (clamped <= cum[i] || i === cum.length - 1) {
+                const segLen = cum[i] - cum[i - 1];
+                const t = segLen > 0 ? (clamped - cum[i - 1]) / segLen : 0;
+                const ax = Number(pointsList[i - 1].x) || 0;
+                const ay = Number(pointsList[i - 1].y) || 0;
+                const bx = Number(pointsList[i].x) || 0;
+                const by = Number(pointsList[i].y) || 0;
+                return {
+                    x: ax + t * (bx - ax),
+                    y: ay + t * (by - ay)
+                };
+            }
+        }
+        const last = pointsList[pointsList.length - 1];
+        return { x: Number(last.x) || 0, y: Number(last.y) || 0 };
+    }
+
+    function interpolatePointAtPercent(centerline, percent) {
+        if (!Array.isArray(centerline) || centerline.length === 0) {
+            return null;
+        }
+        const pct = Math.max(0, Math.min(100, Number(percent) || 0));
+        const metrics = getJalanPolylineMetrics(centerline);
+        const targetDist = (pct / 100) * metrics.totalLen;
+        return pointAlongJalanPolyline(centerline, metrics.cum, metrics.totalLen, targetDist);
+    }
+
+    function projectPointToPolyline(point, centerline) {
+        if (!point || !Number.isFinite(Number(point.x)) || !Number.isFinite(Number(point.y))) {
+            return null;
+        }
+        if (!Array.isArray(centerline) || centerline.length < 2) {
+            return null;
+        }
+
+        const px = Number(point.x);
+        const py = Number(point.y);
+        const metrics = getJalanPolylineMetrics(centerline);
+        const cum = metrics.cum;
+        const totalLen = metrics.totalLen;
+
+        if (totalLen <= 0.001) {
+            const p0 = { x: Number(centerline[0].x) || 0, y: Number(centerline[0].y) || 0 };
+            return {
+                percent: 0,
+                snappedPoint: p0,
+                distance: Math.hypot(px - p0.x, py - p0.y),
+                distAlong: 0,
+                totalLen: 0
+            };
+        }
+
+        let bestDist = Infinity;
+        let bestPt = { x: Number(centerline[0].x) || 0, y: Number(centerline[0].y) || 0 };
+        let bestDistAlong = 0;
+
+        for (let i = 1; i < centerline.length; i++) {
+            const ax = Number(centerline[i - 1].x) || 0;
+            const ay = Number(centerline[i - 1].y) || 0;
+            const bx = Number(centerline[i].x) || 0;
+            const by = Number(centerline[i].y) || 0;
+            const dx = bx - ax;
+            const dy = by - ay;
+            const segLenSq = (dx * dx) + (dy * dy);
+
+            let t = 0;
+            if (segLenSq > 0) {
+                t = ((px - ax) * dx + (py - ay) * dy) / segLenSq;
+                t = Math.max(0, Math.min(1, t));
+            }
+
+            const projX = ax + t * dx;
+            const projY = ay + t * dy;
+            const dist = Math.hypot(px - projX, py - projY);
+
+            if (dist < bestDist) {
+                bestDist = dist;
+                bestPt = { x: projX, y: projY };
+                bestDistAlong = cum[i - 1] + (t * Math.sqrt(segLenSq));
+            }
+        }
+
+        const rawPct = (bestDistAlong / totalLen) * 100;
+        const percent = Math.max(0, Math.min(100, Math.round(rawPct)));
+
+        return {
+            percent: percent,
+            snappedPoint: bestPt,
+            distance: bestDist,
+            distAlong: bestDistAlong,
+            totalLen: totalLen
+        };
+    }
+
+    function sliceJalanPolyline(pointsList, startPct, endPct) {
+        if (!Array.isArray(pointsList) || pointsList.length < 2) {
+            return { points: [], mid: null, start: null, end: null };
+        }
+
+        const a = Math.max(0, Math.min(100, Number(startPct) || 0));
+        const b = Math.max(0, Math.min(100, Number(endPct) || 0));
+        if (b <= a) {
+            return { points: [], mid: null, start: null, end: null };
+        }
+
+        const metrics = getJalanPolylineMetrics(pointsList);
+        const cum = metrics.cum;
+        const totalLen = metrics.totalLen;
+
+        if (totalLen <= 0.001) {
+            return { points: [], mid: null, start: null, end: null };
+        }
+
+        const distStart = (a / 100) * totalLen;
+        const distEnd = (b / 100) * totalLen;
+        const distMid = (distStart + distEnd) / 2;
+
+        const startPt = pointAlongJalanPolyline(pointsList, cum, totalLen, distStart);
+        const endPt = pointAlongJalanPolyline(pointsList, cum, totalLen, distEnd);
+        const midPt = pointAlongJalanPolyline(pointsList, cum, totalLen, distMid);
+
+        const flat = [startPt.x, startPt.y];
+        for (let i = 1; i < pointsList.length - 1; i++) {
+            if (cum[i] > distStart && cum[i] < distEnd) {
+                flat.push(pointsList[i].x, pointsList[i].y);
+            }
+        }
+        flat.push(endPt.x, endPt.y);
+
+        return { points: flat, mid: midPt, start: startPt, end: endPt };
+    }
+
+    window.SiteplanJalanHelper = {
+        parseCoords: parseJalanCoordsList,
+        resolveCenterlineAndWidth: resolveJalanCenterlineAndWidth,
+        slicePolyline: sliceJalanPolyline,
+        interpolatePointAtPercent: interpolatePointAtPercent,
+        projectPointToPolyline: projectPointToPolyline
+    };
+
+    function getJalanSegmentColor(progres) {
+        const val = Number(progres) || 0;
+        if (val >= 100) return '#28c76f';
+        if (val > 0) return '#ff9f43';
+        return '#6c757d';
+    }
+
+    function clearSiteplanJalanOverlay() {
+        if (typeof jalanOverlayLayer !== 'undefined' && jalanOverlayLayer) {
+            jalanOverlayLayer.destroyChildren();
+            jalanOverlayLayer.batchDraw();
+        }
+    }
+
+    function syncSiteplanJalanOverlay() {
+        if (typeof jalanOverlayLayer === 'undefined' || !jalanOverlayLayer) return;
+        jalanOverlayLayer.destroyChildren();
+
+        if (!Array.isArray(siteplanJalanItems) || siteplanJalanItems.length === 0) {
+            jalanOverlayLayer.batchDraw();
+            return;
+        }
+
+        siteplanJalanItems.forEach(function(item) {
+            const baseNode = siteplan.findOne('#others' + item.id);
+            if (baseNode && typeof baseNode.visible === 'function' && !baseNode.visible()) {
+                return;
+            }
+            const segments = Array.isArray(item.segments) ? item.segments : [];
+            if (!segments.length) return;
+
+            const polyPoints = parseJalanCoordsList(item.points);
+            const flatPoly = [];
+            polyPoints.forEach(function(pt) { flatPoly.push(pt.x, pt.y); });
+
+            const resolved = resolveJalanCenterlineAndWidth(item.arah_points, flatPoly);
+            if (!resolved.line.length) return;
+
+            segments.forEach(function(seg) {
+                const sliced = sliceJalanPolyline(resolved.line, seg.titik_awal, seg.titik_akhir);
+                if (sliced.points.length < 4) return;
+
+                const prog = Math.max(0, Math.min(100, Math.round(Number(seg.progres) || 0)));
+                const color = getJalanSegmentColor(prog);
+
+                jalanOverlayLayer.add(new Konva.Line({
+                    points: sliced.points,
+                    stroke: '#ffffff',
+                    strokeWidth: resolved.strokeWidth + 2,
+                    opacity: 0.78,
+                    lineCap: 'butt',
+                    lineJoin: 'round',
+                    listening: false
+                }));
+
+                jalanOverlayLayer.add(new Konva.Line({
+                    points: sliced.points,
+                    stroke: color,
+                    strokeWidth: resolved.strokeWidth,
+                    opacity: 0.92,
+                    lineCap: 'butt',
+                    lineJoin: 'round',
+                    listening: false
+                }));
+
+                if (sliced.mid) {
+                    const badge = new Konva.Label({
+                        x: sliced.mid.x,
+                        y: sliced.mid.y,
+                        listening: false
+                    });
+                    badge.add(new Konva.Tag({
+                        fill: color,
+                        stroke: '#ffffff',
+                        strokeWidth: 1,
+                        cornerRadius: 4,
+                        shadowColor: 'rgba(15, 23, 42, 0.25)',
+                        shadowBlur: 3,
+                        shadowOffset: { x: 0, y: 1 }
+                    }));
+                    badge.add(new Konva.Text({
+                        text: prog + '%',
+                        fontFamily: "'Plus Jakarta Sans', sans-serif",
+                        fontSize: 9,
+                        fontStyle: 'bold',
+                        padding: 2.5,
+                        fill: '#ffffff'
+                    }));
+                    badge.offsetX(badge.width() / 2);
+                    badge.offsetY(badge.height() / 2);
+                    jalanOverlayLayer.add(badge);
+                }
+            });
+        });
+
+        jalanOverlayLayer.batchDraw();
+    }
+
+    window.syncSiteplanJalanOverlay = syncSiteplanJalanOverlay;
+
+    window.clearProduksiJalanSegmentPreview = function() {
+        if (typeof masked === 'undefined' || !masked) return;
+        const existing = masked.find('#prod-jalan-segment-preview-group');
+        if (existing && existing.length) {
+            existing.forEach(function(node) { node.destroy(); });
+        }
+        masked.batchDraw();
+    };
+
+    function resolveSiteplanJalanGeometry(idOthers) {
+        const cleanId = Number(idOthers) || 0;
+        if (cleanId <= 0 || typeof siteplan === 'undefined' || !siteplan) return null;
+
+        const node = siteplan.findOne('#others' + cleanId);
+        let polyPoints = node && typeof node.points === 'function' ? node.points() : null;
+        let arahPoints = node && typeof node.getAttr === 'function' && node.getAttr('data')
+            ? node.getAttr('data').arah_points
+            : '';
+
+        if (!polyPoints || polyPoints.length < 6) {
+            const cached = siteplanJalanItems.find(function(it) { return Number(it.id) === cleanId; });
+            if (!cached) return null;
+            const parsed = parseJalanCoordsList(cached.points);
+            polyPoints = [];
+            parsed.forEach(function(pt) { polyPoints.push(pt.x, pt.y); });
+            arahPoints = cached.arah_points || '';
+        }
+
+        return resolveJalanCenterlineAndWidth(arahPoints, polyPoints);
+    }
+
+    window.previewProduksiJalanSegment = function(idOthers, titikAwal, titikAkhir) {
+        if (typeof window.clearProduksiJalanSegmentPreview === 'function') {
+            window.clearProduksiJalanSegmentPreview();
+        }
+        if (typeof masked === 'undefined' || !masked || typeof siteplan === 'undefined' || !siteplan) return;
+
+        const resolved = resolveSiteplanJalanGeometry(idOthers);
+        if (!resolved || !resolved.line || resolved.line.length < 2) return;
+        const sliced = sliceJalanPolyline(resolved.line, titikAwal, titikAkhir);
+        if (sliced.points.length < 4) return;
+
+        const previewGroup = new Konva.Group({
+            id: 'prod-jalan-segment-preview-group',
+            listening: false
+        });
+
+        previewGroup.add(new Konva.Line({
+            points: sliced.points,
+            stroke: '#ffffff',
+            strokeWidth: resolved.strokeWidth + 5,
+            opacity: 0.92,
+            lineCap: 'round',
+            lineJoin: 'round'
+        }));
+
+        previewGroup.add(new Konva.Line({
+            points: sliced.points,
+            stroke: '#2057a3',
+            strokeWidth: resolved.strokeWidth + 1.5,
+            opacity: 0.96,
+            lineCap: 'round',
+            lineJoin: 'round'
+        }));
+
+        if (sliced.start) {
+            previewGroup.add(new Konva.Circle({
+                x: sliced.start.x,
+                y: sliced.start.y,
+                radius: 5,
+                fill: '#2a9d8f',
+                stroke: '#ffffff',
+                strokeWidth: 1.5
+            }));
+            const lblA = new Konva.Label({ x: sliced.start.x, y: sliced.start.y - 8, listening: false });
+            lblA.add(new Konva.Tag({ fill: '#15803d', stroke: '#fff', strokeWidth: 1, cornerRadius: 4, pointerDirection: 'down', pointerWidth: 6, pointerHeight: 4 }));
+            lblA.add(new Konva.Text({ text: 'A: ' + Math.round(Number(titikAwal) || 0) + '%', fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 10, fontStyle: 'bold', padding: 3, fill: '#ffffff' }));
+            previewGroup.add(lblA);
+        }
+
+        if (sliced.end) {
+            previewGroup.add(new Konva.Circle({
+                x: sliced.end.x,
+                y: sliced.end.y,
+                radius: 5,
+                fill: '#2057a3',
+                stroke: '#ffffff',
+                strokeWidth: 1.5
+            }));
+            const lblB = new Konva.Label({ x: sliced.end.x, y: sliced.end.y + 8, listening: false });
+            lblB.add(new Konva.Tag({ fill: '#2057a3', stroke: '#fff', strokeWidth: 1, cornerRadius: 4, pointerDirection: 'up', pointerWidth: 6, pointerHeight: 4 }));
+            lblB.add(new Konva.Text({ text: 'B: ' + Math.round(Number(titikAkhir) || 0) + '%', fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 10, fontStyle: 'bold', padding: 3, fill: '#ffffff' }));
+            previewGroup.add(lblB);
+        }
+
+        masked.add(previewGroup);
+        previewGroup.moveToTop();
+        masked.batchDraw();
+    };
+
+    window.clearProduksiSegmentPickOverlay = function() {
+        if (typeof masked === 'undefined' || !masked) return;
+        const existing = masked.find('#prod-seg-pick-overlay-group');
+        if (existing && existing.length) {
+            existing.forEach(function(node) { node.destroy(); });
+        }
+        masked.batchDraw();
+    };
+
+    function createPickOverlayLabel(x, y, text, fill, pointerDirection) {
+        const lbl = new Konva.Label({ x: x, y: y, listening: false });
+        lbl.add(new Konva.Tag({
+            fill: fill,
+            stroke: '#ffffff',
+            strokeWidth: 1,
+            cornerRadius: 4,
+            pointerDirection: pointerDirection || 'down',
+            pointerWidth: 6,
+            pointerHeight: 4,
+            shadowColor: 'rgba(15, 23, 42, 0.25)',
+            shadowBlur: 3,
+            shadowOffset: { x: 0, y: 1 }
+        }));
+        lbl.add(new Konva.Text({
+            text: text,
+            fontFamily: "'Plus Jakarta Sans', sans-serif",
+            fontSize: 10,
+            fontStyle: 'bold',
+            padding: 3,
+            fill: '#ffffff'
+        }));
+        return lbl;
+    }
+
+    window.renderProduksiSegmentPickOverlay = function(idOthers, pickState) {
+        if (typeof window.clearProduksiSegmentPickOverlay === 'function') {
+            window.clearProduksiSegmentPickOverlay();
+        }
+        if (typeof masked === 'undefined' || !masked || typeof Konva === 'undefined') return;
+
+        const state = pickState || {};
+        const resolved = resolveSiteplanJalanGeometry(idOthers);
+        const centerline = (Array.isArray(state.centerline) && state.centerline.length >= 2)
+            ? state.centerline
+            : (resolved ? resolved.line : []);
+        const strokeWidth = resolved && resolved.strokeWidth ? resolved.strokeWidth : 8;
+
+        if (!Array.isArray(centerline) || centerline.length < 2) {
+            return;
+        }
+
+        const overlayGroup = new Konva.Group({
+            id: 'prod-seg-pick-overlay-group',
+            listening: false
+        });
+
+        const flatCenterline = [];
+        centerline.forEach(function(pt) {
+            flatCenterline.push(Number(pt.x) || 0, Number(pt.y) || 0);
+        });
+
+        // 1. Centerline guide
+        overlayGroup.add(new Konva.Line({
+            points: flatCenterline,
+            stroke: '#ffffff',
+            strokeWidth: Math.max(4, strokeWidth * 0.65),
+            opacity: 0.85,
+            lineCap: 'round',
+            lineJoin: 'round'
+        }));
+        overlayGroup.add(new Konva.Line({
+            points: flatCenterline,
+            stroke: '#2057a3',
+            strokeWidth: Math.max(2, strokeWidth * 0.4),
+            dash: [6, 4],
+            opacity: 0.82,
+            lineCap: 'round',
+            lineJoin: 'round'
+        }));
+
+        // 2. Preview strip from pointA -> hoverPct when pointA is chosen
+        const hasPointA = state.pointA !== null && state.pointA !== undefined && Number.isFinite(Number(state.pointA));
+        const hasHover = state.hoverPct !== null && state.hoverPct !== undefined && Number.isFinite(Number(state.hoverPct));
+        const hasConflict = Boolean(state.conflictSegment);
+        const pointAPct = hasPointA ? Math.max(0, Math.min(100, Math.round(Number(state.pointA)))) : null;
+        const hoverPct = hasHover ? Math.max(0, Math.min(100, Math.round(Number(state.hoverPct)))) : null;
+        const hasSnap = state.hoverSnapTarget !== null && state.hoverSnapTarget !== undefined && Number.isFinite(Number(state.hoverSnapTarget));
+        const snapTargetPct = hasSnap ? Math.max(0, Math.min(100, Math.round(Number(state.hoverSnapTarget)))) : null;
+
+        if (hasPointA && hasHover) {
+            const lo = Math.min(pointAPct, hoverPct);
+            const hi = Math.max(pointAPct, hoverPct);
+            if (hi > lo) {
+                const sliced = sliceJalanPolyline(centerline, lo, hi);
+                if (sliced.points.length >= 4) {
+                    const stripColor = hasConflict ? '#ea5455' : '#2057a3';
+                    overlayGroup.add(new Konva.Line({
+                        points: sliced.points,
+                        stroke: '#ffffff',
+                        strokeWidth: strokeWidth + 5,
+                        opacity: 0.92,
+                        lineCap: 'round',
+                        lineJoin: 'round'
+                    }));
+                    overlayGroup.add(new Konva.Line({
+                        points: sliced.points,
+                        stroke: stripColor,
+                        strokeWidth: strokeWidth + 1.5,
+                        opacity: 0.95,
+                        lineCap: 'round',
+                        lineJoin: 'round'
+                    }));
+                }
+            }
+        }
+
+        // 3. Anchor 0% (Awal) & 100% (Akhir)
+        const ptStart = interpolatePointAtPercent(centerline, 0);
+        const ptEnd = interpolatePointAtPercent(centerline, 100);
+        if (ptStart) {
+            overlayGroup.add(new Konva.Circle({
+                x: ptStart.x,
+                y: ptStart.y,
+                radius: snapTargetPct === 0 ? 7 : 5.5,
+                fill: '#2a9d8f',
+                stroke: '#ffffff',
+                strokeWidth: 1.8
+            }));
+            overlayGroup.add(createPickOverlayLabel(ptStart.x, ptStart.y - 9, '0% Awal', '#15803d', 'down'));
+        }
+        if (ptEnd) {
+            overlayGroup.add(new Konva.Circle({
+                x: ptEnd.x,
+                y: ptEnd.y,
+                radius: snapTargetPct === 100 ? 7 : 5.5,
+                fill: '#1f7a8c',
+                stroke: '#ffffff',
+                strokeWidth: 1.8
+            }));
+            overlayGroup.add(createPickOverlayLabel(ptEnd.x, ptEnd.y - 9, '100% Akhir', '#1f7a8c', 'down'));
+        }
+
+        // 4. Snap boundary markers from existing segments (excluding editingSegmentId)
+        const editingId = Number(state.editingSegmentId || 0);
+        const boundarySet = {};
+        (Array.isArray(state.segments) ? state.segments : []).forEach(function(seg) {
+            if (editingId > 0 && Number(seg.id || 0) === editingId) return;
+            [seg.titik_awal, seg.titik_akhir].forEach(function(rawPct) {
+                const p = Math.max(0, Math.min(100, Math.round(Number(rawPct) || 0)));
+                if (p > 0 && p < 100) {
+                    boundarySet[p] = true;
+                }
+            });
+        });
+
+        Object.keys(boundarySet).forEach(function(pctStr) {
+            const pct = Number(pctStr);
+            const pt = interpolatePointAtPercent(centerline, pct);
+            if (!pt) return;
+            const isActiveSnap = snapTargetPct === pct;
+            overlayGroup.add(new Konva.Circle({
+                x: pt.x,
+                y: pt.y,
+                radius: isActiveSnap ? 6.5 : 4.2,
+                fill: isActiveSnap ? '#ff9f43' : '#ffffff',
+                stroke: isActiveSnap ? '#ffffff' : '#2057a3',
+                strokeWidth: 2
+            }));
+        });
+
+        // 5. Marker pin A when pointA is set
+        if (hasPointA) {
+            const ptA = interpolatePointAtPercent(centerline, pointAPct);
+            if (ptA) {
+                overlayGroup.add(new Konva.Circle({
+                    x: ptA.x,
+                    y: ptA.y,
+                    radius: 6.5,
+                    fill: '#2a9d8f',
+                    stroke: '#ffffff',
+                    strokeWidth: 2
+                }));
+                overlayGroup.add(createPickOverlayLabel(ptA.x, ptA.y - 10, 'A (' + pointAPct + '%)', '#15803d', 'down'));
+            }
+        }
+
+        // 6. Live hover marker + % / Snap badge
+        if (hasHover) {
+            const ptHover = interpolatePointAtPercent(centerline, hoverPct);
+            if (ptHover) {
+                const hoverColor = hasConflict ? '#ea5455' : (hasSnap ? '#15803d' : '#2057a3');
+                overlayGroup.add(new Konva.Circle({
+                    x: ptHover.x,
+                    y: ptHover.y,
+                    radius: hasSnap ? 7 : 5.5,
+                    fill: hoverColor,
+                    stroke: '#ffffff',
+                    strokeWidth: 2
+                }));
+
+                const prefix = hasPointA ? 'B: ' : 'A: ';
+                const snapTxt = hasSnap ? (' (Snap ' + snapTargetPct + '%)') : '';
+                const conflictTxt = hasConflict ? ' • Bentrok!' : '';
+                const badgeText = prefix + hoverPct + '%' + snapTxt + conflictTxt;
+                overlayGroup.add(createPickOverlayLabel(ptHover.x, ptHover.y + 12, badgeText, hoverColor, 'up'));
+            }
+        }
+
+        masked.add(overlayGroup);
+        overlayGroup.moveToTop();
+        masked.batchDraw();
+    };
 
     function updateSiteplanRenderStats() {
         const kavlingNodes = Array.from(siteplan.find('.siteplan-kavling'));
@@ -758,6 +1424,11 @@ Date.prototype.toDateInputValue = (function() {
         siteplanProblemItems = { kavling: [], others: [] };
         siteplanTargetItems = [];
         siteplanUntypedItems = [];
+        siteplanJalanItems = [];
+        clearSiteplanJalanOverlay();
+        if (typeof window.clearProduksiJalanSegmentPreview === 'function') {
+            window.clearProduksiJalanSegmentPreview();
+        }
         clearSiteplanTargetOverlay();
         clearSiteplanTargetKerjaOverlay();
         clearSiteplanUntypedOverlay();
@@ -1123,6 +1794,17 @@ Date.prototype.toDateInputValue = (function() {
         }
         if (typeof window.exitTargetSetMode === 'function') {
             window.exitTargetSetMode();
+        }
+        if (typeof window.isPlanningArahPickActive === 'function' && window.isPlanningArahPickActive()
+            && typeof window.cancelPlanningArahPick === 'function') {
+            window.cancelPlanningArahPick(true);
+        }
+        if (typeof window.isProduksiSegmentPickActive === 'function' && window.isProduksiSegmentPickActive()
+            && typeof window.cancelProduksiSegmentPick === 'function') {
+            window.cancelProduksiSegmentPick(true);
+        }
+        if (typeof window.cancelProduksiOthersMove === 'function') {
+            window.cancelProduksiOthersMove(true);
         }
         if (typeof hapus_seleksi === 'function') {
             hapus_seleksi();
@@ -1605,7 +2287,8 @@ Date.prototype.toDateInputValue = (function() {
     });
 
     function isManualSelectionActive() {
-        return $("#tambah_jalan").prop("checked") || $("#produksi_tambah_jalan").prop("checked");
+        return $("#tambah_jalan").prop("checked")
+            || (typeof window.isProduksiOthersMoveActive === 'function' && window.isProduksiOthersMoveActive());
     }
 
     function change_div() {
@@ -2058,7 +2741,50 @@ Date.prototype.toDateInputValue = (function() {
     }
 
     function setSiteplanTooltip(attrs) {
-        if (!attrs.data || !attrs.data.nama_jalan || !attrs.data.no_kavling) {
+        if (!attrs || !attrs.data) {
+            return false;
+        }
+
+        if (attrs.data.tipe === 'jalan') {
+            const namaJalan = (attrs.data.nama_jalan && String(attrs.data.nama_jalan).trim() !== '')
+                ? String(attrs.data.nama_jalan).trim()
+                : ('Jalan #' + (attrs.data.id || '-'));
+            const progresTotal = Math.max(0, Math.min(100, Math.round(Number(attrs.data.progres) || 0)));
+            const segments = Array.isArray(attrs.data.segments) ? attrs.data.segments : [];
+            const lines = [
+                'Jalan: ' + namaJalan,
+                'Progres Total : ' + progresTotal + '%'
+            ];
+
+            if (segments.length > 0) {
+                const maxShow = 6;
+                segments.slice(0, maxShow).forEach(function(seg) {
+                    const segName = (seg.nama_segmen && String(seg.nama_segmen).trim() !== '')
+                        ? String(seg.nama_segmen).trim()
+                        : ('Segmen ' + (seg.titik_awal ?? 0) + '%–' + (seg.titik_akhir ?? 0) + '%');
+                    const segProg = Math.max(0, Math.min(100, Math.round(Number(seg.progres) || 0)));
+                    const segJob = seg.jenis_pekerjaan ? (' • ' + seg.jenis_pekerjaan) : '';
+                    lines.push('• ' + segName + ' (' + (seg.titik_awal ?? 0) + '%–' + (seg.titik_akhir ?? 0) + '%): ' + segProg + '%' + segJob);
+                });
+                if (segments.length > maxShow) {
+                    lines.push('+' + (segments.length - maxShow) + ' segmen lainnya');
+                }
+            } else {
+                lines.push('Belum ada segmen progres');
+            }
+
+            tooltip.width('auto');
+            tooltip.text(lines.join('\n'));
+            const measuredWidth = Math.ceil(tooltip.width());
+            if (measuredWidth > 380) {
+                tooltip.width(380);
+            }
+            tooltipbg.width(Math.max(200, Math.ceil(tooltip.width())));
+            tooltipbg.height(Math.max(48, Math.ceil(tooltip.height())));
+            return true;
+        }
+
+        if (!attrs.data.nama_jalan || !attrs.data.no_kavling) {
             return false;
         }
 
@@ -2218,6 +2944,7 @@ Date.prototype.toDateInputValue = (function() {
         });
 
         syncSiteplanTiketOverlay();
+        syncSiteplanJalanOverlay();
         syncSiteplanTargetOverlay();
         syncSiteplanTargetKerjaOverlay();
         syncSiteplanUntypedOverlay();
@@ -2458,6 +3185,11 @@ Date.prototype.toDateInputValue = (function() {
         siteplanProblemItems = { kavling: [], others: [] };
         siteplanTargetItems = [];
         siteplanUntypedItems = [];
+        siteplanJalanItems = [];
+        clearSiteplanJalanOverlay();
+        if (typeof window.clearProduksiJalanSegmentPreview === 'function') {
+            window.clearProduksiJalanSegmentPreview();
+        }
         clearSiteplanTargetOverlay();
         clearSiteplanTargetKerjaOverlay();
         clearSiteplanUntypedOverlay();
@@ -3170,8 +3902,13 @@ Date.prototype.toDateInputValue = (function() {
                         closed: true,
                         globalCompositeOperation: 'multiply',
                         data: {
+                            id: r[p].id,
                             tipe: r[p].tipe,
                             nama_jalan: r[p].nama_jalan,
+                            arah_points: r[p].arah_points || '',
+                            progres: r[p].progres || 0,
+                            nama: r[p].nama || '',
+                            segments: Array.isArray(r[p].segments) ? r[p].segments : [],
                         },
                         data2: {},
                         legendKeys: otherLegendKeys,
@@ -3180,8 +3917,20 @@ Date.prototype.toDateInputValue = (function() {
                         name: 'siteplan-other siteplan-data-shape'
                     });
                     siteplan.add(kav);
+
+                    if (r[p].tipe === 'jalan') {
+                        siteplanJalanItems.push({
+                            id: r[p].id,
+                            nama_jalan: r[p].nama_jalan || '',
+                            points: r[p].points || '',
+                            arah_points: r[p].arah_points || '',
+                            progres: r[p].progres || 0,
+                            segments: Array.isArray(r[p].segments) ? r[p].segments : []
+                        });
+                    }
                 }
 
+                syncSiteplanJalanOverlay();
                 updateSiteplanRenderStats();
 
                 const problemOthers = [];
@@ -3385,6 +4134,8 @@ Date.prototype.toDateInputValue = (function() {
 
     siteplan.on('click tap', function(e) {
         if (typeof window.isExportCropModeActive === 'function' && window.isExportCropModeActive()) return;
+        if (typeof window.isPlanningArahPickActive === 'function' && window.isPlanningArahPickActive()) return;
+        if (typeof window.isProduksiSegmentPickActive === 'function' && window.isProduksiSegmentPickActive()) return;
         if (typeof isFacadeArrowActive !== 'undefined' && isFacadeArrowActive) return;
 
         var k = e.target; //get shape
@@ -3505,6 +4256,8 @@ Date.prototype.toDateInputValue = (function() {
 
     stage.on('click tap', function(e) {
         if (typeof window.isExportCropModeActive === 'function' && window.isExportCropModeActive()) return;
+        if (typeof window.isPlanningArahPickActive === 'function' && window.isPlanningArahPickActive()) return;
+        if (typeof window.isProduksiSegmentPickActive === 'function' && window.isProduksiSegmentPickActive()) return;
         if (typeof isFacadeArrowActive !== 'undefined' && isFacadeArrowActive) return;
         if (isManualSelectionActive()) {
             var pos = this.getRelativePointerPosition();
@@ -3540,7 +4293,8 @@ Date.prototype.toDateInputValue = (function() {
     //even mouse move data kavling
     var data, mousePos, persentase;
     siteplan.on('mousemove', function(e) {
-        if (typeof window.isExportCropModeActive === 'function' && window.isExportCropModeActive()) {
+        if ((typeof window.isExportCropModeActive === 'function' && window.isExportCropModeActive())
+            || (typeof window.isProduksiSegmentPickActive === 'function' && window.isProduksiSegmentPickActive())) {
             group.hide();
             return;
         }
@@ -3560,13 +4314,17 @@ Date.prototype.toDateInputValue = (function() {
             group.moveToTop();
             group.show(); //show tooltip
 
+        } else {
+            group.hide();
         }
 
     })
     //highlight kavling tanpa menggambar ulang seluruh layer siteplan
     siteplan.on('mouseover', function(e) {
         var node = getSiteplanKavlingNode(e.target);
-        if ((typeof window.isExportCropModeActive === 'function' && window.isExportCropModeActive()) || !node || isManualSelectionActive() || isSelectedKavling(node)) {
+        if ((typeof window.isExportCropModeActive === 'function' && window.isExportCropModeActive())
+            || (typeof window.isProduksiSegmentPickActive === 'function' && window.isProduksiSegmentPickActive())
+            || !node || isManualSelectionActive() || isSelectedKavling(node)) {
             hideKavlingHover();
             return;
         }
@@ -3580,6 +4338,10 @@ Date.prototype.toDateInputValue = (function() {
 
     //hide tooltip
     siteplan.on('mouseout', function(e) {
+        if (typeof window.isProduksiSegmentPickActive === 'function' && window.isProduksiSegmentPickActive()) {
+            hideKavlingHover();
+            return;
+        }
         if (getSiteplanKavlingNode(e.target)) {
             hideKavlingHover();
             stage.container().style.cursor = 'default';
@@ -3969,7 +4731,7 @@ Date.prototype.toDateInputValue = (function() {
         window.apply_server_filter();
     }
     // stage.add(siteplan, masked, datal);
-    stage.add(siteplan, targetOverlayLayer, targetKerjaOverlayLayer, untypedOverlayLayer, tiketOverlayLayer, masked);
+    stage.add(siteplan, jalanOverlayLayer, targetOverlayLayer, targetKerjaOverlayLayer, untypedOverlayLayer, tiketOverlayLayer, masked);
     stage.draw();
     siteplanStageReady = true;
     tryInitSiteplanCanvas();
@@ -4970,6 +5732,12 @@ Date.prototype.toDateInputValue = (function() {
         if (typeof window.isTargetKerjaCanvasPickActive === 'function' && window.isTargetKerjaCanvasPickActive()) {
             return;
         }
+        if (typeof window.isPlanningArahPickActive === 'function' && window.isPlanningArahPickActive()) {
+            return;
+        }
+        if (typeof window.isProduksiSegmentPickActive === 'function' && window.isProduksiSegmentPickActive()) {
+            return;
+        }
 
         if (e.target === stage) {
             // if we are on empty place of the stage we will do nothing
@@ -5591,6 +6359,77 @@ Date.prototype.toDateInputValue = (function() {
         return true;
     }
 
+    window.focusSiteplanRoadForDrawer = function(idOthers, options) {
+        const cleanId = Number(idOthers) || 0;
+        if (cleanId <= 0 || typeof siteplan === 'undefined' || !siteplan || typeof stage === 'undefined' || !stage) {
+            return false;
+        }
+
+        const node = siteplan.findOne('#others' + cleanId);
+        if (!node || typeof node.getClientRect !== 'function') {
+            return false;
+        }
+
+        const bounds = node.getClientRect({
+            relativeTo: siteplan,
+            skipShadow: true
+        });
+        if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
+            return false;
+        }
+
+        const viewportWidth = stage.width();
+        const viewportHeight = stage.height();
+        const opts = options || {};
+        const isDesktop = typeof window !== 'undefined' ? window.innerWidth >= 768 : true;
+        const $drawer = typeof $ !== 'undefined' ? $('#modal_fothersproduksi') : null;
+        const isDrawerOpen = Boolean(opts.assumeDrawerOpen || ($drawer && $drawer.length && $drawer.hasClass('show')));
+
+        let drawerOverlap = 0;
+        if (isDesktop && isDrawerOpen) {
+            const $dialog = $drawer && $drawer.length ? $drawer.find('.modal-dialog') : null;
+            const drawerWidth = ($dialog && $dialog.length && $dialog.outerWidth()) ? $dialog.outerWidth() : 480;
+            const container = typeof stage.container === 'function' ? stage.container() : null;
+            if (container && typeof container.getBoundingClientRect === 'function') {
+                const rect = container.getBoundingClientRect();
+                const drawerLeft = window.innerWidth - drawerWidth;
+                drawerOverlap = Math.max(0, Math.min(viewportWidth * 0.65, rect.right - drawerLeft));
+            }
+            if (drawerOverlap <= 0) {
+                drawerOverlap = Math.min(viewportWidth * 0.55, drawerWidth);
+            }
+        }
+
+        const visibleWidth = Math.max(220, viewportWidth - drawerOverlap);
+        const fitScale = Math.min(
+            visibleWidth / Math.max(bounds.width * 2.6, 1),
+            viewportHeight / Math.max(bounds.height * 2.6, 1),
+            1.6
+        );
+        const targetScale = Math.max(0.35, fitScale);
+        const centerX = bounds.x + (bounds.width / 2);
+        const centerY = bounds.y + (bounds.height / 2);
+
+        if (typeof group !== 'undefined' && group) {
+            group.scale({
+                x: 1 / targetScale,
+                y: 1 / targetScale
+            });
+        }
+
+        new Konva.Tween({
+            node: stage,
+            duration: 0.4,
+            scaleX: targetScale,
+            scaleY: targetScale,
+            x: (visibleWidth / 2) - (centerX * targetScale),
+            y: (viewportHeight / 2) - (centerY * targetScale),
+            easing: Konva.Easings.EaseInOut
+        }).play();
+
+        return true;
+    };
+
     function buildMinimalSiteplanShape(item) {
         return {
             id: 'kav' + item.id_kavling,
@@ -6033,6 +6872,18 @@ Date.prototype.toDateInputValue = (function() {
             if (typeof window.isTargetKerjaCanvasPickActive === 'function' && window.isTargetKerjaCanvasPickActive()) {
                 if (typeof window.cancelTargetKerjaCanvasPick === 'function') {
                     window.cancelTargetKerjaCanvasPick();
+                }
+                return;
+            }
+            if (typeof window.isPlanningArahPickActive === 'function' && window.isPlanningArahPickActive()) {
+                if (typeof window.cancelPlanningArahPick === 'function') {
+                    window.cancelPlanningArahPick();
+                }
+                return;
+            }
+            if (typeof window.isProduksiSegmentPickActive === 'function' && window.isProduksiSegmentPickActive()) {
+                if (typeof window.cancelProduksiSegmentPick === 'function') {
+                    window.cancelProduksiSegmentPick(false);
                 }
                 return;
             }

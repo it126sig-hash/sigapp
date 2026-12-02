@@ -1,10 +1,19 @@
 <?php
 
+use App\Exceptions\ServiceException;
+use App\Repositories\KeuanganRepository;
 use App\Repositories\Siteplan\OthersRepository;
+use App\Repositories\Siteplan\SiteplanRepository;
 use App\Repositories\Siteplan\TargetSiteplanRepository;
 use App\Repositories\Transaksi\KavlingRepository;
+use App\Services\AuditTrail\HistoryService as AuditTrailHistoryService;
 use App\Services\FileAccessService;
 use App\Services\HistoryService;
+use App\Services\MkdtHistoryService;
+use App\Services\Notifikasi\NotifikasiService;
+use App\Services\Proyek\ActiveProyekService;
+use App\Services\Settings\SiteplanMenuService;
+use App\Services\Siteplan\SiteplanService;
 use App\Services\Siteplan\SiteplanVisualStatusService;
 use App\Services\Siteplan\TargetSiteplanService;
 use App\Services\SiteplanDataService;
@@ -181,5 +190,169 @@ final class SiteplanDataServiceTest extends CIUnitTestCase
         $this->assertArrayNotHasKey(101, $filtered2027);
         $this->assertArrayHasKey(102, $filtered2027);
         $this->assertArrayHasKey(103, $filtered2027);
+    }
+
+    public function testGetOthersAttachesSegmentsForListAndSingleDetail(): void
+    {
+        $jalanRow = (object) ['id' => 11, 'tipe' => 'jalan', 'nama' => 'Jl. Utama'];
+        $fasumRow = (object) ['id' => 12, 'tipe' => 'fasum', 'nama' => 'Taman'];
+        $seg1 = (object) ['id' => 101, 'id_others' => 11, 'nama_segmen' => 'Segmen A', 'titik_awal' => 0, 'titik_akhir' => 40, 'progres' => 100];
+        $seg2 = (object) ['id' => 102, 'id_others' => 11, 'nama_segmen' => 'Segmen B', 'titik_awal' => 40, 'titik_akhir' => 80, 'progres' => 50];
+
+        $othersRepo = $this->createMock(OthersRepository::class);
+        $othersRepo->expects($this->exactly(2))
+            ->method('getAll')
+            ->willReturnOnConsecutiveCalls([$jalanRow, $fasumRow], [(object) ['id' => 11, 'tipe' => 'jalan', 'nama' => 'Jl. Utama']]);
+        $othersRepo->expects($this->exactly(2))
+            ->method('getSegmentsByOthersIds')
+            ->willReturnMap([
+                [[11, 12], [11 => [$seg1, $seg2]]],
+                [[11], [11 => [$seg1, $seg2]]],
+            ]);
+        $othersRepo->expects($this->once())
+            ->method('hasProgressHistory')
+            ->willReturn(false);
+
+        $service = new SiteplanDataService(
+            $this->createMock(KavlingRepository::class),
+            $othersRepo,
+            $this->createMock(SiteplanVisualStatusService::class),
+            $this->createMock(TargetSiteplanService::class),
+            $this->createMock(FileAccessService::class)
+        );
+
+        $listResult = $service->getOthers(['id_proyek' => 5]);
+        $this->assertCount(2, $listResult['data']);
+        $this->assertSame([$seg1, $seg2], $listResult['data'][0]->segments);
+        $this->assertSame([], $listResult['data'][1]->segments);
+
+        $detailResult = $service->getOthers(['id_kavling' => 11]);
+        $this->assertCount(1, $detailResult['data']);
+        $this->assertSame([$seg1, $seg2], $detailResult['data'][0]->segments);
+    }
+
+    public function testOthersRepositoryGetSegmentsByOthersIdsRespectsGuardOrderAndSoftDeletes(): void
+    {
+        $db = Database::connect();
+        $db->query('DROP TABLE IF EXISTS db_produksi_jalan_segmen');
+
+        $repo = new OthersRepository($db);
+        $this->assertSame([], $repo->getSegmentsByOthersIds([]));
+        $this->assertSame([], $repo->getSegmentsByOthersIds([11]));
+
+        $db->query('CREATE TABLE db_produksi_jalan_segmen (
+            id INTEGER PRIMARY KEY,
+            id_others INTEGER NOT NULL,
+            nama_segmen TEXT NOT NULL,
+            titik_awal INTEGER NOT NULL,
+            titik_akhir INTEGER NOT NULL,
+            progres INTEGER DEFAULT 0,
+            jenis_pekerjaan TEXT DEFAULT "Basecourse",
+            produksi_luas TEXT NULL,
+            keterangan TEXT NULL,
+            add_by INTEGER NULL,
+            created_at TEXT NULL,
+            edit_by INTEGER NULL,
+            updated_at TEXT NULL,
+            deleted_at TEXT NULL
+        )');
+        $db->resetDataCache();
+
+        $db->table('produksi_jalan_segmen')->insertBatch([
+            ['id' => 1, 'id_others' => 11, 'nama_segmen' => 'Akhir', 'titik_awal' => 40, 'titik_akhir' => 90, 'progres' => 50, 'deleted_at' => null],
+            ['id' => 2, 'id_others' => 11, 'nama_segmen' => 'Awal', 'titik_awal' => 0, 'titik_akhir' => 40, 'progres' => 100, 'deleted_at' => null],
+            ['id' => 3, 'id_others' => 11, 'nama_segmen' => 'Deleted', 'titik_awal' => 90, 'titik_akhir' => 100, 'progres' => 20, 'deleted_at' => '2026-12-01 00:00:00'],
+            ['id' => 4, 'id_others' => 12, 'nama_segmen' => 'Jalan B', 'titik_awal' => 10, 'titik_akhir' => 30, 'progres' => 75, 'deleted_at' => null],
+        ]);
+
+        $map = $repo->getSegmentsByOthersIds([11, 12, 99]);
+        $this->assertArrayHasKey(11, $map);
+        $this->assertArrayHasKey(12, $map);
+        $this->assertArrayNotHasKey(99, $map);
+        $this->assertCount(2, $map[11]);
+        $this->assertSame('Awal', $map[11][0]->nama_segmen);
+        $this->assertSame('Akhir', $map[11][1]->nama_segmen);
+        $this->assertCount(1, $map[12]);
+        $this->assertSame('Jalan B', $map[12][0]->nama_segmen);
+    }
+
+    public function testSiteplanServiceNormalizesAndPersistsArahPointsOnInsertAndEditOthers(): void
+    {
+        $othersRepo = $this->createMock(OthersRepository::class);
+        $insertedFields = null;
+        $othersRepo->expects($this->once())
+            ->method('insertOthers')
+            ->willReturnCallback(static function (array $fields) use (&$insertedFields): int {
+                $insertedFields = $fields;
+                return 55;
+            });
+
+        $updatedPayloads = [];
+        $othersRepo->method('findById')
+            ->willReturn(['id' => 55, 'tipe' => 'jalan', 'arah_points' => '10,20,30,40']);
+        $othersRepo->expects($this->exactly(2))
+            ->method('updateOthers')
+            ->willReturnCallback(static function (int $id, array $fields) use (&$updatedPayloads): bool {
+                $updatedPayloads[] = $fields;
+                return true;
+            });
+
+        $service = new SiteplanService(
+            $this->createMock(SiteplanRepository::class),
+            $othersRepo,
+            $this->createMock(KavlingRepository::class),
+            $this->createMock(KeuanganRepository::class),
+            $this->createMock(ActiveProyekService::class),
+            $this->createMock(FileAccessService::class),
+            $this->createMock(MkdtHistoryService::class),
+            $this->createMock(AuditTrailHistoryService::class),
+            $this->createMock(NotifikasiService::class),
+            Database::connect(),
+            \Config\Services::validation(null, false),
+            $this->createMock(SiteplanMenuService::class)
+        );
+
+        $insertRes = $service->addKavlingOrOthers([
+            'id_jenis' => 'jalan',
+            'id_jalan' => '3',
+            'f_nama' => 'Jl. Mawar',
+            'points' => '0,0,100,0,100,20,0,20;',
+            'arah_points' => ' 10.5 , 20 ; 30 , 40.5 ; ',
+        ], 9);
+        $this->assertTrue($insertRes['success']);
+        $this->assertSame('10.5,20,30,40.5', $insertedFields['arah_points']);
+
+        // Flow pindah_kavling (tidak mengirim arah_points) tidak boleh menimpa arah_points lama
+        $moveRes = $service->editOthers([
+            'id_kavling' => 55,
+            'id_jenis' => 'jalan',
+            'id_jalan' => '3',
+            'f_nama' => 'Jl. Mawar',
+            'points' => '10,10,110,10,110,30,10,30;',
+        ], 9);
+        $this->assertTrue($moveRes['success']);
+        $this->assertArrayNotHasKey('arah_points', $updatedPayloads[0]);
+
+        // Mengirim arah_points kosong '' mengosongkan arah_points menjadi null
+        $clearRes = $service->editOthers([
+            'id_kavling' => 55,
+            'id_jenis' => 'jalan',
+            'id_jalan' => '3',
+            'f_nama' => 'Jl. Mawar',
+            'arah_points' => '  ; ',
+        ], 9);
+        $this->assertTrue($clearRes['success']);
+        $this->assertArrayHasKey('arah_points', $updatedPayloads[1]);
+        $this->assertNull($updatedPayloads[1]['arah_points']);
+
+        // Format arah_points tidak valid melempar ServiceException 422
+        $this->expectException(ServiceException::class);
+        $this->expectExceptionCode(422);
+        $service->editOthers([
+            'id_kavling' => 55,
+            'id_jenis' => 'jalan',
+            'id_jalan' => '3',
+            'arah_points' => '10,20,30',
+        ], 9);
     }
 }

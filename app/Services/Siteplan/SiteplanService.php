@@ -483,6 +483,12 @@ class SiteplanService
             return $response;
         }
 
+        if (array_key_exists('arah_points', $post)) {
+            $fields['arah_points'] = ($fields['tipe'] ?? null) === 'jalan'
+                ? $this->normalizeArahPoints($post['arah_points'])
+                : null;
+        }
+
         $oldData = $this->othersRepository->findById($id);
 
         $this->db->transStart();
@@ -879,6 +885,67 @@ class SiteplanService
         ];
     }
 
+    /**
+     * Normalisasi koordinat arah jalan (`x1,y1,x2,y2,...`).
+     *
+     * @throws ServiceException 422 jika format tidak valid.
+     */
+    private function normalizeArahPoints(mixed $raw): ?string
+    {
+        if ($raw === null) {
+            return null;
+        }
+
+        if (is_array($raw)) {
+            if ($raw === []) {
+                return null;
+            }
+            foreach ($raw as $item) {
+                if (! is_scalar($item)) {
+                    throw new ServiceException('Format titik arah jalan tidak valid.', 422, [
+                        'arah_points' => 'Koordinat arah jalan harus berupa daftar angka x1,y1,x2,y2,...',
+                    ]);
+                }
+            }
+            $raw = implode(',', array_map('strval', $raw));
+        } elseif (! is_string($raw) && ! is_int($raw) && ! is_float($raw)) {
+            throw new ServiceException('Format titik arah jalan tidak valid.', 422, [
+                'arah_points' => 'Koordinat arah jalan harus berupa string koordinat x1,y1,x2,y2,...',
+            ]);
+        }
+
+        $trimmed = trim((string) $raw, " \t\n\r\0\x0B;");
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $parts = preg_split('/\s*[,;]\s*/', $trimmed);
+        if (! is_array($parts)) {
+            throw new ServiceException('Format titik arah jalan tidak valid.', 422, [
+                'arah_points' => 'Koordinat arah jalan tidak dapat diproses.',
+            ]);
+        }
+
+        $numbers = [];
+        foreach ($parts as $part) {
+            if ($part === '' || ! is_numeric($part) || ! is_finite((float) $part)) {
+                throw new ServiceException('Format titik arah jalan tidak valid.', 422, [
+                    'arah_points' => 'Setiap koordinat arah jalan harus berupa angka yang valid.',
+                ]);
+            }
+            $numbers[] = $part;
+        }
+
+        $count = count($numbers);
+        if ($count < 4 || ($count % 2) !== 0) {
+            throw new ServiceException('Titik arah jalan minimal terdiri dari 2 pasang koordinat (Titik Awal dan Titik Akhir).', 422, [
+                'arah_points' => 'Koordinat arah jalan harus memiliki jumlah angka genap minimal 4 (x1,y1,x2,y2,...).',
+            ]);
+        }
+
+        return implode(',', $numbers);
+    }
+
     private function insertKavlingData(array $post, int $userId): array
     {
         $response = [
@@ -1052,6 +1119,10 @@ class SiteplanService
             $response['success']  = false;
             $response['messages'] = $this->validation->listErrors();
             return $response;
+        }
+
+        if (($fields['tipe'] ?? null) === 'jalan' && array_key_exists('arah_points', $post)) {
+            $fields['arah_points'] = $this->normalizeArahPoints($post['arah_points']);
         }
 
         $this->db->transStart();

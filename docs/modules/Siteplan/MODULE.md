@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-02 10:24:08` @ `a37dd9d`  
+**Last Synced:** `2026-12-02 15:46:48` @ `4738096`  
 
 ## Purpose
 Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial visual.
@@ -182,15 +182,15 @@ Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial
 - `app/Controllers/Web/Siteplan/SiteplanController.php` (96 baris, 3 public methods: `index()`, `view_siteplan(?int $idProyek = null)`, `produksi_mobile()`)
 - `app/Controllers/Web/Siteplan/ModalController.php` (21 baris, 1 public methods: `index()`)
 - `app/Controllers/Web/Siteplan/KalendarController.php` (27 baris, 1 public methods: `index()`)
-- `app/Controllers/Api/Siteplan/SiteplanController.php` (612 baris, 21 public methods: `meta()`, `kavling()`, `proyek($id = null)`, `config()`, `others()`, `detail(?int $idKavling = null)`, `quickDetail(?int $idKavling = null)`, `backfillSelesai()`, `urgentSummary()`, `getAllKavling()`, `getKategoriOptions()`, `get_others()`, `add_kavling()`, `edit_kavling()`, `edit_others()`, `get_kavling_by_multiple_id()`, `get_harga_kavling()`, `get_turun_pembangunan()`, `set_turun_pembangunan()`, `get_kavling_by_id()`, `get_detail()`)
+- `app/Controllers/Api/Siteplan/SiteplanController.php` (639 baris, 21 public methods: `meta()`, `kavling()`, `proyek($id = null)`, `config()`, `others()`, `detail(?int $idKavling = null)`, `quickDetail(?int $idKavling = null)`, `backfillSelesai()`, `urgentSummary()`, `getAllKavling()`, `getKategoriOptions()`, `get_others()`, `add_kavling()`, `edit_kavling()`, `edit_others()`, `get_kavling_by_multiple_id()`, `get_harga_kavling()`, `get_turun_pembangunan()`, `set_turun_pembangunan()`, `get_kavling_by_id()`, `get_detail()`)
 - `app/Controllers/Api/Siteplan/TargetController.php` (656 baris, 10 public methods: `list()`, `detail()`, `save()`, `addKavling()`, `updateKavlingTipe()`, `removeKavling()`, `history()`, `requestChange()`, `requests()`, `reviewRequest()`)
 - `app/Controllers/Api/Siteplan/TargetKerjaController.php` (283 baris, 6 public methods: `meta()`, `list()`, `detail($id = null)`, `save()`, `status()`, `addComment()`)
 - `app/Controllers/Api/Siteplan/KalendarController.php` (132 baris, 2 public methods: `meta()`, `getEvents()`)
 
 ### Services (8)
-- `app/Services/Siteplan/SiteplanService.php` (1180 baris, 17 public methods)
+- `app/Services/Siteplan/SiteplanService.php` (1251 baris, 17 public methods)
 - `app/Services/Siteplan/SiteplanDetailService.php` (1289 baris, 2 public methods)
-- `app/Services/Siteplan/SiteplanDataService.php` (127 baris, 3 public methods)
+- `app/Services/Siteplan/SiteplanDataService.php` (153 baris, 3 public methods)
 - `app/Services/Siteplan/SiteplanUrgentService.php` (410 baris, 7 public methods)
 - `app/Services/Siteplan/SiteplanVisualStatusService.php` (443 baris, 3 public methods)
 - `app/Services/Siteplan/TargetSiteplanService.php` (1333 baris, 16 public methods)
@@ -202,7 +202,7 @@ Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial
 - `app/Repositories/Siteplan/SiteplanUrgentRepository.php` (495 baris, 14 public methods: `getUserGroupId(int $userId)`, `countTagihanOverdue(int $idProyek, string $today)`, `countTagihanDue(int $idProyek, string $today, string $limitDate)`, `countCashoutSubkonUrgent(int $idProyek, string $limitDate)`, `countPembangunanTelat(int $idProyek, string $today)`, `countMkdtDateAlerts(string $field, ?int $idProyek = null, ?string $fromDate = null, ?string $toDate = null)`, `hasSnoozeTable()`, `upsertSnooze(int $userId, int $idProyek, string $itemKey, string $itemType, string $snoozedUntil, string $now)`, `getActiveSnoozeKeys(int $userId, int $idProyek, string $now)`, `getTagihanUrgent(int $idProyek, string $limitDate)`, `getCashoutSubkonUrgent(int $idProyek, string $limitDate, int $groupId)`, `getMkdtDateUrgent(int $idProyek, string $field, string $limitDate)`, `getPembangunanTelat(int $idProyek, string $today)`, `getUnreadNotifications(int $idProyek, int $groupId)`)
 - `app/Repositories/Siteplan/TargetSiteplanRepository.php` (940 baris, 27 public methods: `getByProject(int $idProyek)`, `getById(int $idTarget)`, `findActiveByProjectAndYear(int $idProyek, int $tahunTarget)`, `createTargetHeader(array $fields)`, `updateTargetHeader(int $idTarget, array $fields)`, `getKavlings(int $idTarget)`, `findTargetKavlingRow(int $idTarget, int $idKavling)`, `findTargetKavlingById(int $idTargetKavling)`, `findTargetKavlingsByIds(array $idTargetKavlings)`, `findTargetKavlingsByTargetAndKavlingIds(int $idTarget, array $idKavlings)`, `insertTargetKavling(array $fields)`, `updateTargetKavling(int $idTargetKavling, array $fields)`, `deleteTargetKavling(int $idTargetKavling)`, `deleteTargetKavlings(array $idTargetKavlings)`, `findKavlingsWithActiveConsumer(array $idKavlings)`, `findTipeForProject(int $idTipe, int $idProyek)`, `countKavlingsInProject(int $idProyek, array $idKavlings)`, `countTargetHistory(int $idTarget)`, `getHistory(int $idTarget)`, `getAvailableYears(int $idProyek)`, `getKavlingTargetMap(int $idProyek, ?int $tahunTarget = null)`, `findPendingRequest(int $idTarget, int $idKavling)`, `findRequestById(int $idRequest)`, `insertRequest(array $data)`, `updateRequest(int $idRequest, array $data)`, `getRequests(int $idProyek, ?int $idTarget = null, ?int $tahunTarget = null, ?string $status = null)`, `getRequestCounts(int $idProyek, ?int $idTarget = null, ?int $tahunTarget = null)`)
 - `app/Repositories/Siteplan/TargetKerjaRepository.php` (968 baris, 17 public methods: `listByProyek(int $idProyek, array $filters = [])`, `countByStatus(int $idProyek)`, `findById(int $id)`, `findDetail(int $id)`, `getProjectKavlingOptions(int $idProyek)`, `validateKavlingIdsInProyek(int $idProyek, array $kavlingIds)`, `getActiveUsersWithRoles()`, `getValidActiveUserIds(array $userIds)`, `getPicUserIds(int $idTargetKerja)`, `createTarget(array $data)`, `updateTarget(int $id, array $data)`, `syncKavlings(int $idTargetKerja, array $kavlingIds)`, `syncPics(int $idTargetKerja, array $userIds)`, `insertComment(int $idTargetKerja, int $userId, string $komentar, ?int $parentId = null, array $taggedUserIds = [])`, `findCommentById(int $commentId)`, `touchTargetUpdated(int $idTargetKerja, int $actorUserId, ?string $timestamp = null)`, `getUrgensiColorConfigs()`)
-- `app/Repositories/Siteplan/OthersRepository.php` (187 baris, 8 public methods: `getAll(?int $id, int $idProyek, array $clusterIds, array $filters = [])`, `insertOthers(array $fields)`, `updateOthers(int $id, array $fields)`, `findById(int $id)`, `findProyekIdByJalanId(int $idJalan)`, `hasProgressHistory()`, `countProgressHistory(int $idOthers)`, `getProgressHistory(int $idOthers, int $limit, int $offset)`)
+- `app/Repositories/Siteplan/OthersRepository.php` (224 baris, 9 public methods: `getAll(?int $id, int $idProyek, array $clusterIds, array $filters = [])`, `insertOthers(array $fields)`, `updateOthers(int $id, array $fields)`, `findById(int $id)`, `findProyekIdByJalanId(int $idJalan)`, `hasProgressHistory()`, `getSegmentsByOthersIds(array $othersIds)`, `countProgressHistory(int $idOthers)`, `getProgressHistory(int $idOthers, int $limit, int $offset)`)
 - `app/Repositories/Siteplan/KalendarRepository.php` (108 baris, 5 public methods: `getGroupsForUser(int $userId)`, `getAllGroups()`, `getPembayaranEvents(int $idProyek, string $start, string $end)`, `getJatuhTempoEvents(int $idProyek, string $start, string $end)`, `getMkdtEvents(int $idProyek, string $start, string $end)`)
 
 ### Models (9)
@@ -221,12 +221,12 @@ Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial
 - `app/Views/misc` (1 file: `kalender.php`)
 
 ### JavaScript (11 file)
-- `public/assets/js/siteplan/master.js` (6134 baris)
+- `public/assets/js/siteplan/master.js` (7019 baris)
 - `public/assets/js/siteplan/composite-shape.js` (440 baris)
 - `public/assets/js/siteplan/interaction-highlight.js` (143 baris)
 - `public/assets/js/siteplan/shape-filter.js` (65 baris)
 - `public/assets/js/siteplan/polygon-clip.js` (312 baris)
-- `public/assets/js/siteplan-detail-modal.js` (2785 baris)
+- `public/assets/js/siteplan-detail-modal.js` (2854 baris)
 - `public/assets/js/siteplan/target.js` (3628 baris)
 - `public/assets/js/siteplan/target-kerja.js` (2518 baris)
 - `public/assets/js/siteplan/tiket-overlay.js` (462 baris)
@@ -747,6 +747,15 @@ _Jalankan `php spark module:deadcode Siteplan` untuk mengaudit dead code kandida
     - `app/Services/Siteplan/SiteplanService.php`: Inject opsional `App\Services\Settings\SiteplanMenuService` di konstruktor, menambahkan helper privat `resolvePrimaryRoleId(int $userId)`, serta mengembalikan `permissions.{role_id, is_admin, has_project_access}` dan `siteplan_menus` pada `getMeta(?int $idProyek, int $userId)`.
     - `app/Services/Settings/SiteplanMenuService.php`: Menambahkan `getMenusForSpa(int $roleId)` dan `formatSpaMenuItem()` untuk menyusun menu floating & context actions Siteplan dalam JSON murni bebas HTML.
   - **View / CSS / JS:** Tidak ada perubahan view legacy `sigapp.dev` (Zero-Downtime terjaga).
+  - **Deprecations:** Tidak ada.
+- **`2026-12-02` [`FEATURE`] — Dukungan Arah Points & Integrasi Segmen Jalan pada Modul Siteplan:**
+  - **Routes & Public Contracts:**
+    - `POST /api/siteplan/add_kavling`, `POST /api/siteplan/edit_others`, `GET/POST /api/siteplan/others`, `POST /api/siteplan/get_others`: Penambahan dukungan field `arah_points` dan relasi `segments` pada respons data others/kavling.
+  - **Controller / Service / Repo / Model:**
+    - `App\Services\Siteplan\SiteplanService` & `SiteplanDataService`: Normalisasi arah points dan pelakuran data `segments`.
+    - `App\Repositories\Siteplan\OthersRepository`: Penambahan query `getSegmentsByOthersIds()`.
+  - **View / CSS / JS:**
+    - `app/Views/siteplan/planning.php`, `master.php`: Pembaruan UI perencanaan siteplan, `#planning_arah_points`, `#planning-arah-jalan-box`, `#planning-arah-canvas-bar`, preview Konva.Arrow, dan pemuatan noUiSlider & wNumb di master.
   - **Deprecations:** Tidak ada.
 - **`2026-12-02` [`UI_REPORT`] — Indikator Ringkasan Jumlah Kavling Terfilter Siteplan (Tier LITE):**
   - **View / CSS / JS:** Menambahkan `#siteplan-kavling-count-summary` (`Menampilkan X dari Y kavling`) di atas `#keterangan-warna-here` pada `app/Views/siteplan/master.php`, styling `.siteplan-filtered-count-summary` (termasuk `.dark-layout`) di `public/assets/css/siteplan-date-filter.css`, dan helper `updateSiteplanFilteredCountSummary()` di `public/assets/js/siteplan/master.js` yang sinkron otomatis saat load, clear, filter tanggal bulanan, checkbox legenda, dan reset.
