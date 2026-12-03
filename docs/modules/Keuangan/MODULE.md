@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-03 12:26:54` @ `96a8ebd`  
+**Last Synced:** `2026-12-03 14:31:14` @ `d786816`  
 
 ## Purpose
 Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operasional, SPP, bank KPR, pajak, dan ledger kas.
@@ -307,6 +307,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `formatBiayaMkdt($mkdt)`
 - `saveTagihan($request, int $actorId)`
 - `getJatuhTempoByProyek(?int $idProyek = null)`
+- `getAllJatuhTempoRaw(?int $idProyek, array $params = [], ?string $today = null)`
 - `getListTagihanRaw($request, $status = null, ?array $input = null)`
 - `getListTagihanGroupedRaw($request, ?array $input = null)`
 - `getRiwayatBayarRaw($request, ?array $input = null)`
@@ -571,7 +572,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 ## File Inventory
 ### Controllers (35)
 - `app/Controllers/Web/Keuangan/TagihanController.php` (36 baris, 2 public methods: `listTagihan()`, `riwayatBayarIndex()`)
-- `app/Controllers/Api/Keuangan/TagihanController.php` (386 baris, 16 public methods: `meta()`, `getByID()`, `getRiwayatByID()`, `hapusTurunKPR()`, `tambahTurunKPR()`, `hapus()`, `voidTagihan()`, `unvoidTagihan()`, `save()`, `getListTagihan($status = null)`, `getListTagihanGrouped()`, `exportExcelTagihan()`, `getListTagihanDetail()`, `getRiwayatBayar()`, `getListRiwayatSurat()`, `getAllJatuhTempo()`)
+- `app/Controllers/Api/Keuangan/TagihanController.php` (385 baris, 16 public methods: `meta()`, `getByID()`, `getRiwayatByID()`, `hapusTurunKPR()`, `tambahTurunKPR()`, `hapus()`, `voidTagihan()`, `unvoidTagihan()`, `save()`, `getListTagihan($status = null)`, `getListTagihanGrouped()`, `exportExcelTagihan()`, `getListTagihanDetail()`, `getRiwayatBayar()`, `getListRiwayatSurat()`, `getAllJatuhTempo()`)
 - `app/Controllers/Api/Keuangan/PembayaranController.php` (309 baris, 5 public methods: `meta()`, `getByID($idMkdt = null)`, `save()`, `removeLP()`, `recalculateSummary($idMkdt = null)`)
 - `app/Controllers/Web/Keuangan/PrintController.php` (124 baris, 5 public methods: `printSpptb()`, `printKuitansi()`, `printPembayaran()`, `printPembayaranUm()`, `printTagihan()`)
 - `app/Controllers/Api/Keuangan/PrintController.php` (265 baris, 5 public methods: `kuitansi($id = null)`, `kuitansiUm($id = null)`, `tagihan($id = null)`, `penagihan(...$segments)`, `exportTemplateHasilAkad()`)
@@ -607,7 +608,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Controllers/Api/Keuangan/CashoutReportController.php` (210 baris, 6 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `meta()`, `perCoa()`, `kavlingVsUmum()`, `belumDicashout()`, `transaksi()`)
 
 ### Services (26)
-- `app/Services/Keuangan/KeuanganService.php` (2812 baris, 44 public methods)
+- `app/Services/Keuangan/KeuanganService.php` (2994 baris, 45 public methods)
 - `app/Services/Keuangan/PembayaranService.php` (810 baris, 7 public methods)
 - `app/Services/Keuangan/TagihanAllocationService.php` (343 baris, 7 public methods)
 - `app/Services/Keuangan/FinanceLedgerService.php` (719 baris, 19 public methods)
@@ -635,7 +636,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Services/Keuangan/SumberPembayaran/SumberPembayaranService.php` (428 baris, 5 public methods)
 
 ### Repositories (21)
-- `app/Repositories/Keuangan/KeuanganRepository.php` (678 baris, 14 public methods: `getTagihanById(int $idMkdt)`, `getTagihanTurunKPRById(int $idMkdt)`, `getAllJatuhTempo($id_proyek)`, `getLIKeu()`, `getClusterJalanOptions(int $idProyek)`, `getBelumLunasQuery()`, `getBelumLunasGroupedQuery()`, `getAllGroupedQuery()`, `getLunasGroupedQuery()`, `getListTagihanJatuhTempoDetailById(int $idMkdt)`, `getListTagihanDetailById(int $idMkdt)`, `getTagihanOnlyByID(int $idMkdt)`, `getJatuhTempoByProyek(?int $idProyek = null)`, `getRiwayatSuratQuery(int $idProyek, $idCluster = null, $idJalan = null, $statusTagihan = null)`)
+- `app/Repositories/Keuangan/KeuanganRepository.php` (745 baris, 15 public methods: `getTagihanById(int $idMkdt)`, `getTagihanTurunKPRById(int $idMkdt)`, `getAllJatuhTempo($id_proyek)`, `getAllJatuhTempoRaw(int $idProyek, ?string $cutoffDate = null)`, `getLIKeu()`, `getClusterJalanOptions(int $idProyek)`, `getBelumLunasQuery()`, `getBelumLunasGroupedQuery()`, `getAllGroupedQuery()`, `getLunasGroupedQuery()`, `getListTagihanJatuhTempoDetailById(int $idMkdt)`, `getListTagihanDetailById(int $idMkdt)`, `getTagihanOnlyByID(int $idMkdt)`, `getJatuhTempoByProyek(?int $idProyek = null)`, `getRiwayatSuratQuery(int $idProyek, $idCluster = null, $idJalan = null, $statusTagihan = null)`)
 - `app/Repositories/Keuangan/LogPembayaranRepository.php` (345 baris, 13 public methods: `getRiwayatBayarById(int $idMkdt)`, `getRiwayatBayarQuery($id_proyek, $id_cluster = null, $id_jalan = null)`, `getRiwayatBayarRawQuery($id_proyek, $id_cluster = null, $id_jalan = null, $tanggal_mulai = null, $tanggal_selesai = null)`, `getDetailsByPaymentIds(array $paymentIds)`, `softDeleteAndReturnIdMkdt($idPembayaran)`, `getRiwayatBayarByIdPembayran($id)`, `getDetailRiwayatBayarById(int $id_Pembayaran)`, `getTotalBayarByIdMkdt(int $id_Mkdt)`, `getPaidItemSummaryByIdMkdt(int $id_Mkdt)`, `getDetailRiwayatBayarByIdMkdt(int $id_Mkdt)`, `insertDetail($data)`, `hasRecentDuplicate(int $idMkdt, string $idKeuangan, $nominal, string $tanggalBayar, string $paymentType, int $seconds = 30)`, `getDistinctActiveMkdtIds()`)
 - `app/Repositories/Keuangan/LogPembayaranTagihanRepository.php` (317 baris, 10 public methods: `getDb()`, `getPaidByKeuanganMapByMkdt(int $idMkdt)`, `getPaidByKeuanganIds(array $keuanganIds)`, `getActiveTagihanByMkdt(int $idMkdt)`, `getAllTagihanByMkdt(int $idMkdt)`, `getAllocationsByPaymentIds(array $paymentIds)`, `hasAllocationsForKeuangan(int $idKeuangan)`, `insertBatchAllocations(array $rows)`, `deleteByPembayaran(int $idPembayaran)`, `recalculateSudahDibayarByMkdt(int $idMkdt)`)
 - `app/Repositories/Keuangan/PaymentSummaryRepository.php` (74 baris, 3 public methods: `updateCategory(int $idMkdt, string $kategori, float $amount)`, `setToZero(int $id_mkdt)`, `setCategory(int $idMkdt, string $kategori, float $value)`)
