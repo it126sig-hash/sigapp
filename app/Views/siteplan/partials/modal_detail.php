@@ -208,11 +208,11 @@
                                     </li>
                                     <li class="nav-item">
                                         <a class="nav-link" id="dtt-hj-tab" data-toggle="tab" href="#dtt-hj"
-                                            aria-controls="dj" role="tab" aria-selected="true">Harga Jual</a>
+                                            aria-controls="dj" role="tab" aria-selected="false">Keuangan</a>
                                     </li>
                                     <li class="nav-item">
                                         <a class="nav-link" id="dt-stdetail-tab" data-toggle="tab" href="#dt-stdetail"
-                                            aria-controls="dt-stdetail-dt" role="tab" aria-selected="false">Status</a>
+                                            aria-controls="dt-stdetail-dt" role="tab" aria-selected="false">Status Konsumen</a>
                                     </li>
                                     <li class="nav-item">
                                         <a class="nav-link" id="dt-spesifikasi-tab" data-toggle="tab"
@@ -632,7 +632,7 @@
                                     </div>
 
                                     <div class="tab-pane" id="dtt-hj" aria-labelledby="dtt-hj-tab" role="tabpanel">
-                                        <h5>Harga Jual</h5>
+                                        <h5>Keuangan</h5>
                                         <small class="text-muted">Terakhir diperbaharui oleh</small>
                                         <div class="row">
                                             <div class="col-md-6">

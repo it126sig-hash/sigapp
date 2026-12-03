@@ -2212,3 +2212,385 @@
     .dark-layout #modal_detail .kavling-timeline-date {
         color: #94a3b8;
     }
+
+    /* Detail modal reference layout: finance cards, grouped tabs, and status timeline. */
+    #modal_detail .detail-finance-layout {
+        display: grid;
+        gap: .75rem;
+        grid-template-columns: minmax(0, 1.1fr) minmax(280px, .9fr);
+    }
+
+    #modal_detail .detail-finance-overview {
+        display: grid;
+        gap: .65rem;
+        grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr));
+        margin-bottom: .75rem;
+    }
+
+    #modal_detail .detail-finance-overview .detail-mini-card,
+    #modal_detail .detail-finance-overview .detail-tagihan-card {
+        height: 100%;
+        margin: 0;
+        padding: .8rem;
+    }
+
+    #modal_detail .detail-finance-overview .detail-tagihan-card {
+        border-color: #e5e7eb;
+        box-shadow: none;
+    }
+
+    #modal_detail .detail-finance-overview .detail-tagihan-grid {
+        align-items: center;
+        gap: .5rem;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #modal_detail .detail-finance-overview .detail-tagihan-col-status {
+        border: 0;
+        padding: 0;
+    }
+
+    #modal_detail .detail-finance-overview .detail-tagihan-side {
+        align-items: center;
+        margin: 0 0 .4rem;
+    }
+
+    #modal_detail .detail-finance-overview .detail-tagihan-total {
+        font-size: 1.15rem;
+    }
+
+    #modal_detail .detail-finance-overview .detail-tagihan-label,
+    #modal_detail .detail-finance-overview .detail-tagihan-side-label {
+        font-size: .68rem;
+    }
+
+    #modal_detail .detail-finance-transactions {
+        display: grid;
+        gap: .75rem;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #modal_detail .detail-finance-table-card {
+        margin-bottom: 0;
+        min-width: 0;
+        padding: .75rem;
+    }
+
+    #modal_detail .detail-finance-table-card .divider {
+        margin-bottom: .35rem;
+        margin-top: 0;
+    }
+
+    #modal_detail .detail-finance-table-card table {
+        min-width: 360px;
+    }
+
+    #modal_detail .detail-finance-table-card th {
+        color: #6b7280;
+        font-size: .72rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    #modal_detail .detail-finance-table-card td {
+        border-top-color: #e5e7eb;
+        font-size: .78rem;
+        vertical-align: middle;
+    }
+
+    #modal_detail .detail-finance-pricing {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        min-width: 0;
+        padding: .75rem;
+    }
+
+    #modal_detail .detail-finance-pricing > .divider {
+        margin-top: 0;
+    }
+
+    #modal_detail .detail-finance-pricing-content > .row > [class*="col-"] {
+        flex: 0 0 100%;
+        max-width: 100%;
+    }
+
+    #modal_detail .detail-finance-pricing-content .card {
+        margin-bottom: .65rem;
+    }
+
+    #modal_detail .detail-subtabs {
+        align-items: center;
+        background: #f1f5f9;
+        border: 1px solid #dfe5ed;
+        border-radius: 9px;
+        flex-wrap: nowrap;
+        gap: .2rem;
+        max-width: 100%;
+        overflow-x: auto;
+        padding: .2rem;
+        scrollbar-width: thin;
+        white-space: nowrap;
+    }
+
+    #modal_detail .detail-subtabs .nav-item {
+        flex: 0 0 auto;
+    }
+
+    #modal_detail .detail-subtabs .nav-link {
+        border: 1px solid transparent;
+        border-radius: 7px;
+        color: #526783;
+        font-size: .78rem;
+        padding: .42rem .65rem;
+        white-space: nowrap;
+    }
+
+    #modal_detail .detail-subtabs .nav-link.active {
+        background: #fff;
+        border-color: #dce4ef;
+        color: #2057a3;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
+    }
+
+    #modal_detail .detail-subtabs-content {
+        padding-top: .75rem;
+    }
+
+    #modal_detail #dt-stdetail .detail-status-timeline {
+        display: flex;
+        flex-direction: column;
+        gap: .75rem;
+        padding-left: 2rem;
+        position: relative;
+    }
+
+    #modal_detail #dt-stdetail .detail-status-timeline::before {
+        background: #dbe3ef;
+        bottom: 1.25rem;
+        content: "";
+        left: .68rem;
+        position: absolute;
+        top: 1.25rem;
+        width: 2px;
+    }
+
+    #modal_detail #dt-stdetail .detail-status-step-card {
+        margin: 0;
+        min-width: 0;
+        padding: .9rem 1rem;
+        position: relative;
+    }
+
+    #modal_detail #dt-stdetail .detail-status-marker {
+        align-items: center;
+        background: #eef2f7;
+        border: 3px solid #fff;
+        border-radius: 50%;
+        color: #64748b;
+        display: flex;
+        font-size: .7rem;
+        font-weight: 700;
+        height: 1.45rem;
+        justify-content: center;
+        left: -2rem;
+        position: absolute;
+        top: 1rem;
+        width: 1.45rem;
+        z-index: 1;
+    }
+
+    #modal_detail #dt-stdetail .detail-status-step-card.is-completed .detail-status-marker {
+        background: #0f8665;
+        color: #fff;
+    }
+
+    #modal_detail #dt-stdetail .detail-status-step-card.is-active .detail-status-marker {
+        background: #a26100;
+        color: #fff;
+    }
+
+    #modal_detail #dt-stdetail .detail-status-step-card.is-batal .detail-status-marker {
+        background: #dc2626;
+        color: #fff;
+    }
+
+    #modal_detail #dt-stdetail .detail-status-step-content {
+        min-width: 0;
+    }
+
+    #modal_detail #dt-stdetail .detail-status-step-header {
+        margin-bottom: .55rem;
+    }
+
+    #modal_detail #dt-stdetail .detail-status-step-body > :last-child,
+    #modal_detail #dt-stdetail .detail-status-step-header > :last-child {
+        margin-bottom: 0;
+    }
+
+    #modal_detail #dt-stdetail .detail-status-step-header .detail-section-divider {
+        margin: 0 0 .55rem;
+    }
+
+    #modal_detail #dt-stdetail .detail-status-step-card .detail-info-row {
+        align-items: flex-start;
+        border-bottom: 1px solid #e5e7eb;
+        margin-bottom: .5rem;
+        padding-bottom: .5rem;
+    }
+
+    #modal_detail #dt-stdetail .detail-status-step-card .detail-info-row:last-child {
+        border-bottom: 0;
+        margin-bottom: .5rem;
+        padding-bottom: 0;
+    }
+
+    #modal_detail #dt-stdetail .detail-status-step-card .detail-highlight-box {
+        margin-bottom: .55rem;
+    }
+
+    #modal_detail .detail-production-dashboard {
+        display: grid;
+        gap: .75rem;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    #modal_detail .detail-production-dashboard .detail-progress-card,
+    #modal_detail .detail-production-dashboard .detail-production-utilities {
+        margin: 0;
+        padding: 1rem;
+    }
+
+    #modal_detail .detail-production-dates,
+    #modal_detail .detail-production-utility-row {
+        align-items: center;
+        color: #6b7280;
+        display: flex;
+        font-size: .76rem;
+        justify-content: space-between;
+        gap: .5rem;
+    }
+
+    #modal_detail .detail-production-dates {
+        flex-wrap: wrap;
+        margin-top: .65rem;
+    }
+
+    #modal_detail .detail-production-dates strong,
+    #modal_detail .detail-production-utility-row strong {
+        color: #111827;
+        font-size: .82rem;
+    }
+
+    #modal_detail .detail-production-utility-row {
+        border-top: 1px solid #e5e7eb;
+        padding-top: .45rem;
+    }
+
+    #modal_detail .detail-production-utility-row + .detail-production-utility-row {
+        margin-top: .45rem;
+    }
+
+    .dark-layout #modal_detail .detail-finance-pricing,
+    .dark-layout #modal_detail .detail-finance-table-card,
+    .dark-layout #modal_detail .detail-subtabs,
+    .dark-layout #modal_detail .detail-production-dashboard .detail-progress-card,
+    .dark-layout #modal_detail .detail-production-dashboard .detail-production-utilities {
+        background: #283046;
+        border-color: rgba(255, 255, 255, .08);
+    }
+
+    .dark-layout #modal_detail .detail-finance-overview .detail-tagihan-card,
+    .dark-layout #modal_detail .detail-finance-overview .detail-mini-card {
+        background: #283046;
+        border-color: rgba(255, 255, 255, .08);
+    }
+
+    .dark-layout #modal_detail .detail-finance-table-card td,
+    .dark-layout #modal_detail .detail-production-utility-row {
+        border-color: rgba(255, 255, 255, .08);
+    }
+
+    .dark-layout #modal_detail .detail-subtabs .nav-link.active {
+        background: #343d55;
+        border-color: rgba(255, 255, 255, .1);
+        color: #9fc5ff;
+    }
+
+    .dark-layout #modal_detail .detail-production-dates strong,
+    .dark-layout #modal_detail .detail-production-utility-row strong {
+        color: #f1f5f9;
+    }
+
+    .dark-layout #modal_detail #dt-stdetail .detail-status-timeline::before {
+        background: #475569;
+    }
+
+    .dark-layout #modal_detail #dt-stdetail .detail-status-marker {
+        background: #374151;
+        border-color: #283046;
+        color: #cbd5e1;
+    }
+
+    .dark-layout #modal_detail #dt-stdetail .detail-status-step-card.is-completed .detail-status-marker {
+        background: #0f8665;
+        color: #fff;
+    }
+
+    .dark-layout #modal_detail #dt-stdetail .detail-status-step-card.is-active .detail-status-marker {
+        background: #a26100;
+        color: #fff;
+    }
+
+    .dark-layout #modal_detail #dt-stdetail .detail-status-step-card.is-batal .detail-status-marker {
+        background: #dc2626;
+        color: #fff;
+    }
+
+    #modal_detail #dtt-hj .detail-card-icon,
+    #modal_detail #dt-stdetail .detail-card-icon,
+    #modal_detail #dt-spesifikasi .detail-card-icon,
+    #modal_detail #dt-legal .detail-card-icon,
+    #modal_detail #dt-produksi .detail-card-icon {
+        background: transparent;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        color: #2057a3;
+        height: auto;
+        min-width: 0;
+        padding: 0;
+        width: auto;
+    }
+
+    .dark-layout #modal_detail #dtt-hj .detail-card-icon,
+    .dark-layout #modal_detail #dt-stdetail .detail-card-icon,
+    .dark-layout #modal_detail #dt-spesifikasi .detail-card-icon,
+    .dark-layout #modal_detail #dt-legal .detail-card-icon,
+    .dark-layout #modal_detail #dt-produksi .detail-card-icon {
+        color: #9fc5ff;
+    }
+
+    @media (max-width: 991.98px) {
+        #modal_detail .detail-finance-layout {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    @media (max-width: 767.98px) {
+        #modal_detail .detail-finance-overview {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        #modal_detail .detail-finance-overview .detail-tagihan-grid {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+        }
+
+        #modal_detail .detail-production-dashboard {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        #modal_detail .detail-subtabs {
+            -webkit-overflow-scrolling: touch;
+        }
+    }
