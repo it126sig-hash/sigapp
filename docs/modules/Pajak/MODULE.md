@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-29 17:16:07` @ `93007a4`  
+**Last Synced:** `2026-12-03 14:33:41` @ `d786816`  
 
 ## Purpose
 Pengelolaan perpajakan properti (PPh Final 4(2) & PPN): perhitungan tarif, faktur, NTPN/billing, sinkronisasi siteplan, dan integrasi pengajuan cashout pajak.
@@ -73,13 +73,13 @@ Pengelolaan perpajakan properti (PPh Final 4(2) & PPN): perhitungan tarif, faktu
 ## File Inventory
 ### Controllers (2)
 - `app/Controllers/Web/Pajak/PajakController.php` (104 baris, 1 public methods: `index()`)
-- `app/Controllers/Api/Pajak/PajakController.php` (294 baris, 6 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `meta()`, `list()`, `getOne()`, `save()`, `createCashout()`)
+- `app/Controllers/Api/Pajak/PajakController.php` (306 baris, 6 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `meta()`, `list()`, `getOne()`, `save()`, `createCashout()`)
 
 ### Services (1)
-- `app/Services/Pajak/PajakService.php` (1115 baris, 15 public methods)
+- `app/Services/Pajak/PajakService.php` (1146 baris, 15 public methods)
 
 ### Repositories (1)
-- `app/Repositories/Pajak/PajakRepository.php` (757 baris, 14 public methods: `linkKavling(int $idKavling, int $idPajak)`, `updateTglBayarIfEmpty(int $idPajak, string $column, string $tanggalBayar, ?int $actorId = null)`, `getPajakBundleByKavling(int $idKavling)`, `getLatestFilesByCategories(int $idKavling, array $categories, ?int $idGroup = null)`, `insertFileUpload(array $data)`, `getTarifPph()`, `getTarifPpn()`, `getProyekList()`, `getClustersByProyek(int $proyekId)`, `getJalanByCluster(int $clusterId)`, `getJalanByProyek(int $proyekId)`, `getDefaultPajakCashoutItems()`, `getPajakWithKavlingById(int $idPajak)`, `getKelolaPajakRows(array $filters = [])`)
+- `app/Repositories/Pajak/PajakRepository.php` (920 baris, 14 public methods: `linkKavling(int $idKavling, int $idPajak)`, `updateTglBayarIfEmpty(int $idPajak, string $column, string $tanggalBayar, ?int $actorId = null)`, `getPajakBundleByKavling(int $idKavling)`, `getLatestFilesByCategories(int $idKavling, array $categories, ?int $idGroup = null)`, `insertFileUpload(array $data)`, `getTarifPph()`, `getTarifPpn()`, `getProyekList()`, `getClustersByProyek(int $proyekId)`, `getJalanByCluster(int $clusterId)`, `getJalanByProyek(int $proyekId)`, `getDefaultPajakCashoutItems()`, `getPajakWithKavlingById(int $idPajak)`, `getKelolaPajakRows(array $filters = [])`)
 
 ### Models (0)
 
@@ -129,3 +129,5 @@ _Jalankan `php spark module:deadcode Pajak` untuk mengaudit dead code kandidat._
 ## Change Log
 - `[2026-11-29] [REFACTOR]` — Pemisahan Modul Pajak dari Keuangan menjadi modul mandiri (`Pajak`), promosi menu `id=64` ke top-level `/pajak` untuk role `1, 3, 10`, pembuatan kelas kanonik `App\Controllers\Web\Pajak\PajakController`, `App\Controllers\Api\Pajak\PajakController`, `App\Services\Pajak\PajakService`, dan `App\Repositories\Pajak\PajakRepository`, serta penyediaan 7 Zero-Downtime Shims untuk kompatibilitas mundur.
 - `[2026-11-29] [SYNC]` — Sinkronisasi status & inventori modul melalui `module:sync`.
+- `[2026-12-03] [API_BRIDGE]` (`cc7b61b5`) — Penambahan pagination server-side opsional (`page`, `per_page`, `format=raw`, `pagination`) pada `/api/pajak/list` (`PajakController::list()`, `PajakService::getKelolaPajakList()`, `PajakRepository::getKelolaPajakRows()`) dengan `summary` tetap full-dataset; penyelarasan proyeksi tipe kavling prioritas Harga Jual $\rightarrow$ Kavling $\rightarrow$ `tipe_manual`; serta pengayaan konteks kavling/proyek/tipe lengkap pada `PajakService::getOneBundle()` & `PajakRepository::getPajakBundleByKavling()` (terverifikasi `PajakServiceTest` `14/14` PASS).
+- `[2026-12-03] [SYNC]` — Sinkronisasi inventori modul melalui `php spark module:sync Pajak`.
