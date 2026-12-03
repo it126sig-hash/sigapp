@@ -218,7 +218,9 @@ function terbilang($nilai)
         <table class="header-table">
             <tr>
                 <td class="header-logo" align="center">
-                    <img src="<?= (new \App\Services\FileAccessService())->existingPath($proyek->logo_pt) ?: base_url($proyek->logo_pt) ?>" style="width: auto; height: 50px; display: block; margin: 0 auto;" alt="Logo">
+                    <?php if (! empty($logo['src'])) : ?>
+                        <img src="<?= esc($logo['src'], 'attr') ?>" width="<?= (int) ($logo['width'] ?? 50) ?>" height="<?= (int) ($logo['height'] ?? 50) ?>" style="display: block; margin: 0 auto;" alt="Logo">
+                    <?php endif; ?>
                 </td>
                 <td class="header-text">
                     <div class="company-name"><?= $proyek->nama_pt ?></div>

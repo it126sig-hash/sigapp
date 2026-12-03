@@ -2,14 +2,10 @@
 
 namespace App\Controllers\Web;
 
-use App\Controllers\BaseController;
-
-class LandingController extends BaseController
+/**
+ * Backward compatibility shim.
+ * Canonical class: App\Controllers\Web\Auth\LandingController
+ */
+class LandingController extends \App\Controllers\Web\Auth\LandingController
 {
-    public function index(): string
-    {
-        return view('public/landing', [
-            'pageTitle' => 'SIGAPP - Sistem Internal Sanggar Indah Group'
-        ]);
-    }
 }

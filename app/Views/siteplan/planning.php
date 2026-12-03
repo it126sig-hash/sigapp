@@ -2,63 +2,7 @@
     const pl_id_proyek = "<?= isset($data['proyek']->id_proyek) ? $data['proyek']->id_proyek : '' ?>";
     const pl_nama_proyek = "<?= isset($data['proyek']->nama_proyek) ? $data['proyek']->nama_proyek : '' ?>";
 </script>
-<style>
-    #modals-slide-in #fm-add_kavling {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-        overflow: hidden;
-        padding-bottom: 0 !important;
-    }
-
-    #modals-slide-in #fm-add_kavling .modal-header {
-        flex: 0 0 auto;
-    }
-
-    #modals-slide-in #fm-add_kavling .modal-body {
-        flex: 1 1 auto !important;
-        min-height: 0;
-        margin: 0;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        padding-bottom: 1rem;
-    }
-
-    #modals-slide-in .planning-modal-actions {
-        position: sticky;
-        bottom: 0;
-        z-index: 2;
-        display: flex;
-        flex: 0 0 auto;
-        gap: .75rem;
-        padding: 1rem 1.25rem;
-        border-top: 1px solid #e5e7eb;
-        background: #fff;
-        box-shadow: 0 -4px 12px rgba(17, 24, 39, .06);
-    }
-
-    #modals-slide-in .planning-modal-actions .btn {
-        flex: 1 1 0;
-        margin: 0 !important;
-    }
-
-    #modals-slide-in .planning-modal-actions .btn-primary {
-        border-color: #2057a3;
-        background-color: #2057a3;
-    }
-
-    #modals-slide-in .planning-modal-actions .btn-primary:hover,
-    #modals-slide-in .planning-modal-actions .btn-primary:focus {
-        border-color: #18457f;
-        background-color: #18457f;
-    }
-
-    @media (max-width: 575.98px) {
-        #modals-slide-in .planning-modal-actions {
-            padding: .75rem 1rem;
-        }
-    }
-</style>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-planning.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-planning.css') ?>">
 <div class="modal modal-slide-in fade" id="modals-slide-in">
     <div class="modal-dialog sidebar-sm">
         <form id="fm-add_kavling" class="add-new-record modal-content pt-0">
@@ -135,8 +79,21 @@
                             placeholder="31" />
                     </div>
                     <div class="form-group">
-                        <label class="form-label" for="basic-icon-default-post">Tipe</label>
+                        <label class="form-label" for="id_tipe">Tipe <small class="text-muted">(Opsional)</small></label>
                         <select id="id_tipe" name="id_tipe" class="select2 id_tipe custom-select"></select>
+                        <div id="planning-tipe-preview" class="planning-tipe-preview" hidden aria-live="polite"></div>
+                        <div id="planning-batch-tipe-note" class="planning-batch-tipe-note" hidden>
+                            <i class="fas fa-info-circle mr-25"></i>
+                            <span>Perubahan tipe atau catatan tipe akan diterapkan ke seluruh kavling terpilih.</span>
+                        </div>
+                        <div id="div_tipe_manual" class="planning-tipe-manual-box">
+                            <label class="form-label" for="tipe_manual">Rencana / Catatan Tipe Dipasarkan</label>
+                            <input type="text" class="form-control" id="tipe_manual" name="tipe_manual" maxlength="255"
+                                placeholder="Contoh: Rencana Tipe 45/90 atau Ruko 2 Lantai" />
+                            <small class="planning-tipe-manual-help">
+                                Hanya digunakan saat master Tipe belum dipilih (otomatis disembunyikan saat Tipe dipilih).
+                            </small>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="basic-icon-default-post">Kategori Kavling</label>
@@ -168,6 +125,35 @@
                         <textarea class="form-control" id="f_planning_keterangan" name="f_planning_keterangan" rows="3"
                             placeholder="Keterangan"></textarea>
                     </div>
+                    <input type="hidden" id="planning_arah_points" name="arah_points" value="" />
+                    <div id="planning-arah-jalan-box" class="planning-arah-jalan-box" hidden>
+                        <div class="divider divider-left mb-75">
+                            <div class="divider-text">Arah Jalan (Titik Awal &rarr; Akhir)</div>
+                        </div>
+                        <div class="planning-arah-status-row">
+                            <span class="planning-arah-status-label">Status Arah:</span>
+                            <span id="planning-arah-status" class="planning-arah-status-badge is-empty">Belum ditentukan</span>
+                        </div>
+                        <p class="planning-arah-help">
+                            Tentukan arah progres jalan dari titik <strong>Awal (0%)</strong> menuju <strong>Akhir (100%)</strong> untuk pemetaan segmen produksi.
+                        </p>
+                        <div class="planning-arah-actions">
+                            <button type="button" id="btn-planning-set-arah" class="btn btn-primary btn-sm planning-arah-btn-primary">
+                                <i class="fas fa-route mr-25"></i>Tentukan Arah di Kanvas
+                            </button>
+                            <div class="planning-arah-secondary-actions">
+                                <button type="button" id="btn-planning-auto-arah" class="btn btn-outline-primary btn-sm">
+                                    <i class="fas fa-magic mr-25"></i>Auto dari Poligon
+                                </button>
+                                <button type="button" id="btn-planning-reverse-arah" class="btn btn-outline-secondary btn-sm" disabled>
+                                    <i class="fas fa-exchange-alt mr-25"></i>Balik Arah
+                                </button>
+                                <button type="button" id="btn-planning-reset-arah" class="btn btn-outline-danger btn-sm" disabled>
+                                    <i class="fas fa-undo mr-25"></i>Reset
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <button id="pindah_lokasi_btn" onclick="pindah_kavling()" type="button"
                     class="btn btn-outline-primary btn-block waves-effect">Pindah Lokasi</button>
@@ -189,4 +175,34 @@
     </div>
 </div>
 
-<script src="<?= base_url() ?>assets/js/siteplan/planning.js?v=999<?= time() ?>"></script>
+<!-- Modal Lightbox Preview Gambar Master Tipe -->
+<div class="modal fade" id="modal-planning-tipe-image" tabindex="-1" role="dialog"
+    aria-labelledby="modal-planning-tipe-image-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modal-planning-tipe-image-title">
+                    <span class="planning-lightbox-icon"><i class="fas fa-image"></i></span>
+                    <span id="planning-tipe-image-title">Preview Gambar Tipe</span>
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Tutup">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="planning-lightbox-stage">
+                    <img id="planning-tipe-image-img" class="planning-lightbox-img" src="" alt="Preview Gambar Tipe">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a id="planning-tipe-image-newtab" href="#" target="_blank" rel="noopener noreferrer"
+                    class="btn btn-primary btn-sm planning-lightbox-newtab">
+                    <i class="fas fa-external-link-alt mr-25"></i>Buka Tab Baru
+                </a>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="<?= base_url('assets/js/siteplan/planning.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/siteplan/planning.js') ?>"></script>

@@ -5,6 +5,9 @@ $canUpdateTanggal = !empty($has_akses['update_tanggal_pembangunan']);
 ?>
 <link rel="stylesheet" type="text/css" href="<?= base_url() ?>app-assets/vendors/css/extensions/sweetalert2.min.css">
 <link rel="stylesheet" type="text/css" href="<?= base_url() ?>app-assets/vendors/css/forms/select/select2.min.css">
+<?php if (!defined('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED')): define('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED', true); ?>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-catatan.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-catatan.css') ?>">
+<?php endif; ?>
 <style>
     .produksi-mobile-page {
         background: #f3f5f7;
@@ -313,7 +316,8 @@ $canUpdateTanggal = !empty($has_akses['update_tanggal_pembangunan']);
                     <div class="card-body">
                         <div class="form-group mb-0">
                             <label for="pm-id-kavling">Pilih Kavling</label>
-                            <select id="pm-id-kavling" class="form-control"></select>
+                            <select id="pm-id-kavling" class="form-control" multiple="multiple"></select>
+                            <small class="form-text text-muted mt-25">Pilih 1 kavling untuk update progres &amp; foto, atau pilih lebih dari 1 kavling untuk catatan batch.</small>
                         </div>
                     </div>
                 </div>
@@ -322,6 +326,30 @@ $canUpdateTanggal = !empty($has_akses['update_tanggal_pembangunan']);
                     <div class="card-body text-center">
                         <strong class="d-block mb-25">Belum ada kavling dipilih</strong>
                         <span class="text-muted">Cari kavling untuk mulai update progres dan upload foto.</span>
+                    </div>
+                </div>
+
+                <div id="pm-batch-workspace" class="d-none">
+                    <div class="produksi-mobile-card">
+                        <div class="card-body">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between mb-75" style="gap:.4rem;">
+                                <div class="divider divider-left mb-0 mt-0">
+                                    <div class="divider-text">Mode Multi-Kavling (Catatan)</div>
+                                </div>
+                                <span class="scn-batch-badge" id="pm-batch-count">0 Kavling Dipilih</span>
+                            </div>
+                            <div id="pm-batch-chips" class="pm-batch-chips"></div>
+                            <form id="pm-batch-catatan-form">
+                                <div class="form-group">
+                                    <label for="pm-batch-catatan">Catatan Produksi Baru</label>
+                                    <textarea class="form-control" id="pm-batch-catatan" rows="4"
+                                        placeholder="Tulis catatan produksi untuk seluruh kavling terpilih..."></textarea>
+                                </div>
+                                <button type="submit" id="pm-batch-save-catatan" class="btn btn-primary btn-block">
+                                    <i class="fas fa-save mr-50"></i>Simpan Catatan ke Semua Kavling
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 </div>
 
@@ -392,9 +420,19 @@ $canUpdateTanggal = !empty($has_akses['update_tanggal_pembangunan']);
                                     <input type="text" class="form-control flatpickr-human-friendly" id="pm-tanggal-selesai" name="tanggal_selesai_pembangunan">
                                 </div>
 
+                                <input type="hidden" id="pm-keterangan" name="produksi_keterangan" value="">
+                                <div class="pm-latest-note-box is-empty" id="pm-latest-note-box">
+                                    Belum ada catatan produksi.
+                                </div>
                                 <div class="form-group">
-                                    <label for="pm-keterangan">Keterangan Pembangunan</label>
-                                    <textarea class="form-control" id="pm-keterangan" name="produksi_keterangan" rows="3"></textarea>
+                                    <label for="pm-catatan-baru">Tambah Catatan Baru</label>
+                                    <textarea class="form-control" id="pm-catatan-baru" rows="3"
+                                        placeholder="Tulis catatan baru (tidak menimpa riwayat lama)..."></textarea>
+                                    <div class="d-flex justify-content-end mt-50">
+                                        <button type="button" id="pm-btn-append-catatan" class="btn btn-outline-primary btn-sm">
+                                            <i class="fas fa-plus mr-25"></i>Tambah Catatan
+                                        </button>
+                                    </div>
                                 </div>
 
                                 <div class="row">
@@ -555,7 +593,13 @@ $canUpdateTanggal = !empty($has_akses['update_tanggal_pembangunan']);
                     <div class="produksi-mobile-card">
                         <div class="card-body">
                             <div class="divider divider-left">
-                                <div class="divider-text">Riwayat</div>
+                                <div class="divider-text">Riwayat Catatan Produksi</div>
+                            </div>
+                            <div id="pm-catatan-history-list" class="produksi-mobile-history-list mb-1"></div>
+                            <button type="button" id="pm-catatan-history-more" class="btn btn-outline-primary btn-sm mb-1 d-none">Muat lagi catatan</button>
+
+                            <div class="divider divider-left">
+                                <div class="divider-text">Riwayat Perubahan Produksi</div>
                             </div>
                             <div id="pm-history-list" class="produksi-mobile-history-list"></div>
                             <button type="button" id="pm-history-more" class="btn btn-outline-primary btn-sm mt-1 d-none">Muat lagi</button>
@@ -579,4 +623,3 @@ $canUpdateTanggal = !empty($has_akses['update_tanggal_pembangunan']);
     };
 </script>
 <script src="<?= base_url() ?>assets/js/siteplan/produksi_mobile.js?v=<?= filemtime(FCPATH.'assets/js/siteplan/produksi_mobile.js') ?>"></script>
-</script>

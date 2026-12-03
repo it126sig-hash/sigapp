@@ -1,979 +1,258 @@
-<style>
-	.select2-selection__choice {
-		display: block;
-		margin: 2px 0;
-	}
-
-	.select2-container--default .select2-selection--multiple {
-		height: auto;
-	}
-
-	#modal_divisi7 .modal-dialog {
-		max-width: min(1320px, calc(100vw - 32px));
-		margin: 1rem auto;
-	}
-
-	#modal_divisi7 .modal-content {
-		border: 0;
-		border-radius: 10px;
-		box-shadow: 0 18px 45px rgba(15, 23, 42, 0.18);
-		overflow: hidden;
-	}
-
-	#modal_divisi7 .modal-header,
-	#modal_divisi7 .modal-footer {
-		background: #fff;
-		border-color: #e5e7eb;
-		padding: 1rem 1.25rem;
-	}
-
-	#modal_divisi7 .modal-title {
-		color: #111827;
-		font-size: 1.05rem;
-		font-weight: 700;
-	}
-
-	#modal_divisi7 .modal-body {
-		background: #f3f5f7 !important;
-		max-height: calc(100vh - 8rem);
-		overflow-y: auto;
-		padding: 1rem;
-	}
-
-	#modal_divisi7 .produksi-modal-summary {
-		align-items: flex-start;
-		background: #fff;
-		border: 1px solid #e5e7eb;
-		border-radius: 8px;
-		display: flex;
-		gap: 1rem;
-		justify-content: space-between;
-		margin-bottom: .85rem;
-		padding: .85rem;
-	}
-
-	#modal_divisi7 .produksi-modal-title {
-		color: #111827;
-		font-size: .92rem;
-		font-weight: 800;
-		line-height: 1.4;
-		margin: 0;
-	}
-
-	#modal_divisi7 .produksi-modal-actions {
-		display: grid;
-		flex: 0 0 210px;
-		gap: .45rem;
-	}
-
-	#modal_divisi7 .produksi-modal-actions .btn {
-		font-size: .78rem;
-		font-weight: 700;
-		padding: .52rem .75rem;
-	}
-
-	#modal_divisi7 .produksi-modal-actions .btn-block {
-		margin-top: 0 !important;
-	}
-
-	#modal_divisi7 .nav-tabs {
-		background: #fff;
-		border: 1px solid #e5e7eb;
-		border-radius: 8px;
-		gap: .35rem;
-		margin-bottom: .85rem;
-		padding: .4rem;
-	}
-
-	#modal_divisi7 .nav-tabs .nav-link {
-		border: 0;
-		border-radius: 6px;
-		color: #4b5563;
-		font-size: .82rem;
-		font-weight: 700;
-		padding: .55rem .8rem;
-		white-space: nowrap;
-	}
-
-	#modal_divisi7 .nav-tabs .nav-link.active {
-		background: #2057a3;
-		box-shadow: 0 6px 14px rgba(32, 87, 163, .2);
-		color: #fff;
-	}
-
-	#modal_divisi7 .tab-pane {
-		background: #fff;
-		border: 1px solid #e5e7eb;
-		border-radius: 8px;
-		padding: .85rem;
-	}
-
-	#modal_divisi7 label,
-	#modal_divisi7 .info-label {
-		color: #6b7280;
-		font-size: .78rem;
-		font-weight: 700;
-		letter-spacing: 0;
-	}
-
-	#modal_divisi7 .form-control {
-		background-color: #fff;
-		border-color: #d8dde3;
-		border-radius: 6px;
-		min-height: 36px;
-	}
-
-	#modal_divisi7 textarea.form-control {
-		min-height: 82px;
-	}
-
-	#modal_divisi7 .btn {
-		border-radius: 6px;
-	}
-
-	#modal_divisi7 .btn-primary {
-		background-color: #2057a3 !important;
-		border-color: #2057a3 !important;
-	}
-
-	#modal_divisi7 .divider {
-		margin: .65rem 0 .85rem;
-	}
-
-	#modal_divisi7 .divider-left {
-		border-left-color: #2057a3;
-		margin-bottom: .85rem;
-		padding-left: .75rem;
-	}
-
-	#modal_divisi7 .divider .divider-text {
-		color: #111827;
-		font-size: .86rem;
-		font-weight: 700;
-	}
-
-	#modal_divisi7 .produksi-progress-grid {
-		display: grid;
-		gap: .75rem;
-		grid-template-columns: minmax(260px, 1.1fr) minmax(240px, .9fr) minmax(240px, .9fr) minmax(280px, 1fr);
-	}
-
-	#modal_divisi7 .produksi-compact-card {
-		background: #fff;
-		border: 1px solid #e5e7eb;
-		border-radius: 8px;
-		min-width: 0;
-		padding: .8rem;
-	}
-
-	#modal_divisi7 .produksi-compact-card .form-group {
-		margin-bottom: .65rem;
-	}
-
-	#modal_divisi7 .produksi-compact-card .form-group:last-child,
-	#modal_divisi7 .produksi-compact-card .divider:last-child {
-		margin-bottom: 0;
-	}
-
-	#modal_divisi7 .produksi-checklist-grid {
-		display: grid;
-		gap: .45rem;
-	}
-
-	#modal_divisi7 .produksi-checklist-grid .form-group {
-		background: #f8fafc;
-		border: 1px solid #edf0f2;
-		border-radius: 6px;
-		margin: 0;
-		padding: .48rem .55rem;
-	}
-
-	#modal_divisi7 .custom-control-label {
-		color: #374151;
-		font-size: .78rem;
-		font-weight: 700;
-		line-height: 1.3;
-	}
-
-	#modal_divisi7 .produksi-range-box {
-		align-items: center;
-		background: #f8fafc;
-		border: 1px solid #edf0f2;
-		border-radius: 8px;
-		display: flex;
-		gap: .75rem;
-		padding: .7rem;
-	}
-
-	#modal_divisi7 .produksi-range-box .form-control-range {
-		flex: 1 1 auto;
-	}
-
-	#modal_divisi7 .produksi-range-value {
-		color: #2057a3;
-		font-size: 1rem;
-		font-weight: 800;
-		min-width: 48px;
-		text-align: right;
-	}
-
-	#modal_divisi7 .produksi-date-meta {
-		display: block;
-		font-size: .72rem;
-		line-height: 1.35;
-		margin: -.25rem 0 .55rem;
-	}
-
-	#modal_divisi7 .produksi-edit-highlight {
-		animation: produksiEditPulse 1.4s ease-in-out 1;
-		box-shadow: 0 0 0 3px rgba(32, 87, 163, .14);
-	}
-
-	@keyframes produksiEditPulse {
-		0% {
-			box-shadow: 0 0 0 0 rgba(32, 87, 163, .28);
-		}
-		100% {
-			box-shadow: 0 0 0 3px rgba(32, 87, 163, .14);
-		}
-	}
-
-	#modal_divisi7 [id^="list_"],
-	#modal_divisi7 #produksi-history-timeline {
-		display: grid !important;
-		gap: .85rem;
-		grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-	}
-
-	#modal_divisi7 .input-foto-container,
-	#modal_divisi7 .detail-file-tile {
-		background: #fff;
-		border: 1px solid #d7deea;
-		border-radius: 8px;
-		box-shadow: 0 8px 18px rgba(15, 23, 42, .05);
-		display: flex;
-		flex-direction: column;
-		height: auto;
-		overflow: hidden;
-		position: relative;
-		width: 100%;
-	}
-
-	#modal_divisi7 .input-foto,
-	#modal_divisi7 .detail-file-preview {
-		background: #f3f6fb;
-		border-bottom: 1px solid #e5eaf2;
-		display: block;
-		min-height: 128px;
-		overflow: hidden;
-		position: relative;
-		width: 100%;
-	}
-
-	#modal_divisi7 .input-foto img,
-	#modal_divisi7 .detail-file-preview img {
-		display: block;
-		height: 128px;
-		object-fit: cover;
-		width: 100%;
-	}
-
-	#modal_divisi7 .input-foto > .btn {
-		align-items: center;
-		border: 0;
-		border-radius: 0;
-		display: flex;
-		height: 128px;
-		justify-content: center;
-		min-height: 128px;
-		width: 100%;
-	}
-
-	#modal_divisi7 .detail-file-body,
-	#modal_divisi7 .input-foto-meta {
-		padding: .75rem;
-	}
-
-	#modal_divisi7 .input-foto-meta strong {
-		color: #6b7280;
-		display: block;
-		font-size: .76rem;
-		margin-bottom: .25rem;
-	}
-
-	#modal_divisi7 .detail-file-meta,
-	#modal_divisi7 .foto-coordinate-status {
-		color: #667085;
-		font-size: .78rem;
-		line-height: 1.35;
-	}
-
-	#modal_divisi7 .input-foto > div {
-		bottom: .5rem !important;
-		left: .5rem !important;
-		max-width: calc(100% - 1rem);
-		z-index: 2;
-	}
-
-	#modal_divisi7 .input-foto > button {
-		border-radius: 6px;
-		font-size: .72rem;
-		line-height: 1;
-		padding: .35rem .45rem;
-		right: .5rem;
-		top: .5rem !important;
-		z-index: 3;
-	}
-
-	#modal_divisi7 .foto-container-title {
-		align-items: baseline;
-		color: #111827 !important;
-		display: flex;
-		flex-wrap: wrap;
-		font-size: .92rem !important;
-		font-weight: 800 !important;
-		gap: .35rem .5rem;
-		line-height: 1.4;
-		margin-bottom: .5rem;
-	}
-
-	#modal_divisi7 .foto-container-title .title-main {
-		align-items: center;
-		color: #111827;
-		display: inline-flex;
-		font-size: .92rem;
-		font-weight: 800;
-	}
-
-	#modal_divisi7 .foto-container-title .title-icon {
-		color: #2057a3;
-		font-size: .92rem;
-	}
-
-	#modal_divisi7 .foto-container-title .title-subtitle {
-		color: #64748b;
-		font-size: .78rem;
-		font-weight: 500;
-	}
-
-	.dark-layout #modal_divisi7 .foto-container-title,
-	.dark-layout #modal_divisi7 .foto-container-title .title-main {
-		color: #f8fafc !important;
-	}
-
-	.dark-layout #modal_divisi7 .foto-container-title .title-subtitle {
-		color: #94a3b8;
-	}
-
-	#modal_divisi7 .foto-container .custom-file {
-		background: #f8fafc;
-		border: 1px dashed #9db5d8;
-		border-radius: 8px;
-		height: auto;
-		margin-bottom: .85rem;
-		min-height: 44px;
-		padding: .35rem;
-	}
-
-	#modal_divisi7 .foto-container .custom-file-input {
-		cursor: pointer;
-		height: 44px;
-	}
-
-	#modal_divisi7 .foto-container .custom-file-label {
-		align-items: center;
-		background: transparent;
-		border: 0;
-		color: #2057a3;
-		display: flex;
-		font-size: .82rem;
-		font-weight: 700;
-		height: 100%;
-		margin: 0;
-		padding: .55rem .75rem;
-	}
-
-	#modal_divisi7 .foto-container .custom-file-label::after {
-		background: #2057a3;
-		border: 0;
-		border-radius: 6px;
-		color: #fff;
-		content: "Pilih";
-		height: auto;
-		margin: .25rem;
-		padding: .35rem .75rem;
-	}
-
-	#modal_divisi7 .produksi-upload-action {
-		align-items: center;
-		background: #f8fafc;
-		border: 1px dashed #9db5d8;
-		border-radius: 8px;
-		display: flex;
-		gap: .75rem;
-		justify-content: space-between;
-		margin-bottom: .85rem;
-		padding: .75rem;
-	}
-
-	#modal_divisi7 .produksi-upload-buttons {
-		display: flex;
-		flex: 0 0 auto;
-		flex-wrap: wrap;
-		gap: .5rem;
-		justify-content: flex-end;
-	}
-
-	#modal_divisi7 .produksi-camera-action {
-		display: flex;
-		justify-content: flex-end;
-		margin: -.35rem 0 .85rem;
-	}
-
-	#modal_divisi7 .produksi-upload-hidden-file {
-		border: 0;
-		height: 1px;
-		margin: 0;
-		min-height: 0;
-		opacity: 0;
-		overflow: hidden;
-		padding: 0;
-		pointer-events: none;
-		position: absolute;
-		width: 1px;
-	}
-
-	#modal_divisi7 .produksi-upload-hidden-file .custom-file-label,
-	#modal_divisi7 .produksi-upload-hidden-file .custom-file-label::after {
-		content: none !important;
-		display: none !important;
-	}
-
-	#modal_divisi7 .produksi-history-list {
-		display: flex !important;
-		flex-direction: column;
-		min-width: 1080px;
-	}
-
-	#modal_divisi7 #fm-prod-history {
-		overflow-x: auto;
-	}
-
-	#modal_divisi7 #fm-prod-history .produksi-jalan-timeline-item {
-		min-width: 1040px;
-	}
-
-	#modal_divisi7 #fm-prod-history .produksi-jalan-timeline-title,
-	#modal_divisi7 #fm-prod-history .produksi-jalan-timeline-meta {
-		white-space: nowrap;
-	}
-
-	#modal_divisi7 .produksi-history-change-list {
-		background: #f8fafc;
-		border: 1px solid #e5eaf2;
-		border-radius: 8px;
-		display: flex;
-		flex-direction: column;
-		gap: .35rem;
-		margin-top: .75rem;
-		padding: .65rem;
-	}
-
-	#modal_divisi7 .produksi-history-change-row {
-		align-items: flex-start;
-		display: grid;
-		gap: .75rem;
-		grid-template-columns: minmax(260px, .35fr) minmax(720px, 1fr);
-	}
-
-	#modal_divisi7 .produksi-history-change-label {
-		color: #4b5563;
-		font-size: .78rem;
-		font-weight: 800;
-		white-space: nowrap;
-	}
-
-	#modal_divisi7 .produksi-history-change-value {
-		color: #111827;
-		font-size: .8rem;
-		overflow-x: auto;
-		white-space: nowrap;
-	}
-
-	#modal_divisi7 .produksi-history-file-list {
-		margin: .45rem 0 0;
-		padding-left: 1rem;
-	}
-
-	#modal_divisi7 .modal-footer {
-		position: sticky;
-		bottom: 0;
-		z-index: 3;
-	}
-
-	@media (max-width: 1199.98px) {
-		#modal_divisi7 .produksi-progress-grid {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-	}
-
-	@media (max-width: 767.98px) {
-		#modal_divisi7 .modal-dialog {
-			max-width: calc(100vw - 12px);
-			margin: .5rem auto;
-		}
-
-		#modal_divisi7 .modal-body {
-			max-height: calc(100vh - 6rem);
-			padding: .75rem;
-		}
-
-		#modal_divisi7 .nav-tabs {
-			flex-direction: row !important;
-			flex-wrap: nowrap;
-			overflow-x: auto;
-			padding-bottom: .5rem;
-		}
-
-		#modal_divisi7 .produksi-modal-summary {
-			flex-direction: column;
-			gap: .75rem;
-		}
-
-		#modal_divisi7 .produksi-modal-actions {
-			flex: 0 0 auto;
-			width: 100%;
-		}
-
-		#modal_divisi7 .produksi-progress-grid {
-			grid-template-columns: 1fr;
-		}
-
-		#modal_divisi7 .produksi-upload-action {
-			align-items: stretch;
-			flex-direction: column;
-		}
-
-		#modal_divisi7 .produksi-upload-buttons {
-			justify-content: stretch;
-		}
-
-		#modal_divisi7 .produksi-upload-buttons .btn {
-			flex: 1 1 150px;
-		}
-
-		#modal_divisi7 .produksi-camera-action {
-			justify-content: stretch;
-		}
-
-		#modal_divisi7 .produksi-camera-action .btn {
-			width: 100%;
-		}
-
-		#modal_divisi7 .tab-pane {
-			padding: .85rem;
-		}
-
-		#modal_divisi7 .modal-footer {
-			align-items: stretch;
-			flex-direction: column;
-		}
-
-		#modal_divisi7 .modal-footer .btn {
-			margin: 0 0 .5rem 0 !important;
-			width: 100%;
-		}
-	}
-
-	/* SIGAPP UI Acuan - Modal Pembayaran Produksi (mengikuti #modal-cashout-keu) */
-	#modal-bayar_produksi-prod .modal-dialog {
-		height: 100vh;
-		margin: 0;
-		max-width: 100vw;
-		width: 100vw;
-	}
-
-	#modal-bayar_produksi-prod .modal-content {
-		border: 0;
-		border-radius: 0;
-		height: 100vh;
-		max-height: 100vh;
-		box-shadow: 0 18px 45px rgba(15, 23, 42, .18);
-		overflow: hidden;
-	}
-
-	#modal-bayar_produksi-prod .modal-header {
-		align-items: center;
-		background: #fff;
-		border-bottom: 1px solid #e5e7eb;
-		margin-bottom: 0 !important;
-		padding: 1rem 1.25rem;
-	}
-
-	#modal-bayar_produksi-prod .modal-title {
-		color: #111827;
-		font-size: 1.05rem;
-		font-weight: 700;
-	}
-
-	#modal-bayar_produksi-prod .prod-bp-body {
-		background: #f3f5f7 !important;
-		flex: 1 1 auto;
-		max-height: none;
-		min-height: 0;
-		overflow-y: auto;
-		padding: 1rem;
-	}
-
-	#modal-bayar_produksi-prod .prod-bp-layout {
-		display: flex;
-		flex-wrap: nowrap;
-		gap: 1rem;
-		min-width: 0;
-	}
-
-	#modal-bayar_produksi-prod .prod-bp-sidebar {
-		align-self: flex-start;
-		flex: 0 0 320px;
-		max-height: calc(100vh - 8rem);
-		max-width: 320px;
-		overflow-y: auto;
-		position: sticky;
-		top: 0;
-		z-index: 2;
-	}
-
-	#modal-bayar_produksi-prod .prod-bp-content {
-		flex: 1 1 auto;
-		max-width: calc(100% - 336px);
-		min-width: 0;
-	}
-
-	#modal-bayar_produksi-prod .card {
-		border: 1px solid #e5e7eb;
-		border-radius: 8px;
-		box-shadow: none;
-		margin-bottom: 1rem;
-		overflow: hidden;
-	}
-
-	#modal-bayar_produksi-prod .card-body {
-		padding: 1rem;
-	}
-
-	#modal-bayar_produksi-prod .prod-bp-hero {
-		border: 0;
-	}
-
-	#modal-bayar_produksi-prod .bg-primary {
-		background: linear-gradient(145deg, #2057a3 0%, #1f7a8c 100%) !important;
-	}
-
-	#modal-bayar_produksi-prod .label_alamat {
-		font-size: 1rem;
-		font-weight: 700;
-		line-height: 1.35;
-		margin-bottom: 0;
-		overflow-wrap: anywhere;
-	}
-
-	#modal-bayar_produksi-prod .prod-bp-meta-card {
-		background: #fff;
-		border: 1px solid #cfd6e3;
-		border-radius: 8px;
-		box-shadow: 0 8px 18px rgba(15, 23, 42, .05);
-		margin-bottom: 0;
-	}
-
-	#modal-bayar_produksi-prod .prod-bp-meta-card h6,
-	#modal-bayar_produksi-prod .prod-bp-meta-card h5 {
-		color: #374151;
-		line-height: 1.35;
-		margin-bottom: .45rem;
-	}
-
-	#modal-bayar_produksi-prod .prod-bp-meta-card h5:last-child,
-	#modal-bayar_produksi-prod .prod-bp-meta-card h6:last-of-type {
-		margin-bottom: 0;
-	}
-
-	#modal-bayar_produksi-prod .divider {
-		margin: .65rem 0 .85rem;
-	}
-
-	#modal-bayar_produksi-prod .divider-left {
-		border-left-color: #2057a3;
-		margin-bottom: .85rem;
-		padding-left: .75rem;
-	}
-
-	#modal-bayar_produksi-prod .divider .divider-text {
-		color: #111827;
-		font-size: .86rem;
-		font-weight: 700;
-	}
-
-	#modal-bayar_produksi-prod label,
-	#modal-bayar_produksi-prod .form-label {
-		color: #6b7280;
-		font-size: .78rem;
-		font-weight: 700;
-		letter-spacing: 0;
-	}
-
-	#modal-bayar_produksi-prod .form-group {
-		margin-bottom: .8rem;
-	}
-
-	#modal-bayar_produksi-prod .form-control {
-		background-color: #fff;
-		border-color: #d8dde3;
-		border-radius: 6px;
-		min-height: 36px;
-	}
-
-	#modal-bayar_produksi-prod .btn {
-		border-radius: 6px;
-		font-weight: 700;
-		white-space: normal;
-	}
-
-	#modal-bayar_produksi-prod .btn-primary {
-		background-color: #2057a3 !important;
-		border-color: #2057a3 !important;
-	}
-
-	#modal-bayar_produksi-prod .btn-primary:hover,
-	#modal-bayar_produksi-prod .btn-primary:focus {
-		background-color: #174b8f !important;
-		border-color: #174b8f !important;
-	}
-
-	#modal-bayar_produksi-prod #bayar-produksi-table {
-		margin-bottom: 0;
-	}
-
-	#modal-bayar_produksi-prod #bayar-produksi-table thead th {
-		background: #f8fafc;
-		border-bottom: 1px solid #e5e7eb;
-		color: #374151;
-		font-size: .78rem;
-		font-weight: 700;
-		white-space: nowrap;
-	}
-
-	#modal-bayar_produksi-prod #bayar-produksi-table tbody td {
-		font-size: .84rem;
-		vertical-align: middle;
-	}
-
-	#modal-bayar_produksi-prod .modal-footer {
-		background: #fff;
-		border-top: 1px solid #e5e7eb;
-		padding: .85rem 1.25rem;
-	}
-
-	.dark-layout #modal-bayar_produksi-prod .modal-header,
-	.dark-layout #modal-bayar_produksi-prod .card,
-	.dark-layout #modal-bayar_produksi-prod .prod-bp-meta-card,
-	.dark-layout #modal-bayar_produksi-prod .modal-footer {
-		background: #283046 !important;
-		border-color: rgba(255, 255, 255, .08) !important;
-	}
-
-	.dark-layout #modal-bayar_produksi-prod .modal-title,
-	.dark-layout #modal-bayar_produksi-prod .divider .divider-text {
-		color: #f8fafc;
-	}
-
-	.dark-layout #modal-bayar_produksi-prod .prod-bp-body {
-		background: #1f2937 !important;
-	}
-
-	@media (max-width: 1199.98px) {
-		#modal-bayar_produksi-prod .prod-bp-layout {
-			flex-wrap: wrap;
-		}
-
-		#modal-bayar_produksi-prod .prod-bp-sidebar,
-		#modal-bayar_produksi-prod .prod-bp-content {
-			flex: 0 0 100%;
-			max-width: 100%;
-		}
-
-		#modal-bayar_produksi-prod .prod-bp-sidebar {
-			max-height: none;
-			overflow-y: visible;
-			position: static;
-		}
-	}
-
-	@media (max-width: 767.98px) {
-		#modal-bayar_produksi-prod .modal-dialog {
-			height: 100vh;
-			margin: 0;
-			max-width: 100vw;
-			width: 100vw;
-		}
-
-		#modal-bayar_produksi-prod .prod-bp-body {
-			padding: .75rem;
-		}
-
-		#modal-bayar_produksi-prod .card-body {
-			padding: .85rem;
-		}
-	}
-</style>
-<div class="modal fade text-left" id="modal_produksi_add_jalan" tabindex="-1" role="dialog"
-	aria-labelledby="modal_produksi_add_jalan" aria-hidden="true">
-	<div class="modal-dialog modal-sm" role="document">
+<link rel="stylesheet" href="<?= base_url('assets/css/produksi.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/produksi.css') ?>">
+<?php if (!defined('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED')): define('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED', true); ?>
+<link rel="stylesheet" href="<?= base_url('assets/css/siteplan-catatan.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-catatan.css') ?>">
+<?php endif; ?>
+<div class="modal modal-slide-in fade text-left" id="modal_fothersproduksi" tabindex="-1" role="dialog"
+	aria-labelledby="modal_fothersproduksi_title" aria-hidden="true">
+	<div class="modal-dialog sidebar-lg" role="document">
 		<div class="modal-content">
 			<div class="modal-header">
-				<h5 class="modal-title">Tambah Jalan Produksi</h5>
+				<div class="d-flex align-items-center" style="gap:.6rem;">
+					<span class="prod-others-title-icon"><i class="fas fa-road"></i></span>
+					<h5 class="modal-title mb-0" id="modal_fothersproduksi_title">Progress Jalan Produksi</h5>
+				</div>
 				<button type="button" class="close" data-dismiss="modal" aria-label="Close">
 					<span aria-hidden="true">&times;</span>
 				</button>
 			</div>
-			<form id="fm-produksi-add-jalan" class="add-new-record modal-content pt-0">
+			<form id="fm-fotherproduksi" enctype="multipart/form-data" class="add-new-record prod-others-form">
 				<div class="modal-body">
-					<input type="hidden" class="form-control" id="prod_jalan_points" name="points" value="" />
-
-					<div class="form-group">
-						<label for="prod_jalan_id_cluster">Cluster</label>
-						<select id="prod_jalan_id_cluster" name="id_cluster" class="select2 form-control"></select>
-					</div>
-
-					<div class="form-group">
-						<label for="prod_jalan_id_jalan">Blok/Jalan</label>
-						<select disabled id="prod_jalan_id_jalan" name="id_jalan" class="select2 form-control"></select>
-					</div>
-
-					<div class="form-group">
-						<label for="prod_jalan_progres">Progres</label>
-						<input type="range" onInput="$('.prod_jalan_r_progres').html($(this).val())" class="form-control-range"
-							min="0" max="100" step="1" id="prod_jalan_progres" name="f_progres_jalan" value="0">
-						<span class="prod_jalan_r_progres">0</span><span>%</span>
-					</div>
-
-					<div class="form-group">
-						<label for="prod_jalan_luas">Luas Dilapangan</label>
-						<input type="text" class="form-control" id="prod_jalan_luas" name="f_produksi_luas"
-							placeholder="Luas jalan dilapangan" />
-					</div>
-
-					<div class="form-group">
-						<label for="prod_jalan_keterangan">Keterangan</label>
-						<textarea class="form-control" id="prod_jalan_keterangan" name="f_produksi_keterangan" rows="3"
-							placeholder="Keterangan"></textarea>
-					</div>
-				</div>
-				<div class="modal-footer">
-					<button type="button" id="save_produksi_add_jalan-btn" class="btn btn-primary data-submit mr-1"
-						onclick="save_jalan_produksi()" href="javascript:void(0)">Simpan</button>
-					<button type="button" class="btn btn-outline-secondary" onclick="cancel_tambah_jalan_produksi()">Cancel</button>
-				</div>
-			</form>
-		</div>
-	</div>
-</div>
-<div class="modal fade text-left" id="modal_fothersproduksi" tabindex="-1" role="dialog"
-	aria-labelledby="modal_fothersproduksi" aria-hidden="true">
-	<div class="modal-dialog modal-lg" role="document">
-		<div class="modal-content">
-			<div class="modal-header">
-				<h5 class="modal-title" id="exampleModalLabel">Progres Jalan Produksi</h5>
-				<button type="button" class="close" data-dismiss="modal" aria-label="Close">
-					<span aria-hidden="true">&times;</span>
-				</button>
-			</div>
-			<form id="fm-fotherproduksi" enctype="multipart/form-data" class="add-new-record modal-content pt-0">
-				<div class="modal-body">
-					<p class="modal-title label_alamat" id="label_fothersproduksi"></p>
 					<input type="hidden" class="form-control id_kavling" name="id_kavling" value="" />
 					<input type="hidden" class="form-control" id="fother_points" name="points" value="" />
-					<input type="hidden" class="form-control" id="id_proyek" name="id_produksi" value="" />
+					<input type="hidden" class="form-control" id="fother_id_produksi" name="id_produksi" value="" />
+					<input type="hidden" id="f_progres_jalan" name="f_progres_jalan" value="0" />
+
+					<!-- Ringkasan & Pemilih Jalan Planning (Mode Jalan) -->
+					<div class="card mb-1 produksi-jalan-only" id="prod-jalan-picker-wrap">
+						<div class="card-body">
+							<div class="divider divider-left mt-0">
+								<div class="divider-text">Jalan Planning</div>
+							</div>
+							<div class="form-group mb-1">
+								<label for="prod-jalan-select">Pilih Jalan dari Planning</label>
+								<select id="prod-jalan-select" class="form-control"></select>
+							</div>
+							<div id="prod-jalan-picker-empty" class="alert alert-info mb-0 d-none" role="alert">
+								Pilih jalan Planning pada daftar di atas untuk melihat atau mengisi progres segmen A &rarr; B.
+							</div>
+							<div id="prod-jalan-summary-box">
+								<p class="modal-title label_alamat mb-75" id="label_fothersproduksi"></p>
+								<div class="prod-jalan-summary-grid">
+									<div class="info-row mb-0">
+										<div class="info-label">Luas Siteplan</div>
+										<div class="info-value t_luas_planning">-</div>
+									</div>
+									<div class="info-row mb-0">
+										<div class="info-label">Luas Sertifikat</div>
+										<div class="info-value t_luas_legal">-</div>
+									</div>
+									<div class="info-row mb-0">
+										<div class="info-label">Progres Total</div>
+										<div class="info-value">
+											<span class="badge prod-jalan-total-badge" id="prod-jalan-total-progres">0%</span>
+										</div>
+									</div>
+									<div class="info-row mb-0">
+										<div class="info-label">Arah Jalan Planning</div>
+										<div class="info-value">
+											<span class="prod-jalan-arah-badge is-fallback" id="prod-jalan-arah-status">Default sumbu</span>
+										</div>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<!-- Ringkasan Fasilitas Non-Jalan (fasos/rth/fasum) -->
+					<div class="card mb-1 produksi-nonjalan-only d-none" id="prod-nonjalan-summary-wrap">
+						<div class="card-body">
+							<p class="modal-title label_alamat mb-75" id="label_fothernonjalan_produksi"></p>
+							<div class="row">
+								<div class="col-md-6 mb-50 mb-md-0">
+									<div class="info-row mb-0">
+										<div class="info-label">Luas di Siteplan</div>
+										<div class="info-value t_luas_planning">-</div>
+									</div>
+								</div>
+								<div class="col-md-6">
+									<div class="info-row mb-0">
+										<div class="info-label">Luas di Sertifikat</div>
+										<div class="info-value t_luas_legal">-</div>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
 
 					<ul class="nav nav-tabs" role="tablist">
 						<li class="nav-item">
 							<a class="nav-link active" id="prod-jalan-progress-tab" data-toggle="tab"
-								href="#prod-jalan-progress" role="tab" aria-selected="true">Progres</a>
+								href="#prod-jalan-progress" role="tab" aria-selected="true">
+								<i class="fas fa-tasks mr-50"></i>Progres
+							</a>
 						</li>
 						<li class="nav-item produksi-jalan-only">
 							<a class="nav-link" id="prod-jalan-history-tab" data-toggle="tab" href="#prod-jalan-history"
-								role="tab" aria-selected="false">History</a>
+								role="tab" aria-selected="false">
+								<i class="fas fa-history mr-50"></i>History
+							</a>
 						</li>
 					</ul>
 
-					<div class="tab-content pt-1">
-						<div class="tab-pane active" id="prod-jalan-progress" aria-labelledby="prod-jalan-progress-tab"
-							role="tabpanel">
-							<div class="row">
-								<div class="col-md-6">
-									<span>Luas di Siteplan : <br>
-										<span class='t_luas_planning'></span>
-									</span>
+					<div class="tab-content">
+						<div class="tab-pane active" id="prod-jalan-progress" aria-labelledby="prod-jalan-progress-tab" role="tabpanel">
+							<!-- Daftar Segmen Jalan -->
+							<div class="produksi-jalan-only" id="prod-jalan-segments-card">
+								<div class="d-flex flex-wrap align-items-center justify-content-between mb-75" style="gap:.5rem;">
+									<div class="divider divider-left flex-grow-1 mb-0 mt-0">
+										<div class="divider-text">Daftar Segmen Jalan</div>
+									</div>
+									<button type="button" id="btn-prod-new-segment" class="btn btn-sm btn-outline-primary">
+										<i class="fas fa-plus mr-25"></i>+ Segmen Baru
+									</button>
 								</div>
-								<div class="col-md-6">
-									<span>Luas di Sertifikat : <br>
-										<span class='t_luas_legal'></span>
-									</span>
-								</div>
+								<div id="prod-jalan-segment-list" class="mb-1"></div>
 							</div>
-							<hr>
 
-							<div class="form-group">
-								<label for="f_progres_jalan">Progres</label>
-								<input type="range" onInput="$('.r_progres').html($(this).val())" class="form-control-range"
-									min="0" max="100" step="1" id="f_progres_jalan" name="f_progres_jalan">
-								<span class="r_progres"></span><span>%</span>
-							</div>
-							<div class="form-group">
-								<label for="f_progres_jalan">Status</label>
-								<select id="slf_jenis" name="slf_jenis" class="form-control">
-									<option value="">Basecourse</option>
-									<option value="Basecourse">Basecourse</option>
-									<option value="Paving">Paving</option>
-								</select>
+							<!-- Form Segmen Titik A -> Titik B -->
+							<div class="produksi-jalan-only" id="prod-jalan-segment-form-wrap">
+								<div class="divider divider-left">
+									<div class="divider-text" id="prod-seg-form-title">Tambah Segmen Baru (Titik A &rarr; Titik B)</div>
+								</div>
+								<input type="hidden" id="prod_seg_id" name="id_segmen" value="" />
+
+								<div class="row">
+									<div class="col-md-7">
+										<div class="form-group">
+											<label for="prod_seg_nama">Nama Segmen <span class="text-muted font-weight-normal">(Opsional)</span></label>
+											<input type="text" class="form-control" id="prod_seg_nama" name="nama_segmen"
+												maxlength="120" placeholder="Contoh: Segmen Awal Gerbang (otomatis jika kosong)" />
+										</div>
+									</div>
+									<div class="col-md-5">
+										<div class="form-group">
+											<label for="slf_jenis">Jenis Pekerjaan</label>
+											<select id="slf_jenis" name="jenis_pekerjaan" class="form-control">
+												<option value="Basecourse">Basecourse</option>
+												<option value="Paving">Paving</option>
+											</select>
+										</div>
+									</div>
+								</div>
+
+								<div class="form-group prod-seg-slider-box">
+									<div class="d-flex flex-wrap justify-content-between align-items-center mb-25" style="gap:.4rem;">
+										<label class="mb-0">Rentang Segmen (Titik A &rarr; Titik B)</label>
+										<button type="button" id="btn-prod-pick-canvas" class="btn btn-sm btn-outline-primary">
+											<i class="fas fa-crosshairs mr-25"></i>Pilih di Kanvas
+										</button>
+									</div>
+									<div class="d-flex flex-wrap justify-content-between align-items-center mb-50" style="gap:.35rem;">
+										<small id="prod-seg-pick-hint" class="text-muted">Klik Titik A lalu Titik B pada jalan di kanvas atau geser slider</small>
+										<small class="text-muted">Arah Planning (0% &rarr; 100%)</small>
+									</div>
+
+									<!-- Track Indikator Terpakai -->
+									<div class="prod-seg-occupied-wrap mb-75">
+										<div class="d-flex justify-content-between prod-seg-scale-label mb-25">
+											<span>Segmen Terpakai</span>
+											<span id="prod-seg-active-range-label">Belum dipilih</span>
+										</div>
+										<div id="prod-seg-occupied-track" class="prod-seg-occupied-track" aria-label="Indikator segmen terpakai"></div>
+									</div>
+
+									<!-- Dual-Handle noUiSlider -->
+									<div class="px-50 pt-50 pb-75">
+										<div id="prod-seg-range-slider" class="prod-seg-nouislider is-unselected"></div>
+									</div>
+									<div class="d-flex justify-content-between prod-seg-scale-ticks mb-75">
+										<span>0% (Titik Awal)</span>
+										<span>50%</span>
+										<span>100% (Titik Akhir)</span>
+									</div>
+
+									<div class="row">
+										<div class="col-6">
+											<label for="prod_seg_titik_awal">Titik Awal A (%)</label>
+											<div class="input-group input-group-sm">
+												<input type="number" class="form-control" id="prod_seg_titik_awal" name="titik_awal"
+													min="0" max="99" step="1" value="" placeholder="0-99" />
+												<div class="input-group-append"><span class="input-group-text">%</span></div>
+											</div>
+										</div>
+										<div class="col-6">
+											<label for="prod_seg_titik_akhir">Titik Akhir B (%)</label>
+											<div class="input-group input-group-sm">
+												<input type="number" class="form-control" id="prod_seg_titik_akhir" name="titik_akhir"
+													min="1" max="100" step="1" value="" placeholder="1-100" />
+												<div class="input-group-append"><span class="input-group-text">%</span></div>
+											</div>
+										</div>
+									</div>
+
+									<div id="prod-seg-overlap-alert" class="alert alert-danger mt-75 mb-0 d-none" role="alert"></div>
+								</div>
+
+								<div class="form-group">
+									<label for="prod_seg_progres">Progres Segmen</label>
+									<div class="prod-seg-progress-box">
+										<input type="range" class="form-control-range" min="0" max="100" step="1"
+											id="prod_seg_progres" name="progres" value="0" />
+										<span class="prod-seg-progress-value"><span class="r_seg_progres">0</span>%</span>
+									</div>
+								</div>
 							</div>
 
 							<div class="form-group">
 								<label for="f_produksi_luas">Luas Dilapangan</label>
 								<input type="text" class="form-control" id="f_produksi_luas" name="f_produksi_luas"
-									placeholder="Luas jalan dilapangan" />
+									placeholder="Luas jalan / area dilapangan" />
 							</div>
 
 							<div class="form-group">
 								<label for="f_produksi_keterangan">Keterangan</label>
 								<textarea class="form-control" id="f_produksi_keterangan" name="f_produksi_keterangan" rows="3"
-									placeholder="Keterangan"></textarea>
+									placeholder="Keterangan progres / kondisi lapangan"></textarea>
 							</div>
 
 							<button id="pindah_lokasi_btn_produksi" onclick="pindah_others_produksi()" type="button"
-								class="btn btn-outline-primary btn-block waves-effect mb-1">Pindah Lokasi</button>
+								class="btn btn-outline-primary btn-block waves-effect mb-1 produksi-nonjalan-only d-none">
+								<i class="fas fa-map-marker-alt mr-50"></i>Pindah Lokasi
+							</button>
 
-							<div class="form-group produksi-jalan-only">
+							<div class="form-group mb-0 produksi-jalan-only">
 								<label for="produksi_jalan_foto">Foto Kondisi Jalan Saat Ini</label>
-								<div class="custom-file">
-									<input type="file" class="custom-file-input" accept="image/*" multiple
-										name="produksi_jalan_foto[]" id="produksi_jalan_foto"
-										onchange="displayUploadedFiles(this, 'list_produksi_jalan_foto')" />
-									<label class="custom-file-label" id="label_produksi_jalan_foto"
-										for="produksi_jalan_foto">Bisa lebih dari 1 foto</label>
+								<div id="prod-jalan-dropzone" class="bpb-dropzone prod-jalan-dropzone" tabindex="0">
+									<i class="fas fa-cloud-upload-alt mr-50"></i>
+									<span id="label_produksi_jalan_foto">Klik atau seret foto ke sini (bisa lebih dari 1 foto)</span>
+									<input type="file" class="prod-jalan-file-input" accept="image/*" multiple
+										name="produksi_jalan_foto[]" id="produksi_jalan_foto" />
 								</div>
 								<div id="list_produksi_jalan_foto" class="mt-1"></div>
 							</div>
 						</div>
-						<div class="tab-pane produksi-jalan-only" id="prod-jalan-history" aria-labelledby="prod-jalan-history-tab"
-							role="tabpanel">
-							<div id="produksi_jalan_history" class="pt-1"></div>
+						<div class="tab-pane produksi-jalan-only" id="prod-jalan-history" aria-labelledby="prod-jalan-history-tab" role="tabpanel">
+							<div class="d-flex flex-wrap align-items-center justify-content-between mb-75" style="gap:.5rem;">
+								<div class="divider divider-left flex-grow-1 mb-0 mt-0">
+									<div class="divider-text">Riwayat Progres Jalan</div>
+								</div>
+								<div style="min-width:210px;">
+									<select id="prod-jalan-history-filter" class="form-control form-control-sm">
+										<option value="">Semua Segmen</option>
+									</select>
+								</div>
+							</div>
+							<div id="produksi_jalan_history" class="pt-50"></div>
 						</div>
 					</div>
 				</div>
 				<div class="modal-footer">
+					<button type="button" id="btn-prod-cancel-edit-segment" class="btn btn-outline-secondary mr-auto d-none">
+						Batal Edit Segmen
+					</button>
 					<button type="button" id="save_fotherproduksi-btn" class="btn btn-primary data-submit mr-1"
-						onclick="save_fotherproduksi()" href="javascript:void(0)">Simpan</button>
-					<button type="reset" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>
+						onclick="save_fotherproduksi()">Simpan</button>
+					<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Tutup</button>
 				</div>
 			</form>
 		</div>
@@ -1004,6 +283,10 @@
 							<button id="download_gambar_kerja" type="button"
 								class="btn btn-primary btn-block waves-effect">
 								<i class="fas fa-download mr-50"></i>Unduh Gambar Kerja
+							</button>
+							<button id="btn-prod-open-catatan-batch" type="button"
+								class="btn btn-outline-primary btn-block waves-effect">
+								<i class="far fa-sticky-note mr-50"></i>Catatan Multi-Kavling
 							</button>
 							<a id="produksi-mobile-link" class="btn btn-outline-primary btn-block waves-effect mt-50"
 								href="<?= base_url('siteplan/produksi-mobile') ?>">
@@ -1184,10 +467,36 @@
 											<span class="produksi-range-value"><span id="t_progres_bangunan"></span>%</span>
 										</div>
 									</div>
-									<div class="form-group">
-										<label for="produksi_keterangan">Keterangan Pembangunan</label>
-										<textarea class="form-control" id="produksi_keterangan"
-											name="produksi_keterangan" rows="3" placeholder="Keterangan"></textarea>
+									<input type="hidden" id="produksi_keterangan" name="produksi_keterangan" value="">
+									<div class="prod-catatan-latest-box is-empty" id="prod-latest-note-box">
+										Belum ada catatan produksi.
+									</div>
+									<div class="form-group mb-75">
+										<label for="prod-catatan-baru">Tambah Catatan Baru</label>
+										<textarea class="form-control" id="prod-catatan-baru" rows="3"
+											placeholder="Tulis catatan baru (append-only, tidak menimpa riwayat lama)..."></textarea>
+										<div class="prod-catatan-append-row">
+											<small class="text-muted">Atau klik Simpan di bawah untuk update progres sekaligus.</small>
+											<button type="button" class="btn btn-outline-primary btn-sm" id="btn-prod-append-catatan">
+												<i class="fas fa-plus mr-25"></i>Tambah Catatan
+											</button>
+										</div>
+									</div>
+									<div class="divider divider-left mt-50 mb-50">
+										<div class="divider-text">
+											<i class="fas fa-comments mr-50"></i>Riwayat Catatan Produksi
+											<span class="badge badge-light-primary ml-25" id="prod-catatan-history-total">0</span>
+										</div>
+									</div>
+									<div id="prod-catatan-history-list" class="prod-catatan-history-list">
+										<div class="text-muted small">Memuat riwayat catatan...</div>
+									</div>
+									<div id="prod-catatan-history-pagination" class="prod-catatan-pagination" hidden>
+										<span class="small text-muted" id="prod-catatan-history-page-info"></span>
+										<div class="btn-group btn-group-sm" role="group">
+											<button type="button" class="btn btn-outline-secondary" id="prod-catatan-history-prev">Sebelumnya</button>
+											<button type="button" class="btn btn-outline-secondary" id="prod-catatan-history-next">Berikutnya</button>
+										</div>
 									</div>
 
 								</div>
@@ -1575,7 +884,7 @@
 										<input type="file" class="custom-file-input produksi-photo-input" accept="image/*"
 											name="listrik_disediakan_foto" id="listrik_disediakan_foto"
 											onchange="displayUploadedFiles(this, 'list_listrik_disediakan_foto')" />
-										<label class="custom-file-label" id="labe_listrik_disediakan_foto"
+										<label class="custom-file-label" id="label_listrik_disediakan_foto"
 											for="listrik_disediakan_foto"></label>
 
 									</div>
@@ -1706,61 +1015,6 @@
 							</div>
 						</div>
 					</div>
-
-					<div class="divider divider-left hidden">
-						<div class="divider-text"><i class="fas fa-tasks mr-50"></i>Checklist</div>
-					</div>
-					<p>
-						<button data-toggle="collapse" href="#collapseExample" type="button"
-							class="btn btn-outline-primary btn-block waves-effect hidden">Tampilkan Checklist</button>
-					</p>
-					<div class="collapse" id="collapseExample">
-						<small id="last_update_checklist_prod" class="text-muted"></small>
-						<div class="card card-body">
-							<?php
-							$n = 1;
-							foreach ($list as $l) {
-								echo '
-                                    <div class="divider divider-left">
-                                        <div class="divider-text">' . $n . '.) ' . $l->nama_group . ' - ' . $l->nama_item . '</div>
-                                    </div>
-                                    <dl class="row">
-                                        <dd class="col-sm-2">' . $l->nama_subitem . '</dd>
-                                        <dd class="col-md-2">
-                                            <div class="form-group">
-                                                <div class="custom-control custom-switch custom-control-inline">
-                                                    <input type="checkbox" value="1" class="custom-control-input" id="hasil_cek_t[' . $l->id_subitem . ']" name="hasil_cek_t[' . $l->id_subitem . ']"/>
-                                                    <label class="custom-control-label" for="hasil_cek_t[' . $l->id_subitem . ']">Tes</label>
-                                                </div>
-                                            </div>
-                                        </dd>
-                                        <dd class="col-md-2">
-                                            <div class="form-group">
-                                                <div class="custom-control custom-switch custom-control-inline">
-                                                    <input type="checkbox" value="1" class="custom-control-input" id="hasil_cek_f[' . $l->id_subitem . ']" name="hasil_cek_f[' . $l->id_subitem . ']"/>
-                                                    <label class="custom-control-label" for="hasil_cek_f[' . $l->id_subitem . ']">Fungsi</label>
-                                                </div>
-                                            </div>
-                                        </dd>
-                                        <dd class="col-md-2">
-                                            <div class="form-group">
-                                                <div class="custom-control custom-switch custom-control-inline">
-                                                    <input type="checkbox" value="1" class="custom-control-input" id="hasil_cek_v[' . $l->id_subitem . ']" name="hasil_cek_v[' . $l->id_subitem . ']"/>
-                                                    <label class="custom-control-label" for="hasil_cek_v[' . $l->id_subitem . ']">Visual</label>
-                                                </div>
-                                            </div>
-                                        </dd>
-                                        <dd class="col-sm-4"><textarea placeholder="keterangan" type="text" class="form-control" id="keterangan_cek_produksi[' . $l->id_subitem . ']" name="keterangan_cek_produksi[' . $l->id_subitem . ']"></textarea></dd>
-                                    </dl>
-                                    ';
-								$n++;
-							}
-							?>
-
-						</div>
-					</div>
-
-
 				</form>
 			</div>
 			<div class="modal-footer flex-column align-items-stretch">
@@ -1786,231 +1040,6 @@
 		</div>
 	</div>
 </div>
-
-<div class="modal fade" id="modal_komplain_produksi">
-	<div class="modal-dialog modal-dialog-scrollable modal-xl">
-		<form id="fm-komplain-produksi" class="add-new-record modal-content pt-0">
-			<div class="modal-header mb-1">
-				<h5 class="modal-title" id="exampleModalLabel">Komplain Kavling</h5>
-				<button type="button" class="close" data-dismiss="modal" aria-label="Close">×</button>
-			</div>
-			<div class="modal-body flex-grow-1">
-				<p class="modal-title label_alamat" id="label_alamat5"></p>
-				<hr>
-				<ul class="nav nav-tabs" role="tablist">
-					<li class="nav-item">
-						<a class="nav-link active" id="fmkp-komplain-tab" data-toggle="tab" href="#fmkp-komplain"
-							aria-controls="fmkp-komplain" role="tab" aria-selected="true">Komplain</a>
-					</li>
-					<li class="nav-item">
-						<a class="nav-link" id="fmkp-ditangani-tab" data-toggle="tab" href="#fmkp-ditangani"
-							aria-controls="fmkp-ditangani" role="tab" aria-selected="true">Tangani</a>
-					</li>
-					<li class="nav-item">
-						<a class="nav-link" id="fmkp-selesai-tab" data-toggle="tab" href="#fmkp-selesai"
-							aria-controls="fmkp-ditangani" role="tab" aria-selected="true">Selesai</a>
-					</li>
-				</ul>
-
-				<input type="hidden" class="form-control id_kavling" name="id_kavling" value="" />
-				<input type="hidden" class="form-control" id="id_komplain" name="id_komplain" value="" />
-				<small id="last_update_komplain_produksi" class="text-muted"></small>
-
-				<div class="tab-content">
-					<div class="tab-pane active" id="fmkp-komplain" aria-labelledby="fmkp-komplain-tab" role="tabpanel">
-						<div class="row">
-							<div class="col-sm-12 col-md-6 col-lg-6">
-								<div class="form-group">
-									<label for="username_komplain_oleh">Dikomplain Oleh</label>
-									<input readonly type="text" class="form-control" id="username_komplain_oleh"
-										name="username_komplain_oleh" />
-								</div>
-								<div class="form-group">
-									<label for="komplain_tgl">Tanggal Komplain</label>
-									<input disabled type="text" class="form-control flatpickr-human-friendly"
-										id="komplain_tgl" name="komplain_tgl" />
-								</div>
-								<div class="form-group">
-									<label for="keterangan_komplain">Keterangan Komplain</label>
-									<textarea readonly class="form-control" id="keterangan_komplain"
-										name="keterangan_komplain" rows="3" placeholder="Keterangan"></textarea>
-								</div>
-							</div>
-							<div class="col-sm-12 col-md-6 col-lg-6">
-								<button id="komplain_selesai_btn_produksi" type="button"
-									class="btn btn-outline-success btn-block waves-effect hidden">Komplain
-									Selesai</button>
-								<h5>Foto Komplain</h5>
-								<!-- -----------------------------------dikomplain--------------------------------------- -->
-								<div id="controls_produksi_foto_komplain_sales" class="carousel slide">
-									<div class="carousel-inner" id="foto_komplain_sales">
-										<!-- Foto komplain belongs here -->
-									</div>
-									<a class="carousel-control-prev" href="#controls_produksi_foto_komplain_sales"
-										role="button" data-slide="prev">
-										<span class="carousel-control-prev-icon" aria-hidden="true"></span>
-										<span class="sr-only">Previous</span>
-									</a>
-									<a class="carousel-control-next" href="#controls_produksi_foto_komplain_sales"
-										role="button" data-slide="next">
-										<span class="carousel-control-next-icon" aria-hidden="true"></span>
-										<span class="sr-only">Next</span>
-									</a>
-								</div>
-
-							</div>
-						</div>
-					</div>
-					<div class="tab-pane" id="fmkp-ditangani" aria-labelledby="fmkp-ditangani-tab" role="tabpanel">
-						<div class="row">
-							<div class="col-sm-12 col-md-6 col-lg-6">
-								<!-- ------------------------------terima komplain------------------------------ -->
-								<div class="divider">
-									<div class="divider-text">Terima Komplain</div>
-								</div>
-								<div class="form-group">
-									<div class="custom-control custom-switch custom-control-inline">
-										<input type="checkbox" value="1" class="custom-control-input"
-											id="terima_komplain" name="terima_komplain" />
-										<label class="custom-control-label" for="terima_komplain">Terima
-											Komplain</label>
-									</div>
-								</div>
-								<div id="terima_komplain_div" class="hidden ditangani_form">
-									<div class="form-group">
-										<label for="keterangan_ditangani">Keterangan</label>
-										<textarea class="form-control" id="keterangan_ditangani"
-											name="keterangan_ditangani" rows="3" placeholder="Keterangan"></textarea>
-									</div>
-								</div>
-								<div class="hidden ditangani_form">
-									<div class="form-group">
-										<label for="username_ditangani_oleh">Komplain Diterima Oleh</label>
-										<input disabled type="text" class="form-control" id="username_ditangani_oleh"
-											name="username_ditangani_oleh" />
-									</div>
-									<div class="form-group">
-										<label for="ditangani_tgl">Tanggal Komplain Diterima</label>
-										<input disabled type="text" class="form-control flatpickr-human-friendly"
-											id="ditangani_tgl" name="ditangani_tgl" />
-									</div>
-								</div>
-							</div>
-							<div class="col-sm-12 col-md-6 col-lg-6">
-								<!-- ---------------------------------------- komplain diselesaikan ---------------------------->
-								<div id="selesaikan_komplain_div" class="hidden">
-									<div class="divider">
-										<div class="divider-text">Selesaikan Komplain</div>
-									</div>
-
-									<div class="form-group">
-										<div class="custom-control custom-switch custom-control-inline">
-											<input type="checkbox" value="1" class="custom-control-input"
-												id="is_selesai_produksi" name="is_selesai_produksi" />
-											<label class="custom-control-label" for="is_selesai_produksi">Selesaikan
-												Komplain</label>
-										</div>
-									</div>
-									<div id="div_upload_komplain_produksi">
-										<label for="upload_komplain_produksi">Foto Perbaikan</label>
-										<div class="custom-file">
-											<input type="file" class="custom-file-input produksi-photo-input" accept="image/*"
-												name="upload_komplain_produksi[]" id="upload_komplain_produksi"
-												multiple
-												onchange="displayUploadedFiles(this, 'list_upload_komplain_produksi')" />
-											<label class="custom-file-label" id="label_upload_komplain_produksi"
-												for="upload_komplain_produksi">Bisa Lebih dari 1 foto</label>
-										</div>
-										<div class="produksi-camera-action">
-											<button type="button" class="btn btn-outline-primary btn-sm" onclick="triggerProduksiUpload('upload_komplain_produksi_camera')">
-												<i class="fas fa-camera mr-50"></i>Ambil Kamera
-											</button>
-										</div>
-										<div class="custom-file produksi-upload-hidden-file">
-											<input type="file" class="custom-file-input produksi-photo-input" accept="image/*"
-												id="upload_komplain_produksi_camera" capture="environment"
-												data-produksi-upload-target="upload_komplain_produksi"
-												onchange="displayUploadedFiles(this, 'list_upload_komplain_produksi')" />
-											<label class="custom-file-label" for="upload_komplain_produksi_camera">Ambil foto dari kamera</label>
-										</div>
-										<div id="list_upload_komplain_produksi"></div>
-									</div>
-									<div class="form-group">
-										<label for="selesai_keterangan_produksi">Keterangan </label>
-										<textarea class="form-control" id="selesai_keterangan_produksi"
-											name="selesai_keterangan_produksi" rows="3"
-											placeholder="Keterangan"></textarea>
-									</div>
-									<div class="form-group">
-										<label for="username_selesai_oleh_produksi">Diselesakan Oleh</label>
-										<input disabled type="text" class="form-control"
-											id="username_selesai_oleh_produksi" name="username_selesai_oleh_produksi" />
-									</div>
-									<div class="form-group">
-										<label for="selesai_tgl_produksi">Tanggal Diselesaikan</label>
-										<input disabled type="text" class="form-control flatpickr-human-friendly"
-											id="selesai_tgl_produksi" name="selesai_tgl_produksi" />
-									</div>
-									<div id="controls_produksi_foto_komplain_produksi" class="carousel slide">
-										<div class="carousel-inner" id="foto_komplain_produksi">
-											<!-- Foto komplain belongs here -->
-										</div>
-										<a class="carousel-control-prev"
-											href="#controls_produksi_foto_komplain_produksi" role="button"
-											data-slide="prev">
-											<span class="carousel-control-prev-icon" aria-hidden="true"></span>
-											<span class="sr-only">Previous</span>
-										</a>
-										<a class="carousel-control-next"
-											href="#controls_produksi_foto_komplain_produksi" role="button"
-											data-slide="next">
-											<span class="carousel-control-next-icon" aria-hidden="true"></span>
-											<span class="sr-only">></span>
-										</a>
-									</div>
-								</div>
-							</div>
-						</div>
-					</div>
-					<div class="tab-pane" id="fmkp-selesai" aria-labelledby="fmkp-selesai -tab" role="tabpanel">
-						<div class="row">
-							<div class="col-sm-12 col-md-6 col-lg-6">
-								<!-- ---------------------------------------- komplain diselesaikan ---------------------------->
-								<div id="komplain_selesai_sip" class="hidden">
-									<div class="divider">
-										<div class="divider-text">Komplain Selesai (sales)</div>
-									</div>
-									<div class="form-group">
-										<label for="selesai_keterangan_sales">Keterangan </label>
-										<textarea disabled class="form-control" id="selesai_keterangan_sales"
-											name="selesai_keterangan_sales" rows="3"
-											placeholder="Keterangan"></textarea>
-									</div>
-									<div class="form-group">
-										<label for="username_selesai_oleh_sales">Diselesakan Oleh</label>
-										<input disabled type="text" class="form-control"
-											id="username_selesai_oleh_sales" name="username_selesai_oleh_sales" />
-									</div>
-									<div class="form-group">
-										<label for="selesai_tgl_sales">Tanggal Diselesaikan</label>
-										<input disabled type="text" class="form-control flatpickr-human-friendly"
-											id="selesai_tgl_sales" name="selesai_tgl_sales" />
-									</div>
-								</div>
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
-			<div class="modal-footer">
-				<a id="komplain-produksi-form-btn" class="btn btn-primary data-submit mr-1"
-					onclick="save_komplain_produksi()" href="javascript:void(0)">Simpan</a>
-				<button type="reset" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>
-			</div>
-		</form>
-	</div>
-</div>
-
 
 <div class="modal fade text-left" id="modal-pr_slf" tabindex="-1" role="dialog">
 	<div class="modal-dialog modal-dialog-scrollable modal-xl">
@@ -2410,6 +1439,63 @@
 					href="javascript:void(0)">Simpan</button>
 				<button type="reset" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>
 			</div>
+		</div>
+	</div>
+</div>
+
+<div class="modal fade text-left" id="modal_produksi_catatan_batch" tabindex="-1" role="dialog" aria-labelledby="modalProduksiCatatanBatchLabel" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-scrollable" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title" id="modalProduksiCatatanBatchLabel">
+					<i class="far fa-sticky-note text-primary mr-50"></i>Catatan Produksi Multi-Kavling
+				</h5>
+				<button type="button" class="close" data-dismiss="modal" aria-label="Close">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+			<form id="fm-produksi-catatan-batch">
+				<div class="modal-body">
+					<div class="card">
+						<div class="card-body">
+							<div class="d-flex flex-wrap align-items-center justify-content-between mb-75" style="gap:.5rem;">
+								<div class="divider divider-left mb-0 mt-0">
+									<div class="divider-text">Kavling Terpilih</div>
+								</div>
+								<span class="prod-batch-count-pill" id="prod-batch-selected-count">
+									<i class="fas fa-th-large"></i> 0 Kavling Dipilih
+								</span>
+							</div>
+							<div id="prod-batch-selected-chips" class="prod-batch-chips-wrap mb-1">
+								<span class="text-muted small">Belum ada kavling dipilih.</span>
+							</div>
+							<div class="form-group mb-0">
+								<label for="prod-batch-kavling-select">Pilih / Tambah Kavling</label>
+								<select id="prod-batch-kavling-select" class="form-control" multiple="multiple"></select>
+								<small class="form-text text-muted">Anda dapat memilih beberapa kavling sekaligus dari siteplan (Ctrl+Klik) atau mencari di sini.</small>
+							</div>
+						</div>
+					</div>
+					<div class="card mb-0">
+						<div class="card-body">
+							<div class="divider divider-left mt-0">
+								<div class="divider-text">Catatan Produksi Baru</div>
+							</div>
+							<div class="form-group mb-0">
+								<label for="prod-batch-catatan-input">Isi Catatan</label>
+								<textarea class="form-control" id="prod-batch-catatan-input" rows="4"
+									placeholder="Tulis catatan produksi yang akan dicatat untuk seluruh kavling terpilih..."></textarea>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Tutup</button>
+					<button type="submit" id="btn-submit-prod-catatan-batch" class="btn btn-primary">
+						<i class="fas fa-save mr-50"></i>Simpan Catatan ke Semua Kavling
+					</button>
+				</div>
+			</form>
 		</div>
 	</div>
 </div>

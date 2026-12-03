@@ -5,6 +5,11 @@ foreach (user()->getRoles() as $key => $val) {
     $k = $key;
     $v = $val;
 }
+$userRoleIds              = array_map('intval', array_keys(user()->getRoles()));
+$canAccessRequestKavling  = !empty(array_intersect($userRoleIds, [1, 4, 6]));
+$canCreateRequestKavling  = !empty(array_intersect($userRoleIds, [1, 4]));
+$canProcessRequestKavling = !empty(array_intersect($userRoleIds, [1, 6]));
+$canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
 
 ?>
 
@@ -13,6 +18,8 @@ foreach (user()->getRoles() as $key => $val) {
     href="<?= base_url() ?>app-assets/vendors/css/pickers/flatpickr/flatpickr.min.css">
 <link rel="stylesheet" type="text/css" href="<?= base_url() ?>app-assets/vendors/css/extensions/sweetalert2.min.css">
 <link rel="stylesheet" type="text/css" href="<?= base_url() ?>app-assets/vendors/css/forms/select/select2.min.css">
+<link rel="stylesheet" type="text/css" href="<?= base_url() ?>app-assets/vendors/css/extensions/nouislider.min.css">
+<link rel="stylesheet" type="text/css" href="<?= base_url() ?>app-assets/css/plugins/extensions/ext-component-sliders.css">
 <link rel="stylesheet" type="text/css" href="<?= base_url() ?>assets/css/richtext.min.css">
 <script>
     const rolename = '<?= $v ?>';
@@ -35,7 +42,7 @@ foreach (user()->getRoles() as $key => $val) {
 <style>
     @media screen and (max-width: 1366px) {
         html {
-            font-size: 70%;
+            font-size: calc(70% * var(--sigapp-font-scale, 1));
             /* Mengurangi ukuran font global menjadi 90% */
         }
     }
@@ -246,300 +253,6 @@ foreach (user()->getRoles() as $key => $val) {
 
         #modal-list-rumah-belum-selesai .modal-body {
             padding: .65rem;
-        }
-    }
-
-    .float {
-        position: fixed;
-        background: rgba(255, 255, 255, 0.85) !important;
-        backdrop-filter: blur(12px) !important;
-        -webkit-backdrop-filter: blur(12px) !important;
-        border: 1px solid rgba(229, 231, 235, 0.6) !important;
-        border-radius: 20px !important;
-        box-shadow: 0 15px 35px -10px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.02) !important;
-        z-index: 1040;
-        padding: 6px 14px !important;
-        margin: 0 !important;
-        max-width: 95vw;
-        width: auto !important;
-        display: inline-flex !important;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        flex-wrap: nowrap !important;
-        overflow-x: auto;
-        scrollbar-width: none;
-        /* Hide scrollbar Firefox */
-        transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-        animation: floatDockEntrance 0.4s cubic-bezier(0.25, 0.8, 0.25, 1) both;
-    }
-
-    /* Desktop (min-width: 1201px) - Align Left, Offset by Floating Sidebar */
-    @media (min-width: 1201px) {
-        .float {
-            bottom: 24px !important;
-            left: calc(290px + 24px) !important;
-            right: auto !important;
-            transform: none !important;
-        }
-
-        body.menu-collapsed .float {
-            left: calc(110px + 24px) !important;
-        }
-    }
-
-    /* Tablet (min-width: 768px and max-width: 1200px) - Align Left */
-    @media (min-width: 768px) and (max-width: 1200px) {
-        .float {
-            bottom: 24px !important;
-            left: 24px !important;
-            right: auto !important;
-            transform: none !important;
-        }
-    }
-
-    .float::-webkit-scrollbar {
-        display: none;
-        /* Hide scrollbar Chrome/Safari */
-    }
-
-    .dark-layout .float {
-        background: rgba(40, 48, 70, 0.85) !important;
-        border: 1px solid rgba(255, 255, 255, 0.08) !important;
-        box-shadow: 0 15px 35px -10px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.02) !important;
-    }
-
-    @keyframes floatDockEntrance {
-        from {
-            opacity: 0;
-            transform: translateY(15px);
-        }
-
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    /* Style for buttons inside float dock */
-    .float .btn,
-    .float .btn-icon {
-        border-radius: 12px !important;
-        font-weight: 600 !important;
-        padding: 6px 12px !important;
-        font-size: 0.75rem !important;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        transition: all 0.2s ease-in-out !important;
-        margin: 2px 1px !important;
-        box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.04) !important;
-        border: 1px solid transparent !important;
-        white-space: nowrap !important;
-        width: auto !important;
-        /* Button width is auto, fits content */
-    }
-
-    .float .btn:hover {
-        transform: translateY(-1.5px);
-        box-shadow: 0 4px 8px -2px rgba(91, 79, 207, 0.15) !important;
-    }
-
-    .float .btn-primary {
-        background: linear-gradient(135deg, #2057a3, #2f74c4) !important;
-        color: #fff !important;
-    }
-
-    .float .btn-primary:hover {
-        background: linear-gradient(135deg, #184272, #2057a3) !important;
-    }
-
-    .float .btn-success {
-        background: linear-gradient(135deg, #10B981, #059669) !important;
-        color: #fff !important;
-    }
-
-    .float .btn-success:hover {
-        background: linear-gradient(135deg, #0d9668, #047857) !important;
-    }
-
-    .float .btn-info {
-        background: linear-gradient(135deg, #0EA5E9, #0284C7) !important;
-        color: #fff !important;
-    }
-
-    .float .btn-info:hover {
-        background: linear-gradient(135deg, #0284C7, #0369A1) !important;
-    }
-
-    .float .btn-danger {
-        background: linear-gradient(135deg, #EF4444, #DC2626) !important;
-        color: #fff !important;
-    }
-
-    .float .btn-danger:hover {
-        background: linear-gradient(135deg, #DC2626, #B91C1C) !important;
-    }
-
-    #produksi_menu.produksi-jalan-selecting {
-        width: fit-content !important;
-        max-width: calc(100vw - 48px) !important;
-        overflow-x: visible !important;
-        justify-content: flex-start !important;
-    }
-
-    #produksi_menu>.hidden,
-    #produksi_menu>.d-none {
-        display: none !important;
-    }
-
-    #produksi_menu.produksi-jalan-selecting #produksi_add_jalan_hint {
-        display: inline-flex;
-        align-items: center;
-        white-space: nowrap;
-        font-size: 0.75rem;
-        line-height: 1;
-        padding: 0 8px;
-    }
-
-    #produksi_menu.produksi-jalan-selecting #produksi_add_jalan_undo {
-        display: inline-flex !important;
-    }
-
-    .float .btn-outline-warning {
-        border: 1.5px solid #F59E0B !important;
-        color: #F59E0B !important;
-        background: transparent !important;
-    }
-
-    .float .btn-outline-warning:hover {
-        background: rgba(245, 158, 11, 0.08) !important;
-        color: #d97706 !important;
-        border-color: #d97706 !important;
-    }
-
-    .float .btn-outline-danger {
-        border: 1.5px solid #EF4444 !important;
-        color: #EF4444 !important;
-        background: transparent !important;
-    }
-
-    .float .btn-outline-danger:hover {
-        background: rgba(239, 68, 68, 0.08) !important;
-        color: #DC2626 !important;
-        border-color: #DC2626 !important;
-    }
-
-    /* Group separator labels for the mobile expanded menu panel */
-    .float .menu-group-label {
-        display: none;
-    }
-
-    /* Styling manual selection switch */
-    .float .custom-switch {
-        padding-left: 2.25rem !important;
-        margin-right: 6px !important;
-        display: inline-flex;
-        align-items: center;
-        height: 32px;
-        white-space: nowrap !important;
-    }
-
-    .float .custom-control-label {
-        font-weight: 600;
-        color: #4B5563;
-        font-size: 0.75rem;
-        cursor: pointer;
-        user-select: none;
-    }
-
-    .dark-layout .float .custom-control-label {
-        color: #C4C6D8;
-    }
-
-    /* Mobile styles (max-width: 767px) */
-    @media (max-width: 767px) {
-        .float {
-            bottom: 16px !important;
-            right: 16px !important;
-            left: auto !important;
-            transform: none !important;
-            padding: 4px !important;
-            border-radius: 24px !important;
-            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-            max-width: 90vw;
-            flex-wrap: nowrap !important;
-        }
-
-        /* Hide all buttons except the mobile-menu-trigger by default on mobile */
-        .float>*:not(.mobile-menu-trigger) {
-            display: none !important;
-        }
-
-        /* When expanded, show all buttons */
-        .float.mobile-expanded {
-            border-radius: 16px !important;
-            padding: 10px !important;
-            display: flex !important;
-            flex-direction: column !important;
-            /* Stack vertically */
-            align-items: flex-end !important;
-            /* Align button list items to the right */
-            width: auto !important;
-            max-height: 60vh;
-            overflow-y: auto;
-            flex-wrap: wrap !important;
-        }
-
-        .float.mobile-expanded>* {
-            display: inline-flex !important;
-            width: auto !important;
-            /* Buttons not full width */
-            justify-content: flex-end !important;
-            align-self: flex-end !important;
-            /* Force right alignment of button */
-            margin: 3px 0 !important;
-        }
-
-        .float.mobile-expanded>.d-none {
-            display: none !important;
-        }
-
-        .float.mobile-expanded .menu-group-label {
-            display: block !important;
-            width: 100%;
-            text-align: right;
-            font-size: 0.65rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: .05em;
-            color: #94a3b8;
-            margin: 8px 0 2px;
-            padding-top: 6px;
-            border-top: 1px solid rgba(0, 0, 0, 0.06);
-        }
-
-        .float.mobile-expanded .menu-group-label:first-of-type {
-            border-top: none;
-            margin-top: 0;
-            padding-top: 0;
-        }
-
-        .float.mobile-expanded .custom-switch {
-            display: flex !important;
-            justify-content: flex-end !important;
-            align-self: flex-end !important;
-            width: auto !important;
-            margin: 6px 0 !important;
-            padding-left: 2rem !important;
-        }
-
-        .float.mobile-expanded .mobile-menu-trigger {
-            order: -1;
-            margin-bottom: 6px !important;
-            background: linear-gradient(135deg, #EF4444, #DC2626) !important;
-            color: #fff !important;
-            align-self: flex-end !important;
         }
     }
 
@@ -836,6 +549,16 @@ foreach (user()->getRoles() as $key => $val) {
         border-radius: 8px;
         padding: .85rem;
         text-align: center;
+    }
+
+    @media (min-width: 768px) {
+        .siteplan-urgent-toggle {
+            bottom: calc(var(--siteplan-bottom-dock-height, 56px) + 1rem);
+        }
+
+        .siteplan-urgent-panel {
+            bottom: calc(var(--siteplan-bottom-dock-height, 56px) + 4.25rem);
+        }
     }
 
     @media (max-width: 767.98px) {
@@ -1221,6 +944,22 @@ foreach (user()->getRoles() as $key => $val) {
         line-height: 1.25;
     }
 </style>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-target.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-target.css') ?>">
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-export.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-export.css') ?>">
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-target-kerja.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-target-kerja.css') ?>">
+<?php if ($canAccessRequestKavling): ?>
+    <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-request-kavling.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-request-kavling.css') ?>">
+<?php endif; ?>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-backfill.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-backfill.css') ?>">
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-bottom-dock.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-bottom-dock.css') ?>">
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-quick-detail.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-quick-detail.css') ?>">
+<?php if (!defined('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED')): define('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED', true); ?>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-catatan.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-catatan.css') ?>">
+<?php endif; ?>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-date-filter.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-date-filter.css') ?>">
+<?php if ($k != 7 && $k != 1): ?>
+    <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/produksi.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/produksi.css') ?>">
+<?php endif; ?>
 <!-- END: Vendor CSS-->
 
 <!-- BEGIN: Content-->
@@ -1246,14 +985,32 @@ foreach (user()->getRoles() as $key => $val) {
                             <div id="threshold"></div>
                         </div>
                         <div class="col-md-9 siteplan-canvas-col">
+                            <div id="siteplan-export-crop-bar" hidden>
+                                <div class="export-crop-bar-info">
+                                    <span class="export-crop-bar-badge" id="export-crop-bar-size">0 &times; 0 px</span>
+                                    <span class="export-crop-bar-hint">Geser kotak atau tarik titik tepi untuk menentukan area export</span>
+                                </div>
+                                <div class="export-crop-bar-actions">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-export-crop-reset">
+                                        <i class="fas fa-undo mr-25"></i>Reset
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" id="btn-export-crop-cancel">
+                                        Batal
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-primary" id="btn-export-crop-apply">
+                                        <i class="fas fa-check mr-25"></i>Gunakan Area Ini
+                                    </button>
+                                </div>
+                            </div>
                             <div id="stage-parent">
                                 <div class="canvas" id="konva-holder"></div>
+                                <article id="siteplan-quick-detail-card" class="siteplan-quick-detail-card" hidden aria-label="Ringkasan Kavling"></article>
                             </div>
                             <div id="menu">
                                 <div>
                                     <button id="menu-btn-lihat_detail">Detail</button>
                                 </div>
-                                <?php if ($k != 6): ?>
+                                <?php if ($canCreateRequestKavling): ?>
                                     <div>
                                         <button id="menu-btn-request-kavling" type="button" onclick="handleContextRequestKavling()">Request Ubah Tipe</button>
                                     </div>
@@ -1262,20 +1019,41 @@ foreach (user()->getRoles() as $key => $val) {
                             </div>
                         </div>
                         <div class="col-md-3 d-md-block" style="overflow-y:auto" id="filter-side">
-                            <?php if ($k != 6): ?>
+                            <div class="mb-2">
+                                <button type="button" id="btn-open-target-kerja" class="btn btn-primary btn-sm btn-block d-flex align-items-center justify-content-center">
+                                    <i class="fas fa-tasks mr-50"></i>
+                                    <span>Target Kerja</span>
+                                    <span id="badge-target-kerja-aktif" class="badge badge-light ml-50" hidden>0</span>
+                                </button>
+                            </div>
+                            <div class="siteplan-filter-top-actions">
+                            <?php if ($canAccessRequestKavling): ?>
                                 <div class="mb-2">
-                                    <button type="button" class="btn btn-outline-primary btn-sm btn-block" onclick="openModalRequestKavling()">
-                                        <i class="fa fa-plus-circle mr-1"></i> Request Kavling / Tipe
+                                    <button type="button" id="btn-open-request-kavling" class="btn btn-outline-primary btn-sm btn-block d-flex align-items-center justify-content-center" onclick="openModalRequestKavling()">
+                                        <i class="fas fa-exchange-alt"></i>
+                                        <span>Request Kavling</span>
+                                        <span id="badge-request-kavling-pending" class="badge badge-warning" hidden>0</span>
                                     </button>
                                 </div>
                             <?php endif; ?>
-                            <?php if ($k == 6 || $k == 1): ?>
+                            <?php if (!empty(array_intersect($userRoleIds, [1, 4]))): ?>
                                 <div class="mb-2">
-                                    <button type="button" class="btn btn-outline-primary btn-sm btn-block" onclick="openModalListRequestKavling()">
-                                        <i class="fa fa-list-alt mr-1"></i> List Request Kavling
+                                    <button type="button" id="btn-open-request-calon-konsumen" class="btn btn-outline-primary btn-sm btn-block d-flex align-items-center justify-content-center font-weight-bold" style="gap:.35rem;" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.openRequestCalonKonsumenModal()">
+                                        <i class="fas fa-user-clock"></i>
+                                        <span>Request Calon Konsumen</span>
+                                        <span id="badge-request-calon-konsumen-pending" class="badge badge-warning badge-pill d-none" hidden>0</span>
                                     </button>
                                 </div>
                             <?php endif; ?>
+                            <?php if (!empty(array_intersect($userRoleIds, [1, 3, 4, 8]))): ?>
+                                <div class="mb-2">
+                                    <button type="button" id="btn-open-daftar-nup" class="btn btn-primary btn-sm btn-block" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.openListModal()">
+                                        <i class="fa fa-ticket-alt mr-50"></i> Daftar NUP <span class="badge badge-light badge-nup-count ml-25">0</span>
+                                    </button>
+                                </div>
+                            <?php endif; ?>
+                            </div>
+                            <?= view('siteplan/target_kerja') ?>
                             <form id="form-filter-kategori">
 
                                 <div class="row mt-1 mb-1">
@@ -1299,19 +1077,72 @@ foreach (user()->getRoles() as $key => $val) {
                                             <option value="10" class="dropdown-item">Pajak</option>
                                             <option value="3" class="dropdown-item">Keuangan</option>
                                             <option value="6" class="dropdown-item">Planning</option>
-                                            <option value="11" class="dropdown-item">Target</option>
+
                                             <!-- <option value="9" class="dropdown-item">Management</option> -->
                                         </optgroup>
                                     </select>
                                 </div>
                                 <div class="form-group">
-                                    <select id="filter-id_cluster" name="id_cluster[]" multiple class="select2 select-sm form-control-sm"></select>
+                                    <select id="filter-id_cluster" name="id_cluster[]" multiple class="select2 select-sm form-control-sm">
+                                        <option value="all">Semua Cluster</option>
+                                    </select>
                                     <small id="siteplan-cluster-hint" class="form-text text-muted">
                                         Pilih minimal satu cluster untuk menampilkan data siteplan.
                                     </small>
                                 </div>
                                 <div class="form-group">
                                     <select disabled id="filter-id_jalan" name="id_jalan" class="select-sm form-control-sm select2"></select>
+                                </div>
+
+                                <div class="siteplan-target-filter-box">
+                                    <div class="siteplan-target-header-row">
+                                        <div class="custom-control custom-switch siteplan-target-switch-wrap">
+                                            <input type="checkbox" class="custom-control-input" id="toggle-tampilkan-target">
+                                            <label class="custom-control-label siteplan-target-switch-label" for="toggle-tampilkan-target">Tampilkan Target Penjualan</label>
+                                        </div>
+                                        <button type="button"
+                                            id="btn-toggle-target-border-settings"
+                                            class="btn btn-sm siteplan-target-settings-btn"
+                                            title="Pengaturan toleransi border target penjualan"
+                                            aria-label="Pengaturan toleransi border target penjualan"
+                                            aria-expanded="false"
+                                            aria-controls="target-border-settings-panel">
+                                            <i class="fas fa-sliders-h" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                    <div id="target-border-settings-panel" class="siteplan-target-settings-panel" style="display:none;">
+                                        <div class="siteplan-target-settings-row">
+                                            <label for="input-target-gap-bridge" class="siteplan-target-subfilter-label mb-0">Toleransi Celah</label>
+                                            <span id="target-gap-bridge-value" class="siteplan-target-settings-value">2 px</span>
+                                        </div>
+                                        <div class="siteplan-target-settings-controls">
+                                            <input type="range" id="input-target-gap-bridge-range" class="custom-range siteplan-target-gap-range" min="0" max="12" step="0.5" value="2" aria-label="Toleransi celah border target penjualan">
+                                            <input type="number" id="input-target-gap-bridge" class="form-control form-control-sm siteplan-target-gap-input" min="0" max="12" step="0.5" value="2" inputmode="decimal" aria-label="Nilai toleransi celah border target penjualan dalam piksel">
+                                        </div>
+                                    </div>
+                                    <div id="filter-target-tahun-container" class="siteplan-target-year-box" style="display:none;">
+                                        <label for="filter-tahun-target" class="siteplan-target-year-label">Tahun Target Penjualan</label>
+                                        <select id="filter-tahun-target" name="tahun_target" class="form-control form-control-sm siteplan-target-year-select">
+                                            <option value="">Belum ada target penjualan</option>
+                                        </select>
+                                        <div class="siteplan-target-subfilter">
+                                            <label for="filter-target-other-mode" class="siteplan-target-subfilter-label">Selain Target Penjualan</label>
+                                            <select id="filter-target-other-mode" name="target_other_mode" class="form-control form-control-sm siteplan-target-subfilter-select">
+                                                <option value="default">Default (3 Segmen Seperti Saat Buka)</option>
+                                                <option value="split_4">Akad &amp; Booking (Subsidi / Komersil)</option>
+                                                <option value="merge_2">Sudah Akad &amp; Booking (Gabung Subsidi &amp; Komersil)</option>
+                                                <option value="single_1">1 Warna Konsumen (Gabung Akad &amp; Booking)</option>
+                                            </select>
+                                        </div>
+                                        <div class="siteplan-target-subfilter">
+                                            <label for="filter-target-kavling-mode" class="siteplan-target-subfilter-label">Kavling Target Penjualan</label>
+                                            <select id="filter-target-kavling-mode" name="target_kavling_mode" class="form-control form-control-sm siteplan-target-subfilter-select">
+                                                <option value="default">Default (Border Hitam, Warna Keadaan Kavling)</option>
+                                                <option value="single_color">Border Hitam + 1 Warna Target Penjualan (Kecuali Berkonsumen)</option>
+                                                <option value="by_tipe">Border Hitam + Kelompokkan per Tipe (Kecuali Berkonsumen)</option>
+                                            </select>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <div id="filter-periode-container" style="display:none;">
@@ -1325,6 +1156,34 @@ foreach (user()->getRoles() as $key => $val) {
                                     <div class="form-group">
                                         <label>Tanggal Selesai</label>
                                         <input type="date" class="form-control form-control-sm" name="periode_selesai" id="filter-periode-selesai">
+                                    </div>
+                                </div>
+
+                                <div id="filter-tanggal-bulanan-container" class="siteplan-date-filter-box">
+                                    <div class="siteplan-date-filter-header">
+                                        <span class="siteplan-date-filter-title">
+                                            <i class="far fa-calendar-alt mr-25" aria-hidden="true"></i>Filter Tanggal (Bulan)
+                                        </span>
+                                        <button type="button"
+                                            id="btn-clear-filter-tanggal"
+                                            class="btn btn-sm siteplan-date-filter-clear-btn"
+                                            title="Hapus filter tanggal bulanan"
+                                            aria-label="Hapus filter tanggal bulanan"
+                                            hidden>
+                                            <i class="fas fa-times" aria-hidden="true"></i> Reset
+                                        </button>
+                                    </div>
+                                    <div class="siteplan-date-filter-field">
+                                        <label for="filter-tanggal-jenis" class="siteplan-date-filter-label">Jenis Tanggal</label>
+                                        <select id="filter-tanggal-jenis" class="form-control form-control-sm siteplan-date-filter-select"></select>
+                                    </div>
+                                    <div class="siteplan-date-filter-field">
+                                        <label for="filter-tanggal-mulai" class="siteplan-date-filter-label">Dari Bulan</label>
+                                        <input type="month" id="filter-tanggal-mulai" class="form-control form-control-sm siteplan-date-filter-input">
+                                    </div>
+                                    <div class="siteplan-date-filter-field mb-0">
+                                        <label for="filter-tanggal-selesai" class="siteplan-date-filter-label">Sampai Bulan</label>
+                                        <input type="month" id="filter-tanggal-selesai" class="form-control form-control-sm siteplan-date-filter-input">
                                     </div>
                                 </div>
 
@@ -1360,13 +1219,16 @@ foreach (user()->getRoles() as $key => $val) {
                                 <!-- Rendered by JS: badges showing active filters -->
                             </div>
 
+                            <div id="siteplan-kavling-count-summary" class="siteplan-filtered-count-summary" aria-live="polite">
+                                <i class="fas fa-layer-group" aria-hidden="true"></i>
+                                <span class="siteplan-filtered-count-text">Menampilkan <strong>0</strong> dari <strong>0</strong> kavling</span>
+                            </div>
 
                             <div id="keterangan-warna-here"></div>
-                            <hr>
-                            <div class="form-group">
+                            <hr class="siteplan-filter-export-divider">
+                            <div class="form-group siteplan-filter-export-wrap">
                                 <!-- <button onclick="renderText()" class="btn btn-outline-warning  col-12" id="btn-renderText"> Tampilkan Keterangan Warna Di Siteplan</button> -->
-                                <button onclick="export_siteplan()" class="btn btn-sm btn-outline-primary  col-12"
-                                    id="btn-export-siteplan"> Export Siteplan</button>
+                                <button type="button" onclick="export_siteplan()" class="btn btn-sm btn-outline-primary col-12" id="btn-export-siteplan"><i class="fas fa-download mr-25"></i><span>Export Siteplan</span></button>
                             </div>
                         </div>
                     </div>
@@ -1388,6 +1250,8 @@ foreach (user()->getRoles() as $key => $val) {
 <script src="<?= base_url() ?>assets/js/jquery.richtext.min.js"></script>
 <script src="<?= base_url() ?>app-assets/vendors/js/extensions/sweetalert2.all.min.js"></script>
 <script src="<?= base_url() ?>app-assets/vendors/js/forms/select/select2.full.min.js"></script>
+<script src="<?= base_url() ?>app-assets/vendors/js/extensions/wNumb.min.js"></script>
+<script src="<?= base_url() ?>app-assets/vendors/js/extensions/nouislider.min.js"></script>
 <script src="<?= base_url() ?>app-assets/vendors/js/html2canvas/html2canvas.min.js"></script>
 <script src="<?= base_url() ?>app-assets/js/scripts/charts/chart.js"></script>
 <!-- <script src="<?= base_url() ?>assets/js/scripts.js"></script> -->
@@ -1397,7 +1261,12 @@ foreach (user()->getRoles() as $key => $val) {
 <script src="<?= base_url() ?>assets/js/siteplan/interaction-highlight.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/interaction-highlight.js') ?>"></script>
 <script src="<?= base_url() ?>assets/js/siteplan/filter-state.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/filter-state.js') ?>"></script>
 <script src="<?= base_url() ?>assets/js/siteplan/shape-filter.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/shape-filter.js') ?>"></script>
-<script src="<?= base_url() ?>assets/js/siteplan/master.js?v=999<?= time() ?>"></script>
+<script src="<?= base_url() ?>assets/js/siteplan/date-filter.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/date-filter.js') ?>"></script>
+<script src="<?= base_url() ?>assets/js/siteplan/tiket-overlay.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/tiket-overlay.js') ?>"></script>
+<script src="<?= base_url() ?>assets/js/siteplan/export-helper.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/export-helper.js') ?>"></script>
+<script src="<?= base_url() ?>assets/js/siteplan/target-overlay.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/target-overlay.js') ?>"></script>
+<script src="<?= base_url() ?>assets/js/siteplan/untyped-overlay.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/untyped-overlay.js') ?>"></script>
+<script src="<?= base_url() ?>assets/js/siteplan/master.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/master.js') ?>"></script>
 <script src="<?= base_url() ?>assets/js/siteplan-detail-modal.js?<?= filemtime(FCPATH . 'assets/js/siteplan-detail-modal.js') ?>"></script>
 
 
@@ -1405,14 +1274,17 @@ foreach (user()->getRoles() as $key => $val) {
 <!-- Modal to add new record -->
 <?php if ($k == 1 || $k == 6): ?>
     <?php echo view('siteplan/planning'); ?>
-    <?php echo view('siteplan/modal_list_request_kavling', isset($data) ? ['data' => $data] : []); ?>
 <?php endif; ?>
 
-<?php if ($k != 6): ?>
-    <?php echo view('siteplan/request_kavling_modal', isset($data) ? ['data' => $data] : []); ?>
+<?php if ($canAccessRequestKavling): ?>
+    <?php echo view('siteplan/request_kavling_modal', [
+        'data'                     => $data ?? [],
+        'canCreateRequestKavling'  => $canCreateRequestKavling,
+        'canProcessRequestKavling' => $canProcessRequestKavling,
+    ]); ?>
 <?php endif; ?>
 
-<?php if ($k == 1 || $k == 11): ?>
+<?php if (in_array((int) $k, [1, 4, 6, 11], true)): ?>
     <?php echo view('siteplan/target'); ?>
 <?php endif; ?>
 
@@ -1420,11 +1292,6 @@ foreach (user()->getRoles() as $key => $val) {
     <!--#################################### Modal Produksi #########################################-->
     <?php echo view('siteplan/produksi'); ?>
 <?php endif; ?>
-
-<?php if ($k == 8 || $k == 1): ?>
-    <?php echo view('siteplan/sales'); ?>
-<?php endif; ?>
-
 
 <?php if ($k == 5 || $k == 1): ?>
     <?php echo view('siteplan/legal'); ?>
@@ -1442,7 +1309,7 @@ foreach (user()->getRoles() as $key => $val) {
     <?php echo view('siteplan/keuangan'); ?>
 <?php endif; ?>
 
-<?php if ($k == 10 || $k == 1): ?>
+<?php if (in_array((int) $k, [1, 3, 10], true)): ?>
     <?php echo view('siteplan/pajak'); ?>
 <?php endif; ?>
 <?php if (in_array($k, [1, 7, 3])): ?>
@@ -1893,40 +1760,236 @@ foreach (user()->getRoles() as $key => $val) {
         </div>
     </div>
 </div>
-<div class="fade modal text-left" id="modal_othersdetail" aria-labelledby="modal_othersdetail" role="dialog"
+<div class="fade modal text-left" id="modal_othersdetail" aria-labelledby="modal_othersdetail_title" role="dialog"
     aria-hidden="true" tabindex="-1">
     <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="exampleModalLabel">Detail</h5><button class="close" type="button"
-                    data-dismiss="modal" aria-label="Close"><span aria-hidden="true">x</span></button>
+                <div class="d-flex align-items-center" style="gap:.6rem;">
+                    <span class="detail-others-icon"><i class="fas fa-road"></i></span>
+                    <h5 class="modal-title mb-0" id="modal_othersdetail_title">Detail</h5>
+                </div>
+                <button class="close" type="button" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
             </div>
-            <form class="modal-content pt-0 add-new-record" id="fm-fotherproduksi">
+            <form class="others-detail-form add-new-record" id="fm-detail-others">
                 <div class="modal-body">
-                    <p class="modal-title label_alamat" id="label_fothersproduksi"></p><br><span><strong>Luas di
-                            Siteplan :</strong><br><span
-                            class="t_luas_planning"></span></span><br><span><strong>Keterangan Planning
-                            :</strong><br><span class="t_keterangan_planning"></span></span><br><br><span><strong>Luas
-                            di Sertifikat :</strong><br><span
-                            class="t_luas_legal"></span></span><br><span><strong>Keterangan Legal :</strong><br><span
-                            class="t_keterangan_legal"></span></span><br><br><span><strong>Luas di Lapangan
-                            :</strong><br><span class="t_luas_produksi"></span></span><br><span><strong>Keterangan
-                            Produksi :</strong><br><span class="t_keterangan_produksi"></span></span>
-                    <hr>
-                    <div class="form-group"><label for="f_progres_jalan">Progres</label> <input
-                            name="f_detail_progres_jalan" class="form-control-range" id="f_detail_progres_jalan"
-                            disabled type="range" max="100" min="0" oninput='$(".r_progres").html($(this).val())'
-                            step="5"> <span class="r_progres"></span><span>%</span></div>
-                    <div id="detail_produksi_jalan_history_wrap" class="produksi-jalan-history-card mt-2 d-none">
-                        <div class="divider divider-left mb-1">
-                            <div class="divider-text font-weight-bold">History Progres</div>
+                    <div class="card mb-1">
+                        <div class="card-body">
+                            <p class="modal-title label_alamat mb-75" id="label_detail_others"></p>
+                            <div class="row">
+                                <div class="col-md-4 mb-50 mb-md-0">
+                                    <div class="info-row">
+                                        <div class="info-label">Luas di Siteplan</div>
+                                        <div class="info-value t_luas_planning">-</div>
+                                        <div class="info-label mt-50">Keterangan Planning</div>
+                                        <div class="info-value t_keterangan_planning">-</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4 mb-50 mb-md-0">
+                                    <div class="info-row">
+                                        <div class="info-label">Luas di Sertifikat</div>
+                                        <div class="info-value t_luas_legal">-</div>
+                                        <div class="info-label mt-50">Keterangan Legal</div>
+                                        <div class="info-value t_keterangan_legal">-</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="info-row">
+                                        <div class="info-label">Luas di Lapangan</div>
+                                        <div class="info-value t_luas_produksi">-</div>
+                                        <div class="info-label mt-50">Keterangan Produksi</div>
+                                        <div class="info-value t_keterangan_produksi">-</div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        <div id="detail_produksi_jalan_history"></div>
+                    </div>
+
+                    <div class="card mb-1">
+                        <div class="card-body">
+                            <div class="divider divider-left mt-0">
+                                <div class="divider-text">Progres Total</div>
+                            </div>
+                            <div class="d-flex align-items-center" style="gap:.75rem;">
+                                <input name="f_detail_progres_jalan" class="form-control-range flex-grow-1" id="f_detail_progres_jalan"
+                                    disabled type="range" max="100" min="0" step="1">
+                                <span class="badge badge-pill detail-progres-badge"><span class="r_progres">0</span>%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="detail_jalan_segments_wrap" class="card mb-1 d-none">
+                        <div class="card-body">
+                            <div class="divider divider-left mt-0">
+                                <div class="divider-text">Segmen Progres Jalan (Titik A &rarr; Titik B)</div>
+                            </div>
+                            <div id="detail_jalan_segments_list"></div>
+                        </div>
+                    </div>
+
+                    <div id="detail_produksi_jalan_history_wrap" class="card mb-0 produksi-jalan-history-card d-none">
+                        <div class="card-body">
+                            <div class="divider divider-left mt-0">
+                                <div class="divider-text">History Progres per Tahap</div>
+                            </div>
+                            <div id="detail_produksi_jalan_history"></div>
+                        </div>
                     </div>
                 </div>
-                <div class="modal-footer"><button class="btn btn-outline-secondary" type="reset"
-                        data-dismiss="modal">Tutup</button></div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary" type="reset" data-dismiss="modal">Tutup</button>
+                </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade text-left" id="modal-export-siteplan" tabindex="-1" role="dialog"
+    aria-labelledby="modal-export-siteplan-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="export-title-wrap">
+                    <span class="export-title-icon"><i class="fas fa-file-export"></i></span>
+                    <div>
+                        <h5 class="modal-title" id="modal-export-siteplan-title">Export Siteplan</h5>
+                        <p class="export-subtitle">Pilih area, skala resolusi, dan format file sebelum mengunduh</p>
+                    </div>
+                </div>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Tutup">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-7 mb-1 mb-md-0">
+                        <div class="export-panel-card">
+                            <div class="divider divider-left">
+                                <div class="divider-text">Pengaturan Export</div>
+                            </div>
+
+                            <div class="form-group mb-1">
+                                <label class="export-field-label">1. Area Export</label>
+                                <div class="export-option-grid" id="export-area-options">
+                                    <label class="export-option-card is-selected" data-export-area="full">
+                                        <input type="radio" name="export_area" value="full" checked>
+                                        <span class="export-option-title"><i class="fas fa-expand"></i> Seluruh Siteplan</span>
+                                        <span class="export-option-desc">Seluruh peta siteplan dari ujung ke ujung</span>
+                                    </label>
+                                    <label class="export-option-card" data-export-area="viewport">
+                                        <input type="radio" name="export_area" value="viewport">
+                                        <span class="export-option-title"><i class="fas fa-desktop"></i> Tampilan Layar</span>
+                                        <span class="export-option-desc">Area sesuai posisi zoom &amp; geser saat ini</span>
+                                    </label>
+                                    <label class="export-option-card" data-export-area="filtered">
+                                        <input type="radio" name="export_area" value="filtered">
+                                        <span class="export-option-title"><i class="fas fa-filter"></i> Kavling Terfilter</span>
+                                        <span class="export-option-desc">Fokus ke area kavling yang sedang tampil</span>
+                                    </label>
+                                    <label class="export-option-card" data-export-area="custom">
+                                        <input type="radio" name="export_area" value="custom">
+                                        <span class="export-option-title"><i class="fas fa-crop-alt"></i> Pilih Area Manual</span>
+                                        <span class="export-option-desc">Tarik kotak seleksi langsung di kanvas</span>
+                                    </label>
+                                </div>
+
+                                <div class="export-custom-crop-actions" id="export-custom-crop-box" hidden>
+                                    <span class="export-custom-crop-status" id="export-custom-crop-status">Belum ada area manual dipilih</span>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" id="btn-open-export-crop">
+                                        <i class="fas fa-crop-alt mr-25"></i>Pilih / Ubah Area di Kanvas
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="form-group mb-1">
+                                <label class="export-field-label">2. Format File</label>
+                                <div class="export-format-grid" id="export-format-options">
+                                    <label class="export-option-card is-selected" data-export-format="png">
+                                        <input type="radio" name="export_format" value="png" checked>
+                                        <span class="export-option-title"><i class="fas fa-file-image"></i> PNG</span>
+                                        <span class="export-option-desc">Tajam (Lossless)</span>
+                                    </label>
+                                    <label class="export-option-card" data-export-format="jpeg">
+                                        <input type="radio" name="export_format" value="jpeg">
+                                        <span class="export-option-title"><i class="fas fa-image"></i> JPG</span>
+                                        <span class="export-option-desc">Ukuran lebih ringan</span>
+                                    </label>
+                                    <label class="export-option-card" data-export-format="pdf">
+                                        <input type="radio" name="export_format" value="pdf">
+                                        <span class="export-option-title"><i class="fas fa-file-pdf"></i> PDF</span>
+                                        <span class="export-option-desc">Siap cetak / bagikan</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="form-group mb-1">
+                                <label for="export-quality-select" class="export-field-label">3. Ukuran &amp; Ketajaman Resolusi</label>
+                                <select id="export-quality-select" class="form-control form-control-sm">
+                                    <option value="standard">Standar (2x Vektor Shape &amp; Teks)</option>
+                                    <option value="hd" selected>HD — Direkomendasikan (3x Vektor Shape &amp; Teks)</option>
+                                    <option value="ultra">Ultra HD — Cetak Besar (4x Vektor Shape &amp; Teks)</option>
+                                </select>
+                            </div>
+
+                            <div id="export-pdf-options" class="row" hidden>
+                                <div class="col-sm-6">
+                                    <div class="form-group mb-0">
+                                        <label for="export-pdf-paper" class="export-field-label">Ukuran Kertas PDF</label>
+                                        <select id="export-pdf-paper" class="form-control form-control-sm">
+                                            <option value="a3" selected>A3 (297 &times; 420 mm)</option>
+                                            <option value="a4">A4 (210 &times; 297 mm)</option>
+                                            <option value="fit">Sesuai Proporsi Area Gambar</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 mt-1 mt-sm-0">
+                                    <div class="form-group mb-0">
+                                        <label for="export-pdf-orientation" class="export-field-label">Orientasi Kertas</label>
+                                        <select id="export-pdf-orientation" class="form-control form-control-sm">
+                                            <option value="auto" selected>Otomatis (Ikuti Rasio Area)</option>
+                                            <option value="landscape">Landscape (Mendatar)</option>
+                                            <option value="portrait">Portrait (Tegak)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-5">
+                        <div class="export-panel-card">
+                            <div class="divider divider-left">
+                                <div class="divider-text">Pratinjau &amp; Info Output</div>
+                            </div>
+                            <div class="export-preview-stage" id="export-preview-stage">
+                                <div class="export-preview-empty" id="export-preview-empty">Memuat pratinjau area...</div>
+                                <img id="export-preview-img" class="export-preview-img" src="" alt="Pratinjau Export Siteplan" hidden>
+                            </div>
+
+                            <div class="export-meta-grid">
+                                <div class="export-meta-box">
+                                    <span class="export-meta-label">Area Sumber</span>
+                                    <span class="export-meta-val" id="export-meta-source">-</span>
+                                </div>
+                                <div class="export-meta-box">
+                                    <span class="export-meta-label">Estimasi Output</span>
+                                    <span class="export-meta-val" id="export-meta-output">-</span>
+                                </div>
+                            </div>
+
+                            <div class="export-hint-note" id="export-meta-note">
+                                Shape kavling &amp; nomor kavling dirender ulang sebagai vektor beresolusi tinggi agar tetap tajam saat diperbesar.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-export-siteplan">
+                    <i class="fas fa-download mr-25"></i>Export Sekarang
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -1934,24 +1997,14 @@ foreach (user()->getRoles() as $key => $val) {
 <?php echo view('siteplan/partials/modal_tiket_masalah'); ?>
 <script src="<?= base_url() ?>assets/js/vendor/browser-image-compression.js"></script>
 <script src="<?= base_url() ?>assets/js/siteplan/tiket-masalah.js?v=<?= time() ?>"></script>
-<script src="<?= base_url() ?>assets/js/siteplan/request-kavling.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/request-kavling.js') ?>"></script>
-<?php if ($k != 6): ?>
-    <script>
-        function handleContextRequestKavling() {
-            if (typeof currentShape !== 'undefined' && currentShape && currentShape.target && currentShape.target.attrs) {
-                let shapeId = currentShape.target.attrs.id;
-                if (shapeId && shapeId.startsWith('kav')) {
-                    let kavId = shapeId.substring(3);
-                    openModalRequestKavling(kavId);
-                    let $select = $('#req-id_kavling');
-                    let kavData = currentShape.target.attrs.data || {};
-                    let kavText = (kavData.nama_jalan ? kavData.nama_jalan + ' ' : '') + 'No. ' + (kavData.no_kavling || kavId);
-                    let option = new Option(kavText, kavId, true, true);
-                    $select.append(option).trigger('change');
-                    return;
-                }
-            }
-            openModalRequestKavling();
-        }
-    </script>
+<?php if ($canAccessRequestKavling): ?>
+    <script src="<?= base_url() ?>assets/js/siteplan/request-kavling.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/request-kavling.js') ?>"></script>
 <?php endif; ?>
+<?php if ($canBackfillSelesai): ?>
+    <?= view('siteplan/partials/modal_backfill_selesai', ['data' => $data ?? []]) ?>
+    <script src="<?= base_url('assets/js/siteplan/backfill-selesai.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/siteplan/backfill-selesai.js') ?>"></script>
+<?php endif; ?>
+<?= view('siteplan/modal/nup-modals') ?>
+<script src="<?= base_url() ?>assets/js/siteplan/nup.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/nup.js') ?>"></script>
+<script src="<?= base_url() ?>assets/js/siteplan/target-kerja.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/target-kerja.js') ?>"></script>
+<script src="<?= base_url('assets/js/siteplan/quick-detail.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/siteplan/quick-detail.js') ?>"></script>

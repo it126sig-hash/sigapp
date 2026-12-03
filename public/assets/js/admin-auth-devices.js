@@ -23,7 +23,7 @@
   }
 
   function showError(xhr) {
-    Swal.fire({ icon: 'error', title: 'Permintaan gagal', text: (xhr.responseJSON && xhr.responseJSON.message) || 'Terjadi kesalahan.' });
+    Swal.fire({ icon: 'error', title: 'Permintaan gagal', text: (xhr.responseJSON && (xhr.responseJSON.messages || xhr.responseJSON.message)) || 'Terjadi kesalahan.' });
   }
 
   function load() {

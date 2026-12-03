@@ -10,7 +10,7 @@ function format_tgl($tgl)
 ?>
 
 <head>
-    /<style>
+    <style>
         /* Pengaturan Halaman A4 Landscape untuk mPDF */
         body {
             font-family: Arial, sans-serif;
@@ -64,7 +64,7 @@ function format_tgl($tgl)
     <?php
     $tgl = date('d F Y');
     ?>
-    <h2>List Konsumen <?= $status ?> - <?= $poskon[0]->nama_proyek ?><br>
+    <h2>List Konsumen <?= $status ?> - <?= $poskon[0]->nama_proyek ?? '' ?><br>
         <span style="font-size: 11pt;">Per <?= $tgl; ?></span>
     </h2>
 
@@ -92,7 +92,7 @@ function format_tgl($tgl)
             <?php $no = 1; ?>
             <?php foreach ($poskon as $row): ?>
                 <?php
-                $total = $row->um + $row->adm + $row->bb;
+                $total = max(0.0, (float) ($row->um_raw ?? $row->um ?? 0) + (float) ($row->adm ?? 0) + (float) ($row->bb ?? 0));
                 $bayar = $row->total_um + $row->total_adm + $row->total_bb;
                 $sisa = $total - $bayar;
 
@@ -110,7 +110,7 @@ function format_tgl($tgl)
                     <td class="center"><?= $no++; ?></td>
                     <td><?= $row->nama_jalan; ?></td>
                     <td class="center"><?= $row->no_kavling; ?></td>
-                    <td class="center"><?= $row->id_tipe; ?></td>
+                    <td class="center"><?= $row->id_tipe ?? $row->tipe_rumah ?? ''; ?></td>
                     <td><?= $keterangan_batal; ?></td>
                     <td class="center"><?= $status_refund; ?></td>
                     <td><?= $row->nama_konsumen; ?></td>

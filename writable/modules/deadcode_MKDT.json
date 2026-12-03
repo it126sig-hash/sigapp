@@ -1,0 +1,27 @@
+[
+    {
+        "layer": "Controller",
+        "file": "PosisiKonsumenController.php",
+        "name": "meta"
+    },
+    {
+        "layer": "Controller",
+        "file": "PromoController.php",
+        "name": "meta"
+    },
+    {
+        "layer": "Controller",
+        "file": "MkdtOperationController.php",
+        "name": "meta"
+    },
+    {
+        "layer": "Service",
+        "file": "MkdtHistoryService.php",
+        "name": "buildKonsumenSummary"
+    },
+    {
+        "layer": "Service",
+        "file": "MkdtHistoryService.php",
+        "name": "buildStatusSummary"
+    }
+]

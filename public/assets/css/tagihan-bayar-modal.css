@@ -1,0 +1,963 @@
+/* ==========================================================================
+   MODUL: KEUANGAN — MODAL BAYAR TAGIHAN
+   Scope: #modal_divisi3
+   Mengikuti standar SIGAPP UI Acuan (#2057a3, baseline #modal_detail / #bpb-detail-modal)
+   ========================================================================== */
+
+#modal_divisi3 {
+    --keu-primary: #2057a3;
+    --keu-primary-dark: #163f78;
+    --keu-primary-soft: #edf4ff;
+    --keu-info: #1f7a8c;
+    --keu-success: #15803d;
+    --keu-success-bg: #ecfdf3;
+    --keu-warning: #d97706;
+    --keu-warning-bg: #fff7ed;
+    --keu-danger: #dc2626;
+    --keu-danger-bg: #fef2f2;
+    --keu-border: #e5e7eb;
+    --keu-input-border: #d8dde3;
+    --keu-text: #111827;
+    --keu-text-secondary: #374151;
+    --keu-muted: #6b7280;
+    --keu-bg-subtle: #f3f5f7;
+}
+
+#modal_divisi3 [hidden] {
+    display: none !important;
+}
+
+#modal_divisi3 .modal-dialog {
+    max-width: min(1440px, calc(100vw - 32px));
+    margin: 1rem auto;
+}
+
+#modal_divisi3 .modal-content {
+    border: 1px solid var(--keu-border);
+    border-radius: 10px;
+    box-shadow: 0 18px 45px rgba(15, 23, 42, .18);
+    overflow: hidden;
+}
+
+#modal_divisi3 .modal-header {
+    align-items: center;
+    background: #fff;
+    border-bottom: 1px solid var(--keu-border);
+    padding: 1rem 1.25rem;
+}
+
+#modal_divisi3 .modal-title {
+    color: var(--keu-text);
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+#modal_divisi3 .modal-footer {
+    background: #fff;
+    border-top: 1px solid var(--keu-border);
+    padding: .85rem 1.25rem;
+}
+
+#modal_divisi3 .keu-pay-body {
+    background: var(--keu-bg-subtle) !important;
+    max-height: calc(100vh - 7rem);
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+#modal_divisi3 .keu-pay-layout {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 1rem;
+    min-width: 0;
+}
+
+#modal_divisi3 .keu-pay-sidebar {
+    align-self: flex-start;
+    flex: 0 0 330px;
+    max-height: calc(100vh - 7.5rem);
+    max-width: 330px;
+    overflow-y: auto;
+    padding-right: .15rem;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+#modal_divisi3 .keu-pay-content {
+    flex: 1 1 auto;
+    max-width: calc(100% - 346px);
+    min-width: 0;
+}
+
+#modal_divisi3 .card {
+    background: #fff;
+    border: 1px solid var(--keu-border);
+    border-radius: 8px;
+    box-shadow: none;
+    margin-bottom: 1rem;
+}
+
+#modal_divisi3 .card-body {
+    padding: 1rem;
+}
+
+#modal_divisi3 .keu-pay-hero {
+    background: linear-gradient(145deg, #2057a3 0%, #1f7a8c 100%);
+    border: 0;
+    color: #fff;
+    overflow: hidden;
+}
+
+#modal_divisi3 .keu-pay-hero .card-body {
+    background: transparent !important;
+}
+
+#modal_divisi3 .keu-pay-hero .label_alamat {
+    color: #fff;
+    font-size: .95rem;
+    font-weight: 700;
+    line-height: 1.35;
+    margin-bottom: .85rem;
+}
+
+#modal_divisi3 .keu-pay-meta-card {
+    background: rgba(255, 255, 255, .95);
+    border: 0;
+    color: var(--keu-text);
+    margin-bottom: 0;
+}
+
+#modal_divisi3 .keu-pay-meta-card h6,
+#modal_divisi3 .keu-pay-meta-card h5 {
+    color: var(--keu-text-secondary);
+    line-height: 1.35;
+    margin-bottom: .45rem;
+}
+
+#modal_divisi3 .divider {
+    margin: .75rem 0 .85rem;
+}
+
+#modal_divisi3 .divider-left {
+    border-left: 3px solid var(--keu-primary);
+    padding-left: .75rem;
+}
+
+#modal_divisi3 .divider .divider-text {
+    color: var(--keu-text);
+    font-size: .88rem;
+    font-weight: 700;
+}
+
+#modal_divisi3 .info-row,
+#modal_divisi3 .keu-cost-row {
+    align-items: flex-start;
+    background: #f9fafb;
+    border: 1px solid #edf0f2;
+    border-radius: 6px;
+    display: flex;
+    gap: .75rem;
+    justify-content: space-between;
+    margin-bottom: .45rem;
+    padding: .45rem .55rem;
+}
+
+#modal_divisi3 .keu-cost-row.is-total {
+    background: #eef5ff;
+    border-color: #c9ddf5;
+}
+
+#modal_divisi3 .keu-cost-label,
+#modal_divisi3 label {
+    color: var(--keu-muted);
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+
+#modal_divisi3 .keu-cost-value,
+#modal_divisi3 .info-value {
+    color: var(--keu-text);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    text-align: right;
+}
+
+#modal_divisi3 .form-control {
+    border-color: var(--keu-input-border);
+    border-radius: 6px;
+    color: var(--keu-text);
+    min-height: 36px;
+}
+
+#modal_divisi3 .form-control:focus {
+    border-color: var(--keu-primary);
+    box-shadow: 0 0 0 .15rem rgba(32, 87, 163, .14);
+}
+
+#modal_divisi3 .btn {
+    border-radius: 6px;
+    font-weight: 600;
+    white-space: normal;
+}
+
+#modal_divisi3 .btn-primary {
+    background-color: var(--keu-primary);
+    border-color: var(--keu-primary);
+}
+
+#modal_divisi3 .btn-primary:hover,
+#modal_divisi3 .btn-primary:focus {
+    background-color: var(--keu-primary-dark);
+    border-color: var(--keu-primary-dark);
+}
+
+#modal_divisi3 .btn-outline-primary {
+    border-color: var(--keu-primary);
+    color: var(--keu-primary);
+}
+
+#modal_divisi3 .btn-outline-primary:hover,
+#modal_divisi3 .btn-outline-primary:focus {
+    background-color: var(--keu-primary);
+    border-color: var(--keu-primary);
+    color: #fff;
+}
+
+#modal_divisi3 .keu-pay-nominal-group .input-group-text {
+    background: #f8fafc;
+    border-color: var(--keu-input-border);
+    color: var(--keu-text-secondary);
+    font-size: .82rem;
+    font-weight: 700;
+}
+
+#modal_divisi3 .keu-pay-nominal-group .form-control {
+    border-radius: 0;
+    font-weight: 700;
+}
+
+#modal_divisi3 .keu-pay-nominal-group .input-group-append .btn {
+    border-radius: 0 6px 6px 0;
+    font-size: .76rem;
+    font-weight: 700;
+    padding: .35rem .7rem;
+    white-space: nowrap;
+}
+
+#modal_divisi3 .nav-tabs {
+    border-bottom-color: var(--keu-border);
+    gap: .35rem;
+}
+
+#modal_divisi3 .nav-tabs .nav-link {
+    color: #4b5563;
+    font-size: .82rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+#modal_divisi3 .nav-tabs .nav-link.active {
+    border-bottom: 2px solid var(--keu-primary);
+    color: var(--keu-primary);
+}
+
+/* ==========================================================================
+   RINGKASAN PEMBAYARAN & BREAKDOWN (KOLOM KIRI)
+   ========================================================================== */
+
+#modal_divisi3 .keu-payment-summary {
+    background: #fff;
+    border: 1px solid #cfd6e3;
+    border-radius: 8px;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, .05);
+    margin-bottom: 1rem;
+    padding: 1.15rem;
+    position: relative;
+}
+
+#modal_divisi3 .keu-payment-summary-header {
+    align-items: center;
+    color: #344054;
+    display: flex;
+    font-size: .95rem;
+    font-weight: 700;
+    gap: .65rem;
+    margin-bottom: .9rem;
+    padding-right: 3rem;
+}
+
+#modal_divisi3 .keu-payment-percent {
+    color: var(--keu-primary);
+    font-size: 1.05rem;
+    font-weight: 800;
+    position: absolute;
+    right: 1.15rem;
+    top: 1.1rem;
+}
+
+#modal_divisi3 .keu-payment-primary-label {
+    color: var(--keu-muted);
+    font-size: .78rem;
+    font-weight: 700;
+    margin-bottom: .2rem;
+    text-transform: uppercase;
+}
+
+#modal_divisi3 .keu-payment-primary-value {
+    color: #c40000;
+    font-size: 1.45rem;
+    font-weight: 900;
+    line-height: 1.18;
+    margin-bottom: 1rem;
+}
+
+#modal_divisi3 .keu-payment-metric-row {
+    align-items: center;
+    display: flex;
+    gap: .75rem;
+    justify-content: space-between;
+    margin-bottom: .55rem;
+}
+
+#modal_divisi3 .keu-payment-metric-label {
+    color: #344054;
+    font-size: .86rem;
+}
+
+#modal_divisi3 .keu-payment-metric-value {
+    color: #020617;
+    font-weight: 800;
+    text-align: right;
+    white-space: nowrap;
+}
+
+#modal_divisi3 .keu-payment-metric-value.is-paid {
+    color: var(--keu-success);
+}
+
+#modal_divisi3 .keu-payment-progress-track {
+    background: #e7eefb;
+    border-radius: 999px;
+    height: 8px;
+    margin: .75rem 0 1rem;
+    overflow: hidden;
+    width: 100%;
+}
+
+#modal_divisi3 .keu-payment-progress-fill {
+    background: #22c55e;
+    border-radius: inherit;
+    height: 100%;
+    transition: width .2s ease;
+    width: 0%;
+}
+
+#modal_divisi3 .keu-payment-progress-fill.is-partial {
+    background: var(--keu-primary);
+}
+
+#modal_divisi3 .keu-payment-progress-fill.is-empty {
+    background: transparent;
+}
+
+#modal_divisi3 .keu-payment-detail-title {
+    align-items: center;
+    color: var(--keu-muted);
+    display: flex;
+    font-size: .72rem;
+    font-weight: 800;
+    gap: .6rem;
+    justify-content: center;
+    letter-spacing: .1em;
+    margin: .9rem 0 .75rem;
+    text-transform: uppercase;
+}
+
+#modal_divisi3 .keu-payment-detail-title::before,
+#modal_divisi3 .keu-payment-detail-title::after {
+    background: #edf0f4;
+    content: "";
+    flex: 1 1 auto;
+    height: 1px;
+}
+
+#modal_divisi3 .keu-payment-allocation-row,
+#modal_divisi3 .keu-payment-allocation-total {
+    align-items: center;
+    display: flex;
+    gap: .65rem;
+    justify-content: space-between;
+}
+
+#modal_divisi3 .keu-payment-allocation-row {
+    color: #1f2937;
+    font-size: .84rem;
+    margin-bottom: .55rem;
+}
+
+#modal_divisi3 .keu-payment-allocation-total {
+    border-top: 1px solid #f0f2f6;
+    color: #344054;
+    font-size: .8rem;
+    font-weight: 700;
+    margin-top: .35rem;
+    padding-top: .7rem;
+}
+
+#modal_divisi3 .keu-payment-allocation-label {
+    align-items: center;
+    display: flex;
+    gap: .4rem;
+    min-width: 0;
+}
+
+#modal_divisi3 .keu-payment-allocation-badge {
+    background: var(--keu-primary-soft);
+    border: 1px solid #c9ddf5;
+    border-radius: 4px;
+    color: var(--keu-primary);
+    flex: 0 0 auto;
+    font-size: .64rem;
+    font-weight: 800;
+    line-height: 1;
+    padding: .24rem .38rem;
+    text-transform: uppercase;
+}
+
+#modal_divisi3 .keu-payment-allocation-name {
+    overflow-wrap: anywhere;
+}
+
+#modal_divisi3 .keu-payment-allocation-value {
+    color: #10213b;
+    flex: 0 0 auto;
+    font-weight: 800;
+    text-align: right;
+    white-space: nowrap;
+}
+
+#modal_divisi3 .keu-payment-allocation-total .keu-payment-allocation-value {
+    color: #020617;
+}
+
+#modal_divisi3 .keu-payment-empty {
+    color: #98a2bd;
+    font-size: .8rem;
+    font-weight: 700;
+    margin-bottom: .75rem;
+    text-align: center;
+}
+
+/* ==========================================================================
+   PANEL ALOKASI TAGIHAN INTERAKTIF (KOLOM KANAN - FORM BAYAR)
+   ========================================================================== */
+
+#modal_divisi3 .keu-alloc-toolbar {
+    background: #f8fafc;
+    border: 1px solid var(--keu-border);
+    border-radius: 8px;
+    margin-bottom: .85rem;
+    padding: .75rem .85rem;
+}
+
+#modal_divisi3 .keu-alloc-toolbar-top {
+    align-items: flex-start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem .75rem;
+    justify-content: space-between;
+}
+
+#modal_divisi3 .keu-alloc-mode-wrap {
+    display: flex;
+    flex: 1 1 260px;
+    flex-direction: column;
+    gap: .25rem;
+}
+
+#modal_divisi3 .keu-alloc-mode-hint {
+    color: var(--keu-muted);
+    font-size: .74rem;
+    line-height: 1.3;
+}
+
+#modal_divisi3 .keu-alloc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+}
+
+#modal_divisi3 .keu-status-pill {
+    align-items: center;
+    border-radius: 999px;
+    display: inline-flex;
+    font-size: .72rem;
+    font-weight: 700;
+    gap: .25rem;
+    line-height: 1.15;
+    padding: .25rem .6rem;
+    white-space: nowrap;
+    width: fit-content;
+}
+
+#modal_divisi3 .keu-status-pill.is-auto {
+    background: var(--keu-primary-soft);
+    border: 1px solid var(--keu-primary);
+    color: var(--keu-primary);
+}
+
+#modal_divisi3 .keu-status-pill.is-manual {
+    background: var(--keu-warning-bg);
+    border: 1px solid var(--keu-warning);
+    color: #9a3412;
+}
+
+#modal_divisi3 .keu-alloc-summary-bar {
+    border-top: 1px dashed var(--keu-border);
+    display: grid;
+    gap: .5rem 1rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: .65rem;
+    padding-top: .6rem;
+}
+
+#modal_divisi3 .keu-alloc-summary-item {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    justify-content: space-between;
+}
+
+#modal_divisi3 .keu-alloc-summary-item span {
+    color: var(--keu-muted);
+    font-size: .76rem;
+    font-weight: 700;
+}
+
+#modal_divisi3 .keu-alloc-summary-item strong {
+    color: var(--keu-text);
+    font-size: .88rem;
+    font-weight: 800;
+}
+
+#modal_divisi3 .keu-alloc-summary-item strong.is-ok {
+    color: var(--keu-success);
+}
+
+#modal_divisi3 .keu-alloc-summary-item strong.is-warn {
+    color: var(--keu-danger);
+}
+
+#modal_divisi3 .keu-alloc-inline-msg {
+    background: var(--keu-warning-bg);
+    border: 1px solid #fdba74;
+    border-radius: 6px;
+    color: #9a3412;
+    font-size: .76rem;
+    font-weight: 600;
+    margin-top: .6rem;
+    padding: .4rem .6rem;
+}
+
+#modal_divisi3 .keu-alloc-list-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: .55rem;
+}
+
+#modal_divisi3 .keu-alloc-row {
+    background: #fff;
+    border: 1px solid var(--keu-border);
+    border-left: 3px solid #cbd5e1;
+    border-radius: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem .85rem;
+    justify-content: space-between;
+    padding: .7rem .8rem;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+
+#modal_divisi3 .keu-alloc-row:hover {
+    border-color: #93c5fd;
+    background: #fbfdff;
+}
+
+#modal_divisi3 .keu-alloc-row.is-selected {
+    background: #f5f9ff;
+    border-color: #93c5fd;
+    border-left: 4px solid var(--keu-primary);
+}
+
+#modal_divisi3 .keu-alloc-row-main {
+    align-items: flex-start;
+    display: flex;
+    flex: 1 1 280px;
+    gap: .65rem;
+    min-width: 0;
+}
+
+#modal_divisi3 .keu-alloc-check-wrap {
+    padding-top: .12rem;
+}
+
+#modal_divisi3 .keu-alloc-check {
+    cursor: pointer;
+    height: 17px;
+    width: 17px;
+    accent-color: var(--keu-primary);
+}
+
+#modal_divisi3 .keu-alloc-info {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+#modal_divisi3 .keu-alloc-title-line {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    margin-bottom: .25rem;
+}
+
+#modal_divisi3 .keu-alloc-title {
+    color: var(--keu-text);
+    font-size: .88rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+#modal_divisi3 .keu-alloc-order-chip {
+    background: var(--keu-primary);
+    border-radius: 4px;
+    color: #fff;
+    font-size: .64rem;
+    font-weight: 800;
+    padding: .12rem .35rem;
+}
+
+#modal_divisi3 .keu-alloc-cat-badge {
+    border-radius: 4px;
+    font-size: .66rem;
+    font-weight: 800;
+    padding: .14rem .4rem;
+    text-transform: uppercase;
+}
+
+#modal_divisi3 .keu-alloc-cat-badge.is-um {
+    background: var(--keu-primary-soft);
+    border: 1px solid #bfdbfe;
+    color: var(--keu-primary);
+}
+
+#modal_divisi3 .keu-alloc-cat-badge.is-bb {
+    background: #f0fdfa;
+    border: 1px solid #99f6e4;
+    color: #0f766e;
+}
+
+#modal_divisi3 .keu-alloc-meta-line {
+    color: var(--keu-muted);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: .76rem;
+    gap: .25rem .75rem;
+}
+
+#modal_divisi3 .keu-alloc-meta-line strong {
+    color: var(--keu-text-secondary);
+}
+
+#modal_divisi3 .keu-alloc-mini-progress {
+    background: #e5e7eb;
+    border-radius: 999px;
+    height: 5px;
+    margin-top: .35rem;
+    max-width: 240px;
+    overflow: hidden;
+}
+
+#modal_divisi3 .keu-alloc-mini-progress-fill {
+    background: var(--keu-info);
+    border-radius: inherit;
+    height: 100%;
+}
+
+#modal_divisi3 .keu-alloc-row-control {
+    align-items: flex-end;
+    display: flex;
+    flex: 0 0 215px;
+    flex-direction: column;
+    gap: .3rem;
+    margin-left: auto;
+}
+
+#modal_divisi3 .keu-alloc-input-group {
+    width: 100%;
+}
+
+#modal_divisi3 .keu-alloc-input-group .input-group-text {
+    background: #f8fafc;
+    border-color: var(--keu-input-border);
+    color: var(--keu-muted);
+    font-size: .75rem;
+    font-weight: 700;
+    padding: .25rem .5rem;
+}
+
+#modal_divisi3 .keu-tagihan-alloc-input {
+    font-size: .84rem;
+    font-weight: 700;
+    min-height: 32px;
+    padding: .25rem .5rem;
+    text-align: right;
+}
+
+#modal_divisi3 .keu-alloc-preview-slot {
+    min-height: 20px;
+    text-align: right;
+}
+
+/* Semantic Status & Preview Badges */
+#modal_divisi3 .keu-badge-semantic {
+    align-items: center;
+    border-radius: 999px;
+    display: inline-flex;
+    font-size: .68rem;
+    font-weight: 700;
+    gap: .25rem;
+    line-height: 1.15;
+    padding: .18rem .5rem;
+    white-space: nowrap;
+}
+
+#modal_divisi3 .keu-badge-semantic.is-akan-lunas,
+#modal_divisi3 .keu-badge-semantic.is-lunas {
+    background: var(--keu-success-bg);
+    border: 1px solid var(--keu-success);
+    color: #166534;
+}
+
+#modal_divisi3 .keu-badge-semantic.is-parsial {
+    background: var(--keu-primary-soft);
+    border: 1px solid var(--keu-primary);
+    color: var(--keu-primary);
+}
+
+#modal_divisi3 .keu-badge-semantic.is-belum {
+    background: var(--keu-warning-bg);
+    border: 1px solid var(--keu-warning);
+    color: #9a3412;
+}
+
+#modal_divisi3 .keu-badge-semantic.is-void {
+    background: #f3f4f6;
+    border: 1px solid var(--keu-muted);
+    color: #4b5563;
+}
+
+#modal_divisi3 .keu-badge-semantic.is-error {
+    background: var(--keu-danger-bg);
+    border: 1px solid var(--keu-danger);
+    color: #991b1b;
+}
+
+/* Collapsible Tagihan Lunas & Void */
+#modal_divisi3 .keu-settled-collapse-wrap {
+    margin-top: .35rem;
+}
+
+#modal_divisi3 .keu-settled-toggle-btn {
+    align-items: center;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 6px;
+    color: var(--keu-text-secondary);
+    display: flex;
+    font-size: .78rem;
+    font-weight: 700;
+    justify-content: space-between;
+    padding: .45rem .75rem;
+    width: 100%;
+}
+
+#modal_divisi3 .keu-settled-toggle-btn:hover {
+    background: var(--keu-primary-soft);
+    border-color: var(--keu-primary);
+    color: var(--keu-primary);
+}
+
+#modal_divisi3 .keu-settled-list {
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+    margin-top: .45rem;
+}
+
+#modal_divisi3 .keu-settled-row {
+    align-items: center;
+    background: #f9fafb;
+    border: 1px solid #edf0f2;
+    border-radius: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem .75rem;
+    justify-content: space-between;
+    padding: .5rem .7rem;
+}
+
+#modal_divisi3 .keu-settled-row.is-void {
+    opacity: .78;
+}
+
+#modal_divisi3 .keu-settled-title {
+    color: var(--keu-text);
+    font-size: .82rem;
+    font-weight: 700;
+}
+
+#modal_divisi3 .keu-settled-meta {
+    color: var(--keu-muted);
+    font-size: .74rem;
+}
+
+#modal_divisi3 .keu-pos-summary-box {
+    background: #f8fafc;
+    border: 1px solid var(--keu-border);
+    border-radius: 8px;
+    margin-bottom: .85rem;
+    padding: .75rem .9rem;
+}
+
+#modal_divisi3 .keu-log-alloc-summary {
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-left: 3px solid var(--keu-primary);
+    border-radius: 4px;
+    color: var(--keu-text-secondary);
+    font-size: .78rem;
+    margin-top: .4rem;
+    padding: .35rem .5rem;
+}
+
+/* Dark layout compatibility */
+.dark-layout #modal_divisi3 .modal-header,
+.dark-layout #modal_divisi3 .modal-footer,
+.dark-layout #modal_divisi3 .card,
+.dark-layout #modal_divisi3 .keu-payment-summary,
+.dark-layout #modal_divisi3 .keu-alloc-row,
+.dark-layout #modal_divisi3 .keu-settled-row {
+    background: #283046;
+    border-color: rgba(255, 255, 255, .08);
+}
+
+.dark-layout #modal_divisi3 .keu-pay-body {
+    background: #161d31 !important;
+}
+
+.dark-layout #modal_divisi3 .modal-title,
+.dark-layout #modal_divisi3 .divider .divider-text,
+.dark-layout #modal_divisi3 .keu-alloc-title,
+.dark-layout #modal_divisi3 .keu-settled-title,
+.dark-layout #modal_divisi3 .keu-payment-metric-value,
+.dark-layout #modal_divisi3 .keu-alloc-summary-item strong {
+    color: #f8fafc;
+}
+
+.dark-layout #modal_divisi3 .keu-alloc-toolbar,
+.dark-layout #modal_divisi3 .keu-pos-summary-box,
+.dark-layout #modal_divisi3 .keu-settled-toggle-btn {
+    background: #1f2937;
+    border-color: rgba(255, 255, 255, .1);
+}
+
+/* ==========================================================================
+   RESPONSIVITAS
+   ========================================================================== */
+
+@media (max-width: 1199.98px) {
+    #modal_divisi3 .keu-pay-layout {
+        flex-wrap: wrap;
+    }
+
+    #modal_divisi3 .keu-pay-sidebar,
+    #modal_divisi3 .keu-pay-content {
+        flex: 0 0 100%;
+        max-width: 100%;
+    }
+
+    #modal_divisi3 .keu-pay-sidebar {
+        max-height: none;
+        overflow-y: visible;
+        padding-right: 0;
+        position: static;
+    }
+}
+
+@media (max-width: 767.98px) {
+    #modal_divisi3 .modal-dialog {
+        margin: .5rem auto;
+        max-width: calc(100vw - 12px);
+    }
+
+    #modal_divisi3 .keu-pay-body {
+        max-height: calc(100vh - 5.5rem);
+        padding: .75rem;
+    }
+
+    #modal_divisi3 .nav-tabs {
+        flex-direction: row !important;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: .25rem;
+    }
+
+    #modal_divisi3 .nav-tabs .nav-link {
+        white-space: nowrap;
+    }
+
+    #modal_divisi3 .card-body {
+        padding: .85rem;
+    }
+
+    #modal_divisi3 .keu-payment-summary {
+        padding: 1rem;
+    }
+
+    #modal_divisi3 .keu-payment-percent {
+        position: static;
+        text-align: right;
+    }
+
+    #modal_divisi3 .keu-payment-metric-row,
+    #modal_divisi3 .keu-payment-allocation-row,
+    #modal_divisi3 .keu-payment-allocation-total {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: .2rem;
+    }
+
+    #modal_divisi3 .keu-payment-metric-value,
+    #modal_divisi3 .keu-payment-allocation-value {
+        text-align: left;
+        white-space: normal;
+    }
+
+    #modal_divisi3 .keu-alloc-summary-bar {
+        grid-template-columns: 1fr;
+    }
+
+    #modal_divisi3 .keu-alloc-row-control {
+        flex: 1 1 100%;
+        margin-left: 0;
+        align-items: stretch;
+    }
+
+    #modal_divisi3 .keu-alloc-preview-slot {
+        text-align: left;
+    }
+}

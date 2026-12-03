@@ -15,6 +15,7 @@ class KavlingModel extends Model
 	protected $allowedFields = [
 			'id_jalan',
 			'id_tipe',
+			'tipe_manual',
 			'no_kavling',
 			'id_legal',
 			'id_produksi',
@@ -29,11 +30,6 @@ class KavlingModel extends Model
 			'status_kavling',
 			'add_by',
 			'edit_by',
-			'is_checked',
-			'is_serah_terima',
-			'id_serah_terima',
-			'id_komplain',
-			'status_komplain',
 			'luas_tanah',
 
 			'sumurbor',
@@ -52,7 +48,13 @@ class KavlingModel extends Model
 			'perintah_bangun_oleh',
 			'perintah_bangun_file',
 			'perintah_bangun_tgl',
-			'perintah_bangun'
+			'perintah_bangun',
+			'is_selesai_backfill',
+			'backfill_jenis_akad',
+			'backfill_tahun',
+			'backfill_catatan',
+			'backfill_by',
+			'backfill_at'
 		];
 	protected $useTimestamps = true;
 	protected $createdField  = 'created_at';

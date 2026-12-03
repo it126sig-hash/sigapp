@@ -3,7 +3,7 @@
  *
  * Validates: Requirements 3.5, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9
  *
- * For each roleid from set {1, 3, 4, 5, 6, 7, 8, 9, 10}, verify that
+ * For each roleid from set {1, 3, 4, 5, 6, 7, 9, 10}, verify that
  * openEditModal(id_kavling) calls $.fn.modal on the correct modal element
  * as defined in the design document mapping.
  */
@@ -18,7 +18,6 @@ const ROLE_MODAL_MAP = {
   5:  '#modal_flegal',       // Legal
   6:  '#modals-slide-in',    // Planning
   7:  '#modal_divisi7',      // Produksi
-  8:  '#modal_serah_terima', // Sales
   9:  '#modal-diskresi',     // Direksi
   10: '#modal_divisi10',     // Pajak
 };
@@ -38,7 +37,6 @@ function buildDOM() {
     { id: 'modal_flegal',     form: null             },
     { id: 'modals-slide-in',  form: 'fm-add_kavling' },
     { id: 'modal_divisi7',    form: 'fm-produksi'    },
-    { id: 'modal_serah_terima', form: 'fm-serah-terima' },
     { id: 'modal-diskresi',   form: 'fm-diskresi'    },
     { id: 'modal_divisi10',   form: 'fm-pajak'       },
   ];
@@ -95,10 +93,6 @@ function buildOpenEditModal(jq) {
       case 7:
         jq('#fm-produksi')[0].reset();
         jq('#modal_divisi7').modal({ backdrop: 'static', keyboard: false });
-        break;
-      case 8:
-        jq('#fm-serah-terima')[0].reset();
-        jq('#modal_serah_terima').modal({ backdrop: 'static', keyboard: false });
         break;
       case 9:
         jq('#fm-diskresi')[0].reset();
@@ -200,12 +194,6 @@ describe('Property 2: Modal yang dibuka sesuai dengan roleid', () => {
     global.roleid = 7;
     openEditModal(1);
     expect(modalCalls).toContain('#modal_divisi7');
-  });
-
-  test('roleid=8 (Sales) opens #modal_serah_terima', () => {
-    global.roleid = 8;
-    openEditModal(1);
-    expect(modalCalls).toContain('#modal_serah_terima');
   });
 
   test('roleid=9 (Direksi) opens #modal-diskresi', () => {

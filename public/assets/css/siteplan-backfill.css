@@ -1,0 +1,484 @@
+/* ==========================================================================
+   MODUL: SITEPLAN BACKFILL KAVLING SELESAI
+   Scope: #modal-backfill-selesai, #modal_detail .detail-backfill-badge
+   ========================================================================== */
+
+#modal-backfill-selesai [hidden],
+#modal_detail .detail-backfill-badge[hidden],
+#modal_detail [hidden].detail-backfill-year-pill,
+#modal_detail [hidden].detail-backfill-catatan {
+    display: none !important;
+}
+
+.swal2-container {
+    z-index: 12000 !important;
+}
+
+/* ==========================================================================
+   MODAL: #modal-backfill-selesai (#modal_detail / #bpb-detail-modal baseline)
+   ========================================================================== */
+
+#modal-backfill-selesai .modal-dialog {
+    margin: 1rem auto;
+    max-width: min(760px, calc(100vw - 24px));
+}
+
+#modal-backfill-selesai .modal-content {
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    box-shadow: 0 18px 42px rgba(15, 23, 42, .16);
+    overflow: hidden;
+}
+
+#modal-backfill-selesai .modal-header {
+    align-items: center;
+    background: #ffffff;
+    border-bottom: 1px solid #e5e7eb;
+    padding: .9rem 1.25rem;
+}
+
+#modal-backfill-selesai .modal-title {
+    align-items: center;
+    color: #111827;
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 1.05rem;
+    font-weight: 700;
+    gap: .55rem;
+    margin: 0;
+}
+
+#modal-backfill-selesai .bf-modal-title-icon {
+    align-items: center;
+    background: #edf4ff;
+    border-radius: .65rem;
+    color: #2057a3;
+    display: inline-flex;
+    flex: 0 0 auto;
+    font-size: .95rem;
+    height: 32px;
+    justify-content: center;
+    width: 32px;
+}
+
+#modal-backfill-selesai .bf-project-pill {
+    background: #edf4ff;
+    border: 1px solid #c7daf7;
+    border-radius: 999px;
+    color: #2057a3;
+    font-size: .74rem;
+    font-weight: 700;
+    padding: .18rem .6rem;
+}
+
+#modal-backfill-selesai .modal-body {
+    background: #f3f5f7;
+    max-height: calc(100vh - 9rem);
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+#modal-backfill-selesai .modal-footer {
+    align-items: center;
+    background: #ffffff;
+    border-top: 1px solid #e5e7eb;
+    gap: .5rem;
+    padding: .75rem 1.25rem;
+}
+
+#modal-backfill-selesai .bf-card {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: none;
+    margin-bottom: .9rem;
+}
+
+#modal-backfill-selesai .bf-card:last-child {
+    margin-bottom: 0;
+}
+
+#modal-backfill-selesai .bf-card .card-body {
+    padding: 1rem;
+}
+
+#modal-backfill-selesai .divider {
+    margin: .15rem 0 .85rem;
+}
+
+#modal-backfill-selesai .divider.divider-left {
+    border-left: 4px solid #2057a3;
+    padding-left: .75rem;
+}
+
+#modal-backfill-selesai .divider .divider-text {
+    color: #111827;
+    font-size: .88rem;
+    font-weight: 700;
+    padding-left: 0;
+}
+
+#modal-backfill-selesai .bf-summary-bar {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    justify-content: space-between;
+    margin-bottom: .65rem;
+}
+
+#modal-backfill-selesai .bf-count-badge {
+    background: #edf4ff;
+    border: 1px solid #c7daf7;
+    border-radius: 999px;
+    color: #2057a3;
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    font-size: .78rem;
+    font-weight: 700;
+    padding: .25rem .65rem;
+}
+
+#modal-backfill-selesai .bf-summary-hint {
+    color: #6b7280;
+    font-size: .78rem;
+}
+
+#modal-backfill-selesai .bf-kavling-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    max-height: 145px;
+    overflow-y: auto;
+    padding: .1rem 0;
+}
+
+#modal-backfill-selesai .bf-kavling-chip {
+    align-items: center;
+    background: #f8fafc;
+    border: 1px solid #d8dde3;
+    border-radius: 6px;
+    color: #111827;
+    display: inline-flex;
+    flex-wrap: wrap;
+    font-size: .78rem;
+    font-weight: 600;
+    gap: .35rem;
+    padding: .28rem .55rem;
+}
+
+#modal-backfill-selesai .bf-kavling-chip.is-backfilled {
+    background: #ecfdf3;
+    border-color: #86efac;
+    color: #166534;
+}
+
+#modal-backfill-selesai .bf-kavling-chip.is-active-mkdt {
+    background: #fff7ed;
+    border-color: #fdba74;
+    color: #9a3412;
+}
+
+#modal-backfill-selesai .bf-chip-tag {
+    border-radius: 999px;
+    font-size: .68rem;
+    font-weight: 700;
+    padding: .08rem .4rem;
+}
+
+#modal-backfill-selesai .bf-chip-tag.is-subsidi {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+#modal-backfill-selesai .bf-chip-tag.is-komersil {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+#modal-backfill-selesai .bf-chip-tag.is-mkdt {
+    background: #ffedd5;
+    color: #9a3412;
+}
+
+#modal-backfill-selesai .bf-warning-box {
+    background: #fff7ed;
+    border: 1px solid #fdba74;
+    border-left: 4px solid #d97706;
+    border-radius: 8px;
+    color: #9a3412;
+    font-size: .82rem;
+    margin-top: .75rem;
+    padding: .7rem .85rem;
+}
+
+#modal-backfill-selesai .bf-warning-title {
+    font-weight: 700;
+    margin-bottom: .25rem;
+}
+
+#modal-backfill-selesai .bf-warning-list {
+    margin: .35rem 0 0;
+    padding-left: 1.15rem;
+}
+
+#modal-backfill-selesai .bf-field-label {
+    color: #374151;
+    display: block;
+    font-size: .78rem;
+    font-weight: 700;
+    margin-bottom: .4rem;
+}
+
+#modal-backfill-selesai .bf-field-hint {
+    color: #6b7280;
+    display: block;
+    font-size: .74rem;
+    margin-top: .25rem;
+}
+
+#modal-backfill-selesai .bf-option-grid {
+    display: grid;
+    gap: .65rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#modal-backfill-selesai .bf-option-card {
+    background: #ffffff;
+    border: 1.5px solid #d8dde3;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    margin: 0;
+    padding: .7rem .85rem;
+    position: relative;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+
+#modal-backfill-selesai .bf-option-card input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+#modal-backfill-selesai .bf-option-card:hover {
+    border-color: #2057a3;
+    background: #f8faff;
+}
+
+#modal-backfill-selesai .bf-option-card.is-selected {
+    background: #edf4ff;
+    border-color: #2057a3;
+}
+
+#modal-backfill-selesai .bf-option-card.is-danger.is-selected {
+    background: #fef2f2;
+    border-color: #dc2626;
+}
+
+#modal-backfill-selesai .bf-option-title {
+    align-items: center;
+    color: #111827;
+    display: flex;
+    font-size: .86rem;
+    font-weight: 700;
+    gap: .4rem;
+}
+
+#modal-backfill-selesai .bf-option-card.is-selected .bf-option-title {
+    color: #2057a3;
+}
+
+#modal-backfill-selesai .bf-option-card.is-danger.is-selected .bf-option-title {
+    color: #b91c1c;
+}
+
+#modal-backfill-selesai .bf-option-desc {
+    color: #6b7280;
+    font-size: .74rem;
+    line-height: 1.35;
+}
+
+#modal-backfill-selesai .bf-akad-dot {
+    border-radius: 999px;
+    display: inline-block;
+    height: 10px;
+    width: 10px;
+}
+
+#modal-backfill-selesai .bf-akad-dot.is-subsidi {
+    background: #16a34a;
+}
+
+#modal-backfill-selesai .bf-akad-dot.is-komersil {
+    background: #15803d;
+}
+
+#modal-backfill-selesai .form-control {
+    border-color: #d8dde3;
+    border-radius: 6px;
+    color: #111827;
+    font-size: .86rem;
+}
+
+#modal-backfill-selesai .form-control:focus {
+    border-color: #2057a3;
+    box-shadow: 0 0 0 .15rem rgba(32, 87, 163, .14);
+}
+
+#modal-backfill-selesai .btn-primary {
+    background: #2057a3;
+    border-color: #2057a3;
+}
+
+#modal-backfill-selesai .btn-primary:hover,
+#modal-backfill-selesai .btn-primary:focus {
+    background: #163f78;
+    border-color: #163f78;
+}
+
+/* ==========================================================================
+   BADGE DETAIL MODAL: #modal_detail .detail-backfill-badge
+   ========================================================================== */
+
+#modal_detail .detail-backfill-badge {
+    align-items: flex-start;
+    background: #edf4ff;
+    border: 1px solid #bfd7fa;
+    border-left: 4px solid #2057a3;
+    border-radius: 8px;
+    display: flex;
+    gap: .75rem;
+    padding: .75rem .9rem;
+}
+
+#modal_detail .detail-backfill-badge-icon {
+    align-items: center;
+    background: #2057a3;
+    border-radius: 8px;
+    color: #ffffff;
+    display: inline-flex;
+    flex: 0 0 auto;
+    font-size: .95rem;
+    height: 34px;
+    justify-content: center;
+    width: 34px;
+}
+
+#modal_detail .detail-backfill-badge-body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+#modal_detail .detail-backfill-badge-top {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+}
+
+#modal_detail .detail-backfill-pill {
+    background: #ffffff;
+    border: 1px solid #2057a3;
+    border-radius: 999px;
+    color: #2057a3;
+    font-size: .74rem;
+    font-weight: 800;
+    padding: .16rem .58rem;
+}
+
+#modal_detail .detail-backfill-akad-pill {
+    border-radius: 999px;
+    font-size: .74rem;
+    font-weight: 700;
+    padding: .16rem .58rem;
+}
+
+#modal_detail .detail-backfill-akad-pill.is-subsidi {
+    background: #ecfdf3;
+    border: 1px solid #15803d;
+    color: #166534;
+}
+
+#modal_detail .detail-backfill-akad-pill.is-komersil {
+    background: #dcfce7;
+    border: 1px solid #16a34a;
+    color: #14532d;
+}
+
+#modal_detail .detail-backfill-year-pill {
+    background: #ffffff;
+    border: 1px solid #d8dde3;
+    border-radius: 999px;
+    color: #374151;
+    font-size: .74rem;
+    font-weight: 700;
+    padding: .16rem .55rem;
+}
+
+#modal_detail .detail-backfill-catatan {
+    color: #111827;
+    font-size: .82rem;
+    font-weight: 600;
+    margin-top: .38rem;
+    overflow-wrap: anywhere;
+}
+
+#modal_detail .detail-backfill-meta {
+    color: #4b5563;
+    font-size: .75rem;
+    margin-top: .22rem;
+}
+
+/* Dark layout compatibility */
+.dark-layout #modal-backfill-selesai .modal-content,
+.dark-layout #modal-backfill-selesai .modal-header,
+.dark-layout #modal-backfill-selesai .modal-footer,
+.dark-layout #modal-backfill-selesai .bf-card {
+    background: #283046;
+    border-color: rgba(255, 255, 255, .08);
+    color: #d0d2d6;
+}
+
+.dark-layout #modal-backfill-selesai .modal-body {
+    background: #161d31;
+}
+
+.dark-layout #modal-backfill-selesai .modal-title,
+.dark-layout #modal-backfill-selesai .divider .divider-text,
+.dark-layout #modal-backfill-selesai .bf-field-label,
+.dark-layout #modal-backfill-selesai .bf-option-title {
+    color: #f3f4f6;
+}
+
+.dark-layout #modal_detail .detail-backfill-badge {
+    background: rgba(32, 87, 163, .18);
+    border-color: rgba(96, 165, 250, .35);
+}
+
+.dark-layout #modal_detail .detail-backfill-catatan {
+    color: #f3f4f6;
+}
+
+.dark-layout #modal_detail .detail-backfill-meta {
+    color: #cbd5e1;
+}
+
+@media (max-width: 767.98px) {
+    #modal-backfill-selesai .modal-dialog {
+        margin: .5rem auto;
+        max-width: calc(100vw - 16px);
+    }
+
+    #modal-backfill-selesai .modal-body {
+        max-height: calc(100vh - 6.5rem);
+        padding: .75rem;
+    }
+
+    #modal-backfill-selesai .bf-option-grid {
+        grid-template-columns: 1fr;
+    }
+}
