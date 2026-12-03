@@ -818,12 +818,20 @@ $routes->group('laporan', ['namespace' => 'App\Controllers\Web', 'filter' => 'lo
     $routes->get('cash-in', '\App\Controllers\Web\Keuangan\CashInReportController::index');
     $routes->get('hasil-akad', '\App\Controllers\Web\Keuangan\HasilAkadReportController::index');
     $routes->get('booking-akad', '\App\Controllers\Web\Mkdt\BookingAkadReportController::index');
+    $routes->get('cash-in-out-kavling', '\App\Controllers\Web\Keuangan\KavlingCashflowReportController::index');
+    $routes->get('cash-in-out-kavling/export-excel', '\App\Controllers\Web\Keuangan\KavlingCashflowReportController::exportExcel');
 });
 
 $routes->group('api/laporan/cash-in', ['namespace' => 'App\Controllers\Api\Keuangan', 'filter' => 'login'], function ($routes) {
     $routes->get('meta', 'CashInReportController::meta');
     $routes->post('summary', 'CashInReportController::summary');
     $routes->post('detail', 'CashInReportController::detail');
+});
+
+$routes->group('api/laporan/cash-in-out-kavling', ['namespace' => 'App\Controllers\Api\Keuangan', 'filter' => 'login'], function ($routes) {
+    $routes->get('meta', 'KavlingCashflowReportController::meta');
+    $routes->post('summary', 'KavlingCashflowReportController::summary');
+    $routes->post('detail', 'KavlingCashflowReportController::detail');
 });
 
 $routes->group('api/laporan/hasil-akad', ['namespace' => 'App\Controllers\Api\Keuangan', 'filter' => 'login'], function ($routes) {

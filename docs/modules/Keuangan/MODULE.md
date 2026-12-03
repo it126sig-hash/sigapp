@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-03 09:47:19` @ `6a3d481`  
+**Last Synced:** `2026-12-03 12:26:54` @ `96a8ebd`  
 
 ## Purpose
 Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operasional, SPP, bank KPR, pajak, dan ledger kas.
@@ -195,6 +195,11 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 | `GET` | `/api/laporan/cash-in/meta` | `Explicit` | `CashInReportController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/laporan/cash-in/summary` | `Explicit` | `CashInReportController::summary` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/laporan/cash-in/detail` | `Explicit` | `CashInReportController::detail` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `GET` | `/laporan/cash-in-out-kavling` | `Explicit` | `\App\Controllers\Web\Keuangan\KavlingCashflowReportController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `GET` | `/laporan/cash-in-out-kavling/export-excel` | `Explicit` | `\App\Controllers\Web\Keuangan\KavlingCashflowReportController::exportExcel` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `GET` | `/api/laporan/cash-in-out-kavling/meta` | `Explicit` | `KavlingCashflowReportController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/laporan/cash-in-out-kavling/summary` | `Explicit` | `KavlingCashflowReportController::summary` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/laporan/cash-in-out-kavling/detail` | `Explicit` | `KavlingCashflowReportController::detail` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/laporan/hasil-akad` | `Explicit` | `\App\Controllers\Web\Keuangan\HasilAkadReportController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/laporan/hasil-akad/meta` | `Explicit` | `HasilAkadReportController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/laporan/hasil-akad/summary` | `Explicit` | `HasilAkadReportController::summary` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
@@ -451,6 +456,12 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `getSummary(int $idProyek, int $yearA, ?int $yearB = null)`
 - `getDetail(int $idProyek, array $request)`
 - `monthLabel(int $month)`
+#### `KavlingCashflowReportService.php`
+- `getMetaPayload(?int $idProyek = null)`
+- `getSummary(array $filters = [], array $pagination = [])`
+- `getDetail(int $idKavling, array $filters = [], ?int $actorId = null)`
+- `exportExcel(array $filters = [])`
+- `cleanNumeric(mixed $value)`
 #### `HasilAkadReportService.php`
 - `getAvailableYears(int $idProyek)`
 - `getSummary(int $idProyek, int $yearA, ?int $yearB = null)`
@@ -558,7 +569,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `hasActiveCashoutLink(string $sourceType, int $sourceId)`
 
 ## File Inventory
-### Controllers (33)
+### Controllers (35)
 - `app/Controllers/Web/Keuangan/TagihanController.php` (36 baris, 2 public methods: `listTagihan()`, `riwayatBayarIndex()`)
 - `app/Controllers/Api/Keuangan/TagihanController.php` (386 baris, 16 public methods: `meta()`, `getByID()`, `getRiwayatByID()`, `hapusTurunKPR()`, `tambahTurunKPR()`, `hapus()`, `voidTagihan()`, `unvoidTagihan()`, `save()`, `getListTagihan($status = null)`, `getListTagihanGrouped()`, `exportExcelTagihan()`, `getListTagihanDetail()`, `getRiwayatBayar()`, `getListRiwayatSurat()`, `getAllJatuhTempo()`)
 - `app/Controllers/Api/Keuangan/PembayaranController.php` (309 baris, 5 public methods: `meta()`, `getByID($idMkdt = null)`, `save()`, `removeLP()`, `recalculateSummary($idMkdt = null)`)
@@ -578,6 +589,8 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Controllers/Api/Keuangan/BookingPaymentController.php` (202 baris, 3 public methods: `verify()`, `unverify()`, `verifiedList()`)
 - `app/Controllers/Web/Keuangan/CashInReportController.php` (51 baris, 1 public methods: `index()`)
 - `app/Controllers/Api/Keuangan/CashInReportController.php` (131 baris, 3 public methods: `meta()`, `summary()`, `detail()`)
+- `app/Controllers/Web/Keuangan/KavlingCashflowReportController.php` (105 baris, 2 public methods: `index()`, `exportExcel()`)
+- `app/Controllers/Api/Keuangan/KavlingCashflowReportController.php` (144 baris, 4 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `meta()`, `summary()`, `detail()`)
 - `app/Controllers/Web/Keuangan/HasilAkadReportController.php` (49 baris, 1 public methods: `index()`)
 - `app/Controllers/Api/Keuangan/HasilAkadReportController.php` (125 baris, 3 public methods: `meta()`, `summary()`, `detail()`)
 - `app/Controllers/Web/Keuangan/DireksiController.php` (35 baris, 2 public methods: `tagihan()`, `export_xlsx()`)
@@ -593,7 +606,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Controllers/Web/Keuangan/CashoutReportController.php` (51 baris, 1 public methods: `index()`)
 - `app/Controllers/Api/Keuangan/CashoutReportController.php` (210 baris, 6 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `meta()`, `perCoa()`, `kavlingVsUmum()`, `belumDicashout()`, `transaksi()`)
 
-### Services (25)
+### Services (26)
 - `app/Services/Keuangan/KeuanganService.php` (2812 baris, 44 public methods)
 - `app/Services/Keuangan/PembayaranService.php` (810 baris, 7 public methods)
 - `app/Services/Keuangan/TagihanAllocationService.php` (343 baris, 7 public methods)
@@ -603,10 +616,11 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Services/Keuangan/BookingPaymentService.php` (483 baris, 10 public methods)
 - `app/Services/Keuangan/BookingFeeMigrationService.php` (234 baris, 2 public methods)
 - `app/Services/Keuangan/PencairanAkadService.php` (2677 baris, 30 public methods)
-- `app/Services/Keuangan/CashOutService.php` (1864 baris, 16 public methods)
+- `app/Services/Keuangan/CashOutService.php` (1881 baris, 16 public methods)
 - `app/Services/Keuangan/Cashout/CashoutKavlingService.php` (422 baris, 5 public methods)
 - `app/Services/Keuangan/Cashout/CashoutSubkonService.php` (2535 baris, 22 public methods)
 - `app/Services/Keuangan/CashInReportService.php` (212 baris, 4 public methods)
+- `app/Services/Keuangan/KavlingCashflowReportService.php` (746 baris, 5 public methods)
 - `app/Services/Keuangan/HasilAkadReportService.php` (199 baris, 3 public methods)
 - `app/Services/Keuangan/PrintService.php` (1165 baris, 10 public methods)
 - `app/Services/Keuangan/DanaJaminanService.php` (776 baris, 11 public methods)
@@ -620,7 +634,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Services/Keuangan/SumberPembayaran/PajakSourceAdapter.php` (392 baris, 7 public methods)
 - `app/Services/Keuangan/SumberPembayaran/SumberPembayaranService.php` (428 baris, 5 public methods)
 
-### Repositories (20)
+### Repositories (21)
 - `app/Repositories/Keuangan/KeuanganRepository.php` (678 baris, 14 public methods: `getTagihanById(int $idMkdt)`, `getTagihanTurunKPRById(int $idMkdt)`, `getAllJatuhTempo($id_proyek)`, `getLIKeu()`, `getClusterJalanOptions(int $idProyek)`, `getBelumLunasQuery()`, `getBelumLunasGroupedQuery()`, `getAllGroupedQuery()`, `getLunasGroupedQuery()`, `getListTagihanJatuhTempoDetailById(int $idMkdt)`, `getListTagihanDetailById(int $idMkdt)`, `getTagihanOnlyByID(int $idMkdt)`, `getJatuhTempoByProyek(?int $idProyek = null)`, `getRiwayatSuratQuery(int $idProyek, $idCluster = null, $idJalan = null, $statusTagihan = null)`)
 - `app/Repositories/Keuangan/LogPembayaranRepository.php` (345 baris, 13 public methods: `getRiwayatBayarById(int $idMkdt)`, `getRiwayatBayarQuery($id_proyek, $id_cluster = null, $id_jalan = null)`, `getRiwayatBayarRawQuery($id_proyek, $id_cluster = null, $id_jalan = null, $tanggal_mulai = null, $tanggal_selesai = null)`, `getDetailsByPaymentIds(array $paymentIds)`, `softDeleteAndReturnIdMkdt($idPembayaran)`, `getRiwayatBayarByIdPembayran($id)`, `getDetailRiwayatBayarById(int $id_Pembayaran)`, `getTotalBayarByIdMkdt(int $id_Mkdt)`, `getPaidItemSummaryByIdMkdt(int $id_Mkdt)`, `getDetailRiwayatBayarByIdMkdt(int $id_Mkdt)`, `insertDetail($data)`, `hasRecentDuplicate(int $idMkdt, string $idKeuangan, $nominal, string $tanggalBayar, string $paymentType, int $seconds = 30)`, `getDistinctActiveMkdtIds()`)
 - `app/Repositories/Keuangan/LogPembayaranTagihanRepository.php` (317 baris, 10 public methods: `getDb()`, `getPaidByKeuanganMapByMkdt(int $idMkdt)`, `getPaidByKeuanganIds(array $keuanganIds)`, `getActiveTagihanByMkdt(int $idMkdt)`, `getAllTagihanByMkdt(int $idMkdt)`, `getAllocationsByPaymentIds(array $paymentIds)`, `hasAllocationsForKeuangan(int $idKeuangan)`, `insertBatchAllocations(array $rows)`, `deleteByPembayaran(int $idPembayaran)`, `recalculateSudahDibayarByMkdt(int $idMkdt)`)
@@ -632,6 +646,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Repositories/Keuangan/Cashout/CashoutKavlingRepo.php` (691 baris, 4 public methods: `getDataTables(array $var)`, `getClusterJalanOptions(?int $idProyek)`, `getDetailList(int $idKavling)`, `getCashoutRowsByKavling(int $idKavling)`)
 - `app/Repositories/Keuangan/Cashout/CashoutSubkonRepo.php` (1442 baris, 32 public methods: `getSubkonByID(int $id_subkon)`, `getDataTables(array $var)`, `getQueueCounts(?int $idProyek = null)`, `getClusterJalanOptions(?int $idProyek)`, `getSubkonOptions()`, `getKavlingMetaMapByIds(array $kavlingIds)`, `getDetailsByCashoutSubkonIds(array $ids)`, `getDetailsByIds(array $detailIds)`, `hasActiveCashoutLink(int $idDetail)`, `getListCashoutKavling(array $id_kavlings, ?int $statusFilter = null)`, `findActiveContractConflictsByKavlings(array $idKavlings, ?int $excludeContractId = null)`, `getRelatedContractsByKavlings(array $idKavlings)`, `getContractChainInfo(int $idCashoutSubkon, ?int $replacedFromId = null)`, `getCashoutSubkonByID(int $id_cashout_subkon)`, `getKavlingSubkonByID(int $id_cashout_subkon)`, `getListItemDetailByIDCashoutsubkon(int $id_cashout_subkon)`, `upsertSubkon($id_subkon, array $data)`, `saveCashoutSubkon(array $data)`, `updateContract(int $id_cashout_subkon, array $data)`, `saveCashoutSubkonDetail(array $data, ?int $syncContractId = null)`, `getKavlingBySubkonId(int $id_cashout_subkon)`, `getDetailByID(int $id_detail)`, `updateDetail(int $id_detail, array $data)`, `saveHistory(int $id_cashout_subkon, string $keterangan, int $status, ?string $action = null, array $extraMetadata = [], ?int $actorId = null)`, `getDetailByCashoutSubkonID(int $id_cashout_subkon)`, `sortDetailsByTermin(array $rows)`, `syncAutomaticDetailAllocations(int $id_cashout_subkon, array $id_kavlings)`, `rebalanceDetailAllocationsForNominal(int $idDetail, float $newNominal, array $fallbackKavlingIds = [], ?int $actorId = null)`, `getAllocationsByDetailID(int $id_cashout_subkon_detail)`, `updateCashoutSubkonStatus(int $id_cashout_subkon, int $status)`, `saveCashoutSubkonKavling(array $data)`, `getHistoryByIDCashoutSubkon($id_cashout_subkon)`)
 - `app/Repositories/Keuangan/CashInReportRepository.php` (233 baris, 4 public methods: `getAvailableYearBounds(int $idProyek)`, `getMonthlyPaymentTotals(int $idProyek, array $years)`, `getMonthlyAkadTotals(int $idProyek, array $years)`, `getDetailRows(int $idProyek, int $year, int $month, string $category, array $dataTable)`)
+- `app/Repositories/Keuangan/KavlingCashflowReportRepository.php` (1106 baris, 8 public methods: `getDb()`, `getProyekList()`, `getClusterJalanOptions(?int $idProyek = null)`, `getSummary(array $filters, array $pagination = [])`, `getExportRows(array $filters, array $sorting = [])`, `getKavlingHeader(int $idKavling)`, `getKavlingCashInDetails(int $idKavling, string $dateFrom = '', string $dateTo = '')`, `getKavlingCashOutDetails(int $idKavling, string $dateFrom = '', string $dateTo = '')`)
 - `app/Repositories/Keuangan/HasilAkadReportRepository.php` (366 baris, 5 public methods: `getAvailableYearBounds(int $idProyek)`, `getMonthlyAkadTotals(int $idProyek, array $years)`, `getMonthlyPengajuanTotals(int $idProyek, array $years)`, `getMonthlyPaymentTotals(int $idProyek, array $years)`, `getDetailRows(int $idProyek, int $year, int $month, string $category, array $dataTable)`)
 - `app/Repositories/Keuangan/SpptbRepository.php` (35 baris, 2 public methods: `getLatestByMkdtId(int $idMkdt, int $limit = 3)`, `insertFile(int $idMkdt, string $lokasi, int $actorId)`)
 - `app/Repositories/Keuangan/BankRepository.php` (47 baris, 6 public methods: `getAllBanks(?string $search = null)`, `getActiveBanks()`, `getBankById(int $id)`, `insertBank(array $data)`, `updateBank(int $id, array $data)`, `deleteBank(int $id)`)
@@ -677,10 +692,10 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Views/cashout_kavling` (1 file: `index.php`)
 - `app/Views/cashout_subkon` (1 file: `index.php`)
 - `app/Views/cashout_subkon/partials` (1 file: `close_replace_modal.php`)
-- `app/Views/laporan` (3 file: `booking-akad.php`, `cash-in.php`, `hasil-akad.php`)
+- `app/Views/laporan` (4 file: `booking-akad.php`, `cash-in-out-kavling.php`, `cash-in.php`, `hasil-akad.php`)
 - `app/Views/pdf` (17 file: `invoice.php`, `kuitansi_pembayaran-uangmuka.php`, `kuitansi_pembayaran.bak.php`, `kuitansi_pembayaran.php`, `penagihan.php`, `poskon-batal.php`, `poskon.php`, `slf.php`, `slf_page3.php`, `spptb-memo.php`, `spptb-new-page2.php`, `spptb-new-page3.php`, `spptb-new.php`, `spptb-page-next.php`, `spptb-page1.php`, `tagihan_keuangan.php`, `testpdf.php`)
 
-### JavaScript (15 file)
+### JavaScript (16 file)
 - `public/assets/js/siteplan/keuangan.js` (4035 baris)
 - `public/assets/js/siteplan/cashout_subkon.js` (3441 baris)
 - `public/assets/js/tagihan-bayar-modal.js` (2256 baris)
@@ -690,11 +705,12 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `public/assets/js/keuangan/booking-verified.js` (410 baris)
 - `public/assets/js/keuangan-coa.js` (1163 baris)
 - `public/assets/js/keuangan-sumber-pembayaran.js` (1016 baris)
-- `public/assets/js/keuangan-cashout.js` (3245 baris)
+- `public/assets/js/keuangan-cashout.js` (3242 baris)
 - `public/assets/js/keuangan-cashout-subkon.js` (1990 baris)
 - `public/assets/js/keuangan-laporan-cashout.js` (1524 baris)
 - `public/assets/js/cashout_kavling/index.js` (273 baris)
 - `public/assets/js/laporan-cash-in.js` (473 baris)
+- `public/assets/js/laporan-cash-in-out-kavling.js` (793 baris)
 - `public/assets/js/laporan-hasil-akad.js` (721 baris)
 
 ### Zero-Downtime Shims (41 file)
@@ -1123,6 +1139,22 @@ _Jalankan `php spark module:deadcode Keuangan` untuk mengaudit dead code kandida
   - 6 Service lain (`PembayaranService`, `PajakService`, `CashOutService`, `CashoutSubkonService`, `DireksiService`, `PenagihanService`) hanya memakai `db_connect()` untuk transaksi DB tanpa `->table()`/`->query()` langsung.
 
 ## Change Log
+- **`2026-12-03` [`FEATURE`] — Laporan Cash-In & Cash-Out Kavling (`/laporan/cash-in-out-kavling`):**
+  - **Routes & Public Contracts:**
+    - Web: `GET /laporan/cash-in-out-kavling`, `GET /laporan/cash-in-out-kavling/export-excel`
+    - API (Full JSON): `GET /api/laporan/cash-in-out-kavling/meta`, `POST /api/laporan/cash-in-out-kavling/summary`, `POST /api/laporan/cash-in-out-kavling/detail`
+  - **Controller / Service / Repo / Model / Test:**
+    - Migration: `app/Database/Migrations/2026-12-03-000001_AddCashInOutKavlingReportMenu.php`
+    - Repository: `app/Repositories/Keuangan/KavlingCashflowReportRepository.php`
+    - Service: `app/Services/Keuangan/KavlingCashflowReportService.php`
+    - Controllers: `app/Controllers/Web/Keuangan/KavlingCashflowReportController.php`, `app/Controllers/Api/Keuangan/KavlingCashflowReportController.php`
+    - Catalog & Sync: Didaftarkan ke `app/Libraries/ModuleManager/ModuleCatalog.php` & disinkronkan via `php spark module:sync Keuangan`.
+    - Test: `tests/unit/Keuangan/KavlingCashflowReportServiceTest.php`
+  - **View / CSS / JS:**
+    - View: `app/Views/laporan/cash-in-out-kavling.php`
+    - CSS: `public/assets/css/laporan-cash-in-out-kavling.css`
+    - JS: `public/assets/js/laporan-cash-in-out-kavling.js`
+  - **Deprecations:** Tidak ada.
 - **2026-12-03 [`BUGFIX`] — Resolusi Target Kavling Spesifik & Pembersihan Label Mode pada Daftar Cashout:**
   - `app/Services/Keuangan/CashOutService.php`: Memperluas `loadKavlingMetaMapForAllocationMap()` dan `summarizeTargets()` pada `getListV2()` dan `getDetailV2()` agar tetap me-resolve `kavling_label` spesifik (`nama_jalan No no_kavling`) dari `cashout.id_kavling` meskipun `cashout_alokasi` belum terisi.
   - `public/assets/js/keuangan-cashout.js`: Menghapus suffix `· Bagi Rata` / `· Manual` pada `renderTargetCell()` dan menampilkan `- (Data Historis)` pada kolom pembuat / `#kco-detail-creator` saat `add_by_name` historis kosong.
@@ -1292,207 +1324,3 @@ _Jalankan `php spark module:deadcode Keuangan` untuk mengaudit dead code kandida
     - `app/Views/keuangan/cashout/index.php`, `partials/form_modal.php`, `partials/detail_modal.php`, `public/assets/css/keuangan-cashout.css`, `public/assets/js/keuangan-cashout.js`
     - `app/Views/keuangan/laporan_cashout/index.php`, `public/assets/css/keuangan-laporan-cashout.css`, `public/assets/js/keuangan-laporan-cashout.js`
   - **Deprecations:** Rute legacy `/keuangan/cashout/*` & `CashOutService::insert/delete` dipertahankan Zero-Downtime; `FinanceLedgerService::recordExpenseFromBayarProduksi()` dipertahankan untuk data historis pre-cutoff.
-## Change Log
-- **2026-12-03 [`FEATURE`] — Cashout Tanpa COA & Fitur Edit COA Cashout:**
-  - **Routes & Public Contracts:**
-    - Tambah rute eksplisit `POST /api/keuangan/cashout-v2/update-coa/(:num)` (`\App\Controllers\Api\Keuangan\Cashout\CashoutV2Controller::updateCoa/$1`).
-    - Perluas parameter & filter pada `GET /api/keuangan/cashout-v2/meta` (menambahkan permission `can_edit_coa`) dan `GET|POST /api/keuangan/cashout-v2/list` (mendukung filter `id_coa='none'|'0'|'tanpa_coa'`, fallback proyek kavling, serta field `has_coa`).
-  - **Controller / Service / Repo / Model:**
-    - `App\Controllers\Api\Keuangan\Cashout\CashoutV2Controller`: Menambahkan method `updateCoa($id)`.
-    - `App\Services\Keuangan\CashOutService`: Menambahkan method `updateCashOutCoa(int $id, array $input, ?int $userId = null): array`, `validateCoaSelection()`, serta memperluas `getMetaV2()`, `getListV2()`, dan `getDetailV2()`.
-    - `App\Repositories\Keuangan\CashOutRepository`: Menambahkan method `getListV2()`, `findHeaderDetail()`, `updateCoaFields()`, `syncLedgerProyekIfNull()`, `resolveProjectIdForCashout()`, dan `resolveProjectMetaFromAllocations()`.
-    - Unit / Database Test: `tests/database/CashoutMultiKavlingAndUmumTest.php`.
-  - **View / CSS / JS:**
-    - `app/Views/keuangan/cashout/index.php`: Penyesuaian tombol dan filter tabel cashout.
-    - `app/Views/keuangan/cashout/partials/edit_coa_modal.php` (NEW): Modal dialog interaktif untuk memilih/mengubah COA cashout.
-    - `app/Views/keuangan/cashout/partials/detail_modal.php`: Integrasi tombol edit COA dan informasi status COA.
-    - `public/assets/js/keuangan-cashout.js`: Penanganan interaksi modal edit COA, reload DataTables, dan pemfilteran tanpa COA.
-    - `public/assets/css/keuangan-cashout.css`: Styling tambahan untuk badge status COA dan modal edit COA.
-  - **Deprecations:** Tidak ada.
-
-- **`2026-11-24` [`FEATURE`] — Sinkronisasi Filter Aktif & Progress Tracking pada `PrintService` Export Posisi Konsumen (Caller Lintas Modul: `MKDT`):**
-  - **Routes & Public Contracts:** Tidak ada perubahan rute HTTP di modul `Keuangan`. Memperluas parameter opsional pada `PrintService::exportPoskonPdf()`, `PrintService::exportPoskonXlsx()`, `PrintService::exportPBataloskonPdf()`, dan `PrintService::exportBatalPoskonXlsx()` dengan `array $filters = []` dan `?string $progressToken = null` (kompatibel penuh dengan pemanggil lama).
-  - **Controller / Service / Repo / Model:**
-    - `app/Services/Keuangan/PrintService.php`: Menambahkan helper `buildPoskonExportRows()` (memakai ulang `PosisiKonsumenRepository::getBaseQuery(null)`, `applyBaseFilters()`, dan `applyBaseSearch()`), `resolvePoskonProjectName()` (guard nama proyek aman untuk `0` baris), dan `reportRowIterationProgress()` (lapor progress batch ke `PosisiKonsumenService::writeExportProgress()`), serta menghapus raw `header(...)` attachment pada `exportPoskonXlsx()` yang sebelumnya berisiko bentrok dengan respon JSON.
-  - **View / CSS / JS:**
-    - `app/Views/pdf/poskon.php`: Menambahkan guard array `$poskon` kosong agar tidak memicu `Undefined array key 0` saat hasil filter export bernilai `0` baris.
-  - **Deprecations:** Tidak ada.
-- `2026-11-22` [`AUDIT`] — Audit verifikasi migrasi modular: status ledger `COMPLETED (Catatan Minor)` (Score 100/100, 147 rute eksplisit modular); temuan minor meliputi 4 orphan methods `db_connect()` di shim `Keuangan.php` (L248–368), `setJSON()` pada `Web\Keuangan\DireksiController::export_xlsx()` (L26–33), query `->table()`/`->query()` langsung di 9 Service, mutasi tabel `mkdt` di `DanaJaminanService` & `KeuanganService`, serta tabel `pencairan_akad_batch` yang belum tercatat di `owner_tables`.
-- **2026-11-28 [`FEATURE` + `BUGFIX`] — Subkon Picker Readonly/Edit/Baru, Loading Progress Aksi, Perhitungan Parsial Sudah Cair, & Toast Validasi:**
-  - **Routes & Public Contracts:**
-    - `POST /cashout/subkon/pembayaran` dan rute terkait di `CashoutSubkonController` tetap dipertahankan dengan zero-downtime shims dan dukungan payload subkon lengkap.
-  - **Controller / Service / Repo / Model:**
-    - `CashoutSubkonRepo` & `CashoutSubkonService`: Integrasi perhitungan parsial `total_sudah_cair`, `total_sisa_belum_bayar`, dan `nominal_covered` untuk validasi pembayaran subkon.
-  - **View / CSS / JS:**
-    - Subkon Picker (`readonly` + Edit inline + Tambah Baru), integrasi SweetAlert2 Toast untuk validasi form, serta penambahan loading progress (`showLoaderOnConfirm`/`preConfirm`/`showBlockingProgress`) pada aksi pembayaran/pencairan.
-  - **Deprecations:** Rute legacy `/keuangan/cashout/*` dan `POST /cashout/subkon/pembayaran` tetap aktif via shims dengan log `DEPRECATED_KEUANGAN_HIT`.
-- **`2026-11-19` [`BUGFIX`] — Perbaikan Overflow Tombol & Metadata Verifier Card Booking Fee (`#modal_divisi3`):**
-  - **Routes & Public Contracts:** Tidak berubah.
-  - **Controller / Service / Repo / Model:** Tidak berubah.
-  - **View / CSS / JS:**
-    - `public/assets/css/booking-fee.css`: Menambah `box-sizing: border-box; max-width: 100%; overflow: hidden;` pada `#modal_divisi3 .booking-fee-card`; menata `#modal_divisi3 .booking-fee-history-row`, `> span`, dan `.booking-fee-history-actions` agar membungkus penuh (`flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; min-width: 0;`) serta menambah `#modal_divisi3 .booking-fee-history-actions .btn` (`inline-flex; flex: 1 1 auto; gap: 0.3rem; white-space: normal;`); dan menumpuk `#modal_divisi3 .booking-fee-verified-meta` & `> span` secara vertikal (`flex-direction: column; align-items: flex-start; gap: 0.2rem; overflow-wrap: anywhere;`).
-    - `public/assets/js/tagihan-bayar-modal.js`: Menghapus class `mr-25` pada ikon di `verifyButton` & `unverifyButton` serta menghapus `<span>&middot;</span>` pada `verifiedMeta` di `renderBookingFee(booking)` agar bebas overflow pada viewport `1440x900`, `1280x720`, dan `375x812` (beserta regresi `/public/siteplan/view`).
-  - **Deprecations:** Tidak ada.
-- **`2026-11-19` [`FEATURE`] — Tab Booking Fee Terverifikasi & Pembatalan Verifikasi Booking Fee:**
-  - **Routes & Public Contracts:**
-    - Menambahkan rute eksplisit pada grup `api/tagihan/booking` (`filter: login, csrf` di `app/Config/Routes.php`): `POST /api/tagihan/booking/batal-verifikasi` -> `Api\Keuangan\BookingPaymentController::unverify` dan `POST /api/tagihan/booking/terverifikasi` -> `Api\Keuangan\BookingPaymentController::verifiedList` (mendukung DataTables server-side dan `?format=raw`, Pure JSON tanpa HTML).
-    - Memperluas `GET /api/keuangan/tagihan/meta` (`Api\Keuangan\TagihanController::meta()`) dengan `permissions.can_verify_booking` dan `permissions.can_unverify_booking`.
-  - **Controller / Service / Repo / Model:**
-    - `app/Controllers/Api/Keuangan/BookingPaymentController.php`: Menambahkan `unverify()` (RBAC `['1', '3']`, validasi `id_mkdt` & `reason` 3–500 karakter, cek akses proyek aktif) dan `verifiedList()`.
-    - `app/Controllers/Api/Keuangan/TagihanController.php`: Menambahkan `can_verify_booking` & `can_unverify_booking` di `meta()`.
-    - `app/Services/Keuangan/BookingPaymentService.php`: Menambahkan `unverify(int $idMkdt, int $actorId, string $reason)` (transaksi DB + `FOR UPDATE`, `isUnverifyBlocked()` untuk status `Batal`/`is_batal = 1`/`refund_paid = 1`, audit trail `history_log` via `HistoryService::log('keuangan', ...)` dengan action `batal_verifikasi_booking` tanpa menghapus kas/ledger/summary) dan `getVerifiedList(int $idProyek, array $filters, bool $canManage)`; memperluas `getBooking()` dengan `verified_by_name`, `can_unverify`, dan `unverify_blocked_reason`.
-    - `app/Repositories/Keuangan/BookingPaymentRepository.php`: Memperbaiki `findProjectIdByMkdt(int $idMkdt)` memakai `LEFT JOIN` + `COALESCE(c.id_proyek, m.id_proyek)` untuk transaksi NUP tanpa kavling; menambahkan `clearVerification()`, `findUsernameById()`, `getVerifiedList()`, dan `buildVerifiedQuery()`.
-    - Integrasi AuditTrail lintas modul: `app/Repositories/AuditTrail/HistoryRepository.php` (`__construct(?BaseConnection $db = null)`) & `app/Services/AuditTrail/HistoryService.php` (`MODULE_LABELS['keuangan']` & `'batal_verifikasi_booking' => 'Batal Verifikasi Booking Fee'`), plus 5 unit test baru di `tests/database/BookingInstallmentSeparationTest.php` (`15 tests, 86 assertions` PASS).
-  - **View / CSS / JS:**
-    - `app/Views/keuangan/list-tagihan.php`: Menambahkan Tab ke-4 `#tab_booking_terverifikasi-tab` (`BOOKING FEE TERVERIFIKASI`) & `#table_booking_terverifikasi`, load `booking-fee.css` & `keuangan/booking-verified.js` via `filemtime()`, isolasi search input Tab 1 (`#data_table_filter input`), scope bersama `riwayatBayarTable`, dan ekspor `window.refreshTagihanList`.
-    - `public/assets/js/keuangan/booking-verified.js` *(NEW)*: Modul `window.BookingVerifiedTab = { init, reload, adjust }` untuk lazy DataTable server-side Tab 4, rotasi CSRF, rendering 5 kolom Pure JSON ter-escape, dan event delegation aksi.
-    - `public/assets/js/tagihan-bayar-modal.js`: Menambahkan `window.confirmUnverifyBookingFee(options)`, `unverifyBookingFee()`, `syncTagihanViewsAfterBookingChange()`, `keuFormatDate()`, dan `keuFormatDateTime()`; memperbarui `renderBookingFee()`, `verifyBookingFee()`, dan `printBookingReceipt()`; serta mengalihkan 4 pemanggil sinkronisasi (`confirmUnverifyBookingFee`, `verifyBookingFee`, `removeRiwayatBayar`, `save_keuangan`) dari `isi_data(true)` ke `syncTagihanViewsAfterBookingChange()`.
-    - `public/assets/css/booking-fee.css`: Style ter-scope `#modal_divisi3` (`.booking-fee-verified-meta`, `.booking-fee-lock-note`) dan `.list-tagihan-page` (`.booking-verified-*`, `#table_booking_terverifikasi`, mobile tabs 1-baris horizontal scroll, `.swal2-container { z-index: 12000 !important; }`).
-  - **Deprecations:** Tidak ada.
-- **`2026-11-16` [`BUGFIX`] — Perbaikan Null-Safe Data Pasangan pada View Cetak SPPTB (`spptb-new.php`):**
-  - **Routes & Public Contracts:** Tidak berubah; `PrintService::printSpptb()` mengonsumsi `TransaksiRepository::getSpptbData(int $idKavling, int $idMkdt): ?object` yang kini menyertakan `konsumen.status_pernikahan`.
-  - **Controller / Service / Repo / Model:** Tidak ada perubahan langsung pada file backend modul `Keuangan` (`TransaksiRepository::getSpptbData()` diperbarui pada modul `Transaksi`).
-  - **View / CSS / JS:**
-    - `app/Views/pdf/spptb-new.php`: Memperbarui blok data pasangan (baris 357–430) dengan closure lokal `$formatPasanganField` agar menampilkan `"-"` secara null-safe saat `status_pernikahan` bernilai `'belum kawin'` (case-insensitive & trimmed) atau ketika `nama_pasangan`, `nik_pasangan`, `hp_pasangan`, maupun `instansi_pasangan` bernilai `null` / `""` / spasi kosong, serta melindungi akses `status_pekerjaan_pasangan` dengan `?? ''`.
-  - **Deprecations:** Tidak ada.
-- **2026-11-14 [`REFACTOR` — Fase 6 / `REFACTOR COMPLETE`] — Final Cross-Module Regression Audit & Global Migration Ledger Sync:**
-  - **Routes & Public Contracts:** Tidak berubah (`141` rute eksplisit Keuangan terverifikasi pada commit Fase 5 `f21fc2b`; seluruh `11+2` endpoint `/meta` `200 OK`, `6` endpoint `?format=raw`, `5` legacy Opsi A shims mencatat `DEPRECATED_KEUANGAN_HIT`).
-  - **Controller / Service / Repo / Model:** Tidak berubah (Fase 6 hanya audit regresi akhir dan sinkronisasi ledger; `25 Ctrl | 18 Serv | 16 Repo | 16 Model | 25 Tables`, `0` controller violations).
-  - **View / CSS / JS:** Tidak berubah; Playwright E2E multi-role (`Keuangan`/`nisalis`, `MKDT`/`citra`, `Planning`/`purnama`) dan audit log `writable/logs/log-2026-11-14.log` (`0 ERROR / 0 CRITICAL`) lulus penuh.
-  - **Documentation & Ledger:** `docs/modules/Keuangan/MODULE.md` disinkronkan pada `@ f21fc2b`, `docs/modules/Keuangan/MIGRATION_LOG.md` mencatat hasil QA Fase 6 `PASS`, dan `docs/MIGRATION_PROGRESS.md` memindahkan Modul #16 `Keuangan` menjadi `COMPLETED` (`16 Selesai | 0 Sedang Dikerjakan | 0 Antre`).
-  - **Deprecations:** `44` Zero-Downtime Shims (`19` Controller shims termasuk Opsi A `Keuangan`, `Pajak`, `Direksi`; `14` Service shims; `11` Repository shims) tetap aktif untuk masa observasi log.
-- **2026-11-13 [`REFACTOR` — Fase 5 & 5B] — Dekomposisi Pajak, Direksi, Penagihan/KopSurat/`doPrint`, & Opsi A Shim `Keuangan.php`:**
-  - **Routes & Public Contracts:**
-    - `app/Config/Routes.php` (`141` rute eksplisit Keuangan setelah konsolidasi): Mendaftarkan rute eksplisit `/pajak/{getOne,save}` -> `Api\Keuangan\PajakController`, `/direksi/{tagihan,export_xlsx}` -> `Web\Keuangan\DireksiController`, `/direksi/{get_data_by_id,save,get_pending_tagihan,get_my_signature,sign_tagihan,get_history_tagihan,reject_tagihan}` -> `Api\Keuangan\DireksiController`, `/keuangan/{download_penagihan,doPrint}` -> `Web\Keuangan\PenagihanController`, serta `/keuangan/{isi_tagihan,save_sb,save,get_tagihan,get_riwayat_tagihan,simpan_penagihan,update_status_penagihan,get_kopsurat_list,get_kopsurat_detail,simpan_kopsurat,hapus_kopsurat}` (termasuk `GET /keuangan/get_riwayat_tagihan` di Fase 5B) -> `Api\Keuangan\PenagihanController`.
-    - Menambahkan 3 endpoint metadata baru: `GET /api/keuangan/pajak/meta`, `GET /api/keuangan/direksi/meta`, dan `GET /api/keuangan/penagihan/meta`, serta dukungan kontrak Dual-Mode `?format=raw`, preservasi singular `'message'` vs `'messages'`, dan `HTTP 404` pada `download_penagihan` saat `id` kosong/tidak ditemukan.
-  - **Controller / Service / Repo / Model:**
-    - **5 Modular Controllers Baru:** `Api\Keuangan\PajakController` (`meta`, `getOne`, `save`), `Web\Keuangan\DireksiController` (`tagihan`, `export_xlsx`), `Api\Keuangan\DireksiController` (`meta`, `get_data_by_id`, `save`, `get_pending_tagihan`, `get_my_signature`, `sign_tagihan`, `get_history_tagihan`, `reject_tagihan`), `Web\Keuangan\PenagihanController` (`download_penagihan`, `doPrint`), dan `Api\Keuangan\PenagihanController` (`meta`, `isi_tagihan`, `save_sb`, `save`, `get_tagihan`, `get_riwayat_tagihan`, `simpan_penagihan`, `update_status_penagihan`, `get_kopsurat_list`, `get_kopsurat_detail`, `simpan_kopsurat`, `hapus_kopsurat`).
-    - **Service & Repository Enhancements:**
-      - `DireksiService` & `DireksiRepository` (baru): Orkestrasi diskresi harga kavling, export XLSX, daftar pending/riwayat tagihan, serta sign/reject surat tagihan Direksi.
-      - `PenagihanService` & `PenagihanRepository` (baru): Orkestrasi `isi_tagihan`, `save_sb`, legacy payment/refund, `get_tagihan`, `get_riwayat_tagihan`, `simpan_penagihan`, `update_status_penagihan`, master kop surat, `streamDownloadPenagihan()`, serta `streamDoPrintPdf()` (deteksi MIME dinamis + normalisasi tanggal `Y-m-d`/`'-'`).
-      - `PajakService` & `PajakRepository` (diperkuat): Penambahan `getMetaPayload()`, `getOneBundle()`, `savePajakData()`, `getPajakBundleByKavling()`, `getLatestFilesByCategories()`, `insertFileUpload()`, `getTarifPph()`, dan `getTarifPpn()`.
-    - **Opsi A Shims & `Keuangan::initDelegate()`:** `app/Controllers/Keuangan.php` diubah menjadi `@deprecated` Opsi A shim delegator (`initDelegate(\CodeIgniter\Controller $controller): \CodeIgniter\Controller`) dengan warning log `DEPRECATED_KEUANGAN_HIT` (serta pada 4 orphan legacy methods); `app/Controllers/Pajak.php` dan `app/Controllers/Direksi.php` diubah menjadi `@deprecated` shims.
-    - `app/Libraries/ModuleManager/ModuleCatalog.php`: Mendaftarkan 5 controller modular baru (`Ctrl: 25`), 2 service baru (`Serv: 18`), 2 repository baru (`Repo: 16`), dan 3 shim Opsi A (`44` shims) sehingga status Keuangan mencapai **`REFACTORED | 100%`**.
-  - **View / CSS / JS:**
-    - `app/Views/pdf/tagihan_keuangan.php` (Fase 5B): Memperbaiki typo helper `foramt_date()` menjadi `format_date($d)` dan menormalkan parsing tanggal agar aman dirender oleh Dompdf tanpa `PREG_JIT_STACKLIMIT_ERROR`.
-  - **Deprecations:** `App\Controllers\Keuangan`, `App\Controllers\Pajak`, dan `App\Controllers\Direksi` resmi berstatus `@deprecated` Zero-Downtime Shims (Opsi A); typo helper `foramt_date()` di `tagihan_keuangan.php` digantikan oleh `format_date()`.
-- **2026-11-13 [`REFACTOR` — Fase 4] — Subdomain CashOut Umum, Cashout Kavling & Cashout Subkon (+ Fase 4B Remediation):**
-  - **Routes & Public Contracts:**
-    - `app/Config/Routes.php` (`154` rute eksplisit Keuangan): Memigrasikan rute `/keuangan/cashout/{ambil,listitem/ambil,delete,save}` ke `Api\Keuangan\CashOutController`, `/cashout/kavling` ke `Web\Keuangan\Cashout\CashoutKavlingController`, `/cashout/kavling/{list,detail-list}` ke `Api\Keuangan\Cashout\CashoutKavlingController`, `/cashout/subkon` ke `Web\Keuangan\Cashout\CashoutSubkonController`, dan `/cashout/subkon/{list,detail-list,ambil,save,turun-jatuh-tempo,ajukan-spp,history,ajukan-pencairan,pembayaran}` ke `Api\Keuangan\Cashout\CashoutSubkonController`.
-    - Menambahkan 3 endpoint metadata baru: `GET /api/keuangan/cashout/meta`, `GET /api/keuangan/cashout-kavling/meta`, dan `GET /api/keuangan/cashout-subkon/meta`, serta dukungan kontrak Dual-Mode `?format=raw` di seluruh endpoint API CashOut, Cashout Kavling, dan Cashout Subkon.
-  - **Controller / Service / Repo / Model:**
-    - **5 Modular Controllers Baru (0 direct DB/Model access):** `Api\Keuangan\CashOutController` (`meta`, `getListItem`, `getByIDKavling`, `insert`, `delete`), `Web\Keuangan\Cashout\CashoutKavlingController` (`index`), `Api\Keuangan\Cashout\CashoutKavlingController` (`meta`, `getDataTables`, `getDetailList`), `Web\Keuangan\Cashout\CashoutSubkonController` (`index`), dan `Api\Keuangan\Cashout\CashoutSubkonController` (`meta`, `getDataTables`, `getDetailList`, `get`, `save`, `turunJatuhTempo`, `ajukanSPP`, `ajukanPencairan`, `pembayaran`, `getHistory`).
-    - **Service & Repository Enhancements:**
-      - `CashOutRepository`: Menambahkan `getListItemSelect2()` dan `getKavlingDetail()`.
-      - `CashOutService`: Menambahkan `getListItemSelect2()`, `getMetaPayload()`, `getByIDKavling()`, `konsumenExistsForKavling()`, `formatBiayaMkdt()`, `saveCashOut()`, `deleteCashOut()`, serta sanitasi `cleanNumeric()`.
-      - `CashoutKavlingService`: Menambahkan `getIndexData()`, `getMetaPayload()`, dan `getDataTablesRaw()`.
-      - `CashoutSubkonService`: Menambahkan `getIndexData()`, `getMetaPayload()`, dan `getDataTablesRaw()` (delegasi langsung ke `CashoutSubkonRepo::getDataTables()`).
-    - **3 Zero-Downtime Shims Baru:** `app/Controllers/CashOut.php`, `app/Controllers/Keuangan/Cashout/CashoutKavling.php`, dan `app/Controllers/Keuangan/Cashout/CashoutSubkon.php` (`@deprecated` + `DEPRECATED_KEUANGAN_HIT` warning log pada `initController()`).
-    - `app/Libraries/ModuleManager/ModuleCatalog.php`: Mendaftarkan 5 controller modular baru (`Ctrl: 23`) dan 3 shims baru (total `41` shims di modul Keuangan).
-  - **View / CSS / JS:**
-    - `public/assets/js/siteplan/keuangan.js` (Fase 4B Remediation): Menambahkan guard `if ($.fn && typeof $.fn.richText === "function")` di baris 72–116 untuk inisialisasi `.richText()` pada `#idk-rincian`, `#snk`, dan `#status_keterangan` agar aman dimuat pada halaman tanpa library richText (seperti `/cashout/kavling`).
-  - **Deprecations:** 3 controller lama (`CashOut`, `Keuangan\Cashout\CashoutKavling`, `Keuangan\Cashout\CashoutSubkon`) diubah menjadi `@deprecated` Zero-Downtime Shims; legacy methods di `Keuangan.php` dijadwalkan untuk diberi `@deprecated` pada Fase 5 (Opsi A).
-- **2026-11-13 [`REFACTOR` — Fase 3] — Subdomain Pencairan Akad, Dana Akad & Konsolidasi `PencairanJaminan` -> `DanaJaminanController`:**
-  - **Routes & Public Contracts:**
-    - `app/Config/Routes.php` (`151` rute eksplisit Keuangan): Memigrasikan seluruh rute `/keuangan/hasil-akad/*` (`list`, `export-template`, `import` -> `Web\Keuangan\PencairanAkadController`; `list/ambil-grouped`, `list/detail`, `import` -> `Api\Keuangan\PencairanAkadController`), `/keuangan/pencairan-akad/*` (`16` endpoint single & batch -> `Api\Keuangan\PencairanAkadController`), `/danaakad/getbyid`, `/keuangan/getDanaAkad`, `/keuangan/saveDanaAkad`, serta konsolidasi grup `/pencairan/*` (`7` rute -> `Api\Keuangan\DanaJaminanController`).
-    - Menambahkan 2 endpoint metadata baru: `GET /api/keuangan/pencairan-akad/meta` dan `GET /api/keuangan/dana-jaminan/meta`, serta dukungan kontrak Dual-Mode `?format=raw` di seluruh endpoint `Api\Keuangan\PencairanAkadController` dan `Api\Keuangan\DanaJaminanController`.
-  - **Controller / Service / Repo / Model:**
-    - **3 Modular Controllers Baru:** `Web\Keuangan\PencairanAkadController` (`listHasilAkad`, `importForm`, `exportTemplate`), `Api\Keuangan\PencairanAkadController` (`meta` + `19` endpoint single/batch/hasil-akad dengan `checkKeuanganAccess()` & `respondDual()`), dan `Api\Keuangan\DanaJaminanController` (`meta`, `index`, `list`, `store`, `cairkan`, `history`, `toggleStatus`, `download`, `getByID`, `getDanaAkad`, `saveDanaAkad`).
-    - **Service Enhancements:**
-      - `PencairanAkadService`: Memperkuat `void()` dengan DB transaction, serta menambahkan `getListDajam()` (public), `getMetaPayload()`, `getListGroupedRaw()`, `buildBatchListQuery()`, dan `getBatchListRaw()`.
-      - `DanaJaminanService`: Menambahkan `getListDajam()`, `getMetaPayload()`, `getDownloadFile()`, dan `getDanaAkadDetail()`.
-    - **3 Zero-Downtime Shims Baru:** `app/Controllers/PencairanAkad.php` (`@deprecated`), `app/Controllers/PencairanJaminan.php` (`@deprecated` + `DEPRECATED_KEUANGAN_HIT` warning log), dan `app/Controllers/DanaAkad.php` (`@deprecated` + `DEPRECATED_KEUANGAN_HIT` warning log).
-    - `app/Libraries/ModuleManager/ModuleCatalog.php`: Mendaftarkan 3 controller modular baru dan 3 shims baru (total `38` shims di modul Keuangan).
-  - **View / CSS / JS:** Tidak berubah (minimum diff; kompatibilitas UI eksisting terjaga).
-  - **Deprecations:** 3 controller lama (`PencairanAkad`, `PencairanJaminan`, `DanaAkad`) diubah menjadi `@deprecated` Zero-Downtime Shims; legacy methods di `Keuangan.php` dijadwalkan untuk diberi `@deprecated` pada Fase 5 (Opsi A).
-- **2026-11-13 [`REFACTOR` — Fase 2 & 2B] — Dekomposisi Subdomain Tagihan, Pembayaran, Print & Bank KPR Disbursement + Remediasi QA:**
-  - **Routes & Public Contracts:**
-    - `app/Config/Routes.php`: Memigrasikan seluruh rute subdomain **Tagihan** (`/riwayat-bayar`, `/tagihan/list` -> `Web\Keuangan\TagihanController`; `/tagihan/*`, `/danaakad/list/ambilsatu` -> `Api\Keuangan\TagihanController`), **Pembayaran** (`/pembayaran/simpan`, `/pembayaran/hapus`, `/pembayaran/hitungulang` -> `Api\Keuangan\PembayaranController`), **Print** (`/print/spptb`, `/print/kuitansi`, `/pembayaran/kuitansi/cetak`, `/pembayaran/kuitansi-um/cetak`, `/keuangan/print_tagihan` -> `Web\Keuangan\PrintController`), dan **Bank KPR Disbursement** (`/keuangan/jatuhtempo/get`, `/keuangan/pencairan-bank/*` -> `Api\Keuangan\BankKprDisbursementController`).
-    - Menambahkan 3 endpoint metadata baru: `GET /api/keuangan/tagihan/meta`, `GET /api/keuangan/pembayaran/meta`, dan `GET /api/keuangan/pencairan-bank/meta` serta kontrak Dual-Mode `?format=raw` di seluruh endpoint API baru tersebut.
-  - **Controller / Service / Repo / Model:**
-    - **5 Modular Controllers Baru:** `Web\Keuangan\TagihanController` (`listTagihan`, `riwayatBayarIndex`), `Api\Keuangan\TagihanController` (`meta` + 15 endpoint tagihan/surat/jatuh tempo), `Api\Keuangan\PembayaranController` (`meta`, `save`, `removeLP`, `recalculateSummary`), `Web\Keuangan\PrintController` (`printSpptb`, `printKuitansi`, `printPembayaran`, `printPembayaranUm`, `printTagihan` dengan try/catch `\DomainException` `403`/`404` pada `handleKuitansiPrint()` & `printTagihan()`), dan `Api\Keuangan\BankKprDisbursementController` (`meta`, `getJatuhTempo`, `getData`, `save`, `void`).
-    - **Service & Repository Enhancements:**
-      - `KeuanganService`: Menambah `getListItemKeuangan()`, `getTagihanBundle()`, `formatBiayaMkdt()`, `saveTagihan()`, `getJatuhTempoByProyek()`, `getListTagihanRaw()`, `getListTagihanGroupedRaw()`, `getRiwayatBayarRaw()`, `getListRiwayatSuratRaw()`, serta guard `ensureDataTableRequestDefaults()` untuk proteksi array `columns`/`search`.
-      - `PembayaranService`: Menambah `recalculateAllSummaries()` dan memperkuat validasi nominal/alokasi pada `simpan()`.
-      - `PrintService`: Menambah `printTagihan()` serta membersihkan trailing whitespace.
-      - `BankKprDisbursementService`: Menambah `getBanksList()` dan `canUserManage()`.
-      - `SpptbRepository::insertFile()`, `LogPembayaranRepository::getDistinctActiveMkdtIds()`, dan `KeuanganRepository::{getJatuhTempoByProyek, getRiwayatSuratQuery}`.
-    - **3 Zero-Downtime Shims Baru:** `app/Controllers/Tagihan.php`, `app/Controllers/Pembayaran.php`, dan `app/Controllers/PrintController.php`.
-    - `app/Libraries/ModuleManager/ModuleCatalog.php`: Mendaftarkan 5 controller modular baru dan 3 shims baru.
-  - **View / CSS / JS:**
-    - `app/Views/keuangan/riwayat-bayar.php` (Fase 2B): Menambahkan konfigurasi eksplisit `columns` DataTables untuk object rows hasil `DataTable::of()->toJson(true)`, rendering aman dengan `escapeHtml()`, dan sinkronisasi `csrfHash = r.token` pada callback DataTables & Select2.
-  - **Deprecations:** 3 controller lama (`Tagihan`, `Pembayaran`, `PrintController`) diubah menjadi `@deprecated` Zero-Downtime Shims; legacy methods di `Keuangan.php` dijadwalkan untuk diberi `@deprecated` pada Fase 5 (Opsi A).
-- **2026-11-13 [`REFACTOR` — Fase 1] — Migrasi Layer Service & Repository ke Subfolder `Keuangan/` + Subdomain Laporan, Bank & BookingPayment:**
-  - **Routes & Public Contracts:**
-    - `app/Config/Routes.php`: Mengarahkan rute `/list_bank/index`, `/list_bank`, `/listbank` ke `\App\Controllers\Web\Keuangan\BankController::index`; grup `/api/bank/*` ke `App\Controllers\Api\Keuangan\BankController` (plus endpoint baru `GET /api/bank/meta` dan dukungan dual-mode `?format=raw` pada `list` & `ambilSatu`); `/laporan/cash-in` & `/laporan/hasil-akad` ke `Web\Keuangan\*`; grup `/api/laporan/cash-in/*` & `/api/laporan/hasil-akad/*` ke `Api\Keuangan\*` (plus `GET */meta` dan dual-mode `?format=raw` pada `detail`); serta `/api/tagihan/booking/verifikasi` ke `App\Controllers\Api\Keuangan\BookingPaymentController::verify`.
-  - **Controller / Service / Repo / Model:**
-    - **7 Modular Controllers Baru:** `Web/Keuangan/BankController` (`index`), `Api/Keuangan/BankController` (`meta`, `list`, `ambil`, `ambilSatu`, `simpan`, `hapus`), `Web/Keuangan/CashInReportController` (`index`), `Api/Keuangan/CashInReportController` (`meta`, `summary`, `detail`), `Web/Keuangan/HasilAkadReportController` (`index`), `Api/Keuangan/HasilAkadReportController` (`meta`, `summary`, `detail`), dan `Api/Keuangan/BookingPaymentController` (`verify`).
-    - **14 Modular Services (`app/Services/Keuangan/`):** Memindahkan `KeuanganService`, `PembayaranService`, `PajakService`, `FinanceLedgerService`, `BankKprDisbursementService`, `BankService` (+ `getAllActive()`, `getList()`, `getOne()`), `BookingPaymentService` (+ `findProjectIdByMkdt()`), `BookingFeeMigrationService`, `PencairanAkadService`, `CashOutService`, `CashInReportService`, `HasilAkadReportService`, `PrintService`, dan `DanaJaminanService` ke namespace `App\Services\Keuangan`.
-    - **12 Modular Repositories (`app/Repositories/Keuangan/`):** Membuat `BankRepository.php` baru dan memindahkan `KeuanganRepository`, `LogPembayaranRepository`, `PaymentSummaryRepository`, `FinanceLedgerRepository`, `PajakRepository`, `BookingPaymentRepository` (+ `findProjectIdByMkdt()`), `PencairanAkadListRepository`, `CashOutRepository`, `CashInReportRepository`, `HasilAkadReportRepository`, serta `SpptbRepository` ke namespace `App\Repositories\Keuangan`.
-    - **32 Zero-Downtime Shims:** Mempertahankan 7 Controller shims, 14 Service shims (`App\Services\*`), dan 11 Repository shims (`App\Repositories\*`) bertanda `@deprecated` di lokasi asal.
-    - `app/Libraries/ModuleManager/ModuleCatalog.php`: Mendaftarkan seluruh path modular baru dan 32 shims modul Keuangan (Readiness Score meningkat `60%` -> `80%`).
-  - **View / CSS / JS:** Tidak ada perubahan (minimum diff; seluruh UI eksisting dan 9 file JS tetap berfungsi tanpa regresi).
-  - **Deprecations:** 32 file kelas shim pada lokasi root `app/Controllers/`, `app/Controllers/Api/`, `app/Controllers/Web/`, `app/Services/`, dan `app/Repositories/` ditandai `@deprecated` dan digantikan oleh namespace `*\Keuangan\*`.
-- **2026-11-09 [`BUGFIX`] — Penyempurnaan Asset & Autorisasi Render Modal Detail Kavling:**
-  - **Routes & Public Contracts:**
-    - `app/Services/FileAccessService.php`: Memperbarui whitelist role kategori `'gambar_kerja'` menjadi `[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]` sehingga role Keuangan (3) dan seluruh peran operasional lainnya dapat memuat denah dan gambar arsitektural kavling tanpa terkena HTTP 403 Forbidden.
-  - **Controller / Service / Repo / Model:**
-    - Otorisasi akses berkas pada layer `FileAccessService` diperluas untuk kategori `'gambar_kerja'` mencakup role Keuangan.
-  - **View / CSS / JS:**
-    - `app/Views/laporan/hasil-akad.php`:
-      - Menyertakan partial stylesheet `<style><?= view('siteplan/partials/modal_detail_styles') ?></style>` agar styling modal detail kavling seragam dan utuh.
-      - Memuat vendor assets: Flatpickr CSS/JS dan Select2 CSS/JS untuk mendukung elemen form dan filter di dalam modal detail kavling.
-      - Mengintegrasikan inisialisasi runtime `window.base_url = '<?= base_url() ?>/'` dan `window.loaded = window.loaded || []` dengan pola aman non-redeklarasi untuk mencegah `SyntaxError: Identifier has already been declared`.
-  - **Deprecations:** Tidak ada.
-- **2026-11-09 [`UI_REPORT` / `FEATURE`] — Refinement V2 Matriks Total Hasil Akad & Perampingan Modal Detail:**
-  - **Routes & Public Contracts:**
-    - `POST /api/laporan/hasil-akad/summary`: Mengembalikan key `total_hasil_akad` pada bulan dan total tahunan (mengakumulasikan `m.harga_kpr_acc` dari `mkdt`), tetap mempertahankan key `total_akad` dan `total_penjualan` untuk backward-compatibility.
-    - `POST /api/laporan/hasil-akad/detail`: Whitelist parameter ordering diperkaya dengan `total_hasil_akad`. Payload baris kategori `akad` menyertakan `total_hasil_akad` (`m.harga_kpr_acc`) sebagai nominal utama.
-  - **Controller / Service / Repo / Model:**
-    - `app/Repositories/HasilAkadReportRepository.php`:
-      - `getMonthlyAkadTotals()` menambahkan akumulasi `SUM(m.harga_kpr_acc)` dialiaskan sebagai `total_hasil_akad`.
-      - `compileDetailQuery()` menyertakan kolom `m.harga_kpr_acc AS total_hasil_akad`, `tipe_rumah`, `is_subsidi`, `booking_tgl`, `akad_tgl`, `total_sudah_cair`, dan pencarian DataTables di kolom `tipe_rumah`.
-    - `app/Services/HasilAkadReportService.php`:
-      - `assignAkadRow()` dan `emptyAmounts()` memetakan `total_hasil_akad` secara konsisten pada summary payload.
-      - `normalizeDataTableRequest()` mendaftarkan `total_hasil_akad` ke dalam whitelist kolom pengurutan orderable.
-    - `tests/unit/HasilAkadReportServiceTest.php`: Memperbarui dan memverifikasi 6 test cases (38 assertions) lulus 100% untuk struktur summary V2, alias kategori akad/penjualan, dan format respon detail.
-  - **View / CSS / JS:**
-    - `app/Views/laporan/hasil-akad.php`: Pembaruan version query string asset JS modal dan laporan.
-    - `public/assets/js/laporan-hasil-akad.js`:
-      - Matriks & Summary: Kolom tabel dan series chart dari "Total Akad" diubah menjadi "Total Hasil Akad" yang membaca data dari `total_hasil_akad`.
-      - Modal Detail "Total Hasil Akad" dirampingkan menjadi 6 kolom: Menggabungkan info konsumen, alamat kavling, tipe rumah + badge Subsidi/Komersil ke kolom "Nama Konsumen / Kavling" (rata kiri); Tgl Booking; Tgl Akad; Total Hasil Akad (tebal rata kanan); Total Sudah Cair (nominal hijau tebal + pill badge persentase cair); Aksi (Detail Siteplan & Kelola Modal).
-      - Modal Detail "Total Pengajuan" & "Total Cair" dirampingkan menjadi 5 kolom: "Nama Konsumen / Kavling" gabungan rata kiri; Tgl Pengajuan; Status & Rincian (teks rincian baris 1, flexbox badge status di kiri dan tgl cair di kanan pada baris 2); Nominal (tebal rata kanan); Aksi.
-    - `public/assets/css/laporan-hasil-akad.css`:
-      - Penataan layout sel `.hasil-akad-consumer-cell` menyatu rata kiri.
-      - Styling flexbox dua baris `.hasil-akad-rincian-status` dan `.hasil-akad-status-row` yang rapi dan ramping untuk menjaga kerapian vertikal baris tabel.
-      - Styling pill badge persentase `.hasil-akad-percent-pill` (hijau/kuning) pada kolom pencairan.
-  - **Deprecations:** Tidak ada. Zero-downtime kompatibel dengan seluruh parameter sebelumnya.
-- **2026-11-09 [`UI_REPORT` / `FEATURE`] — Redesain Matriks, Modal Detail Dinamis, dan Standarisasi Hasil Akad:**
-  - **Routes & Public Contracts:**
-    - `POST /api/laporan/hasil-akad/summary`: Menambahkan key `total_akad` berdampingan dengan `total_penjualan` (backward-compatible).
-    - `POST /api/laporan/hasil-akad/detail`: Mendukung category `'akad'` di samping `'penjualan'`, `'pengajuan'`, dan `'cair'`. Response detail menyertakan kolom `tipe_rumah`, `is_subsidi`, `booking_tgl`, `akad_tgl`, `harga_jual`, `total_sudah_cair`, `tanggal_pengajuan`, `tanggal_cair`.
-  - **Controller / Service / Repo / Model:**
-    - `app/Repositories/HasilAkadReportRepository.php`: Menambahkan query join ke tabel `tipe` dan `hargajual`; helper SQL `tipeRumahSql()`, `isSubsidiSql()`, `totalSudahCairSql()`; penanganan category `'akad'`; serta perluasan pencarian multi-kolom di `getDetailRows()`.
-    - `app/Services/HasilAkadReportService.php`: Mendaftarkan `'akad'` pada `CATEGORIES`, mapping `total_akad` di `assignAkadRow` dan `emptyAmounts()`, serta menambahkan whitelist sorting/ordering columns baru pada DataTables request.
-    - `tests/unit/HasilAkadReportServiceTest.php`: Unit test untuk validasi category baru `'akad'`, backward-compatibility `'penjualan'`, dan format response summary/detail.
-  - **View / CSS / JS:**
-    - `app/Views/laporan/hasil-akad.php`: Thead dinamis pada modal detail yang menyesuaikan struktur kolom berdasarkan kategori yang dipilih.
-    - `public/assets/js/laporan-hasil-akad.js`: Mengeliminasi kolom redundant 'Total acc KPR' dari matriks dan chart; mengganti label 'Total Penjualan' menjadi 'Total Akad'; restrukturisasi modal detail dinamis (7 kolom untuk Total Akad, 6 kolom untuk Pengajuan & Pencairan); menambahkan helper modular `renderKonsumenKavling()`, `renderTipeRumah()`, `renderStatusRincian()`, dan `renderActionButtons()` (tombol aksi Detail Konsumen & Kelola Pencairan).
-    - `public/assets/css/laporan-hasil-akad.css`: Penyesuaian layout responsive 3-kolom matriks per tahun, soft-tint badge status subsidi/komersil, rincian tanggal/nominal status, dan button group aksi.
-  - **Deprecations:** Tidak ada (Zero-Downtime: parameter `penjualan` tetap didukung sebagai alias).
-- **2026-11-04 [`BUGFIX`] — Penambahan Kolom status_tagihan dan Metadata Surat pada invoice_log:**
-  - **Routes & Public Contracts:** Tidak berubah (endpoint `/keuangan/simpan_penagihan` dan `/keuangan/update_status_penagihan`).
-  - **Controller / Service / Repo / Model:**
-    - Pembuatan dan eksekusi migrasi database `app/Database/Migrations/2026-11-04-000001_AddStatusTagihanAndFieldsToInvoiceLog.php`.
-    - Skema tabel `invoice_log` diperkaya dengan kolom `status_tagihan` (`VARCHAR(50)`, NOT NULL, DEFAULT `'draft'`), `tanggal_ubah_status` (`DATE`, NULL), `keterangan_status` (`TEXT`, NULL), dan `tanggal_kirim` (`DATETIME`, NULL) beserta index `idx_invoice_log_status_tagihan` (`status_tagihan`).
-    - Backfill data legacy `invoice_log` ke status default `'draft'`.
-    - Menyelesaikan runtime database error "Unknown column 'status_tagihan' in 'field list'" saat submit draft surat penagihan via `KeuanganService::simpanPenagihan`.
-  - **View / CSS / JS:** Tidak berubah.
-  - **Deprecations:** Tidak ada.
-
-- **2026-11-29 [`REFACTOR`] — Pemisahan Modul Pajak dari Keuangan:**
-  - **Routes & Public Contracts:** Sub-domain pajak (`/keuangan/pajak`, `/api/keuangan/pajak/*`) dipindahkan ke modul mandiri `Pajak` (dengan menyediakan 7 Zero-Downtime Shims dan rute alias kompatibilitas mundur).
-  - **Database Tables:** Tabel `pajak`, `pph`, `ppn` dipindahkan kepemilikannya (Owner Tables) ke modul `Pajak`.
-  - **Controller / Service / Repo:** Kelas-kelas `Pajak` lama di namespace `Keuangan` kini bertindak sebagai Zero-Downtime Shims, sementara logika bisnis dan data access utama dipusatkan di namespace `Pajak`.
-
-- **2026-11-04** [`SYNC`]
