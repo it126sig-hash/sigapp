@@ -2,7 +2,6 @@
 
 namespace App\Services\Keuangan\Cashout;
 
-use App\Models\ChecklistSubItemModel;
 use App\Models\ProyekModel;
 use App\Repositories\Keuangan\Cashout\CashoutKavlingRepo;
 use App\Services\FileAccessService;
@@ -13,20 +12,18 @@ class CashoutKavlingService
     protected CashoutKavlingRepo $repo;
     protected ?BaseConnection $db = null;
     protected ?ProyekModel $proyekModel = null;
-    protected ?ChecklistSubItemModel $siModel = null;
     protected ?FileAccessService $fileAccessService = null;
 
     public function __construct(
         ?CashoutKavlingRepo $repo = null,
         ?BaseConnection $db = null,
         ?ProyekModel $proyekModel = null,
-        ?ChecklistSubItemModel $siModel = null,
+        mixed $deprecatedUnused = null,
         ?FileAccessService $fileAccessService = null
     ) {
         $this->repo = $repo ?? new CashoutKavlingRepo();
         $this->db = $db;
         $this->proyekModel = $proyekModel;
-        $this->siModel = $siModel;
         $this->fileAccessService = $fileAccessService;
     }
 
@@ -37,7 +34,6 @@ class CashoutKavlingService
             'proyek' => $idProyek ? $this->getProyekModel()->find($idProyek) : null,
             'pph' => $this->getDb()->table('pph')->where('deleted_at', null)->get()->getResult(),
             'ppn' => $this->getDb()->table('ppn')->where('deleted_at', null)->get()->getResult(),
-            'list' => $this->getChecklistSubitemsForCurrentUser(),
         ];
     }
 
@@ -60,7 +56,6 @@ class CashoutKavlingService
             'jalan_options' => $locationOptions['jalan'],
             'pph' => $this->getDb()->table('pph')->where('deleted_at', null)->get()->getResult(),
             'ppn' => $this->getDb()->table('ppn')->where('deleted_at', null)->get()->getResult(),
-            'checklist_subitems' => $this->getChecklistSubitemsForCurrentUser(),
             'permissions' => [
                 'can_view' => true,
                 'can_keuangan' => $canKeuangan,
@@ -354,30 +349,6 @@ class CashoutKavlingService
         ]);
     }
 
-    private function getChecklistSubitemsForCurrentUser(): array
-    {
-        helper('auth');
-        if (! function_exists('in_groups') || ! in_groups(['1', '7', '8'])) {
-            return [];
-        }
-
-        return $this->getSiModel()
-            ->select('
-                checklist_group.nama_group,
-                checklist_item.nama_item,
-                checklist_subitem.id_subitem,
-                checklist_subitem.nama_subitem,
-            ')
-            ->join('checklist_item', 'checklist_item.id_item = checklist_subitem.id_item')
-            ->join('checklist_group', 'checklist_item.id_group = checklist_group.id_group')
-            ->where('checklist_item.is_active = 1')
-            ->where('checklist_group.is_active = 1')
-            ->where('checklist_subitem.is_active = 1')
-            ->orderBy('checklist_item.id_group', 'asc')
-            ->orderBy('checklist_item.id_item', 'asc')
-            ->findAll();
-    }
-
     private function getDb(): BaseConnection
     {
         return $this->db ??= \Config\Database::connect();
@@ -386,11 +357,6 @@ class CashoutKavlingService
     private function getProyekModel(): ProyekModel
     {
         return $this->proyekModel ??= new ProyekModel();
-    }
-
-    private function getSiModel(): ChecklistSubItemModel
-    {
-        return $this->siModel ??= new ChecklistSubItemModel();
     }
 
     private function nominalButton(float $value, string $class, string $payload, bool $disabled = false): string

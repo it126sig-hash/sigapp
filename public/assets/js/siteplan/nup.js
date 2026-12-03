@@ -8,6 +8,9 @@
       const id = Number(window.activeProyekId());
       if (id > 0) return id;
     }
+    if (typeof dt_proyek !== 'undefined' && dt_proyek && Number(dt_proyek.id_proyek) > 0) {
+      return Number(dt_proyek.id_proyek);
+    }
     if (window.dt_proyek && Number(window.dt_proyek.id_proyek) > 0) {
       return Number(window.dt_proyek.id_proyek);
     }
@@ -123,11 +126,27 @@
 
   const NUP = {
     pendingTransferContext: null,
+    pendingSalesContext: null,
+    overrideProyekId: 0,
     cachedList: [],
+    requestCalonKonsumenList: [],
     selectedKavlingData: null,
 
     init: function () {
       const self = this;
+
+      if (window.SIGAPP_SALES_SELECT2) {
+        window.SIGAPP_SALES_SELECT2.init({
+          selectSelector: '#nup-sales_select',
+          hiddenIdSelector: '#nup-id_sales',
+          hiddenNameSelector: '#nup-sales',
+          dropdownParent: $('#modal-form-nup'),
+          quickAddButton: '#btn-nup-quick-add-sales',
+          placeholder: 'Pilih Sales / Marketing...',
+          allowClear: true,
+          allowCreateTag: true
+        });
+      }
 
       $(document).on('input', '#nup-booking_fee', function () {
         if (this.readOnly) return;
@@ -171,11 +190,65 @@
       if ($('#tbody-tab-daftar-nup').length || $('#badge-nup-count').length) {
         self.loadList('');
       }
+
+      if ($('#btn-open-request-calon-konsumen').length > 0) {
+        self.loadRequestCalonKonsumen();
+      }
+
+      $(document).on('input', '#modal-rck-search', function () {
+        self.renderRequestCalonKonsumenRows(self.requestCalonKonsumenList, $(this).val());
+      });
+
+      $(document).on('click', '.rck-btn-tarik-nup', function () {
+        const id = Number($(this).data('id') || 0);
+        const row = self.findRequestCalonKonsumenById(id);
+        if (!row) return;
+        const $reqModal = $('#modal-request-calon-konsumen');
+        if ($reqModal.hasClass('show')) {
+          $reqModal.one('hidden.bs.modal', function () {
+            self.openFormFromCalonKonsumen(row);
+          });
+          forceCloseModal('#modal-request-calon-konsumen');
+        } else {
+          self.openFormFromCalonKonsumen(row);
+        }
+      });
+
+      $(document).on('click', '.rck-btn-tarik-konsumen', function () {
+        if (!canManageMkdt()) {
+          return Swal.fire('Akses Ditolak', 'Penarikan calon konsumen hanya dapat dilakukan oleh MKDT atau Administrator.', 'warning');
+        }
+        const id = Number($(this).data('id') || 0);
+        const row = self.findRequestCalonKonsumenById(id);
+        if (!row) return;
+        const $reqModal = $('#modal-request-calon-konsumen');
+        if ($reqModal.hasClass('show')) {
+          $reqModal.one('hidden.bs.modal', function () {
+            self.openTarikCalonKonsumenKavlingModal(row);
+          });
+          forceCloseModal('#modal-request-calon-konsumen');
+        } else {
+          self.openTarikCalonKonsumenKavlingModal(row);
+        }
+      });
+
+      $(document).on('click', '.rck-btn-tolak', function () {
+        const id = Number($(this).data('id') || 0);
+        const row = self.findRequestCalonKonsumenById(id);
+        if (row) {
+          self.rejectRequestCalonKonsumen(row);
+        }
+      });
+
+      self.handleTarikCalonKonsumenFromUrl();
     },
 
     reloadAll: function () {
       const q = $('#modal-nup-search').val() || $('#tab-nup-search').val() || '';
       this.loadList(q);
+      if ($('#btn-open-request-calon-konsumen').length > 0) {
+        this.loadRequestCalonKonsumen();
+      }
       if ($.fn.DataTable && $.fn.DataTable.isDataTable('#data_tables')) {
         try {
           $('#data_tables').DataTable().ajax.reload(null, false);
@@ -322,8 +395,15 @@
 
       $('#nup-id_mkdt').val('');
       $('#nup-id_konsumen').val('');
+      $('#nup-id_calon_konsumen').val('');
       $('#nup-no_nup').val('');
       $('#nup-id_proyek').val(getActiveProyekId());
+      $('#nup-id_sales').val('');
+      $('#nup-sales').val('');
+      $('#nup-keterangan_sales').val('');
+      if (window.SIGAPP_SALES_SELECT2) {
+        window.SIGAPP_SALES_SELECT2.setValue('#nup-sales_select', '', '');
+      }
       $('#nup-booking_tgl').val(new Date().toISOString().slice(0, 10)).prop('readonly', false).removeClass('bg-light');
       $('#nup-booking_fee').val('').prop('readonly', false).removeClass('bg-light');
       $('#nup-booking-lock-hint').hide().text('');
@@ -378,7 +458,12 @@
           $('#nup-npwp_konsumen').val(d.npwp || '');
           $('#nup-hp_konsumen').val(d.hp_konsumen || '');
           $('#nup-email_konsumen').val(d.email_konsumen || '');
+          $('#nup-id_sales').val(Number(d.id_sales || 0) > 0 ? d.id_sales : '');
           $('#nup-sales').val(d.sales || '');
+          $('#nup-keterangan_sales').val(d.keterangan_sales || '');
+          if (window.SIGAPP_SALES_SELECT2) {
+            window.SIGAPP_SALES_SELECT2.setValue('#nup-sales_select', d.id_sales || '', d.sales || '');
+          }
           $('#nup-alamat_konsumen').val(d.alamat_konsumen || '');
           $('#nup-alamat_surat').val(d.alamat_surat || '');
           $('#nup-pekerjaan').val(d.pekerjaan || 'Pegawai');
@@ -490,6 +575,8 @@
             return Swal.fire('Gagal', (res && res.messages) || 'Gagal menyimpan data NUP.', 'error');
           }
 
+          window.SIGAPP_TARIK_CALON_KONSUMEN = null;
+          $('#nup-id_calon_konsumen').val('');
           $('#modal-form-nup').modal('hide');
           Swal.fire({
             icon: 'success',
@@ -648,8 +735,11 @@
       };
     },
 
-    initKavlingSelect2: function (currentIdKavling, lastIdKavling) {
+    initKavlingSelect2: function (currentIdKavling, lastIdKavling, overrideIdProyek) {
       const self = this;
+      if (overrideIdProyek !== undefined) {
+        self.overrideProyekId = Number(overrideIdProyek || 0);
+      }
       const $sel = $('#select-target-kavling-nup');
       if ($sel.hasClass('select2-hidden-accessible')) {
         $sel.select2('destroy');
@@ -670,7 +760,7 @@
           data: function (params) {
             return {
               [csrfName]: csrfHash,
-              id_proyek: getActiveProyekId(),
+              id_proyek: self.overrideProyekId > 0 ? self.overrideProyekId : getActiveProyekId(),
               search: params.term || '',
               current_id_kavling: currentIdKavling || 0,
               last_id_kavling: lastIdKavling || 0,
@@ -766,6 +856,9 @@
         return Swal.fire('Akses Ditolak', 'Aktivasi NUP ke kavling hanya dapat dilakukan oleh MKDT atau Administrator.', 'warning');
       }
 
+      self.overrideProyekId = 0;
+      self.pendingSalesContext = null;
+      $('#group-pindah-kavling-surat').show();
       $('#pilih-kavling-mode').val('AKTIFKAN_NUP');
       $('#pilih-kavling-id_mkdt').val(idMkdt);
       $('#pilih-kavling-from_id_kavling').val('');
@@ -790,6 +883,11 @@
           }
 
           const d = res.data;
+          self.pendingSalesContext = {
+            id_sales: Number(d.id_sales || 0) > 0 ? d.id_sales : '',
+            sales: d.sales || '',
+            keterangan_sales: d.keterangan_sales || ''
+          };
           const lastIdKav = Number(d.last_id_kavling || 0);
           $('#pilih-kavling-last_id_kavling').val(lastIdKav || '');
           $('#pilih-kavling-info-konsumen').text(d.nama_konsumen || '-');
@@ -801,7 +899,7 @@
           $('#pilih-kavling-info-bayar').text(formatRupiah(d.total_sudah_bayar || d.booking_fee || 0));
           $('#pindah-kavling-catatan').val(d.catatan_nup || '');
 
-          self.initKavlingSelect2(0, lastIdKav);
+          self.initKavlingSelect2(0, lastIdKav, 0);
           $('#modal-pilih-kavling-nup').modal({ backdrop: 'static', keyboard: false }).modal('show');
         }
       });
@@ -826,6 +924,9 @@
         ? $.trim((sh.data.nama_jalan || '') + ' No. ' + (sh.data.no_kavling || '-'))
         : ('Kavling #' + idKavling);
 
+      self.overrideProyekId = 0;
+      self.pendingSalesContext = null;
+      $('#group-pindah-kavling-surat').show();
       $('#pilih-kavling-mode').val('PINDAH_KAVLING');
       $('#pilih-kavling-id_mkdt').val(idMkdt);
       $('#pilih-kavling-from_id_kavling').val(idKavling);
@@ -849,14 +950,62 @@
         success: function (res) {
           if (res && res.token) csrfHash = res.token;
           if (res && res.data) {
+            self.pendingSalesContext = {
+              id_sales: Number(res.data.id_sales || 0) > 0 ? res.data.id_sales : '',
+              sales: res.data.sales || '',
+              keterangan_sales: res.data.keterangan_sales || ''
+            };
             $('#pilih-kavling-info-konsumen').text(res.data.nama_konsumen || '-');
             $('#pilih-kavling-info-bayar').text(formatRupiah(res.data.total_sudah_bayar || res.data.booking_fee || 0));
           }
         }
       });
 
-      self.initKavlingSelect2(idKavling, idKavling);
+      self.initKavlingSelect2(idKavling, idKavling, 0);
       $('#modal-pilih-kavling-nup').modal({ backdrop: 'static', keyboard: false }).modal('show');
+    },
+
+    openTarikCalonKonsumenKavlingModal: function (ck, reasonMsg) {
+      const self = this;
+      if (!ck) return;
+
+      window.SIGAPP_TARIK_CALON_KONSUMEN = ck;
+      self.pendingSalesContext = {
+        id_sales: Number(ck.id_sales || 0) > 0 ? ck.id_sales : '',
+        sales: ck.nama_sales || '',
+        keterangan_sales: ck.keterangan_sales || ''
+      };
+
+      const proyekId = Number(ck.id_proyek || getActiveProyekId() || 0);
+      const lastKavId = Number((ck.latest_request && ck.latest_request.id_kavling_tujuan) || ck.id_kavling || 0);
+
+      $('#group-pindah-kavling-surat').hide();
+      $('#pilih-kavling-mode').val('TARIK_CALON_KONSUMEN');
+      $('#pilih-kavling-id_mkdt').val('');
+      $('#pilih-kavling-from_id_kavling').val('');
+      $('#pilih-kavling-last_id_kavling').val(lastKavId || '');
+      $('#pilih-kavling-modal-title').text('Tarik Calon Konsumen — Pilih Kavling Tujuan');
+      $('#pilih-kavling-info-konsumen').text(ck.nama_konsumen || '-');
+      $('#pilih-kavling-info-asal').text(
+        ck.nama_kavling
+          ? 'Calon Konsumen (Preferensi: ' + ck.nama_kavling + ')'
+          : 'Calon Konsumen'
+      );
+      $('#pilih-kavling-info-bayar').text('Rp 0');
+      $('#pindah-kavling-file').val('');
+      $('#pindah-kavling-file').siblings('.custom-file-label').text('Pilih file...');
+      $('#pindah-kavling-catatan').val(ck.latest_catatan || '');
+
+      self.initKavlingSelect2(0, lastKavId, proyekId);
+      $('#modal-pilih-kavling-nup').modal({ backdrop: 'static', keyboard: false }).modal('show');
+
+      if (reasonMsg) {
+        Swal.fire({
+          icon: 'info',
+          title: 'Pilih Kavling Tujuan',
+          text: reasonMsg
+        });
+      }
     },
 
     proceedToIsiDataKonsumen: function () {
@@ -873,19 +1022,25 @@
       }
 
       const mode = $('#pilih-kavling-mode').val() || 'AKTIFKAN_NUP';
-      let idMkdt = Number($('#pilih-kavling-id_mkdt').val() || 0);
-      if (!idMkdt) {
+      const isTarikCalon = mode === 'TARIK_CALON_KONSUMEN' && Boolean(window.SIGAPP_TARIK_CALON_KONSUMEN);
+      let idMkdt = isTarikCalon ? 0 : Number($('#pilih-kavling-id_mkdt').val() || 0);
+      if (!isTarikCalon && !idMkdt) {
         const sel = resolveActiveSelection();
         idMkdt = sel.idMkdt;
       }
-      const fromIdKavling = Number($('#pilih-kavling-from_id_kavling').val() || 0);
+      const fromIdKavling = isTarikCalon ? 0 : Number($('#pilih-kavling-from_id_kavling').val() || 0);
       const catatan = $.trim($('#pindah-kavling-catatan').val());
       const fileInput = document.getElementById('pindah-kavling-file');
-      const suratFile = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+      const suratFile = (!isTarikCalon && fileInput && fileInput.files && fileInput.files[0]) ? fileInput.files[0] : null;
 
       const toLabel = $.trim((selected.nama_jalan || '') + ' No. ' + (selected.no_kavling || '-'));
       const fromLabel = $('#pilih-kavling-info-asal').text() || '-';
 
+      if (isTarikCalon) {
+        window.SIGAPP_PENDING_CALON_KONSUMEN = window.SIGAPP_TARIK_CALON_KONSUMEN;
+      }
+
+      const salesFallback = self.pendingSalesContext || {};
       self.pendingTransferContext = {
         mode: mode,
         id_mkdt: idMkdt,
@@ -894,7 +1049,11 @@
         from_kavling_label: fromLabel,
         to_kavling_label: toLabel,
         catatan_pindah_kavling: catatan,
-        file_surat_pindah: suratFile
+        file_surat_pindah: suratFile,
+        id_sales: salesFallback.id_sales || '',
+        sales: salesFallback.sales || '',
+        keterangan_sales: salesFallback.keterangan_sales || '',
+        id_calon_konsumen: isTarikCalon ? Number(window.SIGAPP_TARIK_CALON_KONSUMEN.id || 0) : 0
       };
 
       const targetShape = {
@@ -902,7 +1061,7 @@
         data: {
           tipe: 'kavling',
           id_kavling: String(selected.id_kavling),
-          id_mkdt: String(idMkdt),
+          id_mkdt: idMkdt > 0 ? String(idMkdt) : null,
           id_keuangan: selected.id_keuangan || null,
           id_legal: selected.id_legal || null,
           id_produksi: selected.id_produksi || null,
@@ -912,7 +1071,6 @@
         data2: {
           harga_akhir: selected.harga_akhir || selected.id_hargajual || '-',
           id_hargajual: selected.id_hargajual || selected.harga_akhir || '-',
-          id_komplain: selected.id_komplain || null,
           no_tipe_rumah: selected.no_tipe_rumah || '',
           tipe_rumah: selected.tipe_rumah || '',
           harga_akhir_tgl: selected.harga_akhir_tgl || '',
@@ -929,9 +1087,9 @@
         editdtt = [targetShape];
       }
       $('.id_kavling').val(selected.id_kavling);
-      $('.id_mkdt').val(idMkdt);
-      $('#id_mkdt').val(idMkdt);
-      $('#idk-id_mkdt').val(idMkdt);
+      $('.id_mkdt').val(idMkdt > 0 ? idMkdt : '');
+      $('#id_mkdt').val(idMkdt > 0 ? idMkdt : '');
+      $('#idk-id_mkdt').val(idMkdt > 0 ? idMkdt : '');
 
       if (typeof window.isi_data_konsumen === 'function') {
         window.isi_data_konsumen();
@@ -948,6 +1106,18 @@
       this.clearPendingTransferBanner();
       if (!ctx) return;
 
+      if (ctx.mode === 'TARIK_CALON_KONSUMEN') {
+        const ck = window.SIGAPP_PENDING_CALON_KONSUMEN || window.SIGAPP_TARIK_CALON_KONSUMEN || {};
+        const bannerHtml =
+          '<div id="idk-transfer-banner" class="alert alert-primary p-1 mb-1">' +
+            '<div><i class="fas fa-user-plus mr-50"></i> Mode Tarik Calon Konsumen ke Kavling: <strong>' + escHtml(ctx.to_kavling_label) + '</strong></div>' +
+            '<div class="small mt-25">Data calon konsumen (<strong>' + escHtml(ck.nama_konsumen || '-') + '</strong>) dan sales sudah terisi otomatis. Silakan lengkapi NIK, harga &amp; tagihan, lalu klik <strong>Simpan</strong> di langkah terakhir.</div>' +
+          '</div>';
+        $('#modal-isi_data_konsumen .modal-body').first().prepend(bannerHtml);
+        $('#modal-isi_data_konsumen .label_alamat').text(ctx.to_kavling_label);
+        return;
+      }
+
       const isNup = ctx.mode === 'AKTIFKAN_NUP';
       const badgeClass = isNup ? 'alert-success' : 'alert-info';
       const title = isNup
@@ -961,7 +1131,7 @@
       const bannerHtml =
         '<div id="idk-transfer-banner" class="alert ' + badgeClass + ' p-1 mb-1">' +
           '<div>' + title + '</div>' +
-          '<div class="small mt-25">Seluruh data konsumen, riwayat pembayaran, dan rincian sebelumnya telah terisi otomatis. Silakan periksa kembali harga & jadwal tagihan pada kavling tujuan lalu klik <strong>Simpan</strong> di langkah terakhir.</div>' +
+          '<div class="small mt-25">Seluruh data konsumen, riwayat pembayaran, dan rincian sebelumnya telah terisi otomatis. Silakan periksa kembali harga &amp; jadwal tagihan pada kavling tujuan lalu klik <strong>Simpan</strong> di langkah terakhir.</div>' +
           (ctx.catatan_pindah_kavling ? '<div class="small mt-25">Catatan: <em>' + escHtml(ctx.catatan_pindah_kavling) + '</em></div>' : '') +
           fileInfo +
           '<input type="hidden" name="from_id_kavling" value="' + Number(ctx.from_id_kavling || 0) + '">' +
@@ -979,6 +1149,12 @@
     appendPendingTransferToFormData: function (formData) {
       const ctx = this.pendingTransferContext;
       if (!ctx) return;
+      if (ctx.mode === 'TARIK_CALON_KONSUMEN') {
+        if (ctx.id_calon_konsumen > 0) {
+          formData.set('id_calon_konsumen', String(ctx.id_calon_konsumen));
+        }
+        return;
+      }
       if (ctx.from_id_kavling) {
         formData.set('from_id_kavling', String(ctx.from_id_kavling));
       }
@@ -988,6 +1164,163 @@
       if (ctx.file_surat_pindah) {
         formData.set('file_surat_pindah', ctx.file_surat_pindah);
       }
+    },
+
+    handleTarikCalonKonsumenFromUrl: function () {
+      const self = this;
+      if (typeof window.URLSearchParams === 'undefined') return;
+
+      const params = new URLSearchParams(window.location.search || '');
+      const calonId = Number(params.get('tarik_calon_konsumen') || 0);
+      if (calonId <= 0) return;
+
+      const rawTarget = String(params.get('target') || 'isi_data_konsumen').trim().toLowerCase();
+      const target = rawTarget === 'nup' ? 'nup' : 'isi_data_konsumen';
+      const urlKavlingId = Number(params.get('id_kavling') || 0);
+
+      try {
+        params.delete('tarik_calon_konsumen');
+        params.delete('target');
+        params.delete('id_kavling');
+        const nextQuery = params.toString();
+        const nextUrl = window.location.pathname + (nextQuery ? ('?' + nextQuery) : '') + (window.location.hash || '');
+        window.history.replaceState({}, document.title, nextUrl);
+      } catch (e) {}
+
+      $.ajax({
+        url: base_url + 'api/calon-konsumen/detail/' + encodeURIComponent(calonId),
+        type: 'GET',
+        dataType: 'json',
+        success: function (res) {
+          if (res && res.token) csrfHash = res.token;
+          if (!res || !res.success || !res.data) {
+            return Swal.fire('Gagal', (res && res.messages) || 'Data calon konsumen tidak ditemukan.', 'error');
+          }
+
+          const ck = res.data;
+          if (ck.tarik_status === 'ditarik_nup' || ck.tarik_status === 'ditarik_konsumen') {
+            return Swal.fire('Sudah Ditarik', 'Calon konsumen ini sudah pernah ditarik ke transaksi sebelumnya.', 'info');
+          }
+
+          window.SIGAPP_TARIK_CALON_KONSUMEN = ck;
+
+          if (target === 'nup') {
+            self.openFormFromCalonKonsumen(ck);
+            return;
+          }
+
+          if (!canManageMkdt()) {
+            return Swal.fire('Akses Ditolak', 'Aktivasi calon konsumen ke Form Isi Data Konsumen hanya dapat dilakukan oleh MKDT atau Administrator.', 'warning');
+          }
+
+          const targetKavId = urlKavlingId > 0 ? urlKavlingId : Number(ck.id_kavling || 0);
+          const proyekId = Number(ck.id_proyek || getActiveProyekId() || 0);
+
+          if (targetKavId <= 0) {
+            return self.openTarikCalonKonsumenKavlingModal(ck);
+          }
+
+          $.ajax({
+            url: base_url + 'api/nup/kavling-options',
+            type: 'POST',
+            dataType: 'json',
+            data: {
+              [csrfName]: csrfHash,
+              id_proyek: proyekId,
+              search: '',
+              current_id_kavling: 0,
+              last_id_kavling: 0,
+              filter_hargajual: 'semua'
+            },
+            success: function (kavRes) {
+              if (kavRes && kavRes.token) csrfHash = kavRes.token;
+              const list = (kavRes && Array.isArray(kavRes.data)) ? kavRes.data : [];
+              let matched = null;
+              for (let i = 0; i < list.length; i++) {
+                if (Number(list[i].id_kavling) === targetKavId) {
+                  matched = list[i];
+                  break;
+                }
+              }
+
+              if (!matched) {
+                return self.openTarikCalonKonsumenKavlingModal(ck, 'Kavling tujuan tidak ditemukan pada proyek ini. Silakan pilih kavling yang tersedia.');
+              }
+              if (matched.is_occupied) {
+                return self.openTarikCalonKonsumenKavlingModal(ck, 'Kavling tujuan sudah terisi konsumen aktif. Silakan pilih kavling lain yang kosong.');
+              }
+              if (!matched.has_hargajual || matched.harga_akhir === '-' || !matched.id_hargajual || matched.id_hargajual === '-') {
+                return self.openTarikCalonKonsumenKavlingModal(ck, 'Kavling tujuan belum memiliki harga jual. Silakan pilih kavling lain yang sudah memiliki harga jual.');
+              }
+
+              window.SIGAPP_PENDING_CALON_KONSUMEN = ck;
+              const toLabel = $.trim((matched.nama_jalan || '') + ' No. ' + (matched.no_kavling || '-'));
+              self.pendingTransferContext = {
+                mode: 'TARIK_CALON_KONSUMEN',
+                id_mkdt: 0,
+                from_id_kavling: 0,
+                to_id_kavling: Number(matched.id_kavling),
+                from_kavling_label: 'Calon Konsumen',
+                to_kavling_label: toLabel,
+                catatan_pindah_kavling: '',
+                file_surat_pindah: null,
+                id_sales: Number(ck.id_sales || 0) > 0 ? ck.id_sales : '',
+                sales: ck.nama_sales || '',
+                keterangan_sales: ck.keterangan_sales || '',
+                id_calon_konsumen: Number(ck.id || 0)
+              };
+
+              const targetShape = {
+                id: 'kav' + matched.id_kavling,
+                data: {
+                  tipe: 'kavling',
+                  id_kavling: String(matched.id_kavling),
+                  id_mkdt: null,
+                  id_keuangan: matched.id_keuangan || null,
+                  id_legal: matched.id_legal || null,
+                  id_produksi: matched.id_produksi || null,
+                  nama_jalan: matched.nama_jalan || '',
+                  no_kavling: matched.no_kavling || ''
+                },
+                data2: {
+                  harga_akhir: matched.harga_akhir || matched.id_hargajual || '-',
+                  id_hargajual: matched.id_hargajual || matched.harga_akhir || '-',
+                  no_tipe_rumah: matched.no_tipe_rumah || '',
+                  tipe_rumah: matched.tipe_rumah || '',
+                  harga_akhir_tgl: matched.harga_akhir_tgl || '',
+                  harga_akhir_oleh: matched.harga_akhir_oleh || ''
+                }
+              };
+
+              window.editdtt = [targetShape];
+              if (typeof editdtt !== 'undefined') {
+                editdtt = [targetShape];
+              }
+              $('.id_kavling').val(matched.id_kavling);
+              $('.id_mkdt').val('');
+              $('#id_mkdt').val('');
+              $('#idk-id_mkdt').val('');
+
+              if (typeof window.isi_data_konsumen === 'function') {
+                window.isi_data_konsumen();
+                setTimeout(function () {
+                  self.renderPendingTransferBanner();
+                }, 350);
+              } else {
+                Swal.fire('Error', 'Fungsi form Isi Data Konsumen tidak ditemukan pada halaman ini.', 'error');
+              }
+            },
+            error: function () {
+              self.openTarikCalonKonsumenKavlingModal(ck, 'Gagal memverifikasi kavling tujuan. Silakan pilih kavling secara manual.');
+            }
+          });
+        },
+        error: function (xhr) {
+          const json = xhr && xhr.responseJSON ? xhr.responseJSON : null;
+          if (json && json.token) csrfHash = json.token;
+          Swal.fire('Gagal', (json && json.messages) || 'Gagal memuat detail calon konsumen.', 'error');
+        }
+      });
     },
 
     renderKavlingHistoryTable: function (historyRows) {
@@ -1049,6 +1382,238 @@
           if (res && res.token) csrfHash = res.token;
           self.renderKavlingHistoryTable((res && res.history) ? res.history : []);
         }
+      });
+    },
+
+    openFormFromCalonKonsumen: function (ck) {
+      if (!ck) return;
+      if (!canInputNup()) {
+        return Swal.fire('Akses Ditolak', 'Anda tidak memiliki izin untuk membuat transaksi NUP.', 'warning');
+      }
+      window.SIGAPP_TARIK_CALON_KONSUMEN = ck;
+      this.openFormModal(null);
+      $('#modal-form-nup-title').text('Input Konsumen NUP Baru (Dari Calon Konsumen)');
+      $('#nup-id_calon_konsumen').val(ck.id || '');
+      $('#nup-id_proyek').val(ck.id_proyek || getActiveProyekId());
+      $('#nup-nama_konsumen').val(ck.nama_konsumen || '');
+      $('#nup-hp_konsumen').val(ck.kontak || '');
+      $('#nup-alamat_konsumen').val(ck.alamat || '');
+      $('#nup-keterangan_sales').val(ck.keterangan_sales || '');
+      const noteFallback = ck.latest_catatan || (ck.latest_request && ck.latest_request.catatan_request) || '';
+      if (noteFallback) {
+        $('#nup-catatan_nup').val(noteFallback);
+      }
+      const salesName = ck.nama_sales || (ck.nama_sales_display && ck.nama_sales_display !== '-' ? ck.nama_sales_display : '');
+      $('#nup-id_sales').val(Number(ck.id_sales || 0) > 0 ? ck.id_sales : '');
+      $('#nup-sales').val(salesName);
+      if (window.SIGAPP_SALES_SELECT2) {
+        window.SIGAPP_SALES_SELECT2.setValue('#nup-sales_select', ck.id_sales || '', salesName);
+      }
+    },
+
+    findRequestCalonKonsumenById: function (id) {
+      const target = Number(id || 0);
+      return (this.requestCalonKonsumenList || []).find(function (item) {
+        return Number(item.id) === target;
+      }) || null;
+    },
+
+    updateRequestCalonKonsumenBadge: function (count) {
+      const total = Math.max(0, Number(count || 0));
+      const $badge = $('#badge-request-calon-konsumen-pending');
+      if ($badge.length) {
+        $badge.text(total);
+        $badge.prop('hidden', total <= 0).toggleClass('d-none', total <= 0);
+      }
+      const $modalBadge = $('#modal-rck-pending-badge');
+      if ($modalBadge.length) {
+        $modalBadge.text(total + ' Pending');
+      }
+    },
+
+    openRequestCalonKonsumenModal: function () {
+      if (!canManageMkdt()) {
+        return Swal.fire('Akses Ditolak', 'Daftar request calon konsumen hanya dapat diakses oleh MKDT atau Administrator.', 'warning');
+      }
+      $('#modal-rck-search').val('');
+      $('#modal-request-calon-konsumen').modal('show');
+      this.loadRequestCalonKonsumen();
+    },
+
+    loadRequestCalonKonsumen: function () {
+      const self = this;
+      const idProyek = getActiveProyekId();
+      const $tbody = $('#tbody-modal-request-calon-konsumen');
+      if ($tbody.length) {
+        $tbody.html('<tr><td colspan="8" class="text-center text-muted py-2"><i class="fa fa-spinner fa-spin mr-50"></i> Memuat request calon konsumen...</td></tr>');
+      }
+
+      $.ajax({
+        url: base_url + 'api/calon-konsumen/list',
+        type: 'POST',
+        dataType: 'json',
+        data: {
+          [csrfName]: csrfHash,
+          id_proyek: idProyek > 0 ? idProyek : '',
+          tarik_status: 'diajukan',
+          draw: 1,
+          start: 0,
+          length: 50
+        },
+        success: function (res) {
+          if (res && res.token) csrfHash = res.token;
+          const rows = (res && Array.isArray(res.data)) ? res.data : [];
+          self.requestCalonKonsumenList = rows;
+          const totalPending = (res && res.recordsFiltered !== undefined)
+            ? Number(res.recordsFiltered)
+            : rows.length;
+          self.updateRequestCalonKonsumenBadge(totalPending);
+          self.renderRequestCalonKonsumenRows(rows, $('#modal-rck-search').val() || '');
+        },
+        error: function () {
+          if ($tbody.length) {
+            $tbody.html('<tr><td colspan="8" class="text-center text-danger py-2">Gagal memuat daftar request calon konsumen.</td></tr>');
+          }
+        }
+      });
+    },
+
+    renderRequestCalonKonsumenRows: function (rows, searchFilter) {
+      const $tbody = $('#tbody-modal-request-calon-konsumen');
+      if (!$tbody.length) return;
+
+      const q = $.trim(String(searchFilter || '')).toLowerCase();
+      const filtered = (rows || []).filter(function (r) {
+        if (!q) return true;
+        const lr = r.latest_request || {};
+        const haystack = [
+          r.nama_konsumen,
+          r.kontak,
+          r.nama_sales_display,
+          r.keterangan_sales,
+          r.nama_kavling,
+          lr.target_tujuan,
+          lr.catatan_request
+        ].join(' ').toLowerCase();
+        return haystack.indexOf(q) !== -1;
+      });
+
+      if (!filtered.length) {
+        $tbody.html('<tr><td colspan="8" class="text-center text-muted py-2">Tidak ada request calon konsumen yang menunggu respon.</td></tr>');
+        return;
+      }
+
+      const html = filtered.map(function (r, idx) {
+        const lr = r.latest_request || {};
+        const isExt = String(r.sumber_sales || '').toLowerCase() === 'external';
+        const sumberBadge = isExt
+          ? '<span class="badge badge-light-warning nup-badge-source"><i class="fas fa-user-tag mr-25"></i> ' + escHtml(r.sumber_sales_label || 'Sales External') + '</span>'
+          : '<span class="badge badge-light-primary nup-badge-source"><i class="fas fa-user-tie mr-25"></i> ' + escHtml(r.sumber_sales_label || 'Sales Internal') + '</span>';
+
+        const targetVal = String(lr.target_tujuan || 'isi_data_konsumen').toLowerCase();
+        const targetBadge = targetVal === 'nup'
+          ? '<span class="badge badge-light-primary"><i class="fas fa-ticket-alt mr-25"></i> NUP</span>'
+          : '<span class="badge badge-light-success"><i class="fas fa-user-check mr-25"></i> Isi Data Konsumen</span>';
+
+        const kavHtml = r.nama_kavling
+          ? '<div class="font-weight-bold">' + escHtml(r.nama_kavling) + '</div>' +
+            (r.nama_cluster ? '<div class="small text-muted">' + escHtml(r.nama_cluster) + '</div>' : '')
+          : '<span class="text-muted">-</span>';
+
+        const catatanReq = lr.catatan_request
+          ? '<div style="max-width:220px; white-space:normal;">' + escHtml(lr.catatan_request) + '</div>'
+          : '<span class="text-muted small">-</span>';
+
+        const salesKet = r.keterangan_sales
+          ? '<div class="small text-muted">Ket: ' + escHtml(r.keterangan_sales) + '</div>'
+          : '';
+
+        const actionBtns = [
+          '<button type="button" class="btn btn-primary btn-sm rck-btn-tarik-nup" data-id="' + Number(r.id) + '" title="Tarik ke Form Input NUP"><i class="fas fa-ticket-alt mr-25"></i>Tarik ke NUP</button>',
+          '<button type="button" class="btn btn-success btn-sm rck-btn-tarik-konsumen" data-id="' + Number(r.id) + '" title="Tarik ke Form Isi Data Konsumen"><i class="fas fa-user-check mr-25"></i>Tarik ke Konsumen</button>',
+          '<button type="button" class="btn btn-outline-danger btn-sm rck-btn-tolak" data-id="' + Number(r.id) + '" title="Tolak Request"><i class="fas fa-times mr-25"></i>Tolak</button>'
+        ].join('');
+
+        return (
+          '<tr>' +
+            '<td class="text-left text-muted">' + (idx + 1) + '</td>' +
+            '<td class="text-left">' +
+              '<div class="font-weight-bold">' + escHtml(r.nama_konsumen || '-') + '</div>' +
+              (r.alamat ? '<div class="small text-muted">' + escHtml(r.alamat) + '</div>' : '') +
+              (lr.created_at ? '<div class="small text-muted">Diajukan: ' + formatDateTimeDisplay(lr.created_at) + '</div>' : '') +
+            '</td>' +
+            '<td class="text-left">' + (r.kontak ? escHtml(r.kontak) : '<span class="text-muted">-</span>') + '</td>' +
+            '<td class="text-left">' +
+              '<div class="font-weight-bold">' + escHtml(r.nama_sales_display || '-') + '</div>' +
+              salesKet +
+              '<div class="mt-25">' + sumberBadge + '</div>' +
+            '</td>' +
+            '<td class="text-left">' + targetBadge + '</td>' +
+            '<td class="text-left">' + kavHtml + '</td>' +
+            '<td class="text-left">' + catatanReq + '</td>' +
+            '<td class="text-left">' +
+              '<div class="d-flex flex-wrap" style="gap:.3rem;">' + actionBtns + '</div>' +
+            '</td>' +
+          '</tr>'
+        );
+      }).join('');
+
+      $tbody.html(html);
+    },
+
+    rejectRequestCalonKonsumen: function (row) {
+      const self = this;
+      if (!row) return;
+      if (!canManageMkdt()) {
+        return Swal.fire('Akses Ditolak', 'Hanya MKDT atau Administrator yang dapat menolak request tarik data.', 'warning');
+      }
+      const idRequest = Number((row.latest_request && row.latest_request.id) || 0);
+      if (idRequest <= 0) {
+        return Swal.fire('Gagal', 'ID request tarik data tidak ditemukan.', 'error');
+      }
+
+      Swal.fire({
+        title: 'Tolak Request Tarik Data?',
+        text: 'Masukkan alasan penolakan untuk ' + (row.nama_konsumen || 'calon konsumen ini') + ':',
+        input: 'textarea',
+        inputPlaceholder: 'Tuliskan alasan penolakan (opsional)...',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        confirmButtonText: 'Ya, Tolak Request',
+        cancelButtonText: 'Batal'
+      }).then(function (swalRes) {
+        if (swalRes.dismiss || (!swalRes.isConfirmed && swalRes.value === undefined)) return;
+
+        $.ajax({
+          url: base_url + 'api/calon-konsumen/request-respond/' + encodeURIComponent(idRequest),
+          type: 'POST',
+          dataType: 'json',
+          data: {
+            [csrfName]: csrfHash,
+            action: 'reject',
+            catatan_respon: $.trim(swalRes.value || '')
+          },
+          success: function (res) {
+            if (res && res.token) csrfHash = res.token;
+            if (!res || res.success === false) {
+              return Swal.fire('Gagal', (res && res.messages) || 'Gagal menolak request tarik data.', 'error');
+            }
+            Swal.fire({
+              icon: 'success',
+              title: 'Request Ditolak',
+              text: (res && res.messages) || 'Request tarik data calon konsumen telah ditolak.',
+              timer: 1600,
+              showConfirmButton: false
+            });
+            self.loadRequestCalonKonsumen();
+          },
+          error: function (xhr) {
+            const json = xhr && xhr.responseJSON ? xhr.responseJSON : null;
+            if (json && json.token) csrfHash = json.token;
+            Swal.fire('Gagal', (json && json.messages) || 'Terjadi kesalahan saat menolak request.', 'error');
+          }
+        });
       });
     }
   };

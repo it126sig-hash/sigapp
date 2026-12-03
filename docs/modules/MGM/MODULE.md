@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-22 10:44:27` @ `e374c49`  
+**Last Synced:** `2026-12-03 20:09:15` @ `3634aa2`  
 
 ## Purpose
 Member Get Member: program referral konsumen, pembuatan link/QR publik, serta approval dan pencairan komisi.

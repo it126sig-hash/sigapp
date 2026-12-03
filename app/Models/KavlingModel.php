@@ -30,11 +30,6 @@ class KavlingModel extends Model
 			'status_kavling',
 			'add_by',
 			'edit_by',
-			'is_checked',
-			'is_serah_terima',
-			'id_serah_terima',
-			'id_komplain',
-			'status_komplain',
 			'luas_tanah',
 
 			'sumurbor',

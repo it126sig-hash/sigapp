@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-02 19:56:17` @ `6a3d481`  
+**Last Synced:** `2026-12-03 20:09:14` @ `3634aa2`  
 
 ## Purpose
 Manajemen konstruksi lapangan perumahan, monitoring tahapan serah terima fisik (ST 0%, 25%, 50%, 75%, 100%), pelaporan komplain paska serah terima, pengawasan sub-kontraktor (subkon), pengelolaan gambar kerja & SLF, serta sistem checklist inspeksi lapangan berbasis hierarki grup, item, dan sub-item.
@@ -22,14 +22,8 @@ Manajemen konstruksi lapangan perumahan, monitoring tahapan serah terima fisik (
 ## Database Tables
 ### Owner Table(s)
 - `produksi` *(akses tulis eksklusif hanya untuk modul Produksi)*
-- `komplain` *(akses tulis eksklusif hanya untuk modul Produksi)*
 - `subkon` *(akses tulis eksklusif hanya untuk modul Produksi)*
 - `gambar_kerja` *(akses tulis eksklusif hanya untuk modul Produksi)*
-- `serah_terima` *(akses tulis eksklusif hanya untuk modul Produksi)*
-- `checklist_group` *(akses tulis eksklusif hanya untuk modul Produksi)*
-- `checklist_item` *(akses tulis eksklusif hanya untuk modul Produksi)*
-- `checklist_subitem` *(akses tulis eksklusif hanya untuk modul Produksi)*
-- `checklist_work` *(akses tulis eksklusif hanya untuk modul Produksi)*
 
 ### Shared Tables (Dibaca dari modul lain)
 - `kavling`
@@ -40,19 +34,11 @@ Manajemen konstruksi lapangan perumahan, monitoring tahapan serah terima fisik (
 | Method | URI / Pattern | Tipe | Handler | Status Migrasi | Target API / Catatan |
 |---|---|---|---|---|---|
 | `GET` | `/produksi/mobile` | `Explicit` | `ProduksiController::produksiMobile` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `GET` | `/checklist-group` | `Explicit` | `ChecklistGroupController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `GET` | `/checklistGroup` | `Explicit` | `ChecklistGroupController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `GET` | `/checklist-item` | `Explicit` | `ChecklistItemController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `GET` | `/checklistItem` | `Explicit` | `ChecklistItemController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `GET` | `/checklist-sub-item` | `Explicit` | `ChecklistSubItemController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `GET` | `/checklistSubItem` | `Explicit` | `ChecklistSubItemController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/produksi/get_data_by_id` | `Explicit` | `ProduksiController::get_data_by_id` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/produksi/getBayarProduksi` | `Explicit` | `ProduksiController::getBayarProduksi` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/produksi/getBayarProduksiListItem` | `Explicit` | `ProduksiController::getBayarProduksiListItem` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/produksi/saveBayarProduksi` | `Explicit` | `ProduksiController::saveBayarProduksi` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/produksi/deleteBayarProduksi` | `Explicit` | `ProduksiController::deleteBayarProduksi` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/produksi/get_data_komplain_by_id` | `Explicit` | `ProduksiController::get_data_komplain_by_id` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/produksi/save_komplain_produksi` | `Explicit` | `ProduksiController::save_komplain_produksi` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/produksi/save` | `Explicit` | `ProduksiController::save` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/produksi/upload-mobile` | `Explicit` | `ProduksiController::uploadMobile` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/produksi/history` | `Explicit` | `ProduksiController::history` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
@@ -69,44 +55,6 @@ Manajemen konstruksi lapangan perumahan, monitoring tahapan serah terima fisik (
 | `GET` | `/api/produksi/jalan/(:num)/segments` | `Explicit` | `ProduksiController::jalanSegments/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/produksi/jalan/segment/save` | `Explicit` | `ProduksiController::saveJalanSegment` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/produksi/jalan/segment/delete` | `Explicit` | `ProduksiController::deleteJalanSegment` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/produksi/sales/get_data_by_id` | `Explicit` | `SalesController::get_data_by_id` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/produksi/sales/save_checklist` | `Explicit` | `SalesController::save_checklist` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/produksi/sales/get_data_komplain_by_id` | `Explicit` | `SalesController::get_data_komplain_by_id` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/produksi/sales/batalkan_komplain` | `Explicit` | `SalesController::batalkan_komplain` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/produksi/sales/save_komplain_sales` | `Explicit` | `SalesController::save_komplain_sales` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/produksi/sales/get_data_serah_terima_by_id` | `Explicit` | `SalesController::get_data_serah_terima_by_id` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/produksi/sales/save_serah_terima` | `Explicit` | `SalesController::save_serah_terima` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/sales/get_data_by_id` | `Explicit` | `SalesController::get_data_by_id` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/sales/save_checklist` | `Explicit` | `SalesController::save_checklist` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/sales/get_data_komplain_by_id` | `Explicit` | `SalesController::get_data_komplain_by_id` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/sales/batalkan_komplain` | `Explicit` | `SalesController::batalkan_komplain` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/sales/save_komplain_sales` | `Explicit` | `SalesController::save_komplain_sales` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/sales/get_data_serah_terima_by_id` | `Explicit` | `SalesController::get_data_serah_terima_by_id` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/sales/save_serah_terima` | `Explicit` | `SalesController::save_serah_terima` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/checklistGroup/getOne` | `Explicit` | `ChecklistGroupController::getOne` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/checklistGroup/add` | `Explicit` | `ChecklistGroupController::add` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/checklistGroup/edit` | `Explicit` | `ChecklistGroupController::edit` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/checklistGroup/remove` | `Explicit` | `ChecklistGroupController::remove` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/checklist-group/getOne` | `Explicit` | `ChecklistGroupController::getOne` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/checklist-group/add` | `Explicit` | `ChecklistGroupController::add` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/checklist-group/edit` | `Explicit` | `ChecklistGroupController::edit` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/checklist-group/remove` | `Explicit` | `ChecklistGroupController::remove` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/checklistItem/getOne` | `Explicit` | `ChecklistItemController::getOne` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/checklistItem/add` | `Explicit` | `ChecklistItemController::add` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/checklistItem/edit` | `Explicit` | `ChecklistItemController::edit` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/checklistItem/remove` | `Explicit` | `ChecklistItemController::remove` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/checklist-item/getOne` | `Explicit` | `ChecklistItemController::getOne` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/checklist-item/add` | `Explicit` | `ChecklistItemController::add` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/checklist-item/edit` | `Explicit` | `ChecklistItemController::edit` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/checklist-item/remove` | `Explicit` | `ChecklistItemController::remove` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/checklistSubItem/getOne` | `Explicit` | `ChecklistSubItemController::getOne` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/checklistSubItem/add` | `Explicit` | `ChecklistSubItemController::add` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/checklistSubItem/edit` | `Explicit` | `ChecklistSubItemController::edit` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/checklistSubItem/remove` | `Explicit` | `ChecklistSubItemController::remove` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/checklist-sub-item/getOne` | `Explicit` | `ChecklistSubItemController::getOne` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/checklist-sub-item/add` | `Explicit` | `ChecklistSubItemController::add` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/checklist-sub-item/edit` | `Explicit` | `ChecklistSubItemController::edit` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/checklist-sub-item/remove` | `Explicit` | `ChecklistSubItemController::remove` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 
 ### B. Public PHP Services (Backend Contract Antar-Modul)
 #### `ProduksiService.php`
@@ -118,14 +66,6 @@ Manajemen konstruksi lapangan perumahan, monitoring tahapan serah terima fisik (
 - `getBayarProduksiData(int $idKavling)`
 - `getDetailByKavling(int $idKavling, ?int $idProduksi)`
 - `getHistory(int $idKavling, int $limit = 10, int $offset = 0)`
-- `getKomplainDetail(int $idKavling)`
-- `saveKomplainProduksi(array $data, array $uploadedFiles, int $userId)`
-- `saveKomplainSales(array $data, array $uploadedFiles, int $userId)`
-- `batalkanKomplain(int $idKavling, ?int $idKomplain)`
-- `getSerahTerimaDetail(int $idKavling)`
-- `saveSerahTerima(array $data, int $userId)`
-- `getChecklistSalesDetail(int $idKavling)`
-- `saveChecklistSales(int $idKavling, mixed $isChecked, array $postVars, int $userId)`
 - `deleteFoto(int $id, int $userId)`
 - `getJalanListForProduksi(int $idProyek)`
 - `getJalanSegments(int $idOthers)`
@@ -141,77 +81,39 @@ Manajemen konstruksi lapangan perumahan, monitoring tahapan serah terima fisik (
 #### `PhotoGpsMetadataService.php`
 - `prepareDownload(array $file)`
 - `cleanup(?string $temporaryPath)`
-#### `ChecklistService.php`
-- `getAllGroups(bool $asDatatable = false)`
-- `getGroup(int $id)`
-- `createGroup(array $data, int $userId)`
-- `updateGroup(int $id, array $data, int $userId)`
-- `deleteGroup(int $id)`
-- `getAllItems(bool $asDatatable = false)`
-- `getItem(int $id)`
-- `createItem(array $data, int $userId)`
-- `updateItem(int $id, array $data, int $userId)`
-- `deleteItem(int $id)`
-- `getAllSubItems(bool $asDatatable = false)`
-- `getSubItem(int $id)`
-- `createSubItem(array $data, int $userId)`
-- `updateSubItem(int $id, array $data, int $userId)`
-- `deleteSubItem(int $id)`
-- `getActiveGroups()`
-- `getActiveGroupsWithItems()`
 
 ## File Inventory
-### Controllers (10)
+### Controllers (3)
 - `app/Controllers/Web/Produksi/ProduksiController.php` (101 baris, 4 public methods: `index()`, `produksiMobile()`, `getSLFPDF($id)`, `direksi()`)
-- `app/Controllers/Web/Produksi/ChecklistGroupController.php` (18 baris, 1 public methods: `index()`)
-- `app/Controllers/Web/Produksi/ChecklistItemController.php` (27 baris, 1 public methods: `index()`)
-- `app/Controllers/Web/Produksi/ChecklistSubItemController.php` (27 baris, 1 public methods: `index()`)
-- `app/Controllers/Api/Produksi/ProduksiController.php` (544 baris, 24 public methods: `meta()`, `get_data_by_id()`, `history()`, `getBayarProduksiListItem()`, `getBayarProduksi()`, `saveBayarProduksi()`, `deleteBayarProduksi()`, `get_data_komplain_by_id()`, `save_komplain_produksi()`, `save()`, `uploadMobile()`, `saveSLf()`, `getSlf()`, `hapusSLF()`, `getSLFPDF($id)`, `getKavling()`, `hapus_foto()`, `get_gambarkerja()`, `jalanList()`, `jalanSegments(int $idOthers = 0)`, `saveJalanSegment()`, `deleteJalanSegment()`, `add_jalan()`, `edit_others()`)
+- `app/Controllers/Api/Produksi/ProduksiController.php` (514 baris, 22 public methods: `meta()`, `get_data_by_id()`, `history()`, `getBayarProduksiListItem()`, `getBayarProduksi()`, `saveBayarProduksi()`, `deleteBayarProduksi()`, `save()`, `uploadMobile()`, `saveSLf()`, `getSlf()`, `hapusSLF()`, `getSLFPDF($id)`, `getKavling()`, `hapus_foto()`, `get_gambarkerja()`, `jalanList()`, `jalanSegments(int $idOthers = 0)`, `saveJalanSegment()`, `deleteJalanSegment()`, `add_jalan()`, `edit_others()`)
 - `app/Controllers/Api/Produksi/SubkonController.php` (37 baris, 1 public methods: `getList()`)
-- `app/Controllers/Api/Produksi/SalesController.php` (92 baris, 7 public methods: `get_data_by_id()`, `save_checklist()`, `get_data_komplain_by_id()`, `batalkan_komplain()`, `save_komplain_sales()`, `get_data_serah_terima_by_id()`, `save_serah_terima()`)
-- `app/Controllers/Api/Produksi/ChecklistGroupController.php` (98 baris, 5 public methods: `getAll()`, `getOne()`, `add()`, `edit($id = null)`, `remove()`)
-- `app/Controllers/Api/Produksi/ChecklistItemController.php` (98 baris, 5 public methods: `getAll()`, `getOne()`, `add()`, `edit($id = null)`, `remove()`)
-- `app/Controllers/Api/Produksi/ChecklistSubItemController.php` (98 baris, 5 public methods: `getAll()`, `getOne()`, `add()`, `edit($id = null)`, `remove()`)
 
-### Services (4)
-- `app/Services/Produksi/ProduksiService.php` (1463 baris, 25 public methods)
+### Services (3)
+- `app/Services/Produksi/ProduksiService.php` (1100 baris, 17 public methods)
 - `app/Services/Produksi/ProduksiFileService.php` (238 baris, 2 public methods)
 - `app/Services/Produksi/PhotoGpsMetadataService.php` (191 baris, 2 public methods)
-- `app/Services/Produksi/ChecklistService.php` (334 baris, 17 public methods)
 
-### Repositories (2)
-- `app/Repositories/Produksi/ProduksiRepository.php` (913 baris, 62 public methods: `getFilesByKavling(int $idKavling)`, `insertFiles(array $files)`, `hasProduksiChangeHistoryTable()`, `insertProduksiChangeHistory(array $fields)`, `countProduksiChangeHistory(int $idKavling)`, `getProduksiChangeHistory(int $idKavling, int $limit, int $offset)`, `getFileById(int $id)`, `deleteFileById(int $id)`, `getBayarList(int $idKavling)`, `getBayarItemList(string $search)`, `getRiwayatBayarByKavling(int $idKavling)`, `insertBayarSingle(array $data)`, `deleteBayar(int $id)`, `getByIdWithUsers(int $idProduksi)`, `getSlfList(?int $idProyek = null)`, `getSlfById(int $id)`, `getSlfKavlingData(array $idKavlingList)`, `insertSlf(array $data)`, `deleteSlfById(int $id)`, `getKavlingByProyek(int $idProyek, string $search, ?int $idKavling = null)`, `getKavlingProduksiById(int $idKavling)`, `createOther(array $fields)`, `getOtherById(int $id)`, `updateOthers(int $id, array $fields)`, `hasJalanProgressHistoryTable()`, `hasJalanSegmenTable()`, `insertJalanProgressHistory(array $fields)`, `getJalanListForProduksi(int $idProyek)`, `getJalanOtherDetail(int $idOthers)`, `getJalanSegmentsByOthersId(int $idOthers)`, `getJalanSegmentsByOthersIds(array $othersIds)`, `getJalanSegmentById(int $idSegmen)`, `findOverlappingJalanSegments(int $idOthers, int $titikAwal, int $titikAkhir, ?int $excludeSegmentId = null)`, `insertJalanSegment(array $data)`, `updateJalanSegment(int $idSegmen, array $data)`, `softDeleteJalanSegment(int $idSegmen, int $userId)`, `getJalanProgressHistory(int $idOthers, ?int $idSegmen = null, int $limit = 50, int $offset = 0)`, `recalculateOthersProgres(int $idOthers, ?int $userId = null)`, `getSubkonList(string $search)`, `getGambarKerjaById(int $id)`, `getKavlingById(int $idKavling)`, `getKavlingCheckStatus(int $idKavling)`, `getKavlingOwnerKomplain(int $idKavling, int $idKomplain)`, `updateKavling(int $idKavling, array $data)`, `getProduksiRaw(int $idProduksi)`, `insertProduksi(array $data)`, `updateProduksi(int $idProduksi, array $data)`, `getKomplainWithUsers(int $idKavling)`, `insertKomplain(array $data)`, `updateKomplain(int $idKomplain, array $data)`, `deleteKomplain(int $idKomplain)`, `getSerahTerimaByKavling(int $idKavling)`, `insertSerahTerima(array $data)`, `updateSerahTerima(int $idSerahTerima, array $data)`, `getChecklistWorkByKavling(int $idKavling)`, `getChecklistWorkWithUsers(int $idKavling)`, `getChecklistWorkForProduksi(int $idKavling)`, `getAllSubitemIds()`, `upsertChecklistWork(int $idKavling, int $idSubitem, array $data)`, `getChecklistSubItemsWithGroup()`, `getProyekDetailForSlf(int $idProyek)`, `hasUpdateTanggalPembangunanAccess(int $userId)`)
-- `app/Repositories/Produksi/ChecklistRepository.php` (199 baris, 18 public methods: `getAllGroups()`, `getActiveGroups()`, `getGroupById(int $id)`, `insertGroup(array $data)`, `updateGroup(int $id, array $data)`, `toggleGroupStatus(int $id)`, `getAllItems()`, `getItemById(int $id)`, `getItemsByGroup(int $idGroup)`, `insertItem(array $data)`, `updateItem(int $id, array $data)`, `toggleItemStatus(int $id)`, `getAllSubItems()`, `getSubItemById(int $id)`, `insertSubItem(array $data)`, `updateSubItem(int $id, array $data)`, `toggleSubItemStatus(int $id)`, `getActiveGroupsWithItems()`)
+### Repositories (1)
+- `app/Repositories/Produksi/ProduksiRepository.php` (729 baris, 47 public methods: `getFilesByKavling(int $idKavling)`, `insertFiles(array $files)`, `hasProduksiChangeHistoryTable()`, `insertProduksiChangeHistory(array $fields)`, `countProduksiChangeHistory(int $idKavling)`, `getProduksiChangeHistory(int $idKavling, int $limit, int $offset)`, `getFileById(int $id)`, `deleteFileById(int $id)`, `getBayarList(int $idKavling)`, `getBayarItemList(string $search)`, `getRiwayatBayarByKavling(int $idKavling)`, `insertBayarSingle(array $data)`, `deleteBayar(int $id)`, `getByIdWithUsers(int $idProduksi)`, `getSlfList(?int $idProyek = null)`, `getSlfById(int $id)`, `getSlfKavlingData(array $idKavlingList)`, `insertSlf(array $data)`, `deleteSlfById(int $id)`, `getKavlingByProyek(int $idProyek, string $search, ?int $idKavling = null)`, `getKavlingProduksiById(int $idKavling)`, `createOther(array $fields)`, `getOtherById(int $id)`, `updateOthers(int $id, array $fields)`, `hasJalanProgressHistoryTable()`, `hasJalanSegmenTable()`, `insertJalanProgressHistory(array $fields)`, `getJalanListForProduksi(int $idProyek)`, `getJalanOtherDetail(int $idOthers)`, `getJalanSegmentsByOthersId(int $idOthers)`, `getJalanSegmentsByOthersIds(array $othersIds)`, `getJalanSegmentById(int $idSegmen)`, `findOverlappingJalanSegments(int $idOthers, int $titikAwal, int $titikAkhir, ?int $excludeSegmentId = null)`, `insertJalanSegment(array $data)`, `updateJalanSegment(int $idSegmen, array $data)`, `softDeleteJalanSegment(int $idSegmen, int $userId)`, `getJalanProgressHistory(int $idOthers, ?int $idSegmen = null, int $limit = 50, int $offset = 0)`, `recalculateOthersProgres(int $idOthers, ?int $userId = null)`, `getSubkonList(string $search)`, `getGambarKerjaById(int $id)`, `getKavlingById(int $idKavling)`, `updateKavling(int $idKavling, array $data)`, `getProduksiRaw(int $idProduksi)`, `insertProduksi(array $data)`, `updateProduksi(int $idProduksi, array $data)`, `getProyekDetailForSlf(int $idProyek)`, `hasUpdateTanggalPembangunanAccess(int $userId)`)
 
-### Models (10)
+### Models (4)
 - `app/Models/ProduksiModel.php`
-- `app/Models/KomplainModel.php`
 - `app/Models/SubkonModel.php`
 - `app/Models/GambarkerjaModel.php`
-- `app/Models/SerahTerimaModel.php`
-- `app/Models/ChecklistGroupModel.php`
-- `app/Models/ChecklistItemModel.php`
-- `app/Models/ChecklistSubItemModel.php`
-- `app/Models/ChecklistWorkModel.php`
 - `app/Models/ProduksiJalanSegmenModel.php`
 
-### Views (2 folder)
-- `app/Views/checklist` (3 file: `checklistGroup.php`, `checklistItem.php`, `checklistSubItem.php`)
+### Views (1 folder)
 - `app/Views/direksi` (1 file: `list-tagihan-pending.php`)
 
 ### JavaScript (3 file)
-- `public/assets/js/siteplan/produksi.js` (3797 baris)
+- `public/assets/js/siteplan/produksi.js` (3447 baris)
 - `public/assets/js/siteplan/produksi_mobile.js` (639 baris)
 - `public/assets/js/siteplan/direksi.js` (131 baris)
 
-### Zero-Downtime Shims (11 file)
+### Zero-Downtime Shims (7 file)
 - `app/Controllers/Produksi.php`
 - `app/Controllers/Api/ProduksiController.php`
 - `app/Controllers/Subkon.php`
-- `app/Controllers/ChecklistGroup.php`
-- `app/Controllers/ChecklistItem.php`
-- `app/Controllers/ChecklistSubItem.php`
-- `app/Controllers/Sales.php`
 - `app/Services/ProduksiService.php`
 - `app/Services/ProduksiFileService.php`
 - `app/Services/PhotoGpsMetadataService.php`

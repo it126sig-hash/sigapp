@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-13 03:09:22` @ `0fe64c1`  
+**Last Synced:** `2026-12-03 20:09:14` @ `3634aa2`  
 
 ## Purpose
 Bon Permintaan Barang: alur pengajuan logistik lapangan, verifikasi bertingkat, dan tanda tangan digital.
@@ -39,7 +39,7 @@ Bon Permintaan Barang: alur pengajuan logistik lapangan, verifikasi bertingkat, 
 | `GET` | `/bpb/verify/(:segment)` | `Explicit` | `BpbController::verify/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/bpb/options` | `Explicit` | `BpbController::options` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/bpb/detail/(:num)` | `Explicit` | `BpbController::detail/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `GET` | `/api/bpb/shared/(:segment)` | `Explicit` | `BpbController::shared/$1` | 🟢 MIGRATED | Detail BPB via share token (JSON) |
+| `GET` | `/api/bpb/shared/(:segment)` | `Explicit` | `BpbController::shared/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/bpb/draft` | `Explicit` | `BpbController::draft` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/bpb/submit` | `Explicit` | `BpbController::submit` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/bpb/(:num)/update` | `Explicit` | `BpbController::update/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
@@ -98,7 +98,7 @@ Bon Permintaan Barang: alur pengajuan logistik lapangan, verifikasi bertingkat, 
 - `app/Controllers/Api/Bpb/ProfileSignatureController.php` (54 baris, 4 public methods: `show($id = null)`, `image()`, `save()`, `delete($id = null)`)
 
 ### Services (7)
-- `app/Services/Bpb/BpbService.php` (697 baris, 12 public methods)
+- `app/Services/Bpb/BpbService.php` (714 baris, 12 public methods)
 - `app/Services/Bpb/BpbWorkflow.php` (69 baris, 6 public methods)
 - `app/Services/Bpb/BpbPdfService.php` (323 baris, 2 public methods)
 - `app/Services/Bpb/BpbFileService.php` (119 baris, 4 public methods)

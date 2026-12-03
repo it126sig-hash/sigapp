@@ -1029,8 +1029,6 @@ $routes->group('api/produksi', ['namespace' => 'App\Controllers\Api\Produksi', '
     $routes->post('getBayarProduksiListItem', 'ProduksiController::getBayarProduksiListItem');
     $routes->post('saveBayarProduksi',        'ProduksiController::saveBayarProduksi');
     $routes->post('deleteBayarProduksi',      'ProduksiController::deleteBayarProduksi');
-    $routes->post('get_data_komplain_by_id',  'ProduksiController::get_data_komplain_by_id');
-    $routes->post('save_komplain_produksi',   'ProduksiController::save_komplain_produksi');
     $routes->post('save',                     'ProduksiController::save');
     $routes->post('upload-mobile',            'ProduksiController::uploadMobile');
     $routes->post('history',                  'ProduksiController::history');
@@ -1047,85 +1045,10 @@ $routes->group('api/produksi', ['namespace' => 'App\Controllers\Api\Produksi', '
     $routes->get('jalan/(:num)/segments',     'ProduksiController::jalanSegments/$1');
     $routes->post('jalan/segment/save',       'ProduksiController::saveJalanSegment');
     $routes->post('jalan/segment/delete',     'ProduksiController::deleteJalanSegment');
-
-    // Sales API sub-group
-    $routes->group('sales', function ($routes) {
-        $routes->post('get_data_by_id',              'SalesController::get_data_by_id');
-        $routes->post('save_checklist',              'SalesController::save_checklist');
-        $routes->post('get_data_komplain_by_id',    'SalesController::get_data_komplain_by_id');
-        $routes->post('batalkan_komplain',           'SalesController::batalkan_komplain');
-        $routes->post('save_komplain_sales',         'SalesController::save_komplain_sales');
-        $routes->post('get_data_serah_terima_by_id', 'SalesController::get_data_serah_terima_by_id');
-        $routes->post('save_serah_terima',           'SalesController::save_serah_terima');
-    });
-});
-
-$routes->group('sales', ['namespace' => 'App\Controllers\Api\Produksi', 'filter' => 'login'], function ($routes) {
-    $routes->post('get_data_by_id',              'SalesController::get_data_by_id');
-    $routes->post('save_checklist',              'SalesController::save_checklist');
-    $routes->post('get_data_komplain_by_id',    'SalesController::get_data_komplain_by_id');
-    $routes->post('batalkan_komplain',           'SalesController::batalkan_komplain');
-    $routes->post('save_komplain_sales',         'SalesController::save_komplain_sales');
-    $routes->post('get_data_serah_terima_by_id', 'SalesController::get_data_serah_terima_by_id');
-    $routes->post('save_serah_terima',           'SalesController::save_serah_terima');
 });
 
 $routes->group('', ['namespace' => 'App\Controllers\Web\Produksi', 'filter' => 'login'], function ($routes) {
-    $routes->get('checklist-group',    'ChecklistGroupController::index');
-    $routes->get('checklistGroup',      'ChecklistGroupController::index');
-    $routes->get('checklist-item',     'ChecklistItemController::index');
-    $routes->get('checklistItem',       'ChecklistItemController::index');
-    $routes->get('checklist-sub-item', 'ChecklistSubItemController::index');
-    $routes->get('checklistSubItem',    'ChecklistSubItemController::index');
     $routes->get('produksi/mobile',     'ProduksiController::produksiMobile');
-});
-
-$routes->group('checklistGroup', ['namespace' => 'App\Controllers\Api\Produksi', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'getAll', 'ChecklistGroupController::getAll');
-    $routes->post('getOne',                   'ChecklistGroupController::getOne');
-    $routes->post('add',                      'ChecklistGroupController::add');
-    $routes->post('edit',                     'ChecklistGroupController::edit');
-    $routes->post('remove',                   'ChecklistGroupController::remove');
-});
-
-$routes->group('checklistItem', ['namespace' => 'App\Controllers\Api\Produksi', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'getAll', 'ChecklistItemController::getAll');
-    $routes->post('getOne',                   'ChecklistItemController::getOne');
-    $routes->post('add',                      'ChecklistItemController::add');
-    $routes->post('edit',                     'ChecklistItemController::edit');
-    $routes->post('remove',                   'ChecklistItemController::remove');
-});
-
-$routes->group('checklistSubItem', ['namespace' => 'App\Controllers\Api\Produksi', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'getAll', 'ChecklistSubItemController::getAll');
-    $routes->post('getOne',                   'ChecklistSubItemController::getOne');
-    $routes->post('add',                      'ChecklistSubItemController::add');
-    $routes->post('edit',                     'ChecklistSubItemController::edit');
-    $routes->post('remove',                   'ChecklistSubItemController::remove');
-});
-
-$routes->group('api/checklist-group', ['namespace' => 'App\Controllers\Api\Produksi', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'getAll', 'ChecklistGroupController::getAll');
-    $routes->post('getOne',                   'ChecklistGroupController::getOne');
-    $routes->post('add',                      'ChecklistGroupController::add');
-    $routes->post('edit',                     'ChecklistGroupController::edit');
-    $routes->post('remove',                   'ChecklistGroupController::remove');
-});
-
-$routes->group('api/checklist-item', ['namespace' => 'App\Controllers\Api\Produksi', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'getAll', 'ChecklistItemController::getAll');
-    $routes->post('getOne',                   'ChecklistItemController::getOne');
-    $routes->post('add',                      'ChecklistItemController::add');
-    $routes->post('edit',                     'ChecklistItemController::edit');
-    $routes->post('remove',                   'ChecklistItemController::remove');
-});
-
-$routes->group('api/checklist-sub-item', ['namespace' => 'App\Controllers\Api\Produksi', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'getAll', 'ChecklistSubItemController::getAll');
-    $routes->post('getOne',                   'ChecklistSubItemController::getOne');
-    $routes->post('add',                      'ChecklistSubItemController::add');
-    $routes->post('edit',                     'ChecklistSubItemController::edit');
-    $routes->post('remove',                   'ChecklistSubItemController::remove');
 });
 
 $routes->group('api/target', ['namespace' => 'App\Controllers\Api\Siteplan', 'filter' => 'login'], function ($routes) {
@@ -1246,6 +1169,7 @@ $routes->group('api/sales-external', ['namespace' => 'App\Controllers\Api\SalesE
     $routes->post('save', 'SalesExternalController::saveMasterSales');
     $routes->get('history/(:num)', 'SalesExternalController::getSalesHistory/$1');
     $routes->get('list-active', 'SalesExternalController::getActiveSalesList');
+    $routes->post('quick-create', 'SalesExternalController::quickCreateSales');
 
     $routes->post('list-fee', 'SalesExternalController::listFeeSales');
     $routes->get('fee-detail/(:num)', 'SalesExternalController::getFeeDetail/$1');
@@ -1267,6 +1191,21 @@ $routes->group('api/sales-external', ['namespace' => 'App\Controllers\Api\SalesE
     $routes->post('sign-group', 'SalesExternalController::signPengajuanGroup');
     $routes->post('reject-group', 'SalesExternalController::rejectPengajuanGroup');
     $routes->post('recalculate-termin', 'SalesExternalController::recalculateTermin');
+});
+
+// ── Calon Konsumen (Sales Internal & External) ───────────────────────
+$routes->get('calon-konsumen', '\App\Controllers\Web\Sales\CalonKonsumenController::index', ['filter' => 'login']);
+$routes->group('api/calon-konsumen', ['namespace' => 'App\Controllers\Api\Sales', 'filter' => 'login'], function ($routes) {
+    $routes->get('meta', 'CalonKonsumenController::meta');
+    $routes->post('list', 'CalonKonsumenController::list');
+    $routes->get('detail/(:num)', 'CalonKonsumenController::detail/$1');
+    $routes->post('save', 'CalonKonsumenController::save');
+    $routes->post('status/(:num)', 'CalonKonsumenController::updateStatus/$1');
+    $routes->get('catatan/(:num)', 'CalonKonsumenController::getCatatan/$1');
+    $routes->post('catatan/(:num)', 'CalonKonsumenController::addCatatan/$1');
+    $routes->post('request-tarik/(:num)', 'CalonKonsumenController::requestTarik/$1');
+    $routes->post('request-respond/(:num)', 'CalonKonsumenController::requestRespond/$1');
+    $routes->get('kavling-options', 'CalonKonsumenController::kavlingOptions');
 });
 
 // ── Pusat Permohonan & Approval (Web & API Routes) ─────────────────

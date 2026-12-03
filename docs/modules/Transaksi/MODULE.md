@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-02 20:49:04` @ `6a3d481`  
+**Last Synced:** `2026-12-03 20:09:14` @ `3634aa2`  
 
 ## Purpose
 Modul inti (*Core Domain*) yang bertanggung jawab atas eksekusi transaksi jual-beli unit kavling, pengelolaan master daftar harga (*pricelist* `hargajual` & lampiran dokumen SK `file_hargajual`), penetapan harga jual akhir unit kavling (`set_harga`), pergantian konsumen (*consumer replacement*), pembaruan status transaksi & perintah bangun, serta alur pengajuan dan persetujuan pembukaan/request unit kavling (`kavling_request`). Dibangun dengan arsitektur modular **Thin Controller → Service → Repository**, pemisahan tegas antara Web Controller dan API Controller, serta dukungan penuh kontrak **`RAW_JSON_READY`** (`?format=raw` dan endpoint `/meta`) untuk kesiapan integrasi SPA/Mobile.
@@ -141,13 +141,13 @@ Modul inti (*Core Domain*) yang bertanggung jawab atas eksekusi transaksi jual-b
 ### Controllers (6)
 - `app/Controllers/Web/Transaksi/HargajualController.php` (37 baris, 1 public methods: `index()`)
 - `app/Controllers/Api/Transaksi/HargajualController.php` (155 baris, 8 public methods: `meta()`, `getDataTable()`, `getAll()`, `getOne()`, `add()`, `edit($id = null)`, `remove()`, `set_harga()`)
-- `app/Controllers/Api/Transaksi/TransaksiController.php` (344 baris, 6 public methods: `meta()`, `getByID()`, `getStatusByID()`, `saveTransaksi()`, `replaceConsumer()`, `saveStatus()`)
+- `app/Controllers/Api/Transaksi/TransaksiController.php` (345 baris, 6 public methods: `meta()`, `getByID()`, `getStatusByID()`, `saveTransaksi()`, `replaceConsumer()`, `saveStatus()`)
 - `app/Controllers/Api/Transaksi/MkdtController.php` (67 baris, 2 public methods: `history()`, `consumerReplacementHistory()`)
 - `app/Controllers/Api/Transaksi/KavlingRequestController.php` (425 baris, 6 public methods: `submit()`, `kavlingList()`, `list()`, `updateStatus()`, `applyUbahKavling()`, `cancel()`)
 - `app/Controllers/Api/Transaksi/KavlingController.php` (45 baris, 1 public methods: `getList()`)
 
 ### Services (3)
-- `app/Services/Transaksi/TransaksiService.php` (1116 baris, 9 public methods)
+- `app/Services/Transaksi/TransaksiService.php` (1127 baris, 9 public methods)
 - `app/Services/Transaksi/KavlingRequestService.php` (1385 baris, 8 public methods)
 - `app/Services/Transaksi/HargaJualService.php` (576 baris, 11 public methods)
 
@@ -165,9 +165,8 @@ Modul inti (*Core Domain*) yang bertanggung jawab atas eksekusi transaksi jual-b
 ### Views (1 folder)
 - `app/Views/hargajual` (1 file: `index.php`)
 
-### JavaScript (3 file)
+### JavaScript (2 file)
 - `public/assets/js/hargajual.js` (843 baris)
-- `public/assets/js/siteplan/sales.js` (525 baris)
 - `public/assets/js/siteplan/request-kavling.js` (2598 baris)
 
 ### Zero-Downtime Shims (11 file)

@@ -599,6 +599,27 @@
                                             </div>
                                         </div>
 
+                                        <!-- Card Catatan Sales / Calon Konsumen -->
+                                        <div class="card detail-summary-section-card scn-summary-card scn-sales-card mt-1 mb-0" id="dt-sales-notes-card">
+                                            <div class="card-body p-1">
+                                                <div class="scn-card-header">
+                                                    <div class="scn-card-title-wrap">
+                                                        <div class="detail-card-icon-pill mr-25 bg-light-primary text-primary">
+                                                            <i class="fas fa-user-tag"></i>
+                                                        </div>
+                                                        <h5 class="mb-0 font-weight-bold">Catatan Sales / Calon Konsumen</h5>
+                                                        <span class="scn-count-pill" id="dt-sales-notes-count">0</span>
+                                                    </div>
+                                                </div>
+                                                <div id="dt-sales-notes-list" class="scn-sales-list">
+                                                    <div class="scn-empty-banner mb-0">
+                                                        <i class="far fa-comment-dots"></i>
+                                                        <span>Belum ada catatan sales / calon konsumen untuk kavling ini.</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
                                         <!-- Hidden Shims untuk kompatibilitas script legacy -->
                                         <div class="d-none" id="detail-legacy-shims">
                                             <span id="s-status_mkdt">-</span>

@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-16 14:59:16` @ `af95026`  
+**Last Synced:** `2026-12-03 20:09:15` @ `3634aa2`  
 
 ## Purpose
 Pencatatan riwayat perubahan data krusial, log transaksi, dan jejak aktivitas user untuk kepatuhan tata kelola, rekonsiliasi data, serta penelusuran debugging audit menyeluruh di seluruh divisi SIGAPP.
@@ -51,10 +51,10 @@ Pencatatan riwayat perubahan data krusial, log transaksi, dan jejak aktivitas us
 - `app/Controllers/Api/AuditTrail/HistoryController.php` (168 baris, 3 public methods: `meta()`, `list()`, `kavling()`)
 
 ### Services (1)
-- `app/Services/AuditTrail/HistoryService.php` (248 baris, 8 public methods)
+- `app/Services/AuditTrail/HistoryService.php` (254 baris, 8 public methods)
 
 ### Repositories (1)
-- `app/Repositories/AuditTrail/HistoryRepository.php` (206 baris, 10 public methods: `hasTable()`, `insert(array $fields)`, `getList(array $filters, int $limit, int $offset)`, `count(array $filters)`, `getByKavling(int $idKavling, array $modules, int $limit, int $offset)`, `countByKavling(int $idKavling, array $modules)`, `getByReferenceAction(string $module, int $referenceId, string $action)`, `getProyekIdByKavling(int $idKavling)`, `getTargetSiteplanProyekId(int $referenceId)`, `getCashoutProyekIds(int $idCashoutSubkon)`)
+- `app/Repositories/AuditTrail/HistoryRepository.php` (207 baris, 10 public methods: `hasTable()`, `insert(array $fields)`, `getList(array $filters, int $limit, int $offset)`, `count(array $filters)`, `getByKavling(int $idKavling, array $modules, int $limit, int $offset)`, `countByKavling(int $idKavling, array $modules)`, `getByReferenceAction(string $module, int $referenceId, string $action)`, `getProyekIdByKavling(int $idKavling)`, `getTargetSiteplanProyekId(int $referenceId)`, `getCashoutProyekIds(int $idCashoutSubkon)`)
 
 ### Models (1)
 - `app/Models/HistoryLogModel.php`

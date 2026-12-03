@@ -22,6 +22,7 @@ $moduleList = [
     ['key' => 'cashout_subkon', 'label' => 'Cashout Subkon', 'icon' => 'fa-hard-hat'],
     ['key' => 'mgm', 'label' => 'MGM', 'icon' => 'fa-users'],
     ['key' => 'tiket_masalah', 'label' => 'Tiket Masalah', 'icon' => 'fa-exclamation-triangle'],
+    ['key' => 'calon_konsumen', 'label' => 'Calon Konsumen', 'icon' => 'fa-user-plus'],
 ];
 ?>
 <link rel="stylesheet" type="text/css" href="<?= base_url('app-assets/vendors/css/extensions/sweetalert2.min.css') ?>">
@@ -505,6 +506,33 @@ $moduleList = [
             </div>
             <div class="modal-body" id="permohonan-mgm-body"></div>
             <div class="modal-footer flex-wrap" id="permohonan-mgm-actions">
+                <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ======================================================================
+     MODAL 8: CALON KONSUMEN REQUEST TARIK DATA
+     ====================================================================== -->
+<div class="modal fade" id="permohonan-calon-konsumen-modal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
+        <div class="modal-content border">
+            <div class="modal-header bg-white border-bottom">
+                <h5 class="modal-title d-flex align-items-center mb-0" style="gap: .65rem;">
+                    <span class="permohonan-modal-title-icon"><i class="fas fa-user-plus"></i></span>
+                    <span>
+                        <span id="permohonan-ck-title">Detail Request Calon Konsumen</span>
+                        <small class="d-block text-muted font-weight-normal" id="permohonan-ck-subtitle">Request Tarik Data ke MKDT</small>
+                    </span>
+                </h5>
+                <div class="permohonan-modal-header-right">
+                    <span class="permohonan-status-badge permohonan-status--warning" id="permohonan-ck-status">Menunggu MKDT</span>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Tutup">&times;</button>
+                </div>
+            </div>
+            <div class="modal-body bg-light p-1" id="permohonan-ck-body"></div>
+            <div class="modal-footer bg-white border-top flex-wrap" id="permohonan-ck-actions">
                 <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Tutup</button>
             </div>
         </div>

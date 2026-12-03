@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-10-23 13:52:13` @ `ad0c900`  
+**Last Synced:** `2026-12-03 20:09:15` @ `3634aa2`  
 
 ## Purpose
 Manajemen kepegawaian, struktur divisi, hak akses menu, akun pengguna, dan profil perusahaan.
@@ -89,23 +89,23 @@ Manajemen kepegawaian, struktur divisi, hak akses menu, akun pengguna, dan profi
 
 ## File Inventory
 ### Controllers (6)
-- `app/Controllers/Web/UserManagement/PenggunaController.php` (25 baris, 1 public methods)
-- `app/Controllers/Api/UserManagement/PenggunaController.php` (71 baris, 6 public methods)
-- `app/Controllers/Web/UserManagement/KaryawanController.php` (25 baris, 1 public methods)
-- `app/Controllers/Api/UserManagement/KaryawanController.php` (66 baris, 5 public methods)
-- `app/Controllers/Web/UserManagement/ProfilController.php` (41 baris, 2 public methods)
-- `app/Controllers/Api/UserManagement/ProfilController.php` (31 baris, 1 public methods)
+- `app/Controllers/Web/UserManagement/PenggunaController.php` (25 baris, 1 public methods: `index()`)
+- `app/Controllers/Api/UserManagement/PenggunaController.php` (71 baris, 6 public methods: `getAll()`, `getOne()`, `add()`, `edit($id = null)`, `edit_user()`, `remove()`)
+- `app/Controllers/Web/UserManagement/KaryawanController.php` (25 baris, 1 public methods: `index()`)
+- `app/Controllers/Api/UserManagement/KaryawanController.php` (66 baris, 5 public methods: `getAll()`, `getOne()`, `add()`, `edit($id = null)`, `remove()`)
+- `app/Controllers/Web/UserManagement/ProfilController.php` (41 baris, 2 public methods: `index()`, `update()`)
+- `app/Controllers/Api/UserManagement/ProfilController.php` (31 baris, 1 public methods: `update($id = null)`)
 
 ### Services (3)
-- `app/Services/UserManagement/PenggunaService.php` (346 baris)
-- `app/Services/UserManagement/KaryawanService.php` (242 baris)
-- `app/Services/UserManagement/ProfilService.php` (230 baris)
+- `app/Services/UserManagement/PenggunaService.php` (346 baris, 6 public methods)
+- `app/Services/UserManagement/KaryawanService.php` (242 baris, 6 public methods)
+- `app/Services/UserManagement/ProfilService.php` (229 baris, 3 public methods)
 
 ### Repositories (4)
-- `app/Repositories/UserManagement/PenggunaRepository.php` (107 baris)
-- `app/Repositories/UserManagement/KaryawanRepository.php` (110 baris)
-- `app/Repositories/UserManagement/ProfilRepository.php` (58 baris)
-- `app/Repositories/DivisiRepository.php` (42 baris)
+- `app/Repositories/UserManagement/PenggunaRepository.php` (107 baris, 8 public methods: `getAll()`, `findById(int $id)`, `findRawUser(int $id)`, `insertUser(array $data)`, `updateUser(int $id, array $data)`, `syncGroup(int $userId, int $groupId)`, `syncPermission(int $userId, int $permissionId)`, `toggleActive(int $id, int $newActiveStatus)`)
+- `app/Repositories/UserManagement/KaryawanRepository.php` (110 baris, 10 public methods: `getAll()`, `getUnlinkedKaryawan()`, `findByNik(string $nik)`, `findByUserId(int $userId)`, `insert(array $data)`, `update(string $nik, array $data)`, `linkUser(string $nik, int $userId)`, `toggleStatus(string $nik, int $newStatus)`, `getDivisiList()`, `getLevelList()`)
+- `app/Repositories/UserManagement/ProfilRepository.php` (58 baris, 4 public methods: `getUserRow(int $userId)`, `getDepartmentName(int $userId)`, `updateUser(int $userId, array $fields)`, `syncKaryawanName(int $userId, string $name)`)
+- `app/Repositories/DivisiRepository.php` (42 baris, 2 public methods: `findAll(int $limit = null, int $offset = 0)`, `findById($id)`)
 
 ### Models (5)
 - `app/Models/KaryawanModel.php`
@@ -115,8 +115,8 @@ Manajemen kepegawaian, struktur divisi, hak akses menu, akun pengguna, dan profi
 - `app/Models/ProfilePerusahaanModel.php`
 
 ### Views (2 folder)
-- `app/Views/user` (4 file)
-- `app/Views/master` (9 file)
+- `app/Views/user` (4 file: `login.php`, `profil.php`, `register.php`, `setuser.php`)
+- `app/Views/master` (9 file: `aksesproyek.php`, `cluster.php`, `configcolor.php`, `jalan.php`, `karyawan.php`, `listbank.php`, `pengaturanWarna.php`, `proyek.php`, `tipe.php`)
 
 ### JavaScript (0 file)
 

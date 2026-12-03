@@ -85,7 +85,7 @@ class PermohonanController extends BaseApiController
         $input = $this->readRequestData();
         $rules = [
             'scope'     => 'permit_empty|in_list[assigned_to_me,my_requests,department_monitoring]',
-            'module'    => 'permit_empty|in_list[all,bpb,fee_sales,kavling_request,tagihan_direksi,cashout_subkon,mgm,tiket_masalah]',
+            'module'    => 'permit_empty|in_list[all,bpb,fee_sales,kavling_request,tagihan_direksi,cashout_subkon,mgm,tiket_masalah,calon_konsumen]',
             'status'    => 'permit_empty|max_length[50]',
             'id_proyek' => 'permit_empty|integer',
             'search'    => 'permit_empty|max_length[120]',

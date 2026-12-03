@@ -156,6 +156,76 @@ class SalesExternalService
     }
 
     /**
+     * Quick-create Master Sales langsung dari dropdown Select2 (Calon Konsumen / NUP / Isi Data Konsumen).
+     */
+    public function quickCreateSales(string $nama, string $kontak = '', ?int $userId = null): array
+    {
+        $cleanNama   = trim($nama);
+        $cleanKontak = trim($kontak);
+
+        if ($cleanNama === '') {
+            throw new RuntimeException('Nama sales wajib diisi.');
+        }
+
+        $existing = $this->salesRepo->findActiveSalesByNama($cleanNama);
+        if ($existing) {
+            return [
+                'id'          => (int) $existing->id,
+                'nama'        => (string) $existing->nama,
+                'kontak'      => (string) ($existing->kontak ?? ''),
+                'has_pks'     => (int) ($existing->has_pks ?? 0),
+                'is_existing' => true,
+            ];
+        }
+
+        $this->db->transStart();
+
+        try {
+            $salesId = (int) $this->salesModel->insert([
+                'nama'         => $cleanNama,
+                'kontak'       => $cleanKontak,
+                'fee_subsidi'  => 1.00,
+                'fee_komersil' => 1.00,
+                'status'       => 'active',
+                'has_pks'      => 0,
+                'catatan'      => 'Quick-create dari dropdown Sales',
+                'created_by'   => $userId,
+                'updated_by'   => $userId,
+            ], true);
+
+            if ($salesId <= 0) {
+                throw new RuntimeException('Gagal menambahkan master sales baru.');
+            }
+
+            $this->salesHistoryModel->insert([
+                'id_sales'          => $salesId,
+                'fee_subsidi_baru'  => 1.00,
+                'fee_komersil_baru' => 1.00,
+                'catatan'           => 'Pendaftaran Quick-Create Master Sales (non-PKS)',
+                'created_by'        => $userId,
+                'created_at'        => date('Y-m-d H:i:s'),
+            ]);
+
+            $this->db->transComplete();
+
+            if ($this->db->transStatus() === false) {
+                throw new RuntimeException('Transaksi database gagal saat menambahkan master sales.');
+            }
+
+            return [
+                'id'          => $salesId,
+                'nama'        => $cleanNama,
+                'kontak'      => $cleanKontak,
+                'has_pks'     => 0,
+                'is_existing' => false,
+            ];
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
+    }
+
+    /**
      * Simpan / Perbarui Header Fee Sales dan Bangkitkan Termin Pencairan
      */
     public function saveFeeHeader(array $data, int|bool|null $userId = null, bool $sendNotification = true): array

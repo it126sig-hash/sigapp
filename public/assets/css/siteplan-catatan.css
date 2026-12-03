@@ -1266,3 +1266,149 @@
 .dark-layout #modal_divisi4 .mkdt-catatan-pagination {
     border-color: rgba(255, 255, 255, .08);
 }
+
+/* --------------------------------------------------------------------------
+   7. #modal_detail — Catatan Sales / Calon Konsumen (#dt-sales-notes-card)
+   -------------------------------------------------------------------------- */
+#modal_detail .scn-sales-list {
+    display: flex;
+    flex-direction: column;
+    gap: .55rem;
+    max-height: 320px;
+    overflow-y: auto;
+    padding-right: .15rem;
+}
+
+#modal_detail .scn-sales-item {
+    padding: .68rem .85rem;
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-left: 3px solid #2057a3;
+    border-radius: 6px;
+}
+
+#modal_detail .scn-sales-item[data-status="confirm"] {
+    border-left-color: #15803d;
+}
+
+#modal_detail .scn-sales-item[data-status="batal"] {
+    border-left-color: #dc2626;
+}
+
+#modal_detail .scn-sales-item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .35rem .6rem;
+    margin-bottom: .3rem;
+}
+
+#modal_detail .scn-sales-item-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem;
+}
+
+#modal_detail .scn-sales-source-badge,
+#modal_detail .scn-sales-status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: .14rem .5rem;
+    border-radius: 999px;
+    font-size: .69rem;
+    font-weight: 700;
+    line-height: 1.25;
+    border: 1px solid transparent;
+}
+
+#modal_detail .scn-sales-source-badge--internal {
+    background: #edf3ff;
+    color: #2057a3;
+    border-color: #bfdbfe;
+}
+
+#modal_detail .scn-sales-source-badge--external {
+    background: #ecfeff;
+    color: #155e75;
+    border-color: #a5f3fc;
+}
+
+#modal_detail .scn-sales-status-badge--follow_up {
+    background: #fff7ed;
+    color: #9a3412;
+    border-color: #fed7aa;
+}
+
+#modal_detail .scn-sales-status-badge--confirm {
+    background: #ecfdf3;
+    color: #166534;
+    border-color: #bbf7d0;
+}
+
+#modal_detail .scn-sales-status-badge--batal {
+    background: #fef2f2;
+    color: #991b1b;
+    border-color: #fecaca;
+}
+
+#modal_detail .scn-sales-konsumen {
+    color: #111827;
+    font-size: .83rem;
+    font-weight: 700;
+}
+
+#modal_detail .scn-sales-item-sales {
+    color: #374151;
+    font-size: .77rem;
+    margin-bottom: .32rem;
+}
+
+#modal_detail .scn-sales-item-sales strong {
+    color: #111827;
+}
+
+#modal_detail .scn-sales-item-body {
+    color: #111827;
+    font-size: .83rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin-bottom: .35rem;
+}
+
+#modal_detail .scn-sales-item-foot {
+    color: #6b7280;
+    font-size: .73rem;
+    padding-top: .25rem;
+    border-top: 1px solid #edf0f2;
+}
+
+#modal_detail .scn-sales-item-foot strong {
+    color: #374151;
+}
+
+.dark-layout #modal_detail .scn-sales-item {
+    background: #1f273b;
+    border-color: rgba(255, 255, 255, .08);
+}
+
+.dark-layout #modal_detail .scn-sales-konsumen,
+.dark-layout #modal_detail .scn-sales-item-sales strong,
+.dark-layout #modal_detail .scn-sales-item-body {
+    color: #f3f4f6;
+}
+
+.dark-layout #modal_detail .scn-sales-item-sales,
+.dark-layout #modal_detail .scn-sales-item-foot {
+    color: #9ca3af;
+}
+
+.dark-layout #modal_detail .scn-sales-item-foot {
+    border-color: rgba(255, 255, 255, .08);
+}
+
+.dark-layout #modal_detail .scn-sales-item-foot strong {
+    color: #e5e7eb;
+}

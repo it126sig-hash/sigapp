@@ -128,7 +128,6 @@ class SiteplanService
         ];
 
         if ($this->userInGroups(['1', '7', '8'])) {
-            $viewData['list']                     = $this->siteplanRepository->getChecklistSubItemsWithGroup($idProyek);
             $hasAkses['proyek']                   = $this->siteplanRepository->userHasProjectAccess($proyek, $userId);
             $hasAkses['update_tanggal_pembangunan'] = true;
         } elseif ($this->userInGroups(['5'])) {
@@ -227,7 +226,6 @@ class SiteplanService
             'pph'              => $this->siteplanRepository->getPphList(),
             'ppn'              => $this->siteplanRepository->getPpnList(),
             'li_keu'           => $this->keuanganRepository->getLIKeu(),
-            'checklist'        => $this->siteplanRepository->getChecklistSubItemsWithGroup($resolvedProyekId),
             'permissions'      => [
                 'role_id'                    => $roleId,
                 'is_admin'                   => $isAdmin,

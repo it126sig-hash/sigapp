@@ -1,0 +1,679 @@
+/* ==========================================================================
+   MODUL: CALON KONSUMEN (/calon-konsumen)
+   Scope: .calon-konsumen-page, #modal-calon-konsumen-*
+   Acuan: .agents/skills/sigapp-ui-acuan/SKILL.md
+   ========================================================================== */
+
+.swal2-container {
+    z-index: 12000 !important;
+}
+
+.calon-konsumen-page {
+    --ck-primary: #2057a3;
+    --ck-primary-dark: #163f78;
+    --ck-primary-soft: #edf4ff;
+    --ck-info: #1f7a8c;
+    --ck-success: #15803d;
+    --ck-success-soft: #ecfdf3;
+    --ck-warning: #d97706;
+    --ck-warning-soft: #fff7ed;
+    --ck-danger: #dc2626;
+    --ck-danger-soft: #fef2f2;
+    --ck-neutral: #4b5563;
+    --ck-neutral-soft: #f3f4f6;
+    --ck-border: #e5e7eb;
+    --ck-input-border: #d8dde3;
+    --ck-text: #111827;
+    --ck-text-secondary: #374151;
+    --ck-muted: #6b7280;
+    --ck-bg-subtle: #f3f5f7;
+    --ck-surface: #ffffff;
+}
+
+.calon-konsumen-page [hidden] {
+    display: none !important;
+}
+
+.calon-konsumen-page .ck-subtitle {
+    color: var(--ck-muted);
+    font-size: .86rem;
+    margin-top: .25rem;
+}
+
+/* Primary & Outline Buttons */
+.calon-konsumen-page .btn-primary,
+#modal-calon-konsumen-form .btn-primary,
+#modal-calon-konsumen-detail .btn-primary,
+#modal-calon-konsumen-request .btn-primary,
+#modal-calon-konsumen-status .btn-primary {
+    background-color: #2057a3 !important;
+    border-color: #2057a3 !important;
+}
+
+.calon-konsumen-page .btn-primary:hover,
+.calon-konsumen-page .btn-primary:focus,
+#modal-calon-konsumen-form .btn-primary:hover,
+#modal-calon-konsumen-detail .btn-primary:hover,
+#modal-calon-konsumen-request .btn-primary:hover,
+#modal-calon-konsumen-status .btn-primary:hover {
+    background-color: #163f78 !important;
+    border-color: #163f78 !important;
+}
+
+.calon-konsumen-page .btn-outline-primary,
+#modal-calon-konsumen-form .btn-outline-primary,
+#modal-calon-konsumen-detail .btn-outline-primary {
+    border-color: #2057a3;
+    color: #2057a3;
+}
+
+.calon-konsumen-page .btn-outline-primary:hover,
+#modal-calon-konsumen-form .btn-outline-primary:hover,
+#modal-calon-konsumen-detail .btn-outline-primary:hover {
+    background-color: #2057a3;
+    border-color: #2057a3;
+    color: #fff;
+}
+
+/* Main Card & Filter Toolbar */
+.calon-konsumen-page .card {
+    border: 1px solid var(--ck-border);
+    border-radius: 8px;
+    box-shadow: none;
+    background: var(--ck-surface);
+}
+
+.calon-konsumen-page .card-header {
+    background: var(--ck-surface);
+    border-bottom: 1px solid var(--ck-border);
+    padding: 1rem 1.25rem;
+}
+
+.calon-konsumen-page .ck-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(220px, 1.4fr);
+    gap: .75rem;
+    align-items: end;
+    width: 100%;
+}
+
+.calon-konsumen-page .ck-filter-group label {
+    display: block;
+    color: var(--ck-muted);
+    font-size: .74rem;
+    font-weight: 700;
+    margin-bottom: .3rem;
+}
+
+.calon-konsumen-page .ck-search-wrap {
+    position: relative;
+}
+
+.calon-konsumen-page .ck-search-icon {
+    position: absolute;
+    left: .8rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--ck-muted);
+    pointer-events: none;
+}
+
+.calon-konsumen-page #ck-filter-search {
+    padding-left: 2.2rem;
+    padding-right: 2.1rem;
+}
+
+.calon-konsumen-page .ck-search-clear {
+    position: absolute;
+    right: .55rem;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 0;
+    background: transparent;
+    color: var(--ck-muted);
+    padding: .2rem .35rem;
+    cursor: pointer;
+}
+
+.calon-konsumen-page .ck-active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+    padding-top: .75rem;
+    margin-top: .75rem;
+    border-top: 1px dashed var(--ck-border);
+}
+
+.calon-konsumen-page .ck-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .25rem .6rem;
+    border-radius: 999px;
+    background: var(--ck-primary-soft);
+    border: 1px solid #d5e4fa;
+    color: #2057a3;
+    font-size: .74rem;
+    font-weight: 600;
+}
+
+.calon-konsumen-page .ck-filter-chip button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    line-height: 1;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+/* Table Styling */
+.calon-konsumen-page #ck-table thead th,
+.calon-konsumen-page #ck-table tbody td {
+    text-align: left !important;
+}
+
+.calon-konsumen-page #ck-table thead th {
+    background: #f8fafc;
+    color: var(--ck-muted);
+    font-size: .74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+    border-top: 0;
+    border-bottom: 1px solid var(--ck-border);
+    white-space: nowrap;
+}
+
+.calon-konsumen-page #ck-table tbody td {
+    vertical-align: top;
+    color: var(--ck-text);
+    font-size: .84rem;
+    border-color: #eef1f4;
+}
+
+.calon-konsumen-page .ck-konsumen-cell {
+    display: flex;
+    align-items: flex-start;
+    gap: .55rem;
+}
+
+.calon-konsumen-page .ck-konsumen-body {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.calon-konsumen-page .ck-proyek-thumb-wrap {
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    margin-top: 2px;
+}
+
+.calon-konsumen-page .ck-proyek-thumb {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    object-fit: cover;
+    display: block;
+    border: 1px solid var(--ck-border);
+    background: #f8fafc;
+}
+
+.calon-konsumen-page .ck-proyek-thumb--fallback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--ck-primary-soft);
+    color: var(--ck-primary);
+    border-color: #c7daf7;
+    font-size: .64rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+}
+
+.calon-konsumen-page .ck-primary-name {
+    font-weight: 700;
+    color: var(--ck-text);
+}
+
+.calon-konsumen-page .ck-meta-line {
+    font-size: .76rem;
+    color: var(--ck-muted);
+    margin-top: .15rem;
+    overflow-wrap: anywhere;
+}
+
+.calon-konsumen-page .ck-note-preview {
+    max-width: 240px;
+    font-size: .78rem;
+    color: var(--ck-text-secondary);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.calon-konsumen-page .ck-actions-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: .35rem;
+}
+
+.calon-konsumen-page .ck-actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: .3rem;
+}
+
+.calon-konsumen-page .ck-actions-wrap .btn,
+.calon-konsumen-page #ck-mobile-list .ck-mobile-card-actions .btn {
+    padding: .28rem .55rem;
+    font-size: .74rem;
+    line-height: 1.25;
+    font-weight: 600;
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+/* Semantic Status & Sumber Badges */
+.calon-konsumen-page .ck-badge,
+#modal-calon-konsumen-detail .ck-badge,
+#modal-calon-konsumen-request .ck-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .22rem .55rem;
+    border-radius: 999px;
+    font-size: .72rem;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.ck-badge--follow-up {
+    background: #edf3ff;
+    color: #2057a3;
+    border: 1px solid #2057a3;
+}
+
+.ck-badge--confirm {
+    background: #ecfdf3;
+    color: #166534;
+    border: 1px solid #15803d;
+}
+
+.ck-badge--batal {
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #dc2626;
+}
+
+.ck-badge--sumber-internal {
+    background: #edf3ff;
+    color: #2057a3;
+    border: 1px solid #bfdbfe;
+}
+
+.ck-badge--sumber-external {
+    background: #fff7ed;
+    color: #9a3412;
+    border: 1px solid #fdba74;
+}
+
+.ck-badge--tarik-belum {
+    background: #f3f4f6;
+    color: #4b5563;
+    border: 1px solid #d1d5db;
+}
+
+.ck-badge--tarik-diajukan {
+    background: #fff7ed;
+    color: #9a3412;
+    border: 1px solid #d97706;
+}
+
+.ck-badge--tarik-done {
+    background: #ecfdf3;
+    color: #166534;
+    border: 1px solid #15803d;
+}
+
+.ck-badge--note-count {
+    background: #f3f4f6;
+    color: #374151;
+    border: 1px solid #d1d5db;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Mobile List hidden on desktop */
+.calon-konsumen-page #ck-mobile-list {
+    display: none;
+}
+
+/* ==========================================================================
+   MODAL BASELINE (#modal_detail / #bpb-detail-modal)
+   ========================================================================== */
+#modal-calon-konsumen-form .modal-dialog,
+#modal-calon-konsumen-detail .modal-dialog {
+    margin: 1rem auto;
+    max-width: min(1040px, calc(100vw - 32px));
+}
+
+#modal-calon-konsumen-form .modal-content,
+#modal-calon-konsumen-detail .modal-content,
+#modal-calon-konsumen-request .modal-content,
+#modal-calon-konsumen-status .modal-content {
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    box-shadow: 0 18px 42px rgba(15, 23, 42, .16);
+    overflow: hidden;
+}
+
+#modal-calon-konsumen-form .modal-header,
+#modal-calon-konsumen-detail .modal-header,
+#modal-calon-konsumen-request .modal-header,
+#modal-calon-konsumen-status .modal-header {
+    align-items: center;
+    background: #fff;
+    border-bottom: 1px solid #e5e7eb;
+    padding: .9rem 1.25rem;
+    gap: .75rem;
+}
+
+#modal-calon-konsumen-form .modal-title,
+#modal-calon-konsumen-detail .modal-title,
+#modal-calon-konsumen-request .modal-title,
+#modal-calon-konsumen-status .modal-title {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    color: #111827;
+    font-size: 1.02rem;
+    font-weight: 700;
+    margin: 0;
+}
+
+.ck-modal-title-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: .65rem;
+    background: #edf4ff;
+    color: #2057a3;
+    flex: 0 0 36px;
+}
+
+.ck-modal-header-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem;
+    margin-left: auto;
+}
+
+#modal-calon-konsumen-form .modal-body,
+#modal-calon-konsumen-detail .modal-body,
+#modal-calon-konsumen-request .modal-body,
+#modal-calon-konsumen-status .modal-body {
+    background: #f3f5f7;
+    max-height: calc(100vh - 9.5rem);
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+#modal-calon-konsumen-form .modal-footer,
+#modal-calon-konsumen-detail .modal-footer,
+#modal-calon-konsumen-request .modal-footer,
+#modal-calon-konsumen-status .modal-footer {
+    background: #fff;
+    border-top: 1px solid #e5e7eb;
+    padding: .8rem 1.25rem;
+    gap: .45rem;
+}
+
+#modal-calon-konsumen-form .card,
+#modal-calon-konsumen-detail .card,
+#modal-calon-konsumen-request .card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: none;
+    margin-bottom: 1rem;
+}
+
+#modal-calon-konsumen-detail .info-row,
+#modal-calon-konsumen-request .info-row {
+    background: #f9fafb;
+    border: 1px solid #edf0f2;
+    border-radius: 6px;
+    padding: .5rem .65rem;
+    margin-bottom: .5rem;
+}
+
+#modal-calon-konsumen-detail .info-label,
+#modal-calon-konsumen-request .info-label {
+    display: block;
+    color: #6b7280;
+    font-size: .74rem;
+    font-weight: 700;
+    margin-bottom: .15rem;
+}
+
+#modal-calon-konsumen-detail .info-value,
+#modal-calon-konsumen-request .info-value {
+    color: #111827;
+    font-weight: 600;
+    font-size: .88rem;
+    overflow-wrap: anywhere;
+}
+
+/* Catatan Timeline */
+#modal-calon-konsumen-detail .ck-catatan-item {
+    padding: .7rem .85rem;
+    border-left: 3px solid #2057a3;
+    background: #f8fafc;
+    border-radius: 0 6px 6px 0;
+    margin-bottom: .55rem;
+}
+
+#modal-calon-konsumen-detail .ck-catatan-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: .35rem;
+    font-size: .75rem;
+    color: #6b7280;
+    margin-bottom: .25rem;
+}
+
+#modal-calon-konsumen-detail .ck-catatan-text {
+    color: #111827;
+    font-size: .86rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+#modal-calon-konsumen-detail .ck-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* ==========================================================================
+   DARK LAYOUT SUPPORT
+   ========================================================================== */
+.dark-layout .calon-konsumen-page {
+    --ck-border: rgba(255, 255, 255, .1);
+    --ck-input-border: rgba(255, 255, 255, .14);
+    --ck-text: #e2e8f0;
+    --ck-text-secondary: #cbd5e1;
+    --ck-muted: #94a3b8;
+    --ck-bg-subtle: #1e2638;
+    --ck-surface: #283046;
+}
+
+.dark-layout .calon-konsumen-page #ck-table thead th {
+    background: #21293d;
+}
+
+.dark-layout .calon-konsumen-page #ck-table tbody td {
+    border-color: rgba(255, 255, 255, .07);
+}
+
+.dark-layout #modal-calon-konsumen-form .modal-header,
+.dark-layout #modal-calon-konsumen-form .modal-footer,
+.dark-layout #modal-calon-konsumen-detail .modal-header,
+.dark-layout #modal-calon-konsumen-detail .modal-footer,
+.dark-layout #modal-calon-konsumen-request .modal-header,
+.dark-layout #modal-calon-konsumen-request .modal-footer,
+.dark-layout #modal-calon-konsumen-status .modal-header,
+.dark-layout #modal-calon-konsumen-status .modal-footer,
+.dark-layout #modal-calon-konsumen-form .card,
+.dark-layout #modal-calon-konsumen-detail .card,
+.dark-layout #modal-calon-konsumen-request .card {
+    background: #283046;
+    border-color: rgba(255, 255, 255, .08);
+    color: #e2e8f0;
+}
+
+.dark-layout #modal-calon-konsumen-form .modal-body,
+.dark-layout #modal-calon-konsumen-detail .modal-body,
+.dark-layout #modal-calon-konsumen-request .modal-body,
+.dark-layout #modal-calon-konsumen-status .modal-body {
+    background: #161d31;
+}
+
+.dark-layout #modal-calon-konsumen-detail .info-row,
+.dark-layout #modal-calon-konsumen-request .info-row,
+.dark-layout #modal-calon-konsumen-detail .ck-catatan-item {
+    background: #21293d;
+    border-color: rgba(255, 255, 255, .08);
+}
+
+.dark-layout #modal-calon-konsumen-detail .info-value,
+.dark-layout #modal-calon-konsumen-request .info-value,
+.dark-layout #modal-calon-konsumen-detail .ck-catatan-text,
+.dark-layout #modal-calon-konsumen-form .modal-title,
+.dark-layout #modal-calon-konsumen-detail .modal-title,
+.dark-layout #modal-calon-konsumen-request .modal-title,
+.dark-layout #modal-calon-konsumen-status .modal-title {
+    color: #e2e8f0;
+}
+
+/* ==========================================================================
+   RESPONSIVITAS MOBILE (< 992px & < 768px)
+   ========================================================================== */
+@media (max-width: 1199.98px) {
+    .calon-konsumen-page .ck-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .calon-konsumen-page .ck-filter-group--search {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .calon-konsumen-page {
+        padding-bottom: 4.5rem;
+    }
+
+    .calon-konsumen-page .ck-filter-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .calon-konsumen-page .card-datatable {
+        overflow: visible;
+    }
+
+    .calon-konsumen-page #ck-table {
+        display: none !important;
+    }
+
+    .calon-konsumen-page #ck-mobile-list {
+        display: flex !important;
+        flex-direction: column;
+        gap: .75rem;
+        padding: .85rem;
+    }
+
+    .calon-konsumen-page .ck-mobile-card {
+        background: var(--ck-surface);
+        border: 1px solid var(--ck-border);
+        border-left: 4px solid #2057a3;
+        border-radius: 10px;
+        padding: .85rem;
+        display: flex;
+        flex-direction: column;
+        gap: .55rem;
+    }
+
+    .calon-konsumen-page .ck-mobile-card-head {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: .4rem;
+    }
+
+    .calon-konsumen-page .ck-mobile-card-meta {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .45rem .75rem;
+        background: #f9fafb;
+        border: 1px solid #edf0f2;
+        border-radius: 6px;
+        padding: .5rem .6rem;
+        font-size: .78rem;
+    }
+
+    .calon-konsumen-page .ck-mobile-card-meta small {
+        display: block;
+        color: var(--ck-muted);
+        font-size: .68rem;
+        font-weight: 700;
+    }
+
+    .calon-konsumen-page .ck-mobile-card-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: .35rem;
+        padding-top: .45rem;
+        border-top: 1px solid #eef1f4;
+    }
+
+    #modal-calon-konsumen-form .modal-dialog,
+    #modal-calon-konsumen-detail .modal-dialog {
+        margin: .5rem auto;
+        max-width: calc(100vw - 16px);
+    }
+
+    #modal-calon-konsumen-form .modal-body,
+    #modal-calon-konsumen-detail .modal-body {
+        max-height: calc(100vh - 8.5rem);
+        padding: .75rem;
+    }
+
+    #modal-calon-konsumen-detail .nav-tabs,
+    #modal-calon-konsumen-detail .nav-pills {
+        flex-direction: row !important;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: .25rem;
+    }
+
+    #modal-calon-konsumen-detail .nav-tabs .nav-link,
+    #modal-calon-konsumen-detail .nav-pills .nav-link {
+        white-space: nowrap;
+    }
+}

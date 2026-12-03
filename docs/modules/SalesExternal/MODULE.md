@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-22 11:25:18` @ `e374c49`  
+**Last Synced:** `2026-12-03 20:09:25` @ `3634aa2`  
 
 ## Purpose
 Pengelolaan Master Data Sales External (agen/broker properti independen), perjanjian kerjasama (PKS), tarif komisi (subsidi & komersil), riwayat audit tarif, integrasi transaksi konsumen MKDT, pengaturan matriks hak akses (`fee_sales_setting_akses`), tracking dan pencairan Fee Sales bertahap (skema 100% atau termin 30%-60%-10%), pengelolaan multi-sales fee per kavling, serta **Pengajuan Pencairan** lintas sales dengan verifikasi tanda tangan digital 3 pihak (Pembuat, MKDT, Keuangan), protokol penolakan (*rejection protocol*) dengan saran revisi harga net AJB, kalkulasi ulang nominal tiap termin in-place, pembatalan (*void*), tautan berbagi (*shareable mobile link*), cetak laporan PDF format Landscape (A4-L), pencatatan nomor cek pencairan, dan integrasi 6 event notifikasi real-time/outbox untuk departemen Keuangan & MKDT.
@@ -64,6 +64,7 @@ Pengelolaan Master Data Sales External (agen/broker properti independen), perjan
 | `POST` | `/api/sales-external/save` | `Explicit` | `SalesExternalController::saveMasterSales` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/sales-external/history/(:num)` | `Explicit` | `SalesExternalController::getSalesHistory/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/sales-external/list-active` | `Explicit` | `SalesExternalController::getActiveSalesList` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/sales-external/quick-create` | `Explicit` | `SalesExternalController::quickCreateSales` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/sales-external/list-fee` | `Explicit` | `SalesExternalController::listFeeSales` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/sales-external/fee-detail/(:num)` | `Explicit` | `SalesExternalController::getFeeDetail/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/sales-external/save-fee-header` | `Explicit` | `SalesExternalController::saveFeeHeader` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
@@ -89,6 +90,7 @@ Pengelolaan Master Data Sales External (agen/broker properti independen), perjan
 ### B. Public PHP Services (Backend Contract Antar-Modul)
 #### `SalesExternalService.php`
 - `saveMasterSales(array $data, ?int $userId, ?UploadedFile $filePks = null)`
+- `quickCreateSales(string $nama, string $kontak = '', ?int $userId = null)`
 - `saveFeeHeader(array $data, int|bool|null $userId = null, bool $sendNotification = true)`
 - `deleteFeeEntry(int $idFeeSales, ?int $userId)`
 - `submitPengajuanSpp(int $idTermin, array $data, ?int $userId, ?UploadedFile $fileSpp = null)`
@@ -113,12 +115,12 @@ Pengelolaan Master Data Sales External (agen/broker properti independen), perjan
 ## File Inventory
 ### Controllers (4)
 - `app/Controllers/Web/SalesExternal/SalesExternalController.php` (176 baris, 5 public methods: `index()`, `feeSales()`, `pengajuanPdf(int $id)`, `pengajuanSignature(int $id, string $role)`, `pengajuanShared(string $token)`)
-- `app/Controllers/Api/SalesExternal/SalesExternalController.php` (522 baris, 22 public methods: `listMasterSales()`, `getSales(int $id)`, `saveMasterSales()`, `getSalesHistory(int $id)`, `getActiveSalesList()`, `listFeeSales()`, `getFeeDetail(int $idMkdt)`, `saveFeeHeader()`, `deleteFeeEntry(int $idFeeSales)`, `submitPengajuanSpp()`, `konfirmasiCair()`, `editPengajuan()`, `editCair()`, `preparePengajuanGroup()`, `createPengajuanGroup()`, `listPengajuanGroup()`, `getPengajuanGroupDetail(int $id)`, `konfirmasiCairGroup()`, `voidPengajuanGroup()`, `signPengajuanGroup()`, `rejectPengajuanGroup()`, `recalculateTermin()`)
+- `app/Controllers/Api/SalesExternal/SalesExternalController.php` (562 baris, 23 public methods: `listMasterSales()`, `getSales(int $id)`, `saveMasterSales()`, `getSalesHistory(int $id)`, `getActiveSalesList()`, `quickCreateSales()`, `listFeeSales()`, `getFeeDetail(int $idMkdt)`, `saveFeeHeader()`, `deleteFeeEntry(int $idFeeSales)`, `submitPengajuanSpp()`, `konfirmasiCair()`, `editPengajuan()`, `editCair()`, `preparePengajuanGroup()`, `createPengajuanGroup()`, `listPengajuanGroup()`, `getPengajuanGroupDetail(int $id)`, `konfirmasiCairGroup()`, `voidPengajuanGroup()`, `signPengajuanGroup()`, `rejectPengajuanGroup()`, `recalculateTermin()`)
 - `app/Controllers/Web/SalesExternal/FeeSalesSettingController.php` (22 baris, 1 public methods: `index()`)
 - `app/Controllers/Api/SalesExternal/FeeSalesSettingController.php` (103 baris, 2 public methods: `listPermissions()`, `savePermissions()`)
 
 ### Services (3)
-- `app/Services/SalesExternal/SalesExternalService.php` (1723 baris, 15 public methods)
+- `app/Services/SalesExternal/SalesExternalService.php` (1793 baris, 16 public methods)
 - `app/Services/SalesExternal/FeeSalesPdfService.php` (116 baris, 1 public methods)
 - `app/Services/SalesExternal/FeeSalesSettingService.php` (212 baris, 3 public methods)
 
@@ -135,7 +137,7 @@ Pengelolaan Master Data Sales External (agen/broker properti independen), perjan
 - `app/Models/FeeSalesPengajuanItemModel.php`
 
 ### Views (2 folder)
-- `app/Views/sales` (4 file: `fee_sales.php`, `master_sales.php`, `pdf_pengajuan_fee.php`, `pengajuan_fee_shared.php`)
+- `app/Views/sales` (5 file: `calon_konsumen.php`, `fee_sales.php`, `master_sales.php`, `pdf_pengajuan_fee.php`, `pengajuan_fee_shared.php`)
 - `app/Views/setting` (2 file: `data.php`, `fee_sales_access.php`)
 
 ### JavaScript (2 file)

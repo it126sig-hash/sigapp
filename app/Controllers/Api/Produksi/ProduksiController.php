@@ -62,7 +62,6 @@ class ProduksiController extends BaseApiController
             'proyek_detail'           => $proyekDetail,
             'accessible_proyek'       => $proyekList,
             'subkon_options'          => $subkonList,
-            'checklist_subitems'      => $this->repo->getChecklistSubItemsWithGroup(),
             'st_stages'               => [
                 ['key' => 'st_0',   'label' => 'ST 0% (Fondasi)'],
                 ['key' => 'st_25',  'label' => 'ST 25% (Struktur)'],
@@ -70,16 +69,9 @@ class ProduksiController extends BaseApiController
                 ['key' => 'st_75',  'label' => 'ST 75% (Finishing)'],
                 ['key' => 'st_100', 'label' => 'ST 100% (Serah Terima Fisik)'],
             ],
-            'status_komplain_options' => [
-                ['id' => 1, 'label' => 'Pending Sales'],
-                ['id' => 2, 'label' => 'Ditangani Lapangan'],
-                ['id' => 3, 'label' => 'Selesai Lapangan / Produksi'],
-                ['id' => 4, 'label' => 'Selesai Konsumen / Sales'],
-            ],
             'permissions'             => [
                 'can_manage_progress'        => $canManage,
                 'can_pay_subkon'             => $canPay,
-                'can_handle_komplain'        => $canPay,
                 'can_manage_slf'             => $canPay,
                 'update_tanggal_pembangunan' => $canUpdateTanggalPembangunan,
             ],
@@ -167,28 +159,6 @@ class ProduksiController extends BaseApiController
         $userId = (int) user_id();
 
         $result = $this->produksiService->deleteBayarProduksi($id, $userId);
-        $result['token'] = csrf_hash();
-
-        return $this->response->setJSON($result);
-    }
-
-    public function get_data_komplain_by_id(): ResponseInterface
-    {
-        $data      = $this->readRequestData();
-        $idKavling = (int) ($data['id_kavling'] ?? $this->request->getVar('id_kavling') ?? 0);
-        $result    = $this->produksiService->getKomplainDetail($idKavling);
-        $result['token'] = csrf_hash();
-
-        return $this->response->setJSON($result);
-    }
-
-    public function save_komplain_produksi(): ResponseInterface
-    {
-        $data          = array_merge((array) $this->request->getVar(), $this->readRequestData());
-        $uploadedFiles = (array) $this->request->getFiles();
-        $userId        = (int) user_id();
-
-        $result = $this->produksiService->saveKomplainProduksi($data, $uploadedFiles, $userId);
         $result['token'] = csrf_hash();
 
         return $this->response->setJSON($result);

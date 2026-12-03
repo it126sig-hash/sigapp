@@ -14,6 +14,7 @@ class PermohonanRepository
         'cashout_subkon',
         'mgm',
         'tiket_masalah',
+        'calon_konsumen',
     ];
 
     protected BaseConnection $db;
@@ -293,6 +294,11 @@ class PermohonanRepository
                 $hydrated['tiket_masalah:' . $id] = $row;
             }
         }
+        if (! empty($idsByModule['calon_konsumen'])) {
+            foreach ($this->hydrateCalonKonsumen($idsByModule['calon_konsumen']) as $id => $row) {
+                $hydrated['calon_konsumen:' . $id] = $row;
+            }
+        }
 
         return $hydrated;
     }
@@ -316,6 +322,7 @@ class PermohonanRepository
             'cashout_subkon'  => $this->branchCashoutSubkon($scope, $context, $idProyek, $status, $search),
             'mgm'             => $this->branchMgm($scope, $context, $idProyek, $status, $search),
             'tiket_masalah'   => $this->branchTiketMasalah($scope, $context, $idProyek, $status, $search),
+            'calon_konsumen'  => $this->branchCalonKonsumen($scope, $context, $idProyek, $status, $search),
             default           => null,
         };
     }
@@ -871,6 +878,91 @@ class PermohonanRepository
     }
 
     /**
+     * @return array{sql: string, bindings: array<int, mixed>}|null
+     */
+    private function branchCalonKonsumen(string $scope, array $context, ?int $idProyek, ?string $status, ?string $search): ?array
+    {
+        if (! $this->db->tableExists('calon_konsumen_requests') || ! $this->db->tableExists('calon_konsumen')) {
+            return null;
+        }
+
+        $userId          = (int) $context['user_id'];
+        $isAdmin         = ! empty($context['is_admin']);
+        $isMkdt          = ! empty($context['is_mkdt']);
+        $isSalesInternal = ! empty($context['is_promosi']);
+        $isSalesExternal = ! empty($context['is_sales_external']);
+        $accessibleIds   = $context['accessible_project_ids'] ?? [];
+
+        $where = ['ck.deleted_at IS NULL'];
+        $binds = [];
+
+        if ($scope === 'assigned_to_me') {
+            if (! $isAdmin && ! $isMkdt) {
+                return null;
+            }
+            $where[] = "ccr.status = 'pending'";
+        } elseif ($scope === 'my_requests') {
+            $where[] = 'ccr.requested_by = ?';
+            $binds[] = $userId;
+        } else {
+            if (
+                ! $isAdmin
+                && empty($context['is_direksi'])
+                && ! $isMkdt
+                && ! $isSalesInternal
+                && ! $isSalesExternal
+            ) {
+                return null;
+            }
+        }
+
+        if ($scope !== 'my_requests' && ! $isAdmin) {
+            if ($accessibleIds === []) {
+                return null;
+            }
+            $placeholders = implode(',', array_fill(0, count($accessibleIds), '?'));
+            $where[]      = "ccr.id_proyek IN ({$placeholders})";
+            array_push($binds, ...$accessibleIds);
+        }
+
+        if ($idProyek !== null && $idProyek > 0) {
+            $where[] = 'ccr.id_proyek = ?';
+            $binds[] = $idProyek;
+        }
+
+        $statusCond = $this->statusCondition('calon_konsumen', 'ccr.status', $status);
+        if ($statusCond === false) {
+            return null;
+        }
+        if ($statusCond !== null) {
+            $where[] = $statusCond['sql'];
+            array_push($binds, ...$statusCond['bindings']);
+        }
+
+        $joins = '';
+        if ($search !== null && $search !== '') {
+            $joins = "LEFT JOIN proyek p ON p.id_proyek = ccr.id_proyek
+                      LEFT JOIN sales s ON s.id = ck.id_sales
+                      LEFT JOIN kavling kv ON kv.id_kavling = COALESCE(ccr.id_kavling_tujuan, ck.id_kavling)
+                      LEFT JOIN jalan jl ON jl.id_jalan = kv.id_jalan";
+            $like    = '%' . $search . '%';
+            $where[] = "(ck.nama_konsumen LIKE ? OR ck.kontak LIKE ? OR ck.nama_sales LIKE ? OR s.nama LIKE ? OR ck.keterangan_sales LIKE ? OR ccr.catatan_request LIKE ? OR p.nama_proyek LIKE ? OR kv.no_kavling LIKE ? OR jl.nama_jalan LIKE ?)";
+            array_push($binds, $like, $like, $like, $like, $like, $like, $like, $like, $like);
+        }
+
+        $whereSql = $where !== [] ? 'WHERE ' . implode(' AND ', $where) : '';
+        $sql      = "SELECT CAST('calon_konsumen' AS CHAR(32)) COLLATE utf8mb4_general_ci AS module,
+                            CAST(ccr.id AS CHAR(255)) COLLATE utf8mb4_general_ci AS item_id,
+                            CAST(COALESCE(ccr.created_at, '1970-01-01 00:00:00') AS DATETIME) AS sort_at
+                     FROM calon_konsumen_requests ccr
+                     JOIN calon_konsumen ck ON ck.id = ccr.id_calon_konsumen
+                     {$joins}
+                     {$whereSql}";
+
+        return ['sql' => $sql, 'bindings' => $binds];
+    }
+
+    /**
      * @return array{sql: string, bindings: array<int, mixed>}|null|false
      *         false artinya kombinasi modul+status mustahil menghasilkan baris.
      */
@@ -891,6 +983,7 @@ class PermohonanRepository
                 'cashout_subkon'  => ['sql' => "{$column} IN (0, 1, 2, 3)", 'bindings' => []],
                 'mgm'             => ['sql' => "{$column} IN ('eligible','dikonfirmasi','diajukan_keuangan','dibayar_promosi','cair')", 'bindings' => []],
                 'tiket_masalah'   => ['sql' => "{$column} IN ('draft','dibuat','dalam_proses')", 'bindings' => []],
+                'calon_konsumen'  => ['sql' => "{$column} = 'pending'", 'bindings' => []],
                 default           => null,
             };
         }
@@ -904,6 +997,7 @@ class PermohonanRepository
                 'cashout_subkon'  => ['sql' => "{$column} IN (0, 1, 2, 3)", 'bindings' => []],
                 'mgm'             => ['sql' => "{$column} IN ('eligible','dikonfirmasi','diajukan_keuangan','dibayar_promosi','cair')", 'bindings' => []],
                 'tiket_masalah'   => ['sql' => "{$column} IN ('dibuat','dalam_proses')", 'bindings' => []],
+                'calon_konsumen'  => ['sql' => "{$column} = 'pending'", 'bindings' => []],
                 default           => null,
             };
         }
@@ -917,6 +1011,7 @@ class PermohonanRepository
                 'cashout_subkon'  => ['sql' => "{$column} IN (1, 2, 3)", 'bindings' => []],
                 'mgm'             => ['sql' => "{$column} IN ('dikonfirmasi','diajukan_keuangan','dibayar_promosi','cair')", 'bindings' => []],
                 'tiket_masalah'   => ['sql' => "{$column} = 'dalam_proses'", 'bindings' => []],
+                'calon_konsumen'  => false,
                 default           => null,
             };
         }
@@ -930,6 +1025,7 @@ class PermohonanRepository
                 'cashout_subkon'  => ['sql' => "({$column} = 4 OR csd.is_paid = 1)", 'bindings' => []],
                 'mgm'             => ['sql' => "{$column} = 'selesai'", 'bindings' => []],
                 'tiket_masalah'   => ['sql' => "{$column} = 'selesai'", 'bindings' => []],
+                'calon_konsumen'  => ['sql' => "{$column} = 'approved'", 'bindings' => []],
                 default           => null,
             };
         }
@@ -943,6 +1039,7 @@ class PermohonanRepository
                 'cashout_subkon'  => false,
                 'mgm'             => ['sql' => "{$column} = 'batal'", 'bindings' => []],
                 'tiket_masalah'   => ['sql' => "{$column} = 'batal'", 'bindings' => []],
+                'calon_konsumen'  => ['sql' => "{$column} = 'rejected'", 'bindings' => []],
                 default           => null,
             };
         }
@@ -1202,6 +1299,62 @@ class PermohonanRepository
                 WHERE tm.id IN ({$placeholders})";
 
         $rows = $this->db->query($sql, array_merge([$userId], $intIds))->getResultArray();
+
+        $map = [];
+        foreach ($rows as $row) {
+            $map[(string) $row['id']] = $row;
+        }
+        return $map;
+    }
+
+    /**
+     * @param string[] $ids
+     * @return array<string, array<string, mixed>>
+     */
+    private function hydrateCalonKonsumen(array $ids): array
+    {
+        $intIds = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if ($intIds === [] || ! $this->db->tableExists('calon_konsumen_requests')) {
+            return [];
+        }
+
+        $rows = $this->db->table('calon_konsumen_requests ccr')
+            ->select("
+                ccr.id,
+                ccr.id_calon_konsumen,
+                ccr.id_proyek,
+                ccr.target_tujuan,
+                ccr.id_kavling_tujuan,
+                ccr.catatan_request,
+                ccr.status,
+                ccr.requested_by,
+                ccr.responded_by,
+                ccr.responded_at,
+                ccr.catatan_respon,
+                ccr.created_at,
+                ck.nama_konsumen,
+                ck.kontak,
+                ck.alamat,
+                ck.id_kavling AS calon_id_kavling,
+                COALESCE(ccr.id_kavling_tujuan, ck.id_kavling) AS effective_id_kavling,
+                ck.id_sales,
+                ck.nama_sales,
+                s.nama AS master_sales_nama,
+                ck.keterangan_sales,
+                ck.sumber_sales,
+                ck.tarik_status,
+                p.nama_proyek,
+                kv.no_kavling,
+                jl.nama_jalan
+            ", false)
+            ->join('calon_konsumen ck', 'ck.id = ccr.id_calon_konsumen')
+            ->join('proyek p', 'p.id_proyek = ccr.id_proyek', 'left')
+            ->join('sales s', 's.id = ck.id_sales', 'left')
+            ->join('kavling kv', 'kv.id_kavling = COALESCE(ccr.id_kavling_tujuan, ck.id_kavling)', 'left', false)
+            ->join('jalan jl', 'jl.id_jalan = kv.id_jalan', 'left')
+            ->whereIn('ccr.id', $intIds)
+            ->get()
+            ->getResultArray();
 
         $map = [];
         foreach ($rows as $row) {

@@ -11,10 +11,11 @@ class SiteplanMenuService
         5  => 'Legal',
         6  => 'Planning',
         7  => 'Produksi',
-        8  => 'Sales',
+        8  => 'Sales & Promotion',
         9  => 'Direksi',
         10 => 'Pajak',
         11 => 'Target Penjualan',
+        12 => 'Sales External',
     ];
 
     private const GROUP_CONTAINER_IDS = [
@@ -28,6 +29,7 @@ class SiteplanMenuService
         9  => 'direksi_menu',
         10 => 'pajak_menu',
         11 => 'target_menu',
+        12 => 'sales_external_menu',
     ];
 
     private const LIST_EXCLUDED_ITEM_KEYS = [
@@ -50,6 +52,7 @@ class SiteplanMenuService
         'mkdt_hapus_seleksi',
         'produksi_hapus_seleksi',
         'sales_hapus_seleksi',
+        'sales_external_hapus_seleksi',
         'direksi_hapus_seleksi',
         'target_hapus_seleksi',
         'others_hapus_seleksi',
@@ -58,6 +61,7 @@ class SiteplanMenuService
         'mkdt_lihat_detail',
         'produksi_lihat_detail',
         'sales_lihat_detail',
+        'sales_external_lihat_detail',
         'direksi_lihat_detail',
         'target_lihat_detail',
         'others_lihat_detail',

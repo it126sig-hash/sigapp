@@ -26,6 +26,63 @@
   #nup_tables td {
     vertical-align: middle;
   }
+  #btn-open-request-calon-konsumen #badge-request-calon-konsumen-pending {
+    font-size: .7rem;
+    font-weight: 700;
+    padding: .18rem .45rem;
+    border-radius: 999px;
+  }
+  #modal-request-calon-konsumen .modal-dialog {
+    max-width: min(1200px, calc(100vw - 32px));
+  }
+  #modal-request-calon-konsumen .modal-content {
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  #modal-request-calon-konsumen .modal-header {
+    background: #fff;
+    border-bottom: 1px solid #e5e7eb;
+    padding: .9rem 1.25rem;
+    align-items: center;
+  }
+  #modal-request-calon-konsumen .rck-title-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: .65rem;
+    background: #edf4ff;
+    color: #2057a3;
+    flex: 0 0 34px;
+  }
+  #modal-request-calon-konsumen .modal-body {
+    background: #f3f5f7;
+    padding: 1rem;
+  }
+  #modal-request-calon-konsumen .card {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: none;
+  }
+  #modal-request-calon-konsumen .modal-footer {
+    background: #fff;
+    border-top: 1px solid #e5e7eb;
+  }
+  #modal-request-calon-konsumen .table thead th {
+    background: #f8fafc;
+    color: #6b7280;
+    font-size: .74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  #modal-request-calon-konsumen .table tbody td {
+    vertical-align: top;
+    font-size: .84rem;
+    color: #111827;
+  }
 </style>
 
 <!-- Modal Daftar NUP (Quick Access dari Siteplan & Posisi Konsumen) -->
@@ -109,6 +166,7 @@
           <input type="hidden" name="id_mkdt" id="nup-id_mkdt" value="">
           <input type="hidden" name="id_konsumen" id="nup-id_konsumen" value="">
           <input type="hidden" name="id_proyek" id="nup-id_proyek" value="">
+          <input type="hidden" name="id_calon_konsumen" id="nup-id_calon_konsumen" value="">
 
           <div class="alert alert-primary p-1 mb-1">
             <div class="d-flex align-items-center">
@@ -176,17 +234,32 @@
                   <input type="text" class="form-control" id="nup-npwp_konsumen" name="npwp_konsumen" placeholder="Nomor NPWP" maxlength="25">
                 </div>
 
-                <div class="col-md-4 mb-1">
+                <div class="col-md-6 mb-1">
                   <label class="font-weight-bold" for="nup-hp_konsumen">No. HP / WhatsApp</label>
                   <input type="text" class="form-control" id="nup-hp_konsumen" name="hp_konsumen" placeholder="08xxxxxxxxxx">
                 </div>
-                <div class="col-md-4 mb-1">
+                <div class="col-md-6 mb-1">
                   <label class="font-weight-bold" for="nup-email_konsumen">Email Konsumen</label>
                   <input type="email" class="form-control" id="nup-email_konsumen" name="email_konsumen" placeholder="nama@email.com">
                 </div>
-                <div class="col-md-4 mb-1">
-                  <label class="font-weight-bold" for="nup-sales">Nama Sales / Marketing</label>
-                  <input type="text" class="form-control" id="nup-sales" name="sales" placeholder="Nama Sales">
+                <div class="col-md-6 mb-1">
+                  <label class="font-weight-bold" for="nup-sales_select">Nama Sales / Marketing</label>
+                  <div class="d-flex align-items-center" style="gap: .35rem;">
+                    <div class="flex-grow-1" style="min-width: 0;">
+                      <select class="form-control" id="nup-sales_select" name="nup-sales_select">
+                        <option value=""></option>
+                      </select>
+                    </div>
+                    <button type="button" class="btn btn-outline-primary btn-sm text-nowrap" id="btn-nup-quick-add-sales" title="Tambah Master Sales Baru">
+                      <i class="fa fa-plus mr-25"></i>Tambah Sales
+                    </button>
+                  </div>
+                  <input type="hidden" id="nup-id_sales" name="id_sales" value="">
+                  <input type="hidden" id="nup-sales" name="sales" value="">
+                </div>
+                <div class="col-md-6 mb-1">
+                  <label class="font-weight-bold" for="nup-keterangan_sales">Keterangan Sales (cth: DEVOY)</label>
+                  <input type="text" class="form-control" id="nup-keterangan_sales" name="keterangan_sales" placeholder="Keterangan Sales (cth: DEVOY)">
                 </div>
 
                 <div class="col-md-6 mb-1">
@@ -509,3 +582,78 @@
     </div>
   </div>
 </div>
+
+<!-- Modal Daftar Request Calon Konsumen (MKDT & Admin) -->
+<div class="modal fade text-left" id="modal-request-calon-konsumen" tabindex="-1" role="dialog" aria-labelledby="modalRequestCalonKonsumenLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title d-flex align-items-center mb-0" id="modalRequestCalonKonsumenLabel" style="gap:.65rem;">
+          <span class="rck-title-icon"><i class="fas fa-user-clock"></i></span>
+          <span>
+            <span class="d-block font-weight-bold text-dark">Request Calon Konsumen</span>
+            <small class="d-block text-muted font-weight-normal">Pengajuan penarikan calon konsumen dari Sales ke NUP / Data Konsumen</small>
+          </span>
+        </h5>
+        <div class="d-flex align-items-center ml-auto" style="gap:.5rem;">
+          <span id="modal-rck-pending-badge" class="badge badge-warning badge-pill">0 Pending</span>
+          <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="card mb-0">
+          <div class="card-body">
+            <div class="divider divider-left mt-0">
+              <div class="divider-text">Daftar Request Pending</div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-1" style="gap:.75rem;">
+              <div class="input-group" style="max-width: 380px;">
+                <div class="input-group-prepend">
+                  <span class="input-group-text"><i class="fa fa-search"></i></span>
+                </div>
+                <input type="text" id="modal-rck-search" class="form-control" placeholder="Cari konsumen, kontak, sales, atau kavling...">
+                <div class="input-group-append">
+                  <button type="button" class="btn btn-outline-primary" id="btn-refresh-modal-rck" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.loadRequestCalonKonsumen()" title="Muat Ulang Request">
+                    <i class="fa fa-sync-alt"></i>
+                  </button>
+                </div>
+              </div>
+              <small class="text-muted">Menampilkan hingga 50 pengajuan berstatus pending pada proyek aktif.</small>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table table-hover table-bordered compact mb-0" id="table-modal-request-calon-konsumen">
+                <thead>
+                  <tr>
+                    <th class="text-left" style="width: 44px;">No</th>
+                    <th class="text-left">Konsumen</th>
+                    <th class="text-left">Kontak</th>
+                    <th class="text-left">Sales &amp; Sumber</th>
+                    <th class="text-left">Target Tujuan</th>
+                    <th class="text-left">Minat Kavling</th>
+                    <th class="text-left">Catatan Request</th>
+                    <th class="text-left" style="min-width: 240px;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-modal-request-calon-konsumen">
+                  <tr>
+                    <td colspan="8" class="text-center text-muted py-2">Memuat daftar request calon konsumen...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+<?php if (!defined('SIGAPP_SALES_SELECT2_JS_LOADED')): define('SIGAPP_SALES_SELECT2_JS_LOADED', true); ?>
+<script src="<?= base_url('assets/js/sales/sales-select2-helper.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/sales/sales-select2-helper.js') ?>"></script>
+<?php endif; ?>

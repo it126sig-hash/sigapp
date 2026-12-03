@@ -40,7 +40,9 @@ class NupRepository
                 k.hp_konsumen,
                 k.email_konsumen,
                 k.alamat_konsumen,
-                k.sales,
+                k.id_sales,
+                k.keterangan_sales,
+                COALESCE(NULLIF(s.nama, ''), k.sales) AS sales,
                 k.kode_referal,
                 k.file_ktp,
                 k.file_npwp,
@@ -54,6 +56,7 @@ class NupRepository
                 COALESCE(u_nup.username, u_add.username, '-') AS diinput_oleh
             ", false)
             ->join('konsumen k', 'k.id_konsumen = m.id_konsumen', 'left')
+            ->join('sales s', 's.id = k.id_sales', 'left')
             ->join('mkdt_payment_summary mps', 'mps.id_mkdt = m.id_mkdt', 'left')
             ->join('mkdt_booking_payment mbp', 'mbp.id_mkdt = m.id_mkdt', 'left')
             ->join('kavling last_kav', 'last_kav.id_kavling = m.last_id_kavling', 'left')
@@ -72,6 +75,8 @@ class NupRepository
                 ->orLike('k.nik', $search)
                 ->orLike('k.hp_konsumen', $search)
                 ->orLike('k.sales', $search)
+                ->orLike('s.nama', $search)
+                ->orLike('k.keterangan_sales', $search)
                 ->orLike('m.catatan_nup', $search)
                 ->orLike('last_j.nama_jalan', $search)
                 ->groupEnd();
@@ -115,7 +120,9 @@ class NupRepository
                 k.hp_pasangan,
                 k.status_pekerjaan_pasangan,
                 k.instansi_pasangan,
-                k.sales,
+                k.id_sales,
+                k.keterangan_sales,
+                COALESCE(NULLIF(s.nama, ''), k.sales) AS sales,
                 k.status_konsumen,
                 COALESCE(mps.total_booking, m.booking_fee, 0) AS total_booking,
                 (COALESCE(mps.total_um, 0) + COALESCE(mps.total_adm, 0) + COALESCE(mps.total_bb, 0)) AS total_angsuran_masuk,
@@ -124,6 +131,7 @@ class NupRepository
                 last_kav.no_kavling AS last_no_kavling
             FROM " . $this->db->prefixTable('mkdt') . " m
             LEFT JOIN " . $this->db->prefixTable('konsumen') . " k ON k.id_konsumen = m.id_konsumen
+            LEFT JOIN " . $this->db->prefixTable('sales') . " s ON s.id = k.id_sales
             LEFT JOIN " . $this->db->prefixTable('mkdt_payment_summary') . " mps ON mps.id_mkdt = m.id_mkdt
             LEFT JOIN " . $this->db->prefixTable('kavling') . " last_kav ON last_kav.id_kavling = m.last_id_kavling
             LEFT JOIN " . $this->db->prefixTable('jalan') . " last_j ON last_j.id_jalan = last_kav.id_jalan
@@ -217,7 +225,6 @@ class NupRepository
                 k.id_keuangan,
                 k.id_legal,
                 k.id_produksi,
-                k.id_komplain,
                 k.harga_akhir,
                 k.harga_akhir_tgl,
                 k.harga_akhir_oleh,
@@ -338,7 +345,6 @@ class NupRepository
                 'id_keuangan'       => $r['id_keuangan'] ?? null,
                 'id_legal'          => $r['id_legal'] ?? null,
                 'id_produksi'       => $r['id_produksi'] ?? null,
-                'id_komplain'       => $r['id_komplain'] ?? null,
                 'is_occupied'       => $hasActiveConsumer || $isCurrentKavling,
                 'is_current'        => $isCurrentKavling,
                 'is_last_kavling'   => $isLastKavling,

@@ -16,7 +16,12 @@
     },
     {
         "layer": "Service",
-        "file": "MkdtFinancialBreakdownService.php",
-        "name": "umProgress"
+        "file": "MkdtHistoryService.php",
+        "name": "buildKonsumenSummary"
+    },
+    {
+        "layer": "Service",
+        "file": "MkdtHistoryService.php",
+        "name": "buildStatusSummary"
     }
 ]

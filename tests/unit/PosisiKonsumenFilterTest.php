@@ -464,7 +464,6 @@ final class PosisiKonsumenFilterTest extends CIUnitTestCase
                 id_tipe INTEGER,
                 id_legal INTEGER,
                 id_keuangan INTEGER,
-                id_komplain INTEGER,
                 id_jalan INTEGER
             )',
             'hargajual' => 'CREATE TABLE IF NOT EXISTS ' . $db->prefixTable('hargajual') . ' (

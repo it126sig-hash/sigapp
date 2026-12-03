@@ -209,51 +209,28 @@ $("#idk-kode_referal").select2({
 });
 
 
-let activeSalesData = [];
-function loadActiveSalesSelect(selectedId, selectedText) {
-  $.get(base_url + "api/sales-external/list-active", function(r) {
-    if (r && r.data) {
-      activeSalesData = r.data;
-      let $sel = $("#idk-sales_select");
-      $sel.empty().append('<option value="">-- Pilih Sales External --</option>');
-      r.data.forEach(function(s) {
-        let opt = new Option(s.nama, s.id, false, false);
-        $(opt).data('sales', s);
-        $sel.append(opt);
-      });
-      if (selectedId) {
-        $sel.val(selectedId).trigger('change');
-      } else if (selectedText) {
-        let found = r.data.find(function(item) {
-          return item.nama.toLowerCase() === selectedText.toLowerCase();
-        });
-        if (found) {
-          $sel.val(found.id).trigger('change');
-        } else {
-          let customOpt = new Option(selectedText, selectedText, true, true);
-          $sel.append(customOpt).trigger('change');
-          $("#idk-sales").val(selectedText);
-        }
-      }
-    }
+function initIdkSalesSelect2() {
+  if (!window.SIGAPP_SALES_SELECT2) return;
+  window.SIGAPP_SALES_SELECT2.init({
+    selectSelector: "#idk-sales_select",
+    hiddenIdSelector: "#idk-id_sales",
+    hiddenNameSelector: "#idk-sales",
+    dropdownParent: $("#modal-isi_data_konsumen"),
+    quickAddButton: "#btn-idk-quick-add-sales",
+    placeholder: "Pilih Sales External",
+    allowClear: true,
+    allowCreateTag: true,
   });
 }
 
-$("#idk-sales_select").select2({
-  placeholder: "Pilih Sales External",
-  allowClear: true,
-  dropdownParent: $('#modal-isi_data_konsumen')
-}).on('change', function() {
-  let val = $(this).val();
-  let selText = $(this).find('option:selected').text();
-  if (val && !isNaN(val)) {
-    $("#idk-id_sales").val(val);
-    $("#idk-sales").val(selText);
-  } else {
-    $("#idk-id_sales").val('');
-    $("#idk-sales").val(val || '');
+initIdkSalesSelect2();
+
+function loadActiveSalesSelect(selectedId, selectedText) {
+  initIdkSalesSelect2();
+  if (window.SIGAPP_SALES_SELECT2) {
+    window.SIGAPP_SALES_SELECT2.setValue("#idk-sales_select", selectedId, selectedText);
   }
-});
+}
 
 const containerIsiKonsumen = $("#tab-isi-konsumen");
 let latestIsiDataKonsumenRequestId = 0;
@@ -299,12 +276,13 @@ function prepareConsumerReplacementForm() {
   $("#modal-isi_data_konsumen .modal-header .modal-title").first().text("Isi Data Konsumen Baru");
   $("#idk-id_mkdt").val(consumerReplacementState.idMkdt);
   $("#idk-id_konsumen").val("");
+  $("#idk-id_calon_konsumen").val("");
   $("#idk_data_baru").val(1);
 
   $(consumerIdentityFields.join(",")).val("").trigger("change");
   $("#idk-status_pernikahan").val("Belum Kawin");
   $("#idk-kode_referal").val(null).trigger("change");
-  $("#idk-sales_select").val(null).trigger("change");
+  loadActiveSalesSelect("", "");
   $("#file_ktp, #file_npwp, #file_data_diri, #file_spptb, #file_surat_kuasa").val("");
   $("#idk-file_ktp-here, #idk-file_npwp-here, #idk-file_data_diri-here")
     .html("Tidak ada data")
@@ -357,6 +335,9 @@ $("#modal-isi_data_konsumen").off("hidden.bs.modal.mkdtPindahKonsumen")
   .on("hidden.bs.modal.mkdtPindahKonsumen", function () {
     resetConsumerReplacementMode();
     resetConsumerReplacementHistory();
+    window.SIGAPP_PENDING_CALON_KONSUMEN = null;
+    window.SIGAPP_TARIK_CALON_KONSUMEN = null;
+    $("#idk-id_calon_konsumen").val("");
   });
 
 function isValidKonsumen(i) {
@@ -565,6 +546,10 @@ function bindKavlingContext(sh) {
   $("#id_list_keu, #id_list_keu_bb").val("");
   $("#mk-diskon_harga_jual, #mk-diskon_uang_muka").val(0);
   $("#idk_data_baru").val(1);
+  $("#idk-id_calon_konsumen").val("");
+  $("#idk-id_sales").val("");
+  $("#idk-sales").val("");
+  loadActiveSalesSelect("", "");
   $("#idk-rincian").prev(".richText-editor").trigger("setContent", "");
 
   // set state dasar
@@ -1098,10 +1083,21 @@ function fillMkdt(v) {
   setVal("#idk-instansi_pasangan", v.instansi_pasangan);
   syncIdkMaritalStatusFields({ clearWhenUnmarried: false });
 
-  setVal("#idk-sales", v.sales);
-  setVal("#idk-id_sales", v.id_sales);
-  setVal("#idk-keterangan_sales", v.keterangan_sales);
-  loadActiveSalesSelect(v.id_sales, v.sales);
+  const pendingCtx = window.SIGAPP_NUP && window.SIGAPP_NUP.pendingTransferContext;
+  const resolvedIdSales = (v.id_sales !== undefined && v.id_sales !== null && Number(v.id_sales) > 0)
+    ? v.id_sales
+    : (pendingCtx && pendingCtx.id_sales ? pendingCtx.id_sales : "");
+  const resolvedSalesName = (v.sales && String(v.sales).trim() !== "")
+    ? v.sales
+    : (pendingCtx && pendingCtx.sales ? pendingCtx.sales : "");
+  const resolvedKetSales = (v.keterangan_sales && String(v.keterangan_sales).trim() !== "")
+    ? v.keterangan_sales
+    : (pendingCtx && pendingCtx.keterangan_sales ? pendingCtx.keterangan_sales : "");
+
+  setVal("#idk-sales", resolvedSalesName);
+  setVal("#idk-id_sales", Number(resolvedIdSales || 0) > 0 ? resolvedIdSales : "");
+  setVal("#idk-keterangan_sales", resolvedKetSales);
+  loadActiveSalesSelect(resolvedIdSales, resolvedSalesName);
 
   if (v.referred_by_kode) {
     let option = new Option(v.referred_by_kode + ' - ' + v.referred_by_nama, v.referred_by_kode, true, true);
@@ -1729,6 +1725,21 @@ function sum_mktotal() {
     $("#mk-total_tot").val(tot.harus_dibayar).keyup(); //total yang harus dibayar konsumen
 }
 
+function applyPendingCalonKonsumenPrefill(v) {
+  const ck = window.SIGAPP_PENDING_CALON_KONSUMEN;
+  const hasExistingMkdt = Boolean(v && Number(v.id_mkdt || 0) > 0);
+  if (!ck || hasExistingMkdt) return;
+
+  setVal("#idk-id_calon_konsumen", ck.id || "");
+  setVal("#idk-nama_konsumen", ck.nama_konsumen || "");
+  setVal("#idk-alamat_konsumen", ck.alamat || "");
+  setVal("#idk-hp_konsumen", ck.kontak || "");
+  setVal("#idk-id_sales", Number(ck.id_sales || 0) > 0 ? ck.id_sales : "");
+  setVal("#idk-sales", ck.nama_sales || "");
+  setVal("#idk-keterangan_sales", ck.keterangan_sales || "");
+  loadActiveSalesSelect(ck.id_sales || "", ck.nama_sales || "");
+}
+
 async function isi_data_konsumen() {
   const requestId = ++latestIsiDataKonsumenRequestId;
   mkdtUpload();
@@ -1785,6 +1796,7 @@ async function isi_data_konsumen() {
 
       // MKDT fields
       fillMkdt(v);
+      applyPendingCalonKonsumenPrefill(v);
       applyBookingVerificationLock(res.booking);
 
       // SPPTB list
@@ -1918,6 +1930,9 @@ function simpan_dt_konsumen_keuangan(allowDuplicateNik = false) {
 
   if (!consumerReplacementState.active) {
     appendCollectionToFormData(fd, state.data_um);
+    if (!fd.get("id_calon_konsumen") && $("#idk-id_calon_konsumen").val()) {
+      fd.set("id_calon_konsumen", $("#idk-id_calon_konsumen").val());
+    }
     if (window.SIGAPP_NUP && typeof window.SIGAPP_NUP.appendPendingTransferToFormData === "function") {
       window.SIGAPP_NUP.appendPendingTransferToFormData(fd);
     }
@@ -1967,6 +1982,9 @@ function simpan_dt_konsumen_keuangan(allowDuplicateNik = false) {
 
       if (r.success === true) {
         resetConsumerReplacementMode();
+        window.SIGAPP_PENDING_CALON_KONSUMEN = null;
+        window.SIGAPP_TARIK_CALON_KONSUMEN = null;
+        $("#idk-id_calon_konsumen").val("");
         removeModalListener("#modal-isi_data_konsumen");
         removeModalListener("#modal_divisi4");
         $(".modal").modal("hide");
@@ -3220,7 +3238,9 @@ $("#refresh-btn-idk_keu").click(function () {
     false,
   );
   ui.form.kons.find("#idk-id_konsumen").val("");
+  $("#idk-id_calon_konsumen").val("");
   $("#idk_data_baru").val(1);
+  loadActiveSalesSelect("", "");
   $("#idk-show_keterangan_batal").addClass("hidden");
   setIdkPerluRefund(0);
 

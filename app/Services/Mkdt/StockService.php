@@ -78,7 +78,6 @@ class StockService
                     'id_mkdt'                               => isset($row->id_mkdt) ? (int) $row->id_mkdt : null,
                     'id_keuangan'                           => isset($row->id_keuangan) ? (int) $row->id_keuangan : null,
                     'id_legal'                              => isset($row->id_legal) ? (int) $row->id_legal : null,
-                    'id_komplain'                           => isset($row->id_komplain) ? (int) $row->id_komplain : null,
                     'id_jalan'                              => isset($row->id_jalan) ? (int) $row->id_jalan : null,
                     'nama_jalan'                            => $row->nama_jalan ?? '',
                     'no_kavling'                            => $row->no_kavling ?? '',

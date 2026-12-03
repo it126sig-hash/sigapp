@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-22 10:16:21` @ `e374c49`  
+**Last Synced:** `2026-12-03 20:09:15` @ `3634aa2`  
 
 ## Purpose
 Pelaporan kendala lintas divisi, delegasi PIC perbaikan lapangan, foto bukti, dan tracking progres penyelesaian.
@@ -83,7 +83,7 @@ Pelaporan kendala lintas divisi, delegasi PIC perbaikan lapangan, foto bukti, da
 
 ### JavaScript (2 file)
 - `public/assets/js/tiket_masalah/index.js` (313 baris)
-- `public/assets/js/siteplan/tiket-masalah.js` (1943 baris)
+- `public/assets/js/siteplan/tiket-masalah.js` (1953 baris)
 
 ### Zero-Downtime Shims (4 file)
 - `app/Controllers/Web/TiketMasalahController.php`

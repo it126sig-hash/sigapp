@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-30 18:29:45` @ `a90c494`  
+**Last Synced:** `2026-12-03 21:36:44` @ `3634aa2`  
 
 ## Purpose
 Manajemen Konsumen dan Transaksi (MKDT): tata kelola siklus transaksi konsumen mulai dari NUP, booking unit, verifikasi data konsumen, posisi kavling, wawancara perbankan, persetujuan SP3K, akad indent (PPJB), akad AJB, mutasi/pergantian konsumen, hingga pembatalan unit (`mkdt`, `konsumen`, `mkdt_kavling_history`).
@@ -196,20 +196,20 @@ Termasuk di dalamnya subfitur pelaporan performa penjualan dan konversi transaks
 - `app/Services/Mkdt/MkdtPricingService.php` (33 baris, 1 public methods)
 - `app/Services/Mkdt/MkdtFinancialBreakdownService.php` (348 baris, 8 public methods)
 - `app/Services/Mkdt/MkdtFinancialReconciliationService.php` (275 baris, 2 public methods)
-- `app/Services/Mkdt/PosisiKonsumenService.php` (1019 baris, 14 public methods)
+- `app/Services/Mkdt/PosisiKonsumenService.php` (1012 baris, 14 public methods)
 - `app/Services/Mkdt/KonsumenService.php` (62 baris, 3 public methods)
-- `app/Services/Mkdt/NupService.php` (536 baris, 6 public methods)
+- `app/Services/Mkdt/NupService.php` (548 baris, 6 public methods)
 - `app/Services/Mkdt/PromoService.php` (492 baris, 10 public methods)
 - `app/Services/Mkdt/BookingAkadReportService.php` (788 baris, 9 public methods)
-- `app/Services/Mkdt/StockService.php` (174 baris, 4 public methods)
+- `app/Services/Mkdt/StockService.php` (173 baris, 4 public methods)
 - `app/Services/Mkdt/StandingInstructionService.php` (190 baris, 2 public methods)
 - `app/Services/Mkdt/BatalBookingService.php` (270 baris, 3 public methods)
 
 ### Repositories (9)
 - `app/Repositories/Mkdt/MkdtHistoryRepository.php` (55 baris, 4 public methods: `hasTable()`, `insert(array $fields)`, `countByKavling(int $idKavling)`, `getByKavling(int $idKavling, int $limit, int $offset)`)
-- `app/Repositories/Mkdt/PosisiKonsumenRepository.php` (669 baris, 18 public methods: `updateHargaNetAjb(int $idMkdt, float $hargaNetAjb)`, `getBaseQuery($status = "Booking")`, `getQueryBatal()`, `getRiwayatExport($id_proyek, $status)`, `insertRiwayatExport($data)`, `getFirstProyek()`, `getPphList()`, `getPpnList()`, `getLiKeu()`, `getConfigShapeMap()`, `getChecklistSubItemsWithGroup()`, `getHakAksesByUser(int $userId, ?string $namaHak = null)`, `normalizeStatusKavling(?string $statusKavling)`, `applyStatusKavlingFilter(BaseBuilder $builder, string $statusKavling)`, `getRawDataTables(array $params, ?string $status = null)`, `getRawDataTablesBatal(array $params)`, `applyBaseFilters(BaseBuilder $builder, array $params, bool $applyDefaultStatusKavling = true)`, `applyBaseSearch(BaseBuilder $builder, string $search)`)
+- `app/Repositories/Mkdt/PosisiKonsumenRepository.php` (644 baris, 17 public methods: `updateHargaNetAjb(int $idMkdt, float $hargaNetAjb)`, `getBaseQuery($status = "Booking")`, `getQueryBatal()`, `getRiwayatExport($id_proyek, $status)`, `insertRiwayatExport($data)`, `getFirstProyek()`, `getPphList()`, `getPpnList()`, `getLiKeu()`, `getConfigShapeMap()`, `getHakAksesByUser(int $userId, ?string $namaHak = null)`, `normalizeStatusKavling(?string $statusKavling)`, `applyStatusKavlingFilter(BaseBuilder $builder, string $statusKavling)`, `getRawDataTables(array $params, ?string $status = null)`, `getRawDataTablesBatal(array $params)`, `applyBaseFilters(BaseBuilder $builder, array $params, bool $applyDefaultStatusKavling = true)`, `applyBaseSearch(BaseBuilder $builder, string $search)`)
 - `app/Repositories/Mkdt/KonsumenRepository.php` (60 baris, 1 public methods: `getKonsumenTransaksi(int $idMkdt, $select = [])`)
-- `app/Repositories/Mkdt/NupRepository.php` (439 baris, 10 public methods: `getNupListByProyek(int $idProyek, ?string $search = null)`, `getNupDetail(int $idMkdt, bool $lock = false)`, `getKavlingRow(int $idKavling, bool $lock = false)`, `getKavlingLabel(?int $idKavling)`, `getProyekIdByKavling(?int $idKavling)`, `getKavlingOptionsForTransfer(int $idProyek, ?string $search = null, ?int $currentIdKavling = null, ?int $lastIdKavling = null, ?string $filterHargaJual = null)`, `insertKavlingHistory(array $data)`, `getKavlingHistory(int $idMkdt = 0, int $idKavling = 0)`, `isNoNupExists(string $noNup, int $idProyek, int $excludeIdMkdt = 0)`, `generateNextNupNumber(int $idProyek)`)
+- `app/Repositories/Mkdt/NupRepository.php` (445 baris, 10 public methods: `getNupListByProyek(int $idProyek, ?string $search = null)`, `getNupDetail(int $idMkdt, bool $lock = false)`, `getKavlingRow(int $idKavling, bool $lock = false)`, `getKavlingLabel(?int $idKavling)`, `getProyekIdByKavling(?int $idKavling)`, `getKavlingOptionsForTransfer(int $idProyek, ?string $search = null, ?int $currentIdKavling = null, ?int $lastIdKavling = null, ?string $filterHargaJual = null)`, `insertKavlingHistory(array $data)`, `getKavlingHistory(int $idMkdt = 0, int $idKavling = 0)`, `isNoNupExists(string $noNup, int $idProyek, int $excludeIdMkdt = 0)`, `generateNextNupNumber(int $idProyek)`)
 - `app/Repositories/Mkdt/PromoRepository.php` (201 baris, 7 public methods: `getProyekList()`, `getDataTables(array $params)`, `getAll(?int $idProyek = null, string $search = '')`, `getById(int $id)`, `insert(array $fields)`, `updateById(int $id, array $fields)`, `deactivate(int $id, int $actorId, string $timestamp)`)
 - `app/Repositories/Mkdt/BookingAkadReportRepository.php` (679 baris, 8 public methods: `getAvailableYears(int $idProyek)`, `getAvailableYearBounds(int $idProyek)`, `getMonthlyBookingTotals(int $idProyek, array $years)`, `getMonthlyAkadTotals(int $idProyek, array $years)`, `getMonthlyStatusTotals(int $idProyek, array $years)`, `getMonthlySummaryTotals(int $idProyek, array $years)`, `getSummary(int $idProyek, int $year)`, `getDetailRows(int $idProyek, int $year, int $month, string $category, array $dataTable = [])`)
 - `app/Repositories/Mkdt/StockRepository.php` (163 baris, 1 public methods: `getStockListDataTables(array $params)`)
@@ -224,11 +224,11 @@ Termasuk di dalamnya subfitur pelaporan performa penjualan dan konversi transaks
 ### Views (3 folder)
 - `app/Views/kavling` (4 file: `list-kavling-akad.php`, `list-kavling-batal.php`, `list-kavling.php`, `list-stock.php`)
 - `app/Views/promo` (1 file: `index.php`)
-- `app/Views/laporan` (3 file: `booking-akad.php`, `cash-in.php`, `hasil-akad.php`)
+- `app/Views/laporan` (4 file: `booking-akad.php`, `cash-in-out-kavling.php`, `cash-in.php`, `hasil-akad.php`)
 
 ### JavaScript (2 file)
-- `public/assets/js/siteplan/mkdt.js` (3408 baris)
-- `public/assets/js/laporan-booking-akad.js` (715 baris)
+- `public/assets/js/siteplan/mkdt.js` (3696 baris)
+- `public/assets/js/laporan-booking-akad.js` (714 baris)
 
 ### Zero-Downtime Shims (19 file)
 - `app/Controllers/Mkdt.php`
@@ -321,7 +321,7 @@ Termasuk di dalamnya subfitur pelaporan performa penjualan dan konversi transaks
     - `getDataTable($request, $status = null)`, `getDataTablesBatal($request)`, `getRiwayatExport($id_proyek, $status)`, `insertRiwayatExport($data)`, `format_tgl($tgl)`, `is_active($id, $texts, $textf)`: Business logic DataTables legacy posisi konsumen (Booking, Akad, Batal). `getDataTable()` mengevaluasi `status_kavling` (`semua` | `aktif` | `indent` | `akad` | `ajb_indent`, plus alias `'booking'` -> `'aktif'`) via `normalizeStatusKavling()` + `applyStatusKavlingFilter()` (mengabaikan `akad`/`akad_indent` legacy saat `status_kavling` valid diberikan, atau mempertahankan alur legacy bila tidak dikirim), dukungan filter acuan waktu `bulan_field == 'indent'` (terhadap `mkdt.akad_indent_tgl`), rendering kolom `TGL AKAD` eksklusif (`AJB: <tgl>` / `Indent: <tgl>` / `-`), dan riwayat ekspor.
     - `renderPoskonActionHtml(object $row, string $rowEncoded)` (`private`, L227–266): Merender cell tombol aksi DataTables legacy (`getDataTable()` untuk `/list-kavling` & `/list-kavling/akad`, serta `getDataTablesBatal()`); trigger dropdown `"Aksi"` diperbarui menjadi tombol ikon titik 3 vertikal `.poskon-action-menu-btn` (`<i class="fa fa-ellipsis-v"></i>`) tanpa mengubah kontrak raw JSON `getRawDataTables()`.
   - `App\Services\Mkdt\KonsumenService`: Upsert master data konsumen dan query relasi konsumen transaksi (`__construct` mendukung DI opsional; `getKonsumenTransaksi()` dan `getByIDKavling()` dilengkapi null/non-positive guard & `! empty($kaVling->id_mkdt)` agar aman saat kavling belum memiliki konsumen / `id_mkdt = null`).
-  - `App\Services\Mkdt\NupService`: Manajemen siklus NUP, transfer kavling, validasi nomor NUP unik per proyek, dan lampiran berkas.
+  - `App\Services\Mkdt\NupService`: Manajemen siklus NUP, transfer kavling, validasi nomor NUP unik per proyek, penyimpanan `id_sales`/`sales`/`keterangan_sales`, integrasi `CalonKonsumenService::markPulled()` saat `saveNup()` menarik calon konsumen ke NUP, dan lampiran berkas.
   - `App\Services\Mkdt\PromoService`:
     - `getIndexData()`: Menyediakan daftar proyek, `active_proyek_id`, dan opsi status (`Aktif`/`Tidak Aktif`) untuk halaman web Promo maupun endpoint `/api/mkdt/promo/meta`.
     - `getDataTables(array $params, bool $raw = false)`: Logika bisnis server-side DataTables Promo dalam dual-mode (`$raw = true` -> array asosiatif bersih `items`/`data` tanpa HTML; `$raw = false` -> 13 kolom legacy dengan badge & tombol aksi).
@@ -387,8 +387,9 @@ Termasuk di dalamnya subfitur pelaporan performa penjualan dan konversi transaks
       - Jika switch `#akad` dinonaktifkan (`akad == 0`): tanggal `#akad_tgl` di-reset, dan jika `#akad_indent` masih aktif (`akad_indent == 1`) maka `#is_ajb` di-fallback ke `'PPJB'`, jika tidak maka `#is_ajb` di-reset ke `''`.
       - Jika switch `#akad_indent` diaktifkan (`akad_indent == 1`) dan `#akad` belum aktif (`akad == 0`), dropdown `#is_ajb` otomatis diset ke `'PPJB'`.
       - Jika switch `#akad_indent` dinonaktifkan (`akad_indent == 0`): tanggal `#akad_indent_tgl` di-reset, dan jika `#akad` juga nonaktif (`akad == 0`) maka `#is_ajb` di-reset ke `''`.
-  - `app/Views/siteplan/modal/mkdt-isi_data_konsumen.php`:
+  - `app/Views/siteplan/modal/mkdt-isi_data_konsumen.php` & `app/Views/siteplan/modal/nup-modals.php`:
     - Penambahan class `.idk-pasangan-field` pada `#idk-nama_pasangan`, `#idk-nik_pasangan`, `#idk-hp_pasangan`, `#idk-status_pekerjaan_pasangan`, dan `#idk-instansi_pasangan` beserta styling scoped `:disabled` / `[readonly]` (termasuk `.dark-layout`).
+    - Integrasi tombol `+ Tambah Sales` (`SIGAPP_SALES_SELECT2`) pada form Isi Data Konsumen dan upgrade input sales NUP menjadi Select2 Master Sales (`#nup-sales_select` + `#nup-keterangan_sales`), serta modal `#modal-request-calon-konsumen` di `nup-modals.php` & `public/assets/js/siteplan/nup.js` (beserta prefill & preservasi sales saat Pindah Kavling / Aktifkan NUP di `mkdt.js` dan `nup.js`).
   - `app/Views/promo/index.php`:
     - Penanda `// TODO(follow-up)` di baris 9 untuk migrasi AJAX `/promo/*` ke `/api/mkdt/promo/*?format=raw` dan ekstraksi inline JS/CSS ke aset eksternal per standar `sigapp-ui-acuan`.
     - Perbaikan bug JS Fase 3B: (1) penghapusan re-deklarasi `const base_url` agar tidak bentrok dengan `template/menu.php`, (2) inisialisasi tunggal `$('#add-form').validate(...)` + helper `resetPromoForm()` agar alur `Add -> Edit` mengirimkan `POST /promo/edit` (bukan duplikat ke `/promo/add`), dan (3) pengisian `$("#idProyek").val(r.id_proyek).trigger('change')` pada `edit()` serta guard null-safe `promoDateFields`.
@@ -590,6 +591,11 @@ _Jalankan `php spark module:deadcode MKDT` untuk mengaudit dead code kandidat._
   - Catatan bersih: `MkdtPricingService` (mendelegasikan ke `PosisiKonsumenRepository`), `StandingInstructionService` (L32, L129, L160) dan `BatalBookingService` (L37, L218, L220) hanya memakai `Database::connect()` untuk manajemen transaksi (`transStart`/`transComplete`), dan `MkdtSettlementService` (L14–15) hanya meneruskan koneksi ke `BookingPaymentRepository`.
 
 ## Change Log
+- **`2026-12-03` [`FEATURE`] — Integrasi Calon Konsumen, Select2 Master Sales (`+ Tambah Sales`), Keterangan Sales NUP, & Preservasi Sales Pindah Kavling:**
+  - **Routes & Public Contracts:** Tidak ada rute baru pada modul MKDT; `NupService::saveNup()` memanggil `CalonKonsumenService::markPulled($idCalonKonsumen, 'nup', $idMkdt, $actorId)` saat menarik calon konsumen ke NUP, sementara frontend mengonsumsi `POST /api/sales-external/quick-create` dan `/api/calon-konsumen/*`.
+  - **Controller / Service / Repo / Model:** `app/Repositories/Mkdt/NupRepository.php` (`getNupListByProyek()`, `getNupDetail()` memilih `id_sales` & `keterangan_sales`) dan `app/Services/Mkdt/NupService.php` (`saveNup()` menyimpan `id_sales`/`sales`/`keterangan_sales` & memanggil `CalonKonsumenService::markPulled()`).
+  - **View / CSS / JS:** `app/Views/siteplan/modal/nup-modals.php`, `app/Views/siteplan/modal/mkdt-isi_data_konsumen.php`, `public/assets/js/siteplan/nup.js`, `public/assets/js/siteplan/mkdt.js`, dan `public/assets/js/sales/sales-select2-helper.js` (Select2 Sales + `+ Tambah Sales`, field `Keterangan Sales`, modal `#modal-request-calon-konsumen` beserta aksi Tarik ke NUP / Tarik ke Konsumen / Tolak, prefill `?tarik_calon_konsumen=`, serta preservasi `id_sales`/`sales`/`keterangan_sales` saat Pindah Kavling / Aktifkan NUP).
+  - **Deprecations:** Tidak ada.
 - **`2026-11-30` [`FEATURE`] — Integrasi NUP ke Laporan Booking & Akad (`/laporan/booking-akad`) dan Graphic Report Dashboard (`Home::getBookingAkad`):**
   - **Routes & Public Contracts:**
     - Tidak ada route HTTP baru.

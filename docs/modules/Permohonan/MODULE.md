@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-25 10:44:49` @ `daa88f2`  
+**Last Synced:** `2026-12-03 20:08:14` @ `3634aa2`  
 
 ## Purpose
 Pusat Permohonan & Approval terpadu lintas 7 modul (BPB, Fee Sales, Request Kavling, Tagihan Direksi, Cashout Subkon, MGM, dan Tiket Masalah) beserta 7 modal respon langsung.
@@ -55,10 +55,10 @@ Pusat Permohonan & Approval terpadu lintas 7 modul (BPB, Fee Sales, Request Kavl
 - `app/Controllers/Api/Permohonan/PermohonanController.php` (114 baris, 3 public methods: `meta()`, `summary()`, `list()`)
 
 ### Services (1)
-- `app/Services/Permohonan/PermohonanService.php` (869 baris, 4 public methods)
+- `app/Services/Permohonan/PermohonanService.php` (962 baris, 4 public methods)
 
 ### Repositories (1)
-- `app/Repositories/Permohonan/PermohonanRepository.php` (1213 baris, 6 public methods: `getUserGroupIds(int $userId)`, `getAccessibleProjects(int $userId, bool $isAdmin)`, `getUserSnapshots(array $userIds)`, `getSummaryCounts(array $context, ?int $idProyek = null)`, `getPaginatedIndex(array $context, array $filters)`, `hydrateRows(array $indexRows, int $userId)`)
+- `app/Repositories/Permohonan/PermohonanRepository.php` (1366 baris, 6 public methods: `getUserGroupIds(int $userId)`, `getAccessibleProjects(int $userId, bool $isAdmin)`, `getUserSnapshots(array $userIds)`, `getSummaryCounts(array $context, ?int $idProyek = null)`, `getPaginatedIndex(array $context, array $filters)`, `hydrateRows(array $indexRows, int $userId)`)
 
 ### Models (0)
 
@@ -66,7 +66,7 @@ Pusat Permohonan & Approval terpadu lintas 7 modul (BPB, Fee Sales, Request Kavl
 - `app/Views/permohonan` (1 file: `index.php`)
 
 ### JavaScript (1 file)
-- `public/assets/js/permohonan.js` (2231 baris)
+- `public/assets/js/permohonan.js` (2416 baris)
 
 ## Key Functions
 - **Web Controller (`App\Controllers\Web\Permohonan\PermohonanController`):**

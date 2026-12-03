@@ -309,6 +309,8 @@
                                         value="" />
                                     <input type="hidden" class="form-control" id="idk-id_konsumen" name="id_konsumen"
                                         value="" />
+                                    <input type="hidden" class="form-control" id="idk-id_calon_konsumen" name="id_calon_konsumen"
+                                        value="" />
 
                                     <input type="hidden" class="form-control" id="idk-harga_akhir"
                                         name="idk-harga_akhir" value="" readonly />
@@ -621,13 +623,18 @@
                                                                 </select>
                                                                 <label for="idk-kode_referal">Kode Referal (Opsional)</label>
                                                             </div>
-                                                            <div class="form-group floating-label floating-label-select">
+                                                            <div class="form-group floating-label floating-label-select mb-50">
                                                                 <select class="form-control" id="idk-sales_select" name="idk-sales_select">
                                                                     <option value=""></option>
                                                                 </select>
                                                                 <input type="hidden" id="idk-sales" name="sales">
                                                                 <input type="hidden" id="idk-id_sales" name="id_sales">
                                                                 <label for="idk-sales_select">Sales External</label>
+                                                            </div>
+                                                            <div class="d-flex justify-content-end mb-1">
+                                                                <button type="button" class="btn btn-outline-primary btn-sm" id="btn-idk-quick-add-sales" title="Tambah Master Sales Baru">
+                                                                    <i class="fa fa-plus mr-25"></i>Tambah Sales
+                                                                </button>
                                                             </div>
                                                             <div class="form-group floating-label">
                                                                 <input type="text" class="form-control" id="idk-keterangan_sales"
@@ -1399,6 +1406,9 @@
     </div>
 </section>
 
+<?php if (!defined('SIGAPP_SALES_SELECT2_JS_LOADED')): define('SIGAPP_SALES_SELECT2_JS_LOADED', true); ?>
+<script src="<?= base_url('assets/js/sales/sales-select2-helper.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/sales/sales-select2-helper.js') ?>"></script>
+<?php endif; ?>
 <script>
     window.idkIsSubmitting = false;
 

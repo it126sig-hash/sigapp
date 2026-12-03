@@ -1036,13 +1036,19 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
                                     </button>
                                 </div>
                             <?php endif; ?>
-                            <?php if (!empty(array_intersect($userRoleIds, [1, 3, 4, 8]))): ?>
-                                <div class="mb-2 d-flex" style="gap:.4rem;">
-                                    <button type="button" id="btn-open-daftar-nup" class="btn btn-primary btn-sm flex-grow-1" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.openListModal()">
-                                        <i class="fa fa-ticket-alt mr-50"></i> Daftar NUP <span class="badge badge-light badge-nup-count ml-25">0</span>
+                            <?php if (!empty(array_intersect($userRoleIds, [1, 4]))): ?>
+                                <div class="mb-2">
+                                    <button type="button" id="btn-open-request-calon-konsumen" class="btn btn-outline-primary btn-sm btn-block d-flex align-items-center justify-content-center font-weight-bold" style="gap:.35rem;" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.openRequestCalonKonsumenModal()">
+                                        <i class="fas fa-user-clock"></i>
+                                        <span>Request Calon Konsumen</span>
+                                        <span id="badge-request-calon-konsumen-pending" class="badge badge-warning badge-pill d-none" hidden>0</span>
                                     </button>
-                                    <button type="button" class="btn btn-success btn-sm" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.openFormModal(0)" title="Input Konsumen NUP Baru">
-                                        <i class="fa fa-user-plus"></i> Input NUP
+                                </div>
+                            <?php endif; ?>
+                            <?php if (!empty(array_intersect($userRoleIds, [1, 3, 4, 8]))): ?>
+                                <div class="mb-2">
+                                    <button type="button" id="btn-open-daftar-nup" class="btn btn-primary btn-sm btn-block" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.openListModal()">
+                                        <i class="fa fa-ticket-alt mr-50"></i> Daftar NUP <span class="badge badge-light badge-nup-count ml-25">0</span>
                                     </button>
                                 </div>
                             <?php endif; ?>
@@ -1286,11 +1292,6 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
     <!--#################################### Modal Produksi #########################################-->
     <?php echo view('siteplan/produksi'); ?>
 <?php endif; ?>
-
-<?php if ($k == 8 || $k == 1): ?>
-    <?php echo view('siteplan/sales'); ?>
-<?php endif; ?>
-
 
 <?php if ($k == 5 || $k == 1): ?>
     <?php echo view('siteplan/legal'); ?>

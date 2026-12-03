@@ -36,6 +36,7 @@
     let currentMgmStages = [];
     let currentMgmSelectedStage = null;
     let currentMgmAction = '';
+    let currentCalonReq = null;
     let searchTimer = null;
     let deepLinkHandled = false;
 
@@ -48,6 +49,7 @@
         cashout_subkon: 'Cashout Subkon',
         mgm: 'Member Get Member',
         tiket_masalah: 'Tiket Masalah',
+        calon_konsumen: 'Calon Konsumen',
     };
 
     const moduleIconMap = {
@@ -58,6 +60,7 @@
         cashout_subkon: 'fa-hard-hat',
         mgm: 'fa-users',
         tiket_masalah: 'fa-exclamation-triangle',
+        calon_konsumen: 'fa-user-plus',
     };
 
     function apiUrl(path) {
@@ -643,6 +646,8 @@
             openTagihanDireksiModal({ id: targetId, modal_payload: { no_inv: String(targetId) } });
         } else if (targetModule === 'cashout_subkon') {
             openCashoutSubkonModal({ id: targetId, modal_payload: { id_cashout_subkon: Number(targetId), id_proyek: deepLink.id_proyek || null } });
+        } else if (targetModule === 'calon_konsumen') {
+            openCalonKonsumenModal({ id: targetId, module: 'calon_konsumen', modal_payload: { id_request: Number(targetId), id_calon_konsumen: Number(targetId) } });
         }
     }
 
@@ -671,6 +676,9 @@
                 break;
             case 'tiket_masalah':
                 openTiketMasalahModal(payload);
+                break;
+            case 'calon_konsumen':
+                openCalonKonsumenModal(item);
                 break;
             default:
                 showErrorAlert('Modul tidak dikenal.');
@@ -1631,6 +1639,141 @@
     }
 
     /* ======================================================================
+       MODAL 8: CALON KONSUMEN REQUEST TARIK DATA
+       ====================================================================== */
+    async function openCalonKonsumenModal(item) {
+        const payload = item.modal_payload || {};
+        const idRequest = Number(payload.id_request || item.id || 0);
+        const idCalon = Number(payload.id_calon_konsumen || 0);
+
+        currentCalonReq = {
+            item,
+            payload,
+            id_request: idRequest,
+            id_calon_konsumen: idCalon,
+        };
+
+        $('#permohonan-ck-title').text(item.nomor_dokumen || ('REQ-CK-' + String(idRequest).padStart(4, '0')));
+        $('#permohonan-ck-subtitle').text((item.nama_proyek || '-') + (item.lokasi_kavling ? ' · ' + item.lokasi_kavling : ''));
+        $('#permohonan-ck-body').html('<div class="text-center py-3"><span class="spinner-border text-primary"></span></div>');
+        $('#permohonan-ck-actions').html('<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Tutup</button>');
+        $('#permohonan-calon-konsumen-modal').modal('show');
+
+        let detail = null;
+        if (idCalon > 0) {
+            try {
+                const res = await apiGet(`api/calon-konsumen/detail/${idCalon}`);
+                detail = res.data || null;
+            } catch (_) {
+                detail = null;
+            }
+        }
+
+        renderCalonKonsumenDetail(item, payload, detail);
+    }
+
+    function renderCalonKonsumenDetail(item, payload, detail) {
+        const lr = (detail && detail.latest_request) || null;
+        const reqStatus = (lr && lr.id && Number(lr.id) === Number(payload.id_request) ? lr.status : null) || item.status || 'pending';
+        const statusMetaMap = {
+            pending: { variant: 'warning', label: 'Menunggu MKDT' },
+            approved: { variant: 'success', label: 'Disetujui / Ditarik' },
+            rejected: { variant: 'danger', label: 'Ditolak' },
+        };
+        const st = statusMetaMap[reqStatus] || { variant: item.status_variant || 'secondary', label: item.status_label || reqStatus };
+        $('#permohonan-ck-status').attr('class', `permohonan-status-badge permohonan-status--${st.variant}`).text(st.label);
+
+        const namaKonsumen = payload.nama_konsumen || (detail && detail.nama_konsumen) || '-';
+        const kontak = payload.kontak || (detail && detail.kontak) || '-';
+        const alamat = payload.alamat || (detail && detail.alamat) || '-';
+        const namaSales = payload.nama_sales || (detail && detail.nama_sales_display) || '-';
+        const ketSales = payload.keterangan_sales || (detail && detail.keterangan_sales) || '';
+        const sumberSales = payload.sumber_sales || (detail && detail.sumber_sales) || 'internal';
+        const isExt = sumberSales === 'external';
+        const sumberBadge = isExt
+            ? '<span class="badge badge-light-warning border border-warning ml-25">Sales External</span>'
+            : '<span class="badge badge-light-primary border border-primary ml-25">Sales Internal</span>';
+
+        const targetTujuan = payload.target_tujuan || (lr && lr.target_tujuan) || 'isi_data_konsumen';
+        const targetLabel = targetTujuan === 'nup' ? 'Tarik ke NUP' : 'Tarik ke Isi Data Konsumen';
+        const lokasiKavling = item.lokasi_kavling || (lr && lr.nama_kavling_tujuan) || (detail && detail.nama_kavling) || '-';
+        const catatanRequest = payload.catatan_request || (lr && lr.catatan_request) || '';
+        const catatanRespon = (lr && lr.catatan_respon) || '';
+        const idProyek = payload.id_proyek || item.id_proyek || (detail && detail.id_proyek) || '';
+        const idCalon = Number(payload.id_calon_konsumen || (detail && detail.id) || 0);
+        const idKavling = payload.id_kavling_tujuan || item.id_kavling || (detail && detail.id_kavling) || '';
+        const rawTarikUrl = payload.tarik_url || (
+            '/siteplan/view?id_proyek=' + encodeURIComponent(idProyek) +
+            '&tarik_calon_konsumen=' + encodeURIComponent(idCalon) +
+            '&target=' + encodeURIComponent(targetTujuan) +
+            (idKavling ? '&id_kavling=' + encodeURIComponent(idKavling) : '')
+        );
+        const tarikHref = sanitizeUrl(rawTarikUrl);
+        const spaHref = sanitizeUrl(item.spa_route || (idCalon > 0 ? `/calon-konsumen?open=${idCalon}` : '/calon-konsumen'));
+
+        const canRespond = !!(item.can_respond || ((perms.is_mkdt || perms.is_admin) && reqStatus === 'pending'));
+        const salesText = `${esc(namaSales)}${ketSales ? ' (' + esc(ketSales) + ')' : ''}`;
+
+        const notes = (detail && Array.isArray(detail.catatan_logs)) ? detail.catatan_logs.slice(0, 5) : [];
+        const notesHtml = notes.length
+            ? notes.map(n => `<div class="border-left border-primary pl-75 py-25 mb-50 bg-light rounded-right">
+                <div class="d-flex justify-content-between small text-muted">
+                    <strong>${esc(n.add_by_name || 'User')}</strong>
+                    <span>${esc(formatDateTime(n.created_at))}</span>
+                </div>
+                <div class="small text-dark">${esc(n.catatan || '')}</div>
+            </div>`).join('')
+            : '<div class="text-muted small">Tidak ada catatan follow up tambahan.</div>';
+
+        const responseCardHtml = canRespond ? `<div class="card border mb-0" style="box-shadow:none;">
+            <div class="card-body">
+                <div class="divider divider-left mt-0"><div class="divider-text">Respon MKDT / Admin</div></div>
+                <div class="form-group mb-0">
+                    <label for="permohonan-ck-catatan-respon">Catatan / Alasan Respon <small class="text-muted">(Wajib diisi jika menolak request)</small></label>
+                    <textarea id="permohonan-ck-catatan-respon" class="form-control" rows="2" placeholder="Tuliskan catatan persetujuan atau alasan penolakan..."></textarea>
+                </div>
+            </div>
+        </div>` : '';
+
+        $('#permohonan-ck-body').html(`
+            <div class="card border mb-1" style="box-shadow:none;">
+                <div class="card-body">
+                    <div class="divider divider-left mt-0"><div class="divider-text">Data Calon Konsumen &amp; Sales</div></div>
+                    <div class="row">
+                        <div class="col-md-6 mb-50"><div class="border rounded p-75 bg-light h-100"><small class="d-block text-muted font-weight-bold">Nama Calon Konsumen</small><strong class="text-dark">${esc(namaKonsumen)}</strong></div></div>
+                        <div class="col-md-6 mb-50"><div class="border rounded p-75 bg-light h-100"><small class="d-block text-muted font-weight-bold">No. Kontak / WhatsApp</small><strong class="text-dark">${esc(kontak)}</strong></div></div>
+                        <div class="col-md-6 mb-50"><div class="border rounded p-75 bg-light h-100"><small class="d-block text-muted font-weight-bold">Sales &amp; Sumber</small><strong class="text-dark">${salesText}</strong> ${sumberBadge}</div></div>
+                        <div class="col-md-6 mb-50"><div class="border rounded p-75 bg-light h-100"><small class="d-block text-muted font-weight-bold">Target Tujuan &amp; Kavling</small><strong class="text-primary">${esc(targetLabel)}</strong><div class="small text-muted">${esc(item.nama_proyek || '-')}${lokasiKavling && lokasiKavling !== '-' ? ' · ' + esc(lokasiKavling) : ''}</div></div></div>
+                        <div class="col-12 mb-50"><div class="border rounded p-75 bg-light"><small class="d-block text-muted font-weight-bold">Alamat</small><span class="text-dark">${esc(alamat)}</span></div></div>
+                        <div class="col-12"><div class="border rounded p-75 bg-light"><small class="d-block text-muted font-weight-bold">Catatan Request Pemohon</small><span class="text-dark">${catatanRequest ? esc(catatanRequest) : '<span class="text-muted">-</span>'}</span></div></div>
+                    </div>
+                    ${catatanRespon ? `<div class="alert alert-secondary mt-75 mb-0 small"><strong>Catatan Respon MKDT:</strong> ${esc(catatanRespon)}</div>` : ''}
+                </div>
+            </div>
+            <div class="card border ${canRespond ? 'mb-1' : 'mb-0'}" style="box-shadow:none;">
+                <div class="card-body">
+                    <div class="divider divider-left mt-0"><div class="divider-text">Riwayat Catatan Follow Up Terbaru</div></div>
+                    ${notesHtml}
+                </div>
+            </div>
+            ${responseCardHtml}
+        `);
+
+        const btns = [
+            `<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Tutup</button>`,
+            `<a class="btn btn-outline-primary" href="${esc(spaHref)}"><i class="fas fa-user-check mr-50"></i>Detail Calon Konsumen</a>`,
+        ];
+        if (canRespond) {
+            if (tarikHref) {
+                btns.push(`<a class="btn btn-primary" id="permohonan-ck-btn-tarik" href="${esc(tarikHref)}"><i class="fas fa-external-link-alt mr-50"></i>Tarik Data di Siteplan</a>`);
+            }
+            btns.push(`<button type="button" class="btn btn-outline-danger" id="permohonan-ck-btn-reject"><i class="fas fa-times mr-50"></i>Tolak Request</button>`);
+            btns.push(`<button type="button" class="btn btn-success" id="permohonan-ck-btn-approve"><i class="fas fa-check mr-50"></i>Setujui Request</button>`);
+        }
+        $('#permohonan-ck-actions').html(btns.join(''));
+    }
+
+    /* ======================================================================
        EVENT BINDINGS
        ====================================================================== */
     $(function () {
@@ -2221,6 +2364,48 @@
                 if (/\/(store|update|add-progress|update-status|cancel|delete-progress|toggle-pin|publish)/.test(reqUrl)) {
                     refreshHubAndBadgeOnly();
                 }
+            }
+        });
+
+        // ── Calon Konsumen Request Actions ─────────────────────────────────
+        $(document).on('click', '#permohonan-ck-btn-approve', async function () {
+            if (!currentCalonReq || !currentCalonReq.id_request) return;
+            const catatanRespon = ($('#permohonan-ck-catatan-respon').val() || '').trim();
+            const $btn = $(this).prop('disabled', true);
+            try {
+                await apiPost(`api/calon-konsumen/request-respond/${currentCalonReq.id_request}`, {
+                    action: 'approve',
+                    catatan_respon: catatanRespon,
+                });
+                $('#permohonan-calon-konsumen-modal').modal('hide');
+                afterActionSuccess('Request tarik calon konsumen disetujui.');
+            } catch (err) {
+                showErrorAlert(err.message);
+            } finally {
+                $btn.prop('disabled', false);
+            }
+        });
+
+        $(document).on('click', '#permohonan-ck-btn-reject', async function () {
+            if (!currentCalonReq || !currentCalonReq.id_request) return;
+            const alasan = ($('#permohonan-ck-catatan-respon').val() || '').trim();
+            if (!alasan) {
+                showErrorAlert('Alasan penolakan wajib diisi pada kolom Catatan / Alasan Respon.');
+                $('#permohonan-ck-catatan-respon').focus();
+                return;
+            }
+            const $btn = $(this).prop('disabled', true);
+            try {
+                await apiPost(`api/calon-konsumen/request-respond/${currentCalonReq.id_request}`, {
+                    action: 'reject',
+                    catatan_respon: alasan,
+                });
+                $('#permohonan-calon-konsumen-modal').modal('hide');
+                afterActionSuccess('Request tarik calon konsumen ditolak.');
+            } catch (err) {
+                showErrorAlert(err.message);
+            } finally {
+                $btn.prop('disabled', false);
             }
         });
 

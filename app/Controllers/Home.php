@@ -371,8 +371,7 @@ class Home extends BaseController
                 COUNT(DISTINCT CASE WHEN produksi.tanggal_pembangunan IS NOT NULL AND produksi.tanggal_pembangunan > '1000-01-01' AND COALESCE(produksi.progres_bangunan, 0) < 100 AND {$startDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN produksi.id_produksi END) AS pembangunan_berjalan,
                 COUNT(DISTINCT CASE WHEN produksi.progres_bangunan = 100 AND {$finishDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN produksi.id_produksi END) AS bangunan_selesai,
                 COUNT(DISTINCT CASE WHEN produksi.tanggal_rencana_selesai_pembangunan IS NOT NULL AND produksi.tanggal_rencana_selesai_pembangunan > '1000-01-01' AND produksi.tanggal_rencana_selesai_pembangunan < {$refDateEsc} AND (produksi.tanggal_selesai_pembangunan IS NULL OR produksi.tanggal_selesai_pembangunan <= '1000-01-01') AND COALESCE(produksi.progres_bangunan, 0) < 100 THEN produksi.id_produksi END) AS bangunan_telat,
-                COALESCE(AVG(CASE WHEN {$startDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN produksi.progres_bangunan END), 0) AS progres_rata_rata,
-                COUNT(DISTINCT CASE WHEN kavling.status_komplain IS NOT NULL AND kavling.status_komplain != 0 THEN kavling.id_kavling END) AS komplain_aktif
+                COALESCE(AVG(CASE WHEN {$startDateExpr} BETWEEN {$sdateEsc} AND {$edateEsc} THEN produksi.progres_bangunan END), 0) AS progres_rata_rata
             ", false)
             ->join('kavling', 'kavling.id_produksi = produksi.id_produksi')
             ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
@@ -387,7 +386,6 @@ class Home extends BaseController
             'bangunan_selesai' => (int) ($row->bangunan_selesai ?? 0),
             'bangunan_telat' => (int) ($row->bangunan_telat ?? 0),
             'progres_rata_rata' => round((float) ($row->progres_rata_rata ?? 0), 1),
-            'komplain_aktif' => (int) ($row->komplain_aktif ?? 0),
         ];
     }
 
@@ -472,12 +470,6 @@ class Home extends BaseController
                 'value' => $count('pembangunan_telat'),
                 'type' => 'danger',
                 'description' => 'Progres belum selesai melewati rencana selesai',
-            ],
-            [
-                'label' => 'Komplain aktif',
-                'value' => (int) ($production['komplain_aktif'] ?? 0),
-                'type' => 'info',
-                'description' => 'Komplain sales/produksi yang masih perlu dipantau',
             ],
         ];
     }

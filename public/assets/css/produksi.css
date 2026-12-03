@@ -2,7 +2,7 @@
  * SIGAPP - Modul Produksi Stylesheet
  * 
  * Standar Arsitektur: 3-Tier CSS (sigapp-ui-acuan)
- * Scoping: Modal ID (#modal_divisi7, #modal-bayar_produksi-prod, #modal_komplain_produksi,
+ * Scoping: Modal ID (#modal_divisi7, #modal-bayar_produksi-prod,
  *          #modal-pr_slf, #modal-cashoutsubkon, #modal_fothersproduksi, #modal_othersdetail)
  * Primary Color: #2057a3
  */
@@ -12,7 +12,6 @@
    ========================================================================== */
 
 #modal_divisi7 .select2-selection__choice,
-#modal_komplain_produksi .select2-selection__choice,
 #modal-pr_slf .select2-selection__choice,
 #modal-bayar_produksi-prod .select2-selection__choice,
 #modal-cashoutsubkon .select2-selection__choice,
@@ -22,7 +21,6 @@
 }
 
 #modal_divisi7 .select2-container--default .select2-selection--multiple,
-#modal_komplain_produksi .select2-container--default .select2-selection--multiple,
 #modal-pr_slf .select2-container--default .select2-selection--multiple,
 #modal-bayar_produksi-prod .select2-container--default .select2-selection--multiple,
 #modal-cashoutsubkon .select2-container--default .select2-selection--multiple,
@@ -901,93 +899,6 @@
 	#modal-bayar_produksi-prod .card-body {
 		padding: .85rem;
 	}
-}
-
-/* ==========================================================================
-   4. Modal Komplain Produksi (#modal_komplain_produksi)
-   ========================================================================== */
-
-#modal_komplain_produksi .modal-dialog {
-	max-width: min(1200px, calc(100vw - 32px));
-	margin: 1rem auto;
-}
-
-#modal_komplain_produksi .modal-content {
-	border: 0;
-	border-radius: 10px;
-	box-shadow: 0 18px 45px rgba(15, 23, 42, 0.18);
-	overflow: hidden;
-}
-
-#modal_komplain_produksi .modal-header {
-	background: #fff;
-	border-bottom: 1px solid #e5e7eb;
-	padding: 1rem 1.25rem;
-}
-
-#modal_komplain_produksi .modal-title {
-	color: #111827;
-	font-size: 1.05rem;
-	font-weight: 700;
-}
-
-#modal_komplain_produksi .modal-body {
-	background: #f3f5f7 !important;
-	padding: 1rem;
-}
-
-#modal_komplain_produksi .nav-tabs {
-	background: #fff;
-	border: 1px solid #e5e7eb;
-	border-radius: 8px;
-	gap: .35rem;
-	margin-bottom: .85rem;
-	padding: .4rem;
-}
-
-#modal_komplain_produksi .nav-tabs .nav-link {
-	border: 0;
-	border-radius: 6px;
-	color: #4b5563;
-	font-size: .82rem;
-	font-weight: 700;
-	padding: .55rem .8rem;
-	white-space: nowrap;
-}
-
-#modal_komplain_produksi .nav-tabs .nav-link.active {
-	background: #2057a3;
-	box-shadow: 0 6px 14px rgba(32, 87, 163, .2);
-	color: #fff;
-}
-
-#modal_komplain_produksi .tab-pane {
-	background: #fff;
-	border: 1px solid #e5e7eb;
-	border-radius: 8px;
-	padding: 1rem;
-}
-
-#modal_komplain_produksi label {
-	color: #6b7280;
-	font-size: .78rem;
-	font-weight: 700;
-}
-
-#modal_komplain_produksi .form-control {
-	border-radius: 6px;
-	border-color: #d8dde3;
-}
-
-#modal_komplain_produksi .btn-primary {
-	background-color: #2057a3 !important;
-	border-color: #2057a3 !important;
-}
-
-#modal_komplain_produksi .btn-primary:hover,
-#modal_komplain_produksi .btn-primary:focus {
-	background-color: #174b8f !important;
-	border-color: #174b8f !important;
 }
 
 /* ==========================================================================
@@ -2075,7 +1986,6 @@
    ========================================================================== */
 
 @media (max-width: 767.98px) {
-	#modal_komplain_produksi .nav-tabs,
 	#modal-pr_slf .nav-pills,
 	#modal-cashoutsubkon .nav-pills,
 	#modal_fothersproduksi .nav-tabs {
@@ -2085,7 +1995,6 @@
 		padding-bottom: .35rem;
 	}
 
-	#modal_komplain_produksi .nav-tabs .nav-link,
 	#modal-pr_slf .nav-pills .nav-link,
 	#modal-cashoutsubkon .nav-pills .nav-link,
 	#modal_fothersproduksi .nav-tabs .nav-link {
@@ -2144,7 +2053,6 @@
 
 .dark-layout #modal_divisi7 .modal-header,
 .dark-layout #modal_divisi7 .modal-footer,
-.dark-layout #modal_komplain_produksi .modal-header,
 .dark-layout #modal-pr_slf .modal-header,
 .dark-layout #modal-cashoutsubkon .modal-header,
 .dark-layout #modal_othersdetail .modal-header,
@@ -2152,7 +2060,6 @@
 .dark-layout #modal_divisi7 .produksi-modal-summary,
 .dark-layout #modal_divisi7 .produksi-compact-card,
 .dark-layout #modal_divisi7 .tab-pane,
-.dark-layout #modal_komplain_produksi .tab-pane,
 .dark-layout #modal_othersdetail .card,
 .dark-layout #modal-pr_slf .card,
 .dark-layout #modal-cashoutsubkon .card {
@@ -2161,7 +2068,6 @@
 }
 
 .dark-layout #modal_divisi7 .modal-body,
-.dark-layout #modal_komplain_produksi .modal-body,
 .dark-layout #modal-pr_slf .modal-body,
 .dark-layout #modal-cashoutsubkon .modal-body,
 .dark-layout #modal_othersdetail .modal-body {
@@ -2172,7 +2078,6 @@
 .dark-layout #modal_divisi7 .produksi-modal-title,
 .dark-layout #modal_divisi7 .divider .divider-text,
 .dark-layout #modal_divisi7 .detail-file-title,
-.dark-layout #modal_komplain_produksi .modal-title,
 .dark-layout #modal-pr_slf .modal-title,
 .dark-layout #modal-cashoutsubkon .modal-title,
 .dark-layout #modal_othersdetail .modal-title,

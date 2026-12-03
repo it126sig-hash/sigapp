@@ -169,6 +169,7 @@ class TransaksiController extends BaseApiController
             'kode_referal'           => trim((string) ($req->getPost('kode_referal') ?? '')),
             'from_id_kavling'        => (int) ($req->getPost('from_id_kavling') ?? 0),
             'catatan_pindah_kavling' => trim((string) ($req->getPost('catatan_pindah_kavling') ?? '')),
+            'id_calon_konsumen'      => (int) ($req->getPost('id_calon_konsumen') ?? 0),
         ];
 
         $resp = $this->mkdtService->saveTransaksi($kons, $mk, $um, $files, $opt);

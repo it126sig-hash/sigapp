@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-23 21:54:16` @ `2b19370`  
+**Last Synced:** `2026-12-03 20:09:14` @ `3634aa2`  
 
 ## Purpose
 Administrasi dan tracking perizinan lahan, sertifikat HGB/PBB/PBG/AJB, dan dokumen legalitas kavling maupun proyek perumahan.
@@ -64,7 +64,7 @@ Administrasi dan tracking perizinan lahan, sertifikat HGB/PBB/PBG/AJB, dan dokum
 - `app/Controllers/Api/Legal/LegalController.php` (389 baris, 8 public methods: `save()`, `getDataByID()`, `removeDoc()`, `getDoc()`, `upload()`, `edit_others()`, `getListLegalitas()`, `meta()`)
 
 ### Services (1)
-- `app/Services/Legal/LegalService.php` (256 baris, 7 public methods)
+- `app/Services/Legal/LegalService.php` (326 baris, 7 public methods)
 
 ### Repositories (1)
 - `app/Repositories/Legal/LegalRepository.php` (329 baris, 17 public methods: `getProyekOptions()`, `getClusterOptionsByProyek(?int $idProyek)`, `getJalanOptionsByClusterIds(array $clusterIds)`, `getKavlingLegalId(int $idKavling)`, `getLegalDataById($id_legal)`, `insertLegal(array $data)`, `updateLegal(int $idLegal, array $data)`, `updateKavlingLegal(int $idKavling, int $idLegal)`, `getKavlingLegalTaxes($id_kavling)`, `getFileDocById($id)`, `deleteFileDoc($id)`, `getFileDocsByKavling($id_kavling, $id_group = 5)`, `insertFileDoc(array $data)`, `updateOthers($id_kavling, array $data)`, `getDatatableLegalitasData($var)`, `getDatatableLegalitasFilteredCount($var)`, `getDatatableLegalitasTotalCount(?int $idProyek = null, string $statusLegal = 'has_legal')`)
@@ -77,7 +77,7 @@ Administrasi dan tracking perizinan lahan, sertifikat HGB/PBB/PBG/AJB, dan dokum
 - `app/Views/public` (4 file: `landing.php`, `legal_layout.php`, `privacy_policy.php`, `terms_of_service.php`)
 
 ### JavaScript (2 file)
-- `public/assets/js/siteplan/legal.js` (497 baris)
+- `public/assets/js/siteplan/legal.js` (508 baris)
 - `public/assets/js/legal.js` (216 baris)
 
 ### Zero-Downtime Shims (5 file)

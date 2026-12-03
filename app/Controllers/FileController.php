@@ -163,7 +163,9 @@ class FileController extends BaseController
             }
         }
 
-        return $this->streamFile($file);
+        $immutableVersioned = trim((string) $this->request->getGet('v')) !== '';
+
+        return $this->streamFile($file, $immutableVersioned);
     }
 
     private function streamFile(array $file, bool $immutableVersioned = false)

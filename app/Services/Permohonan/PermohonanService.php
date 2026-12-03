@@ -18,6 +18,7 @@ class PermohonanService
         'cashout_subkon'  => 'Cashout Subkon',
         'mgm'             => 'Member Get Member',
         'tiket_masalah'   => 'Tiket Masalah',
+        'calon_konsumen'  => 'Calon Konsumen',
     ];
 
     protected PermohonanRepository $repo;
@@ -59,6 +60,7 @@ class PermohonanService
             'is_promosi'              => in_array(8, $groupIds, true),
             'is_direksi'              => in_array(9, $groupIds, true),
             'is_pajak'                => in_array(10, $groupIds, true),
+            'is_sales_external'       => in_array(12, $groupIds, true),
             'can_view_fee_sales'      => ! empty($feePerms['can_view']),
             'can_sign_mkdt'           => ! empty($feePerms['can_sign_mkdt']),
             'can_sign_keuangan'       => ! empty($feePerms['can_sign_keuangan']),
@@ -110,6 +112,7 @@ class PermohonanService
                 'is_produksi'           => $context['is_produksi'],
                 'is_promosi'            => $context['is_promosi'],
                 'is_direksi'            => $context['is_direksi'],
+                'is_sales_external'     => $context['is_sales_external'],
                 'can_view_fee_sales'    => $context['can_view_fee_sales'],
                 'can_sign_mkdt'         => $context['can_sign_mkdt'],
                 'can_sign_keuangan'     => $context['can_sign_keuangan'],
@@ -272,6 +275,8 @@ class PermohonanService
                 $userIds[] = (int) ($row['add_by'] ?? 0);
             } elseif (str_starts_with($key, 'tiket_masalah:')) {
                 $userIds[] = (int) ($row['pic_user_id'] ?? 0);
+            } elseif (str_starts_with($key, 'calon_konsumen:')) {
+                $userIds[] = (int) ($row['requested_by'] ?? 0);
             }
         }
 
@@ -288,6 +293,7 @@ class PermohonanService
             'cashout_subkon'  => $this->mapCashoutSubkonDto($row, $context, $userSnapshots),
             'mgm'             => $this->mapMgmDto($row, $context, $userSnapshots),
             'tiket_masalah'   => $this->mapTiketMasalahDto($row, $context, $userSnapshots),
+            'calon_konsumen'  => $this->mapCalonKonsumenDto($row, $context, $userSnapshots),
             default           => [],
         };
     }
@@ -849,6 +855,93 @@ class PermohonanService
                 'id_proyek' => ! empty($row['id_proyek']) ? (int) $row['id_proyek'] : null,
             ],
             'spa_route'            => '/tiket-masalah?open=' . $id,
+        ];
+    }
+
+    private function mapCalonKonsumenDto(array $row, array $context, array $userSnapshots): array
+    {
+        $id              = (int) ($row['id'] ?? 0);
+        $idCalonKonsumen = (int) ($row['id_calon_konsumen'] ?? 0);
+        $idProyek        = ! empty($row['id_proyek']) ? (int) $row['id_proyek'] : null;
+        $idKavling       = ! empty($row['effective_id_kavling']) ? (int) $row['effective_id_kavling'] : null;
+        $targetTujuan    = (string) ($row['target_tujuan'] ?? 'isi_data_konsumen');
+        $status          = (string) ($row['status'] ?? 'pending');
+        $requesterId     = (int) ($row['requested_by'] ?? 0);
+        $snapshot        = $userSnapshots[$requesterId] ?? ['nama' => '-', 'divisi' => (($row['sumber_sales'] ?? '') === 'external' ? 'Sales External' : 'Sales & Promotion')];
+
+        $lokasi = '';
+        if (! empty($row['nama_jalan']) || ! empty($row['no_kavling'])) {
+            $lokasi = trim(($row['nama_jalan'] ?? '') . ' No. ' . ($row['no_kavling'] ?? ''));
+        }
+
+        [$statusLabel, $statusVariant] = match ($status) {
+            'pending'  => ['Menunggu MKDT', 'warning'],
+            'approved' => ['Disetujui / Ditarik', 'success'],
+            'rejected' => ['Ditolak', 'danger'],
+            default    => [ucfirst($status), 'secondary'],
+        };
+
+        $canRespond  = $status === 'pending' && (! empty($context['is_mkdt']) || ! empty($context['is_admin']));
+        $actionLabel = $canRespond ? 'Respon / Tarik Data' : 'Lihat Detail';
+
+        $targetLabel  = $targetTujuan === 'nup' ? 'Tarik ke NUP' : 'Tarik ke Isi Data Konsumen';
+        $namaKonsumen = trim((string) ($row['nama_konsumen'] ?? '-'));
+        $namaSales    = trim((string) ($row['master_sales_nama'] ?? '')) ?: trim((string) ($row['nama_sales'] ?? ''));
+        $ketSales     = trim((string) ($row['keterangan_sales'] ?? ''));
+        $sumberSales  = (string) ($row['sumber_sales'] ?? 'internal');
+        $sumberLabel  = $sumberSales === 'external' ? 'Sales External' : 'Sales Internal';
+
+        $subjudulParts = [$targetLabel, $sumberLabel];
+        if ($namaSales !== '') {
+            $subjudulParts[] = 'Sales: ' . $namaSales . ($ketSales !== '' ? " ({$ketSales})" : '');
+        }
+        if (! empty($row['catatan_request'])) {
+            $subjudulParts[] = $this->cleanText((string) $row['catatan_request'], 80);
+        }
+
+        $tarikUrl = '/siteplan/view?id_proyek=' . ($idProyek ?? '')
+            . '&tarik_calon_konsumen=' . $idCalonKonsumen
+            . '&target=' . urlencode($targetTujuan)
+            . ($idKavling !== null ? '&id_kavling=' . $idKavling : '');
+
+        return [
+            'uid'                  => 'calon_konsumen:' . $id,
+            'id'                   => $id,
+            'module'               => 'calon_konsumen',
+            'module_label'         => self::MODULE_LABELS['calon_konsumen'],
+            'nomor_dokumen'        => 'REQ-CK-' . str_pad((string) $id, 4, '0', STR_PAD_LEFT),
+            'judul'                => "{$targetLabel} - {$namaKonsumen}",
+            'subjudul'             => implode(' • ', $subjudulParts),
+            'pemohon_nama'         => $snapshot['nama'],
+            'pemohon_divisi'       => $snapshot['divisi'],
+            'id_proyek'            => $idProyek,
+            'nama_proyek'          => (string) ($row['nama_proyek'] ?: '-'),
+            'id_kavling'           => $idKavling,
+            'lokasi_kavling'       => $lokasi !== '' ? $lokasi : null,
+            'nominal'              => null,
+            'status'               => $status,
+            'status_label'         => $statusLabel,
+            'status_variant'       => $statusVariant,
+            'created_at'           => (string) ($row['created_at'] ?: ''),
+            'can_respond'          => $canRespond,
+            'primary_action_label' => $actionLabel,
+            'modal_payload'        => [
+                'id_request'        => $id,
+                'id_calon_konsumen' => $idCalonKonsumen,
+                'id_proyek'         => $idProyek,
+                'id_kavling_tujuan' => $idKavling,
+                'target_tujuan'     => $targetTujuan,
+                'nama_konsumen'     => $namaKonsumen,
+                'kontak'            => (string) ($row['kontak'] ?? ''),
+                'alamat'            => (string) ($row['alamat'] ?? ''),
+                'id_sales'          => ! empty($row['id_sales']) ? (int) $row['id_sales'] : null,
+                'nama_sales'        => $namaSales,
+                'keterangan_sales'  => $ketSales,
+                'sumber_sales'      => $sumberSales,
+                'catatan_request'   => (string) ($row['catatan_request'] ?? ''),
+                'tarik_url'         => $tarikUrl,
+            ],
+            'spa_route'            => '/calon-konsumen?open=' . $idCalonKonsumen,
         ];
     }
 

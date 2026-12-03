@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-03 14:33:41` @ `d786816`  
+**Last Synced:** `2026-12-03 20:09:14` @ `3634aa2`  
 
 ## Purpose
 Pengelolaan perpajakan properti (PPh Final 4(2) & PPN): perhitungan tarif, faktur, NTPN/billing, sinkronisasi siteplan, dan integrasi pengajuan cashout pajak.

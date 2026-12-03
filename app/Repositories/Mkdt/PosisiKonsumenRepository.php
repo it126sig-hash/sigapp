@@ -82,7 +82,6 @@ class PosisiKonsumenRepository
             kavling.id_produksi,
             kavling.id_legal,
             kavling.id_keuangan,
-            kavling.id_komplain,
             kavling.id_jalan,
             jalan.id_cluster,
             hargajual.id as id_hargajual,
@@ -161,7 +160,6 @@ class PosisiKonsumenRepository
             kavling.id_produksi,
             kavling.id_legal,
             kavling.id_keuangan,
-            kavling.id_komplain,
             kavling.id_jalan,
             jalan.id_cluster,
             hargajual.id as id_hargajual,
@@ -290,29 +288,6 @@ class PosisiKonsumenRepository
         }
 
         return $map;
-    }
-
-    /**
-     * @return array<int, object>
-     */
-    public function getChecklistSubItemsWithGroup(): array
-    {
-        return $this->db->table('checklist_subitem')
-            ->select('
-                checklist_group.nama_group,
-                checklist_item.nama_item,
-                checklist_subitem.id_subitem,
-                checklist_subitem.nama_subitem
-            ')
-            ->join('checklist_item', 'checklist_item.id_item = checklist_subitem.id_item')
-            ->join('checklist_group', 'checklist_item.id_group = checklist_group.id_group')
-            ->where('checklist_item.is_active', 1)
-            ->where('checklist_group.is_active', 1)
-            ->where('checklist_subitem.is_active', 1)
-            ->orderBy('checklist_item.id_group', 'asc')
-            ->orderBy('checklist_item.id_item', 'asc')
-            ->get()
-            ->getResult();
     }
 
     /**

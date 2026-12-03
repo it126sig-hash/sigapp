@@ -452,10 +452,10 @@
                     <div class="kpi-card-caption">Kavling progres 100%: <strong>${formatNumber(prodDept.progres_100)}</strong></div>
                 </div>
 
-                <!-- Card 4: Utilitas & Komplain -->
+                <!-- Card 4: Utilitas -->
                 <div class="dashboard-kpi-card cursor-pointer" onclick="window.location.href='${baseUrl}list-kavling'">
                     <div class="kpi-card-head">
-                        <div class="kpi-label">Utilitas & Komplain</div>
+                        <div class="kpi-label">Utilitas</div>
                         <div class="kpi-icon-badge teal"><i data-feather="zap"></i></div>
                     </div>
                     <div class="kpi-stats-row mt-1" style="flex-direction: column; gap: 0.4rem;">
@@ -472,7 +472,6 @@
                             <strong>${formatNumber(prodDept.sudah_air)} unit</strong>
                         </div>
                     </div>
-                    <div class="kpi-card-caption">Komplain aktif: <strong class="text-danger">${formatNumber(production.komplain_aktif)}</strong></div>
                 </div>
             `;
         } else if (dept === 'legal') {
@@ -656,7 +655,6 @@
                         <div class="kpi-value text-info">${formatNumber(production.bangunan_selesai)}</div>
                         <div class="kpi-unit">unit</div>
                     </div>
-                    <div class="kpi-card-caption">Komplain aktif: <strong class="text-danger">${formatNumber(production.komplain_aktif)}</strong></div>
                 </div>
             `;
         }

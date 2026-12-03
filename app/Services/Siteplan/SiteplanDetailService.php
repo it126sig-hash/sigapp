@@ -11,6 +11,7 @@ use App\Repositories\Siteplan\SiteplanRepository;
 use App\Services\FileAccessService;
 use App\Services\Keuangan\FinanceLedgerService;
 use App\Services\PencairanAkadService;
+use App\Services\Sales\CalonKonsumenService;
 use App\Services\Siteplan\KavlingCatatanService;
 
 /**
@@ -26,6 +27,7 @@ class SiteplanDetailService
     protected PajakRepository $pajakRepository;
     protected CashoutSourceRepository $cashoutSourceRepository;
     protected KavlingCatatanService $kavlingCatatanService;
+    protected CalonKonsumenService $calonKonsumenService;
 
     public function __construct(
         ?SiteplanRepository $siteplanRepository = null,
@@ -35,7 +37,8 @@ class SiteplanDetailService
         ?FileAccessService $fileAccessService = null,
         ?PajakRepository $pajakRepository = null,
         ?CashoutSourceRepository $cashoutSourceRepository = null,
-        ?KavlingCatatanService $kavlingCatatanService = null
+        ?KavlingCatatanService $kavlingCatatanService = null,
+        ?CalonKonsumenService $calonKonsumenService = null
     ) {
         $this->siteplanRepository      = $siteplanRepository ?? new SiteplanRepository();
         $this->cashOutRepository       = $cashOutRepository ?? new CashOutRepository();
@@ -45,6 +48,7 @@ class SiteplanDetailService
         $this->pajakRepository         = $pajakRepository ?? new PajakRepository();
         $this->cashoutSourceRepository = $cashoutSourceRepository ?? new CashoutSourceRepository();
         $this->kavlingCatatanService   = $kavlingCatatanService ?? new KavlingCatatanService();
+        $this->calonKonsumenService    = $calonKonsumenService ?? new CalonKonsumenService();
     }
 
     /**
@@ -180,6 +184,12 @@ class SiteplanDetailService
         $catatanMeta                     = $this->kavlingCatatanService->getMeta((int) ($userId ?? 0));
         $d['catatan_permissions']        = $catatanMeta['permissions'];
         $d['catatan_departemen_options'] = $catatanMeta['departemen_options'];
+        $d['sales_notes']                = $effectiveKavlingId > 0
+            ? $this->calonKonsumenService->getSalesNotesByKavlingAndMkdt(
+                $effectiveKavlingId,
+                ! empty($mkdt->id_mkdt) ? (int) $mkdt->id_mkdt : null
+            )
+            : [];
 
         $d['status'] = true;
 

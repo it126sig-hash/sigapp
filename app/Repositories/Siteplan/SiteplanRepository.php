@@ -4,7 +4,6 @@ namespace App\Repositories\Siteplan;
 
 use App\Models\CashoutSubkonDetailModel;
 use App\Models\CashoutSubkonModel;
-use App\Models\ChecklistSubItemModel;
 use App\Models\ClusterModel;
 use App\Models\ConfigModel;
 use App\Models\JalanModel;
@@ -29,7 +28,6 @@ class SiteplanRepository
     protected TipeModel $tipeModel;
     protected KavlingModel $kavlingModel;
     protected ConfigModel $configModel;
-    protected ChecklistSubItemModel $checklistSubItemModel;
     protected MkdtModel $mkdtModel;
     protected LegalModel $legalModel;
     protected ProduksiModel $produksiModel;
@@ -43,24 +41,22 @@ class SiteplanRepository
         ?TipeModel $tipeModel = null,
         ?KavlingModel $kavlingModel = null,
         ?ConfigModel $configModel = null,
-        ?ChecklistSubItemModel $checklistSubItemModel = null,
         ?MkdtModel $mkdtModel = null,
         ?LegalModel $legalModel = null,
         ?ProduksiModel $produksiModel = null,
         ?ProyekRepository $proyekRepository = null
     ) {
-        $this->db                    = $db ?? db_connect();
-        $this->proyekModel           = $proyekModel ?? new ProyekModel();
-        $this->clusterModel          = $clusterModel ?? new ClusterModel();
-        $this->jalanModel            = $jalanModel ?? new JalanModel();
-        $this->tipeModel             = $tipeModel ?? new TipeModel();
-        $this->kavlingModel          = $kavlingModel ?? new KavlingModel();
-        $this->configModel           = $configModel ?? new ConfigModel();
-        $this->checklistSubItemModel = $checklistSubItemModel ?? new ChecklistSubItemModel();
-        $this->mkdtModel             = $mkdtModel ?? new MkdtModel();
-        $this->legalModel            = $legalModel ?? new LegalModel();
-        $this->produksiModel         = $produksiModel ?? new ProduksiModel();
-        $this->proyekRepository      = $proyekRepository ?? new ProyekRepository();
+        $this->db               = $db ?? db_connect();
+        $this->proyekModel      = $proyekModel ?? new ProyekModel();
+        $this->clusterModel     = $clusterModel ?? new ClusterModel();
+        $this->jalanModel       = $jalanModel ?? new JalanModel();
+        $this->tipeModel        = $tipeModel ?? new TipeModel();
+        $this->kavlingModel     = $kavlingModel ?? new KavlingModel();
+        $this->configModel      = $configModel ?? new ConfigModel();
+        $this->mkdtModel        = $mkdtModel ?? new MkdtModel();
+        $this->legalModel       = $legalModel ?? new LegalModel();
+        $this->produksiModel    = $produksiModel ?? new ProduksiModel();
+        $this->proyekRepository = $proyekRepository ?? new ProyekRepository();
     }
 
     // ─── MASTER & KONFIGURASI ───
@@ -155,43 +151,6 @@ class SiteplanRepository
             ->select('id_tipe, tipe_rumah, harga, no_tipe_rumah')
             ->where('id_proyek', $idProyek)
             ->findAll();
-    }
-
-    public function getChecklistSubItemsWithGroup(?int $idProyek = null): array
-    {
-        return $this->checklistSubItemModel
-            ->select('
-                checklist_group.nama_group,
-                checklist_item.nama_item,
-                checklist_subitem.id_subitem,
-                checklist_subitem.nama_subitem
-            ')
-            ->join('checklist_item', 'checklist_item.id_item = checklist_subitem.id_item')
-            ->join('checklist_group', 'checklist_item.id_group = checklist_group.id_group')
-            ->where('checklist_item.is_active', 1)
-            ->where('checklist_group.is_active', 1)
-            ->where('checklist_subitem.is_active', 1)
-            ->orderBy('checklist_item.id_group', 'asc')
-            ->orderBy('checklist_item.id_item', 'asc')
-            ->findAll();
-    }
-
-    public function getChecklistItemsMap(): array
-    {
-        $rows = $this->getChecklistSubItemsWithGroup();
-        $map  = [];
-
-        foreach ($rows as $row) {
-            $group = (string) ($row->nama_group ?? '');
-            $item  = (string) ($row->nama_item ?? '');
-
-            $map[$group][$item][] = [
-                'id_subitem'   => (int) ($row->id_subitem ?? 0),
-                'nama_subitem' => (string) ($row->nama_subitem ?? ''),
-            ];
-        }
-
-        return $map;
     }
 
     /**

@@ -3581,8 +3581,7 @@ Date.prototype.toDateInputValue = (function() {
             case 'SP3K':
                 return row.sp3k_tgl != null && row.sp3k_tgl !== '0000-00-00';
             case 'Masalah':
-                // Check if any complaint exists or other problem (matches backend logic)
-                return row.status_komplain == 1 || row.status_komplain == 2 || row.status_komplain == 3;
+                return Boolean(row.active_tiket_id);
             case 'Turun Pembangunan':
                 return row.perintah_bangun == 1;
             case 'Bangunan Selesai':
@@ -4029,10 +4028,6 @@ Date.prototype.toDateInputValue = (function() {
                             };
                         }
 
-                        //jika ada komplain (dari sales)
-                        if (r[p].status_komplain == 1 || r[p].status_komplain == 2 || r[p].status_komplain == 3)
-                            hit = set_fill2("Komplain")
-
                     } else if (va == 8) { //sales
                         //jika bangunan sudah 100%
                         if (r[p].progres_bangunan == "100") {
@@ -4044,15 +4039,6 @@ Date.prototype.toDateInputValue = (function() {
                         //jika sudah akad
                         if (r[p].status_mkdt == "Akad")
                             hit = set_fill2("Akad") //warna ungu
-                        //jika ada komplain
-                        if (r[p].status_komplain == 1 || r[p].status_komplain == 2 || r[p].status_komplain == 3)
-                            hit = set_fill2("Komplain") //warna merah
-                        // jika sudah dicek
-                        if (r[p].is_checked == 1)
-                            hit = set_fill2("Sudah dicek") // warna orange
-                        // jika sudah dicek
-                        if (r[p].is_serah_terima == 1)
-                            hit = set_fill2("Serah Terima") // warna hijau
 
                     } else if (va == 9) {
                         if (r[p].harga_akhir) {
@@ -4237,8 +4223,6 @@ Date.prototype.toDateInputValue = (function() {
                         harga_akhir: r[p].harga_akhir,
                         harga_akhir_tgl: r[p].harga_akhir_tgl,
                         harga_akhir_oleh: r[p].harga_akhir_oleh_username,
-                        id_serah_terima: r[p].id_serah_terima,
-                        id_komplain: r[p].id_komplain,
                         target: targetInfo,
                     };
 

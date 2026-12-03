@@ -101,8 +101,6 @@ class ProduksiService
             $this->repo->insertFiles($fotoRows);
         }
 
-        $this->processChecklists($idKavling, $var, $userId);
-
         if (empty($f['id_produksi'])) {
             $f['add_by']     = $userId;
             $f['edit_by']    = $userId;
@@ -343,8 +341,6 @@ class ProduksiService
             $idProduksi = (int) $kavling->id_produksi;
         }
 
-        $cl = $idKavling > 0 ? $this->repo->getChecklistWorkForProduksi($idKavling) : [];
-
         if ($idProduksi && $idProduksi > 0) {
             $prod = $this->repo->getByIdWithUsers($idProduksi);
             if ($prod) {
@@ -364,7 +360,6 @@ class ProduksiService
                     $prod->sumurbor_updated    = $prod->sumurbor_updated ?? $kavling->sumurbor_updated ?? null;
                     $prod->sumurbor_oleh_u     = $prod->sumurbor_oleh_u ?? $kavling->sumurbor_oleh_u ?? null;
                 }
-                $prod->cl    = $cl;
                 $prod->files = $files;
                 return (array) $prod;
             }
@@ -386,7 +381,6 @@ class ProduksiService
             'sumurbor_keterangan' => $kavling->sumurbor_keterangan ?? null,
             'sumurbor_updated'    => $kavling->sumurbor_updated ?? null,
             'sumurbor_oleh_u'     => $kavling->sumurbor_oleh_u ?? null,
-            'cl'                  => $cl,
             'files'               => $files,
         ];
     }
@@ -412,337 +406,6 @@ class ProduksiService
             'history_offset'      => $offset,
             'history_next_offset' => $offset + count($history),
             'history_has_more'    => ($offset + count($history)) < $total,
-        ];
-    }
-
-    public function getKomplainDetail(int $idKavling): array
-    {
-        if ($idKavling <= 0) {
-            return [];
-        }
-
-        $komplain = $this->repo->getKomplainWithUsers($idKavling);
-        if ($komplain) {
-            $komplain->upload_komplain_sales_urls = $this->fileAccessService->pathUrlsFromDelimitedString(
-                $komplain->upload_komplain_sales,
-                'komplain_sales'
-            );
-            $komplain->upload_komplain_produksi_urls = $this->fileAccessService->pathUrlsFromDelimitedString(
-                $komplain->upload_komplain_produksi,
-                'komplain_produksi'
-            );
-        }
-
-        return ['komplain' => $komplain];
-    }
-
-    public function saveKomplainProduksi(array $data, array $uploadedFiles, int $userId): array
-    {
-        $terimaKomplain    = (int) ($data['terima_komplain'] ?? 0);
-        $isSelesaiProduksi = (int) ($data['is_selesai_produksi'] ?? 0);
-        $idKavling         = (int) ($data['id_kavling'] ?? 0);
-        $idKomplain        = (int) ($data['id_komplain'] ?? 0);
-
-        if ($terimaKomplain !== 1) {
-            return ['success' => true, 'messages' => ''];
-        }
-
-        // Verify komplain ownership
-        $owner = $this->repo->getKavlingOwnerKomplain($idKavling, $idKomplain);
-        if (!$owner) {
-            return ['success' => false, 'messages' => 'Data komplain tidak ditemukan'];
-        }
-
-        $f = [
-            'keterangan_ditangani' => $data['keterangan_ditangani'] ?? '',
-            'id_komplain'          => $idKomplain,
-            'edit_by'              => $userId,
-        ];
-
-        if ($isSelesaiProduksi !== 1) {
-            if (trim($f['keterangan_ditangani']) === '') {
-                return ['success' => false, 'messages' => 'Keterangan harus diisi'];
-            }
-
-            $f['ditangani_oleh'] = $userId;
-            $f['ditangani_tgl']  = date('Y-m-d');
-
-            $this->db->transStart();
-            $this->repo->updateKomplain($idKomplain, $f);
-            $this->repo->updateKavling($idKavling, ['status_komplain' => 2]);
-            $this->db->transComplete();
-
-            $success = $this->db->transStatus() !== false;
-            return [
-                'success'  => $success,
-                'messages' => $success ? 'Successfully updated' : 'Terjadi kesalahan',
-            ];
-        }
-
-        $f['selesai_keterangan_produksi'] = trim((string) ($data['selesai_keterangan_produksi'] ?? ''));
-        $f['is_selesai_produksi']         = 1;
-
-        if ($f['selesai_keterangan_produksi'] === '') {
-            return ['success' => false, 'messages' => 'Keterangan harus diisi'];
-        }
-
-        $imgFiles = $uploadedFiles['upload_komplain_produksi'] ?? [];
-        if (!is_array($imgFiles)) {
-            $imgFiles = [$imgFiles];
-        }
-
-        $uploadPaths = '';
-        $lok = 'uploads/komplain_produksi/' . date('Ymd') . '/';
-        foreach ($imgFiles as $img) {
-            if ($img instanceof UploadedFile && $img->isValid() && !$img->hasMoved()) {
-                $name = $img->getRandomName();
-                $uploadPaths .= $lok . $name . ';';
-                $this->fileAccessService->storeAs($img, $lok, $name);
-            }
-        }
-
-        if ($uploadPaths === '') {
-            return ['success' => false, 'messages' => 'File bukti selesai komplain harus diunggah'];
-        }
-
-        $f['upload_komplain_produksi'] = $uploadPaths;
-        $f['selesai_oleh_produksi']    = $userId;
-        $f['selesai_tgl_produksi']     = date('Y-m-d');
-
-        $this->db->transStart();
-        $this->repo->updateKomplain($idKomplain, $f);
-        $this->repo->updateKavling($idKavling, ['status_komplain' => 3]);
-        $this->db->transComplete();
-
-        $success = $this->db->transStatus() !== false;
-        return [
-            'success'  => $success,
-            'messages' => $success ? 'Successfully updated' : 'Terjadi kesalahan',
-        ];
-    }
-
-    public function saveKomplainSales(array $data, array $uploadedFiles, int $userId): array
-    {
-        $idKavling       = (int) ($data['id_kavling'] ?? 0);
-        $isSelesaiSales  = (int) ($data['is_selesai_sales'] ?? 0);
-        $idKomplain      = (int) ($data['id_komplain'] ?? 0);
-
-        $f = [
-            'id_komplain' => $idKomplain,
-            'edit_by'     => $userId,
-        ];
-
-        if ($isSelesaiSales === 1) {
-            $f['selesai_keterangan_sales'] = trim((string) ($data['selesai_keterangan_sales'] ?? ''));
-            if ($f['selesai_keterangan_sales'] === '') {
-                return ['success' => false, 'messages' => 'Keterangan harus diisi'];
-            }
-
-            $f['is_selesai_sales']    = 1;
-            $f['selesai_oleh_sales']  = $userId;
-            $f['selesai_tgl_sales']   = date('Y-m-d');
-
-            $this->db->transStart();
-            $this->repo->updateKomplain($idKomplain, $f);
-            $this->repo->updateKavling($idKavling, ['status_komplain' => 4]);
-            $this->db->transComplete();
-
-            $success = $this->db->transStatus() !== false;
-            return [
-                'success'  => $success,
-                'messages' => $success ? 'Successfully updated' : 'Terjadi kesalahan',
-            ];
-        }
-
-        $f['keterangan_komplain'] = trim((string) ($data['keterangan_komplain'] ?? ''));
-        if ($f['keterangan_komplain'] === '') {
-            return ['success' => false, 'messages' => 'Keterangan harus diisi'];
-        }
-
-        $imgFiles = $uploadedFiles['upload_komplain_sales'] ?? [];
-        if (!is_array($imgFiles)) {
-            $imgFiles = [$imgFiles];
-        }
-
-        $uploadPaths = '';
-        $lok = 'uploads/komplain_sales/' . date('Ymd') . '/';
-        foreach ($imgFiles as $img) {
-            if ($img instanceof UploadedFile && $img->isValid() && !$img->hasMoved()) {
-                $name = $img->getRandomName();
-                $uploadPaths .= $lok . $name . ';';
-                $this->fileAccessService->storeAs($img, $lok, $name);
-            }
-        }
-
-        if ($idKomplain <= 0) {
-            if ($uploadPaths === '') {
-                return ['success' => false, 'messages' => 'File komplain harus diunggah'];
-            }
-
-            $f['komplain_oleh']          = $userId;
-            $f['komplain_tgl']           = date('Y-m-d');
-            $f['add_by']                 = $userId;
-            $f['upload_komplain_sales']  = $uploadPaths;
-
-            $this->db->transStart();
-            $insertedId = $this->repo->insertKomplain($f);
-            $this->repo->updateKavling($idKavling, [
-                'id_komplain'     => $insertedId,
-                'status_komplain' => 1,
-            ]);
-            $this->db->transComplete();
-
-            $success = $this->db->transStatus() !== false;
-            return [
-                'success'  => $success,
-                'messages' => $success ? 'Successfully updated' : 'Terjadi kesalahan',
-            ];
-        }
-
-        if ($uploadPaths !== '') {
-            $f['upload_komplain_sales'] = $uploadPaths;
-        }
-
-        $this->db->transStart();
-        $this->repo->updateKomplain($idKomplain, $f);
-        $this->repo->updateKavling($idKavling, ['status_komplain' => 1]);
-        $this->db->transComplete();
-
-        $success = $this->db->transStatus() !== false;
-        return [
-            'success'  => $success,
-            'messages' => $success ? 'Successfully updated' : 'Terjadi kesalahan',
-        ];
-    }
-
-    public function batalkanKomplain(int $idKavling, ?int $idKomplain): array
-    {
-        if ($idKavling <= 0) {
-            return ['success' => false, 'messages' => 'terjadi kesalahan'];
-        }
-
-        $this->db->transStart();
-        $this->repo->updateKavling($idKavling, ['id_komplain' => null]);
-        if ($idKomplain && $idKomplain > 0) {
-            $this->repo->deleteKomplain($idKomplain);
-        }
-        $this->db->transComplete();
-
-        $success = $this->db->transStatus() !== false;
-        return [
-            'success'  => $success,
-            'messages' => $success ? 'Komplain berhasil dibatalkan' : 'terjadi kesalahan',
-        ];
-    }
-
-    public function getSerahTerimaDetail(int $idKavling): array
-    {
-        if ($idKavling <= 0) {
-            return [];
-        }
-
-        return ['serah_terima' => $this->repo->getSerahTerimaByKavling($idKavling)];
-    }
-
-    public function saveSerahTerima(array $data, int $userId): array
-    {
-        $idKavling = (int) ($data['id_kavling'] ?? 0);
-        $idSt      = (int) ($data['id_serah_terima'] ?? 0);
-
-        $f = [
-            'is_serah_terima'        => !empty($data['is_serah_terima']) ? 1 : 0,
-            'serah_terima_oleh'      => trim((string) ($data['serah_terima_oleh'] ?? '')),
-            'serah_terima_ke'        => trim((string) ($data['serah_terima_ke'] ?? '')),
-            'serah_terima_tgl'       => trim((string) ($data['serah_terima_tgl'] ?? '')),
-            'serah_terima_keterangan'=> (string) ($data['serah_terima_keterangan'] ?? ''),
-            'edit_by'                => $userId,
-        ];
-
-        if ($f['serah_terima_oleh'] === '' || $f['serah_terima_ke'] === '' || $f['serah_terima_tgl'] === '') {
-            return ['success' => false, 'messages' => 'Data serah terima tidak lengkap'];
-        }
-
-        $this->db->transStart();
-
-        if ($idSt <= 0) {
-            $f['add_by'] = $userId;
-            $newStId = $this->repo->insertSerahTerima($f);
-            $this->repo->updateKavling($idKavling, [
-                'is_serah_terima' => $f['is_serah_terima'],
-                'id_serah_terima' => $newStId,
-            ]);
-        } else {
-            $this->repo->updateSerahTerima($idSt, $f);
-            $this->repo->updateKavling($idKavling, [
-                'is_serah_terima' => $f['is_serah_terima'],
-                'id_serah_terima' => $idSt,
-            ]);
-        }
-
-        $this->db->transComplete();
-        $success = $this->db->transStatus() !== false;
-
-        return [
-            'success'  => $success,
-            'messages' => $success ? 'Successfully updated' : 'Terjadi kesalahan',
-        ];
-    }
-
-    public function getChecklistSalesDetail(int $idKavling): array
-    {
-        if ($idKavling <= 0) {
-            return [];
-        }
-
-        return [
-            'kav' => $this->repo->getKavlingCheckStatus($idKavling),
-            'cl'  => $this->repo->getChecklistWorkWithUsers($idKavling),
-        ];
-    }
-
-    public function saveChecklistSales(int $idKavling, mixed $isChecked, array $postVars, int $userId): array
-    {
-        if ($idKavling <= 0) {
-            return ['success' => false, 'messages' => 'Kavling tidak valid'];
-        }
-
-        $sub = $this->repo->getAllSubitemIds();
-        $existingCw = $this->repo->getChecklistWorkByKavling($idKavling);
-        $existingMap = [];
-        foreach ($existingCw as $row) {
-            $existingMap[$row->id_subitem] = true;
-        }
-
-        $this->db->transStart();
-
-        foreach ($sub as $s) {
-            $hct = isset($postVars['hasil_cek_t_s'][$s->id_subitem]) ? 1 : 0;
-            $hcf = isset($postVars['hasil_cek_f_s'][$s->id_subitem]) ? 1 : 0;
-            $hcv = isset($postVars['hasil_cek_v_s'][$s->id_subitem]) ? 1 : 0;
-            $kcp = $postVars['keterangan_cek_sales'][$s->id_subitem] ?? null;
-
-            if ($hct !== 0 || $hcf !== 0 || $hcv !== 0 || $kcp !== null) {
-                $f2 = [
-                    'sales_cek'            => $userId,
-                    'sales_cek_tgl'        => date('Y-m-d'),
-                    'keterangan_cek_sales' => $kcp,
-                    'hasil_cek_t_s'        => $hct,
-                    'hasil_cek_f_s'        => $hcf,
-                    'hasil_cek_v_s'        => $hcv,
-                ];
-
-                $this->repo->upsertChecklistWork($idKavling, (int) $s->id_subitem, $f2);
-            }
-        }
-
-        $this->repo->updateKavling($idKavling, ['is_checked' => $isChecked]);
-
-        $this->db->transComplete();
-        $success = $this->db->transStatus() !== false;
-
-        return [
-            'success'  => $success,
-            'messages' => $success ? 'Successfully updated' : 'Terjadi Kesalahan',
         ];
     }
 
@@ -1360,32 +1023,6 @@ class ProduksiService
         if ($tglRencana) $f['tanggal_rencana_selesai_pembangunan'] = $tglRencana;
 
         return $f;
-    }
-
-    protected function processChecklists(int $idKavling, array $var, int $userId): void
-    {
-        $subitems = $this->repo->getAllSubitemIds();
-
-        foreach ($subitems as $s) {
-            $hct = isset($var['hasil_cek_t'][$s->id_subitem]) ? 1 : 0;
-            $hcf = isset($var['hasil_cek_f'][$s->id_subitem]) ? 1 : 0;
-            $hcv = isset($var['hasil_cek_v'][$s->id_subitem]) ? 1 : 0;
-
-            if ($hct === 0 && $hcf === 0 && $hcv === 0) {
-                continue;
-            }
-
-            $row = [
-                'produksi_cek'            => $userId,
-                'produksi_cek_tgl'        => date('Y-m-d'),
-                'keterangan_cek_produksi' => $var['keterangan_cek_produksi'][$s->id_subitem] ?? null,
-                'hasil_cek_t'             => $hct,
-                'hasil_cek_f'             => $hcf,
-                'hasil_cek_v'             => $hcv,
-            ];
-
-            $this->repo->upsertChecklistWork($idKavling, (int) $s->id_subitem, $row);
-        }
     }
 
     protected function buildHistoryPayload(array $oldProduksi, array $newProduksi, array $var, array $fotoRows): array

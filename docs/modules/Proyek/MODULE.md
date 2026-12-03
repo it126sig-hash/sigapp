@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-28 07:09:38` @ `3835fa8`  
+**Last Synced:** `2026-12-03 20:09:14` @ `3634aa2`  
 
 ## Purpose
 Master data perencanaan proyek perumahan, cluster, tipe bangunan, dan jalan akses.
@@ -137,7 +137,7 @@ Master data perencanaan proyek perumahan, cluster, tipe bangunan, dan jalan akse
 - `app/Views/master` (9 file: `aksesproyek.php`, `cluster.php`, `configcolor.php`, `jalan.php`, `karyawan.php`, `listbank.php`, `pengaturanWarna.php`, `proyek.php`, `tipe.php`)
 
 ### JavaScript (2 file)
-- `public/assets/js/siteplan/planning.js` (1648 baris)
+- `public/assets/js/siteplan/planning.js` (2326 baris)
 - `public/assets/js/active-proyek.js` (218 baris)
 
 ### Zero-Downtime Shims (14 file)

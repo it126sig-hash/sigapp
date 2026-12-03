@@ -93,10 +93,6 @@ class PosisiKonsumenService
             'conf'       => json_encode($conf),
         ];
 
-        if ($isProjectGroup) {
-            $viewData['list'] = $this->posisiKonsumenRepo->getChecklistSubItemsWithGroup();
-        }
-
         $hasAkses = [
             'proyek' => false,
             'legal'  => false,
@@ -126,7 +122,6 @@ class PosisiKonsumenService
                 'li_keu'              => $liKeu,
                 'conf'                => $conf,
                 'has_akses'           => $hasAkses,
-                'list'                => $viewData['list'] ?? [],
                 'status_options'      => [
                     ['value' => 'aktif', 'label' => 'Aktif / Booking'],
                     ['value' => 'akad', 'label' => 'Akad'],
@@ -211,7 +206,6 @@ class PosisiKonsumenService
             'id_legal'     => $row->id_legal ?? null,
             'id_produksi'  => $row->id_produksi ?? null,
             'id_hargajual' => $row->id_hargajual ?? null,
-            'id_komplain'  => $row->id_komplain ?? null,
             'nama_jalan'   => $row->nama_jalan ?? '',
             'no_kavling'   => $row->no_kavling ?? '',
             'no_tipe_rumah'=> $row->no_tipe_rumah ?? '',
@@ -361,7 +355,6 @@ class PosisiKonsumenService
                 'id_legal'                 => $row->id_legal !== null ? (int) $row->id_legal : null,
                 'id_produksi'              => $row->id_produksi !== null ? (int) $row->id_produksi : null,
                 'id_hargajual'             => $row->id_hargajual !== null ? (int) $row->id_hargajual : null,
-                'id_komplain'              => $row->id_komplain !== null ? (int) $row->id_komplain : null,
                 'id_proyek'                => $row->id_proyek !== null ? (int) $row->id_proyek : null,
                 'nama_proyek'              => (string) ($row->nama_proyek ?? ''),
                 'id_cluster'               => $row->id_cluster !== null ? (int) $row->id_cluster : null,

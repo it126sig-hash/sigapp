@@ -9,6 +9,7 @@ use App\Repositories\Mkdt\NupRepository;
 use App\Services\BookingPaymentService;
 use App\Services\FileAccessService;
 use App\Services\MGM\ReferralService;
+use App\Services\Sales\CalonKonsumenService;
 use App\Services\StorageService;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\Files\UploadedFile;
@@ -191,7 +192,9 @@ class NupService
                 'hp_pasangan'               => trim((string) ($post['hp_pasangan'] ?? '')),
                 'status_pekerjaan_pasangan' => trim((string) ($post['status_pekerjaan_pasangan'] ?? 'Tidak Bekerja')),
                 'instansi_pasangan'         => trim((string) ($post['instansi_pasangan'] ?? '')),
+                'id_sales'                  => ! empty($post['id_sales']) ? (int) $post['id_sales'] : null,
                 'sales'                     => trim((string) ($post['sales'] ?? '')),
+                'keterangan_sales'          => trim((string) ($post['keterangan_sales'] ?? '')),
                 'id_kavling'                => null,
                 'status_konsumen'           => 'NUP',
                 'status'                    => 'Normal',
@@ -280,6 +283,15 @@ class NupService
                     'created_by'                   => $actorId,
                     'created_at'                   => $now,
                 ]);
+            }
+
+            if (! empty($post['id_calon_konsumen'])) {
+                (new CalonKonsumenService($this->db))->markPulled(
+                    (int) $post['id_calon_konsumen'],
+                    'nup',
+                    (int) $idMkdt,
+                    $actorId
+                );
             }
 
             $this->db->transComplete();

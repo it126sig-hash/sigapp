@@ -248,7 +248,6 @@ final class TransaksiRepositorySpptbLuasTanahTest extends CIUnitTestCase
             id_keuangan INTEGER,
             id_legal INTEGER,
             id_produksi INTEGER,
-            id_komplain INTEGER,
             no_kavling TEXT,
             luas_tanah REAL,
             status_tanah TEXT,

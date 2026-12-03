@@ -1531,6 +1531,9 @@ function lihat_detail() {
 
         // --- Render Catatan Terakhir per Departemen ---
         renderLatestDepartemenNotes(r);
+
+        // --- Render Catatan Sales / Calon Konsumen ---
+        renderSalesNotesSection(r);
     }
 
     const CATATAN_DEPARTEMEN_FALLBACK = [
@@ -1602,6 +1605,9 @@ function lihat_detail() {
         $("#dt-catatan-history-total").text("Memuat riwayat...");
         $("#dt-catatan-history-list").empty();
         $("#dt-catatan-history-pagination").prop("hidden", true);
+
+        $("#dt-sales-notes-count").text("0");
+        $("#dt-sales-notes-list").html('<div class="text-muted small py-1">Memuat catatan sales...</div>');
     }
 
     function renderLatestDepartemenNotes(response) {
@@ -1711,6 +1717,67 @@ function lihat_detail() {
         $countBadge.text(`${filledCount}/${deptList.length}`);
         $emptyBanner.prop("hidden", filledCount > 0);
         $grid.html(cardsHtml);
+    }
+
+    function renderSalesNotesSection(response) {
+        const $list = $("#dt-sales-notes-list");
+        const $count = $("#dt-sales-notes-count");
+        if (!$list.length) return;
+
+        const notes = response && Array.isArray(response.sales_notes) ? response.sales_notes : [];
+        if ($count.length) {
+            $count.text(String(notes.length));
+        }
+
+        if (notes.length === 0) {
+            $list.html(
+                '<div class="scn-empty-banner mb-0">' +
+                    '<i class="far fa-comment-dots"></i>' +
+                    '<span>Belum ada catatan sales / calon konsumen untuk kavling ini.</span>' +
+                '</div>'
+            );
+            return;
+        }
+
+        const html = notes.map(function(item) {
+            const sumberKey = String(item.sumber_sales || 'internal').trim().toLowerCase() === 'external' ? 'external' : 'internal';
+            const sumberLabel = item.sumber_label || (sumberKey === 'external' ? 'Sales External' : 'Sales Internal');
+
+            const rawStatus = String(item.status || 'follow_up').trim().toLowerCase();
+            const statusKey = (rawStatus === 'confirm' || rawStatus === 'batal') ? rawStatus : 'follow_up';
+            const statusLabel = item.status_label || (statusKey === 'confirm' ? 'Confirm' : (statusKey === 'batal' ? 'Batal' : 'Follow Up'));
+
+            const namaKonsumen = item.nama_konsumen ? String(item.nama_konsumen) : '-';
+            const namaSales = item.nama_sales ? String(item.nama_sales) : '-';
+            const ketSales = item.keterangan_sales ? String(item.keterangan_sales).trim() : '';
+            const salesDisplay = ketSales ? (namaSales + ' (' + ketSales + ')') : namaSales;
+            const authorText = item.add_by_name ? String(item.add_by_name) : 'User';
+            const timeText = item.created_at
+                ? (typeof format_datetime === 'function' ? format_datetime(item.created_at) : String(item.created_at))
+                : '-';
+
+            return `
+                <div class="scn-sales-item" data-sumber="${escapeCatatanHtml(sumberKey)}" data-status="${escapeCatatanHtml(statusKey)}">
+                    <div class="scn-sales-item-head">
+                        <div class="scn-sales-item-badges">
+                            <span class="scn-sales-source-badge scn-sales-source-badge--${escapeCatatanHtml(sumberKey)}">${escapeCatatanHtml(sumberLabel)}</span>
+                            <span class="scn-sales-status-badge scn-sales-status-badge--${escapeCatatanHtml(statusKey)}">${escapeCatatanHtml(statusLabel)}</span>
+                            <span class="scn-sales-konsumen">${escapeCatatanHtml(namaKonsumen)}</span>
+                        </div>
+                        <span class="scn-note-time"><i class="far fa-clock mr-25"></i>${escapeCatatanHtml(timeText)}</span>
+                    </div>
+                    <div class="scn-sales-item-sales">
+                        <i class="fas fa-user-tie mr-25"></i>Sales: <strong>${escapeCatatanHtml(salesDisplay)}</strong>
+                    </div>
+                    <div class="scn-sales-item-body">${escapeCatatanHtml(item.catatan || '-')}</div>
+                    <div class="scn-sales-item-foot">
+                        <span><i class="far fa-user mr-25"></i>Oleh: <strong>${escapeCatatanHtml(authorText)}</strong></span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        $list.html(html);
     }
 
     function loadCatatanKavlingHistory(idKavling, departemen, page) {

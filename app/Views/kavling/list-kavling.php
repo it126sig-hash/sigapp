@@ -798,9 +798,6 @@ if (!empty($roles)) {
       data2: {
         harga_akhir: row.harga_akhir || row.id_hargajual || "-",
         id_hargajual: row.id_hargajual || row.harga_akhir || "-",
-        id_komplain: row.id_komplain || null,
-        id_serah_terima: row.id_serah_terima || null,
-        is_serah_terima: row.is_serah_terima || null,
         id_gambar_kerja: row.id_gambar_kerja || null,
         no_tipe_rumah: row.no_tipe_rumah || '',
         tipe_rumah: row.tipe_rumah || '',
@@ -973,10 +970,6 @@ if (!empty($roles)) {
       if (typeof open_planning === 'function') return open_planning(sh, targetRole, idKavling);
     }
     if (targetRole === 7 && typeof open_produksi === 'function') return open_produksi(sh, targetRole, idKavling);
-    if (targetRole === 8) {
-      if (typeof open_sales === 'function') return open_sales(sh, targetRole, idKavling);
-      if (typeof open_checklist_sales === 'function') return open_checklist_sales();
-    }
     if (targetRole === 5 && typeof open_legal === 'function') return open_legal(sh, targetRole, idKavling);
     if (targetRole === 4) {
       if (sh.data.id_mkdt && typeof open_mkdt === 'function') return open_mkdt(sh, targetRole, idKavling);
@@ -1941,9 +1934,6 @@ if (in_array($role_id, [6, 1])) {
 }
 if (in_array($role_id, [7, 1])) {
   echo view('siteplan/produksi');
-}
-if (in_array($role_id, [8, 1])) {
-  echo view('siteplan/sales');
 }
 if (in_array($role_id, [5, 1])) {
   echo view('siteplan/legal');

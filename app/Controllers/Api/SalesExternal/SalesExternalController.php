@@ -105,6 +105,46 @@ class SalesExternalController extends BaseApiController
     }
 
     /**
+     * Quick-create master sales baru langsung dari dropdown Select2
+     */
+    public function quickCreateSales(): ResponseInterface
+    {
+        if (! function_exists('user_id')) {
+            helper('auth');
+        }
+
+        $userId = (int) (user_id() ?? 0);
+        if ($userId <= 0) {
+            return $this->error('Sesi telah berakhir, silakan login kembali.', 401);
+        }
+
+        if (! in_groups(['1', '3', '4', '8', '12'])) {
+            return $this->error('Anda tidak memiliki izin untuk menambahkan master sales.', 403);
+        }
+
+        $input  = $this->readRequestData();
+        $nama   = trim((string) ($input['nama'] ?? ''));
+        $kontak = trim((string) ($input['kontak'] ?? ''));
+
+        if ($nama === '') {
+            return $this->error('Nama sales wajib diisi.', 422, ['nama' => 'Nama sales wajib diisi.']);
+        }
+
+        try {
+            $result  = $this->service->quickCreateSales($nama, $kontak, $userId);
+            $message = ! empty($result['is_existing'])
+                ? 'Sales sudah terdaftar di master sales.'
+                : 'Sales baru berhasil ditambahkan.';
+
+            return ! empty($result['is_existing'])
+                ? $this->success($result, $message)
+                : $this->successCreated($result, $message);
+        } catch (\Throwable $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+    }
+
+    /**
      * Server-side DataTables tracking fee sales
      */
     public function listFeeSales(): ResponseInterface

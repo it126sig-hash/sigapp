@@ -526,14 +526,6 @@ class DashboardService
             'url'         => $this->buildUrl('produksi'),
         ];
 
-        $alerts[] = [
-            'label'       => 'Komplain aktif',
-            'value'       => (int) ($production['komplain_aktif'] ?? 0),
-            'type'        => 'info',
-            'description' => 'Komplain sales/produksi yang masih perlu dipantau',
-            'url'         => $this->buildUrl('komplain'),
-        ];
-
         // MKDT & Sales alerts
         $alerts[] = [
             'label'       => 'SP3K expire 7 hari',

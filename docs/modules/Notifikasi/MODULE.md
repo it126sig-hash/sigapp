@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-30 13:28:19` @ `9e42a4e`  
+**Last Synced:** `2026-12-03 20:09:15` @ `3634aa2`  
 
 ## Purpose
 Pemberitahuan terpusat: navbar in-app alerts, queue email digest, browser Web Push, dan pengaturan preferensi user.

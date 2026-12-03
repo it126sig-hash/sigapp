@@ -18,6 +18,7 @@ use App\Services\NotifikasiService;
 use App\Services\BookingPaymentService;
 use App\Services\MkdtFinancialBreakdownService;
 use App\Services\NupService;
+use App\Services\Sales\CalonKonsumenService;
 use App\Services\Siteplan\KavlingCatatanService;
 use App\Models\MkdtModel;
 use App\Models\KavlingModel;
@@ -577,6 +578,16 @@ class TransaksiService
                 array_merge($kons, $mk),
                 $actorId
             );
+
+            $idCalonKonsumen = (int) ($opt['id_calon_konsumen'] ?? 0);
+            if ($idCalonKonsumen > 0) {
+                (new CalonKonsumenService($db))->markPulled(
+                    $idCalonKonsumen,
+                    'isi_data_konsumen',
+                    (int) $idMkdt,
+                    (int) ($actorId ?? 0)
+                );
+            }
 
             $db->transComplete();
             if ($db->transStatus() === false) {

@@ -688,7 +688,6 @@
         data2: {
           harga_akhir: "-",
           id_hargajual: "",
-          id_komplain: null,
           no_tipe_rumah: "",
           tipe_rumah: "",
           harga_akhir_tgl: "",
