@@ -74,31 +74,98 @@ class PajakRepository extends Model
 
     public function getPajakBundleByKavling(int $idKavling): array
     {
-        $row = $this->db->table('kavling')
-            ->select('
-                konsumen.nama_konsumen,
-                konsumen.npwp,
-                konsumen.alamat_konsumen,
-                konsumen.file_npwp,
-                konsumen.hp_konsumen,
-                legal.pbb_pecah_nop,
-                mkdt.harga_ppn,
-                mkdt.harga_jual_net,
-                mkdt.akad_tgl,
-                mkdt.is_subsidi,
-                pajak.*,
-                c.username as uadd_by,
-                d.username as uedit_by
-            ')
+        $cfg = $this->resolveTipeMetadataConfig();
+
+        $select = [
+            'kavling.id_kavling',
+            'kavling.id_mkdt AS kav_id_mkdt',
+            'kavling.no_kavling',
+            'jalan.id_jalan',
+            'jalan.nama_jalan',
+            'cluster.id_cluster',
+            'cluster.nama_cluster',
+            'proyek.id_proyek',
+            'proyek.nama_proyek',
+            't.tipe_rumah AS kav_tipe_rumah',
+            't.no_tipe_rumah AS kav_no_tipe_rumah',
+            $cfg['hasTipeManual'] ? 'kavling.tipe_manual AS kav_tipe_manual' : 'NULL AS kav_tipe_manual',
+            ($cfg['hasHargaJual'] && $cfg['hasHjIdTipe']) ? 'thj.tipe_rumah AS hj_tipe_rumah' : 'NULL AS hj_tipe_rumah',
+            ($cfg['hasHargaJual'] && $cfg['hasHjIdTipe']) ? 'thj.no_tipe_rumah AS hj_no_tipe_rumah' : 'NULL AS hj_no_tipe_rumah',
+            ($cfg['hasHargaJual'] && $cfg['hasHjIdTipe']) ? 'hj.id_tipe AS hj_id_tipe' : 'NULL AS hj_id_tipe',
+            'konsumen.nama_konsumen',
+            'konsumen.npwp',
+            'konsumen.alamat_konsumen',
+            'konsumen.file_npwp',
+            'konsumen.hp_konsumen',
+            'legal.pbb_pecah_nop',
+            'mkdt.harga_ppn',
+            'mkdt.harga_jual_net',
+            'mkdt.akad_tgl',
+            'mkdt.is_subsidi',
+            'pajak.*',
+            'c.username as uadd_by',
+            'd.username as uedit_by',
+        ];
+
+        $builder = $this->db->table('kavling')
+            ->select(implode(', ', $select), false)
+            ->join('jalan', 'jalan.id_jalan = kavling.id_jalan', 'left')
+            ->join('cluster', 'cluster.id_cluster = jalan.id_cluster', 'left')
+            ->join('proyek', 'proyek.id_proyek = cluster.id_proyek', 'left')
+            ->join('tipe t', 't.id_tipe = kavling.id_tipe', 'left')
             ->join('mkdt', 'kavling.id_mkdt = mkdt.id_mkdt', 'left')
             ->join('konsumen', 'konsumen.id_konsumen = mkdt.id_konsumen', 'left')
             ->join('legal', 'legal.id_legal = kavling.id_legal', 'left')
             ->join('pajak', 'pajak.id = kavling.id_pajak', 'left')
             ->join('users as c', 'c.id = pajak.add_by', 'left')
-            ->join('users as d', 'd.id = pajak.edit_by', 'left')
+            ->join('users as d', 'd.id = pajak.edit_by', 'left');
+
+        if ($cfg['hasHargaJual']) {
+            $hjJoinExpr = $cfg['hasHargaAkhir']
+                ? 'hj.id = COALESCE(NULLIF(mkdt.id_hargajual, 0), NULLIF(kavling.harga_akhir, 0))'
+                : 'hj.id = mkdt.id_hargajual';
+            $builder->join('hargajual hj', $hjJoinExpr, 'left', false);
+            if ($cfg['hasHjIdTipe']) {
+                $builder->join('tipe thj', "CAST(thj.id_tipe AS {$cfg['charType']}) = TRIM(hj.id_tipe)", 'left', false);
+            }
+        }
+
+        $row = $builder
             ->where('kavling.id_kavling', $idKavling)
             ->get()
             ->getRow(0);
+
+        if ($row) {
+            $kavId        = (int) ($row->id_kavling ?? $idKavling);
+            $kavMkdt      = ! empty($row->kav_id_mkdt) && (int) $row->kav_id_mkdt > 0 ? (int) $row->kav_id_mkdt : null;
+            $pajakMkdt    = ! empty($row->id_mkdt) && (int) $row->id_mkdt > 0 ? (int) $row->id_mkdt : null;
+            $tipeFields   = $this->resolveTipeFields($row);
+
+            $row->id_kavling    = $kavId;
+            $row->id_mkdt       = $kavMkdt ?? $pajakMkdt;
+            $row->id_proyek     = ! empty($row->id_proyek) && (int) $row->id_proyek > 0 ? (int) $row->id_proyek : null;
+            $row->id_cluster    = ! empty($row->id_cluster) && (int) $row->id_cluster > 0 ? (int) $row->id_cluster : null;
+            $row->id_jalan      = ! empty($row->id_jalan) && (int) $row->id_jalan > 0 ? (int) $row->id_jalan : null;
+            $row->nama_proyek   = $this->nullableString($row->nama_proyek ?? null);
+            $row->nama_cluster  = $this->nullableString($row->nama_cluster ?? null);
+            $row->nama_jalan    = $this->nullableString($row->nama_jalan ?? null);
+            $row->no_kavling    = $this->nullableString($row->no_kavling ?? null);
+            $row->kavling_label = $this->formatKavlingLabel($kavId, $row->nama_jalan, $row->no_kavling);
+            $row->tipe_rumah    = $tipeFields['tipe_rumah'];
+            $row->no_tipe_rumah = $tipeFields['no_tipe_rumah'];
+            $row->tipe_manual   = $tipeFields['tipe_manual'];
+            $row->tipe_label    = $tipeFields['tipe_label'];
+
+            unset(
+                $row->kav_id_mkdt,
+                $row->hj_tipe_rumah,
+                $row->hj_no_tipe_rumah,
+                $row->hj_id_tipe,
+                $row->kav_tipe_rumah,
+                $row->kav_no_tipe_rumah,
+                $row->kav_tipe_manual
+            );
+        }
 
         return [
             'pajak'    => $row,
@@ -116,10 +183,11 @@ class PajakRepository extends Model
 
         $parts = [];
         $bindings = [];
+        $isSqlite = strtolower((string) ($this->db->DBDriver ?? '')) === 'sqlite3';
 
-        foreach ($categories as $kategori) {
+        foreach ($categories as $idx => $kategori) {
             if ($idGroup !== null) {
-                $parts[] = '(SELECT
+                $inner = 'SELECT
                     file_upload.*,
                     c.username as uupload_by
                     FROM `file_upload`
@@ -128,12 +196,12 @@ class PajakRepository extends Model
                     AND `id_group` = ?
                     AND `kategori` = ?
                     ORDER BY `upload_at` DESC
-                    LIMIT 1)';
+                    LIMIT 1';
                 $bindings[] = $idKavling;
                 $bindings[] = $idGroup;
                 $bindings[] = (int) $kategori;
             } else {
-                $parts[] = '(SELECT
+                $inner = 'SELECT
                     file_upload.*,
                     c.username as uupload_by
                     FROM `file_upload`
@@ -141,10 +209,12 @@ class PajakRepository extends Model
                     WHERE `id_kavling` = ?
                     AND `kategori` = ?
                     ORDER BY `upload_at` DESC
-                    LIMIT 1)';
+                    LIMIT 1';
                 $bindings[] = $idKavling;
                 $bindings[] = (int) $kategori;
             }
+
+            $parts[] = $isSqlite ? "SELECT * FROM ({$inner}) AS sub_{$idx}" : "({$inner})";
         }
 
         $sql = implode("\nUNION ALL\n", $parts);
@@ -364,58 +434,78 @@ class PajakRepository extends Model
      */
     public function getKelolaPajakRows(array $filters = []): array
     {
+        $cfg = $this->resolveTipeMetadataConfig();
+
+        $select = [
+            'k.id_kavling',
+            'k.no_kavling',
+            'k.id_mkdt',
+            'k.id_pajak',
+            'k.id_legal',
+            'j.id_jalan',
+            'j.nama_jalan',
+            'cl.id_cluster',
+            'cl.nama_cluster',
+            'cl.id_proyek',
+            'pr.nama_proyek',
+            't.tipe_rumah AS kav_tipe_rumah',
+            't.no_tipe_rumah AS kav_no_tipe_rumah',
+            $cfg['hasTipeManual'] ? 'k.tipe_manual AS kav_tipe_manual' : 'NULL AS kav_tipe_manual',
+            ($cfg['hasHargaJual'] && $cfg['hasHjIdTipe']) ? 'thj.tipe_rumah AS hj_tipe_rumah' : 'NULL AS hj_tipe_rumah',
+            ($cfg['hasHargaJual'] && $cfg['hasHjIdTipe']) ? 'thj.no_tipe_rumah AS hj_no_tipe_rumah' : 'NULL AS hj_no_tipe_rumah',
+            ($cfg['hasHargaJual'] && $cfg['hasHjIdTipe']) ? 'hj.id_tipe AS hj_id_tipe' : 'NULL AS hj_id_tipe',
+            'm.status_mkdt',
+            'm.harga_jual_net',
+            'm.harga_ppn',
+            'm.akad_tgl',
+            'm.is_subsidi',
+            'kon.nama_konsumen',
+            'kon.npwp',
+            'p.id AS pajak_id',
+            'p.pph42_tarif',
+            'tpph.besar AS pph42_tarif_besar',
+            'tpph.ket AS pph42_tarif_ket',
+            'p.pph42_nilai',
+            'p.pph42_id_billing',
+            'p.pph42_ntpn',
+            'p.pph42_tgl_bayar',
+            'p.pph42_keterangan',
+            'p.ppn_tarif',
+            'tppn.besar AS ppn_tarif_besar',
+            'p.ppn_nilai',
+            'p.ppn_id_billing',
+            'p.ppn_ntpn',
+            'p.ppn_tgl_bayar',
+            'p.ppn_no_faktur',
+            'p.ppn_keterangan',
+            'p.created_at AS pajak_created_at',
+            'p.updated_at AS pajak_updated_at',
+            'ua.username AS uadd_by',
+            'ue.username AS uedit_by',
+            'l.pbb_pecah_nop AS nop_pbb',
+            "COALESCE(NULLIF(l.bphtb_nominal_tervalidasi, ''), l.bphtb_nominal_disetujui) AS bphtb_nilai",
+            'l.bphtb_tanggal_pembayaran AS bphtb_tgl_bayar',
+        ];
+
         $builder = $this->db->table('kavling k')
-            ->select([
-                'k.id_kavling',
-                'k.no_kavling',
-                'k.id_mkdt',
-                'k.id_pajak',
-                'k.id_legal',
-                'j.id_jalan',
-                'j.nama_jalan',
-                'cl.id_cluster',
-                'cl.nama_cluster',
-                'cl.id_proyek',
-                'pr.nama_proyek',
-                't.tipe_rumah',
-                't.no_tipe_rumah',
-                'm.status_mkdt',
-                'm.harga_jual_net',
-                'm.harga_ppn',
-                'm.akad_tgl',
-                'm.is_subsidi',
-                'kon.nama_konsumen',
-                'kon.npwp',
-                'p.id AS pajak_id',
-                'p.pph42_tarif',
-                'tpph.besar AS pph42_tarif_besar',
-                'tpph.ket AS pph42_tarif_ket',
-                'p.pph42_nilai',
-                'p.pph42_id_billing',
-                'p.pph42_ntpn',
-                'p.pph42_tgl_bayar',
-                'p.pph42_keterangan',
-                'p.ppn_tarif',
-                'tppn.besar AS ppn_tarif_besar',
-                'p.ppn_nilai',
-                'p.ppn_id_billing',
-                'p.ppn_ntpn',
-                'p.ppn_tgl_bayar',
-                'p.ppn_no_faktur',
-                'p.ppn_keterangan',
-                'p.created_at AS pajak_created_at',
-                'p.updated_at AS pajak_updated_at',
-                'ua.username AS uadd_by',
-                'ue.username AS uedit_by',
-                'l.pbb_pecah_nop AS nop_pbb',
-                "COALESCE(NULLIF(l.bphtb_nominal_tervalidasi, ''), l.bphtb_nominal_disetujui) AS bphtb_nilai",
-                'l.bphtb_tanggal_pembayaran AS bphtb_tgl_bayar',
-            ], false)
+            ->select($select, false)
             ->join('jalan j', 'j.id_jalan = k.id_jalan')
             ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
             ->join('proyek pr', 'pr.id_proyek = cl.id_proyek')
             ->join('tipe t', 't.id_tipe = k.id_tipe', 'left')
-            ->join('mkdt m', 'm.id_mkdt = k.id_mkdt', 'left')
+            ->join('mkdt m', 'm.id_mkdt = k.id_mkdt', 'left');
+
+        if ($cfg['hasHargaJual']) {
+            $hjJoinExpr = $cfg['hasHargaAkhir']
+                ? 'hj.id = COALESCE(NULLIF(m.id_hargajual, 0), NULLIF(k.harga_akhir, 0))'
+                : 'hj.id = m.id_hargajual';
+            $builder->join('hargajual hj', $hjJoinExpr, 'left', false);
+            if ($cfg['hasHjIdTipe']) {
+                $builder->join('tipe thj', "CAST(thj.id_tipe AS {$cfg['charType']}) = TRIM(hj.id_tipe)", 'left', false);
+            }
+        }
+
+        $builder
             ->join('konsumen kon', 'kon.id_konsumen = m.id_konsumen', 'left')
             ->join('pajak p', 'p.id = k.id_pajak', 'left')
             ->join('pph tpph', 'tpph.id = p.pph42_tarif', 'left')
@@ -503,17 +593,10 @@ class PajakRepository extends Model
             $kid     = (int) ($r['id_kavling'] ?? 0);
             $pajakId = ! empty($r['pajak_id']) ? (int) $r['pajak_id'] : null;
 
-            $namaJalan = trim((string) ($r['nama_jalan'] ?? ''));
-            $noKavling = trim((string) ($r['no_kavling'] ?? ''));
-            if ($namaJalan !== '' && $noKavling !== '') {
-                $kavlingLabel = "{$namaJalan} No {$noKavling}";
-            } elseif ($namaJalan !== '') {
-                $kavlingLabel = $namaJalan;
-            } elseif ($noKavling !== '') {
-                $kavlingLabel = "No {$noKavling}";
-            } else {
-                $kavlingLabel = "Kavling #{$kid}";
-            }
+            $namaJalan    = trim((string) ($r['nama_jalan'] ?? ''));
+            $noKavling    = trim((string) ($r['no_kavling'] ?? ''));
+            $kavlingLabel = $this->formatKavlingLabel($kid, $namaJalan, $noKavling);
+            $tipeFields   = $this->resolveTipeFields($r);
 
             $pph42Nilai    = round((float) ($r['pph42_nilai'] ?? 0), 2);
             $pph42TglBayar = $this->cleanDate($r['pph42_tgl_bayar'] ?? null);
@@ -590,8 +673,10 @@ class PajakRepository extends Model
                 'nama_cluster'      => (string) ($r['nama_cluster'] ?? ''),
                 'id_proyek'         => (int) ($r['id_proyek'] ?? 0),
                 'nama_proyek'       => (string) ($r['nama_proyek'] ?? ''),
-                'tipe_rumah'        => $this->nullableString($r['tipe_rumah'] ?? null),
-                'no_tipe_rumah'     => $this->nullableString($r['no_tipe_rumah'] ?? null),
+                'tipe_rumah'        => $tipeFields['tipe_rumah'],
+                'no_tipe_rumah'     => $tipeFields['no_tipe_rumah'],
+                'tipe_manual'       => $tipeFields['tipe_manual'],
+                'tipe_label'        => $tipeFields['tipe_label'],
                 'id_mkdt'           => ! empty($r['id_mkdt']) && (int) $r['id_mkdt'] > 0 ? (int) $r['id_mkdt'] : null,
                 'status_mkdt'       => $this->nullableString($r['status_mkdt'] ?? null),
                 'nama_konsumen'     => $this->nullableString($r['nama_konsumen'] ?? null),
@@ -752,5 +837,83 @@ class PajakRepository extends Model
         $str = trim((string) $value);
 
         return $str === '' ? null : $str;
+    }
+
+    /**
+     * @return array{hasHargaJual: bool, hasHargaAkhir: bool, hasHjIdTipe: bool, hasTipeManual: bool, charType: string}
+     */
+    private function resolveTipeMetadataConfig(): array
+    {
+        $hasHargaJual = $this->db->tableExists('hargajual') && $this->db->fieldExists('id_hargajual', 'mkdt');
+
+        return [
+            'hasHargaJual'  => $hasHargaJual,
+            'hasHargaAkhir' => $hasHargaJual && $this->db->fieldExists('harga_akhir', 'kavling'),
+            'hasHjIdTipe'   => $hasHargaJual && $this->db->fieldExists('id_tipe', 'hargajual'),
+            'hasTipeManual' => $this->db->fieldExists('tipe_manual', 'kavling'),
+            'charType'      => strtolower((string) ($this->db->DBDriver ?? '')) === 'sqlite3' ? 'TEXT' : 'CHAR',
+        ];
+    }
+
+    private function formatKavlingLabel(int $idKavling, mixed $namaJalan, mixed $noKavling): string
+    {
+        $jalan = trim((string) ($namaJalan ?? ''));
+        $no    = trim((string) ($noKavling ?? ''));
+
+        if ($jalan !== '' && $no !== '') {
+            return "{$jalan} No {$no}";
+        }
+        if ($jalan !== '') {
+            return $jalan;
+        }
+        if ($no !== '') {
+            return "No {$no}";
+        }
+
+        return "Kavling #{$idKavling}";
+    }
+
+    /**
+     * Resolusi tipe kavling dengan prioritas:
+     * 1. hargajual.id_tipe (tabel tipe `thj`, atau fallback non-numerik `hj.id_tipe`)
+     * 2. kavling.id_tipe (tabel tipe `t`)
+     * 3. kavling.tipe_manual
+     *
+     * @param array<string, mixed>|object $row
+     * @return array{tipe_rumah: ?string, no_tipe_rumah: ?string, tipe_manual: ?string, tipe_label: ?string}
+     */
+    private function resolveTipeFields(array|object $row): array
+    {
+        $get = static fn (string $key): mixed => is_array($row) ? ($row[$key] ?? null) : ($row->{$key} ?? null);
+
+        $hjTipeRumah = $this->nullableString($get('hj_tipe_rumah'));
+        $hjNoTipe    = $this->nullableString($get('hj_no_tipe_rumah'));
+        $hjIdTipeRaw = $this->nullableString($get('hj_id_tipe'));
+
+        if ($hjTipeRumah === null && $hjIdTipeRaw !== null && ! ctype_digit($hjIdTipeRaw)) {
+            $hjTipeRumah = $hjIdTipeRaw;
+        }
+
+        $kavTipeRumah = $this->nullableString($get('kav_tipe_rumah'));
+        $kavNoTipe    = $this->nullableString($get('kav_no_tipe_rumah'));
+        $tipeManual   = $this->nullableString($get('kav_tipe_manual'));
+
+        $tipeRumah = $hjTipeRumah ?? $kavTipeRumah ?? $tipeManual;
+        if ($hjTipeRumah !== null) {
+            $noTipeRumah = $hjNoTipe ?? $kavNoTipe;
+        } elseif ($kavTipeRumah !== null) {
+            $noTipeRumah = $kavNoTipe;
+        } else {
+            $noTipeRumah = null;
+        }
+
+        $tipeLabel = $tipeRumah ?? $noTipeRumah;
+
+        return [
+            'tipe_rumah'    => $tipeRumah,
+            'no_tipe_rumah' => $noTipeRumah,
+            'tipe_manual'   => $tipeManual,
+            'tipe_label'    => $tipeLabel,
+        ];
     }
 }

@@ -191,9 +191,15 @@ class PajakService
 
     /**
      * Daftar kavling + KPI ringkasan untuk halaman khusus Kelola Pajak (`RAW_JSON_READY`).
+     * Mendukung pagination opsional (`page`, `per_page`, atau `paginate`); jika tidak dikirim,
+     * seluruh baris dikembalikan untuk kompatibilitas view legacy (`pajak.js`).
      *
      * @param array<string, mixed> $filters
-     * @return array{rows: array<int, array<string, mixed>>, summary: array<string, int|float>}
+     * @return array{
+     *   rows: array<int, array<string, mixed>>,
+     *   summary: array<string, int|float>,
+     *   pagination?: array{page: int, per_page: int, total: int, total_pages: int}
+     * }
      */
     public function getKelolaPajakList(array $filters = []): array
     {
@@ -243,20 +249,45 @@ class PajakService
             }
         }
 
+        $summary = [
+            'total_kavling'         => $totalKavling,
+            'sudah_ada_pajak'       => $sudahAdaPajak,
+            'pph42_terutang'        => $pph42Terutang,
+            'pph42_dibayar'         => $pph42Dibayar,
+            'pph42_belum_bayar'     => $pph42BelumBayar,
+            'ppn_terutang'          => $ppnTerutang,
+            'ppn_dibayar'           => $ppnDibayar,
+            'ppn_belum_bayar'       => $ppnBelumBayar,
+            'sudah_cashout_nominal' => $sudahCashoutNominal,
+            'belum_cashout_nominal' => $belumCashoutNominal,
+            'belum_cashout_count'   => $belumCashoutCount,
+        ];
+
+        $hasPage     = array_key_exists('page', $filters) && $filters['page'] !== '' && $filters['page'] !== null;
+        $hasPerPage  = array_key_exists('per_page', $filters) && $filters['per_page'] !== '' && $filters['per_page'] !== null;
+        $isPaginated = $hasPage || $hasPerPage || ! empty($filters['paginate']);
+
+        if (! $isPaginated) {
+            return [
+                'rows'    => $rows,
+                'summary' => $summary,
+            ];
+        }
+
+        $page       = $hasPage ? max(1, (int) $filters['page']) : 1;
+        $perPage    = $hasPerPage ? max(1, min(100, (int) $filters['per_page'])) : 25;
+        $totalPages = $totalKavling > 0 ? (int) ceil($totalKavling / $perPage) : 0;
+        $offset     = ($page - 1) * $perPage;
+        $pagedRows  = array_values(array_slice($rows, $offset, $perPage));
+
         return [
-            'rows'    => $rows,
-            'summary' => [
-                'total_kavling'         => $totalKavling,
-                'sudah_ada_pajak'       => $sudahAdaPajak,
-                'pph42_terutang'        => $pph42Terutang,
-                'pph42_dibayar'         => $pph42Dibayar,
-                'pph42_belum_bayar'     => $pph42BelumBayar,
-                'ppn_terutang'          => $ppnTerutang,
-                'ppn_dibayar'           => $ppnDibayar,
-                'ppn_belum_bayar'       => $ppnBelumBayar,
-                'sudah_cashout_nominal' => $sudahCashoutNominal,
-                'belum_cashout_nominal' => $belumCashoutNominal,
-                'belum_cashout_count'   => $belumCashoutCount,
+            'rows'       => $pagedRows,
+            'summary'    => $summary,
+            'pagination' => [
+                'page'        => $page,
+                'per_page'    => $perPage,
+                'total'       => $totalKavling,
+                'total_pages' => $totalPages,
             ],
         ];
     }

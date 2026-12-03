@@ -87,6 +87,18 @@ class PajakController extends BaseApiController
             'search'         => $input['search'] ?? '',
         ];
 
+        $hasPage    = array_key_exists('page', $input) && $input['page'] !== '' && $input['page'] !== null;
+        $hasPerPage = array_key_exists('per_page', $input) && $input['per_page'] !== '' && $input['per_page'] !== null;
+        if ($hasPage) {
+            $filters['page'] = (int) $input['page'];
+        }
+        if ($hasPerPage) {
+            $filters['per_page'] = (int) $input['per_page'];
+        }
+        if (! $hasPage && ! $hasPerPage && ($this->isRawFormat() || ($input['format'] ?? null) === 'raw')) {
+            $filters['paginate'] = true;
+        }
+
         try {
             $result = $this->pajakService->getKelolaPajakList($filters);
 
