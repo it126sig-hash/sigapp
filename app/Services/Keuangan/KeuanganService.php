@@ -44,14 +44,14 @@ class KeuanganService
     protected TagihanAllocationService $tagihanAllocationService;
     protected ?TransaksiService $mkdtService = null;
 
-    public function __construct(?BaseConnection $db = null)
+    public function __construct(?BaseConnection $db = null, ?KeuanganRepository $keuRepo = null)
     {
         $this->db = $db ?? \Config\Database::connect();
         $this->model = $db !== null ? new KeuanganModel($this->db) : model(KeuanganModel::class);
         $this->pembayaranRepo = new LogPembayaranRepository($this->db);
         // $this->mkdtService = new TransaksiService();
         $this->mkdtModel = new MkdtModel($this->db);
-        $this->keuRepo = new KeuanganRepository($this->db);
+        $this->keuRepo = $keuRepo ?? new KeuanganRepository($this->db);
         $this->settlementService = new MkdtSettlementService($this->db);
         $this->spptbRepo = new SpptbRepository($this->db);
         $this->konsumenService = new KonsumenService();
@@ -2346,6 +2346,188 @@ class KeuanganService
     public function getJatuhTempoByProyek(?int $idProyek = null): array
     {
         return $this->keuRepo->getJatuhTempoByProyek($idProyek);
+    }
+
+    public function getAllJatuhTempoRaw(?int $idProyek, array $params = [], ?string $today = null): array
+    {
+        $searchParam = $params['search'] ?? '';
+        $search = is_array($searchParam)
+            ? trim((string) ($searchParam['value'] ?? ''))
+            : trim((string) $searchParam);
+
+        $statusTempo = strtolower(trim((string) ($params['status_tempo'] ?? 'all')));
+        if (! in_array($statusTempo, ['all', 'overdue', 'upcoming'], true)) {
+            $statusTempo = 'all';
+        }
+
+        $page = (int) ($params['page'] ?? 1);
+        if ($page < 1) {
+            $page = 1;
+        }
+
+        $perPage = (int) ($params['per_page'] ?? 10);
+        if ($perPage < 1) {
+            $perPage = 10;
+        }
+        $perPage = min($perPage, 100);
+
+        if ($idProyek === null || $idProyek <= 0) {
+            return [
+                'items' => [],
+                'meta' => [
+                    'page' => $page,
+                    'per_page' => $perPage,
+                    'total' => 0,
+                    'total_pages' => 1,
+                    'total_tagihan' => 0,
+                    'total_overdue_units' => 0,
+                    'total_nominal' => 0.0,
+                ],
+            ];
+        }
+
+        $todayYmd = $today !== null && trim($today) !== ''
+            ? substr(trim($today), 0, 10)
+            : date('Y-m-d');
+        $cutoffDate = date('Y-m-d', strtotime($todayYmd . ' +7 days'));
+
+        $rows = $this->keuRepo->getAllJatuhTempoRaw($idProyek, $cutoffDate);
+        $grouped = [];
+
+        foreach ($rows as $row) {
+            $r = is_array($row) ? (object) $row : $row;
+            $idMkdt = (int) ($r->id_mkdt ?? 0);
+            if ($idMkdt <= 0) {
+                continue;
+            }
+
+            $jtRaw = trim((string) ($r->jatuh_tempo_tgl ?? ''));
+            $jtYmd = $jtRaw !== '' ? substr($jtRaw, 0, 10) : '';
+            $isOverdue = ($jtYmd !== '' && $jtYmd < $todayYmd);
+            $nominal = (float) ($r->nominal ?? 0);
+
+            if (! isset($grouped[$idMkdt])) {
+                $tipeRumah = trim((string) ($r->tipe_rumah ?? ''));
+                $grouped[$idMkdt] = [
+                    'id_mkdt' => $idMkdt,
+                    'id_kavling' => (int) ($r->id_kavling ?? 0),
+                    'nama_konsumen' => (string) ($r->nama_konsumen ?? ''),
+                    'hp_konsumen' => (string) ($r->hp_konsumen ?? ''),
+                    'nama_proyek' => (string) ($r->nama_proyek ?? ''),
+                    'nama_cluster' => (string) ($r->nama_cluster ?? ''),
+                    'nama_jalan' => (string) ($r->nama_jalan ?? ''),
+                    'no_kavling' => (string) ($r->no_kavling ?? ''),
+                    'tipe_rumah' => $tipeRumah !== '' ? $tipeRumah : '-',
+                    'status_mkdt' => (string) ($r->status_mkdt ?? ''),
+                    'is_lunas' => (int) ($r->is_lunas ?? 0),
+                    'earliest_jatuh_tempo' => $jtYmd !== '' ? $jtYmd : null,
+                    'overdue_count' => 0,
+                    'total_nominal' => 0.0,
+                    'tagihan_list' => [],
+                ];
+            }
+
+            if ($jtYmd !== '' && ($grouped[$idMkdt]['earliest_jatuh_tempo'] === null || $jtYmd < $grouped[$idMkdt]['earliest_jatuh_tempo'])) {
+                $grouped[$idMkdt]['earliest_jatuh_tempo'] = $jtYmd;
+            }
+
+            if ($isOverdue) {
+                $grouped[$idMkdt]['overdue_count']++;
+            }
+
+            $grouped[$idMkdt]['total_nominal'] += $nominal;
+            $grouped[$idMkdt]['tagihan_list'][] = [
+                'berita_acara' => (string) ($r->berita_acara ?? ''),
+                'nominal' => $nominal,
+                'jatuh_tempo_tgl' => $jtYmd !== '' ? $jtYmd : null,
+                'keterangan' => (string) ($r->keterangan ?? ''),
+                'is_overdue' => $isOverdue,
+            ];
+        }
+
+        $units = array_values($grouped);
+
+        foreach ($units as &$unit) {
+            usort($unit['tagihan_list'], static function (array $a, array $b): int {
+                $da = $a['jatuh_tempo_tgl'] ?? '9999-12-31';
+                $db = $b['jatuh_tempo_tgl'] ?? '9999-12-31';
+                return strcmp((string) $da, (string) $db);
+            });
+        }
+        unset($unit);
+
+        usort($units, static function (array $a, array $b): int {
+            $da = $a['earliest_jatuh_tempo'] ?? '9999-12-31';
+            $db = $b['earliest_jatuh_tempo'] ?? '9999-12-31';
+            $cmp = strcmp((string) $da, (string) $db);
+            if ($cmp !== 0) {
+                return $cmp;
+            }
+            return $a['id_mkdt'] <=> $b['id_mkdt'];
+        });
+
+        $filtered = array_values(array_filter($units, static function (array $unit) use ($search, $statusTempo): bool {
+            if ($statusTempo === 'overdue' && $unit['overdue_count'] <= 0) {
+                return false;
+            }
+            if ($statusTempo === 'upcoming' && $unit['overdue_count'] > 0) {
+                return false;
+            }
+            if ($search === '') {
+                return true;
+            }
+
+            $haystacks = [
+                $unit['nama_konsumen'],
+                $unit['nama_jalan'],
+                $unit['no_kavling'],
+                trim($unit['nama_jalan'] . ' ' . $unit['no_kavling']),
+                $unit['nama_cluster'],
+                $unit['tipe_rumah'],
+            ];
+            foreach ($unit['tagihan_list'] as $tagihan) {
+                $haystacks[] = $tagihan['berita_acara'];
+                $haystacks[] = $tagihan['keterangan'];
+            }
+
+            foreach ($haystacks as $value) {
+                if ($value !== '' && mb_stripos((string) $value, $search) !== false) {
+                    return true;
+                }
+            }
+
+            return false;
+        }));
+
+        $total = count($filtered);
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $totalTagihan = 0;
+        $totalOverdueUnits = 0;
+        $totalNominal = 0.0;
+
+        foreach ($filtered as $unit) {
+            $totalTagihan += count($unit['tagihan_list']);
+            if ($unit['overdue_count'] > 0) {
+                $totalOverdueUnits++;
+            }
+            $totalNominal += $unit['total_nominal'];
+        }
+
+        $offset = ($page - 1) * $perPage;
+        $items = array_slice($filtered, $offset, $perPage);
+
+        return [
+            'items' => $items,
+            'meta' => [
+                'page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'total_pages' => $totalPages,
+                'total_tagihan' => $totalTagihan,
+                'total_overdue_units' => $totalOverdueUnits,
+                'total_nominal' => $totalNominal,
+            ],
+        ];
     }
 
     public function getListTagihanRaw($request, $status = null, ?array $input = null): array

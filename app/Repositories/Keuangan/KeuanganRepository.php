@@ -77,6 +77,73 @@ class KeuanganRepository extends Model
             ->get()->getResult()
         ;
     }
+
+    public function getAllJatuhTempoRaw(int $idProyek, ?string $cutoffDate = null): array
+    {
+        if ($idProyek <= 0) {
+            return [];
+        }
+
+        $cutoff = $cutoffDate ?? date('Y-m-d', strtotime('+7 days'));
+
+        return $this->db->table('keuangan')
+            ->select('
+                keuangan.id_keuangan,
+                keuangan.berita_acara,
+                keuangan.jatuh_tempo_tgl,
+                keuangan.nominal,
+                keuangan.keterangan,
+                COALESCE(c.nama_konsumen, "") AS nama_konsumen,
+                COALESCE(c.hp_konsumen, "") AS hp_konsumen,
+                COALESCE(c.alamat_konsumen, "") AS alamat_konsumen,
+                COALESCE(k.no_kavling, "") AS no_kavling,
+                hj.id_tipe,
+                COALESCE(
+                    NULLIF(TRIM(t_hj.tipe_rumah), ""),
+                    NULLIF(TRIM(hj.id_tipe), ""),
+                    NULLIF(TRIM(t_k.tipe_rumah), ""),
+                    NULLIF(TRIM(k.tipe_manual), ""),
+                    "-"
+                ) AS tipe_rumah,
+                COALESCE(j.nama_jalan, "") AS nama_jalan,
+                COALESCE(cl.nama_cluster, "") AS nama_cluster,
+                m.id_mkdt,
+                k.id_kavling,
+                m.id_konsumen,
+                COALESCE(m.status_mkdt, "") AS status_mkdt,
+                COALESCE(m.is_lunas, 0) AS is_lunas,
+                COALESCE(p.nama_proyek, "") AS nama_proyek
+            ', false)
+            ->join('mkdt m', 'm.id_mkdt = keuangan.id_mkdt')
+            ->join('kavling k', 'k.id_kavling = m.id_kavling AND k.id_mkdt = m.id_mkdt')
+            ->join('jalan j', 'k.id_jalan = j.id_jalan')
+            ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
+            ->join('proyek p', 'p.id_proyek = cl.id_proyek')
+            ->join('konsumen c', 'c.id_konsumen = m.id_konsumen', 'left')
+            ->join('hargajual hj', 'hj.id = k.harga_akhir', 'left')
+            ->join('tipe t_hj', 'CAST(t_hj.id_tipe AS CHAR) = TRIM(hj.id_tipe)', 'left', false)
+            ->join('tipe t_k', 't_k.id_tipe = k.id_tipe', 'left')
+            ->where('keuangan.sudah_dibayar', 0)
+            ->where('keuangan.is_void', 0)
+            ->where('keuangan.jatuh_tempo_tgl <=', $cutoff)
+            ->groupStart()
+                ->where('m.is_lunas', 0)
+                ->orWhere('m.is_lunas IS NULL', null, false)
+            ->groupEnd()
+            ->groupStart()
+                ->where('m.is_batal', 0)
+                ->orWhere('m.is_batal IS NULL', null, false)
+            ->groupEnd()
+            ->where("LOWER(TRIM(COALESCE(m.status_mkdt, ''))) != 'batal'", null, false)
+            ->where('COALESCE(k.is_selesai_backfill, 0) =', 0, false)
+            ->where('p.id_proyek', $idProyek)
+            ->orderBy('keuangan.jatuh_tempo_tgl', 'ASC')
+            ->orderBy('m.id_mkdt', 'ASC')
+            ->orderBy('keuangan.id_keuangan', 'ASC')
+            ->get()
+            ->getResult();
+    }
+
     public function getLIKeu()
     {
         //ambil list item keuangan

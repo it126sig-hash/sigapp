@@ -355,17 +355,16 @@ class TagihanController extends BaseApiController
 
     public function getAllJatuhTempo(): ResponseInterface
     {
+        if ($this->isRawFormat()) {
+            $input = $this->readRequestData();
+            $idProyek = resolve_active_proyek_id($input['id_proyek'] ?? null);
+            $result = $this->keuanganService->getAllJatuhTempoRaw($idProyek, $input);
+
+            return $this->success($result, 'Data jatuh tempo berhasil dimuat.');
+        }
+
         $idProyek = resolve_active_proyek_id($this->request->getVar('id_proyek'));
         $rows = $this->keuanganService->getAllJatuhTempo($idProyek);
-
-        if ($this->isRawFormat()) {
-            return $this->success([
-                'items' => $rows,
-                'meta' => [
-                    'total' => is_array($rows) ? count($rows) : 0,
-                ],
-            ], 'Data jatuh tempo berhasil dimuat.');
-        }
 
         return $this->respond($rows);
     }
