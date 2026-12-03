@@ -204,10 +204,11 @@ class CashOutService
                 ['value' => 'all', 'label' => 'Semua Status'],
             ],
             'permissions' => [
-                'can_view'   => $canView,
-                'can_create' => $canManage,
-                'can_void'   => $canManage,
-                'can_manage' => $canManage,
+                'can_view'     => $canView,
+                'can_create'   => $canManage,
+                'can_edit_coa' => $canManage,
+                'can_void'     => $canManage,
+                'can_manage'   => $canManage,
             ],
         ];
     }
@@ -236,17 +237,20 @@ class CashOutService
         $cashoutIds     = array_map(static fn (array $row): int => (int) $row['id'], $rows);
         $allocMap       = $this->alokasiRepo->getByCashoutIds($cashoutIds);
         $sourcesSummary = $this->repo->getSourcesSummaryByCashoutIds($cashoutIds);
-        $kavlingMetaMap = $this->loadKavlingMetaMapForAllocationMap($allocMap);
+        $kavlingMetaMap = $this->loadKavlingMetaMapForAllocationMap($allocMap, $rows);
 
         $formatted = [];
         foreach ($rows as $row) {
             $id          = (int) $row['id'];
             $allocations = $this->enrichAllocationsWithKavlingMeta($allocMap[$id] ?? [], $kavlingMetaMap);
             $sourceInfo  = $sourcesSummary[$id] ?? ['source_count' => 0, 'total_covered' => 0.0];
-            $targetMeta  = $this->summarizeTargets($allocations, $row['id_kavling'] ?? null);
+            $targetMeta  = $this->summarizeTargets($allocations, $row['id_kavling'] ?? null, $kavlingMetaMap);
             $isVoid      = (int) ($row['is_deleted'] ?? 0) === 1 || (($row['status'] ?? '') === 'void');
             $total       = round((float) (($row['total'] ?? 0) > 0 ? $row['total'] : ($row['nominal'] ?? 0)), 2);
             $lampiranPath = trim((string) ($row['lampiran_path'] ?? ''));
+            $idCoa       = (isset($row['id_coa']) && $row['id_coa'] !== null && (int) $row['id_coa'] > 0) ? (int) $row['id_coa'] : null;
+            $coaNoAkun   = $this->nullableString($row['coa_no_akun'] ?? null) ?? $this->nullableString($row['master_coa_no_akun'] ?? null);
+            $coaNamaAkun = $this->nullableString($row['coa_nama_akun'] ?? null) ?? $this->nullableString($row['master_coa_nama_akun'] ?? null);
 
             $formatted[] = [
                 'id'                   => $id,
@@ -260,9 +264,10 @@ class CashOutService
                 'tanggal_bayar'        => $this->nullableString($row['tanggal_bayar'] ?? null),
                 'nominal'              => round((float) ($row['nominal'] ?? $total), 2),
                 'total'                => $total,
-                'id_coa'               => isset($row['id_coa']) && $row['id_coa'] !== null ? (int) $row['id_coa'] : null,
-                'coa_no_akun'          => $this->nullableString($row['coa_no_akun'] ?? null),
-                'coa_nama_akun'        => $this->nullableString($row['coa_nama_akun'] ?? null),
+                'id_coa'               => $idCoa,
+                'has_coa'              => $idCoa !== null,
+                'coa_no_akun'          => $coaNoAkun,
+                'coa_nama_akun'        => $coaNamaAkun,
                 'id_coa_kas'           => isset($row['id_coa_kas']) && $row['id_coa_kas'] !== null ? (int) $row['id_coa_kas'] : null,
                 'coa_kas_no_akun'      => $this->nullableString($row['coa_kas_no_akun'] ?? null),
                 'coa_kas_nama_akun'    => $this->nullableString($row['coa_kas_nama_akun'] ?? null),
@@ -312,10 +317,13 @@ class CashOutService
             return null;
         }
 
-        $allocations  = $this->alokasiRepo->getByCashoutId($id);
+        $allocations    = $this->alokasiRepo->getByCashoutId($id);
+        $kavlingMetaMap = [];
         if ($allocations !== []) {
             $kavlingMetaMap = $this->loadKavlingMetaMapForAllocationMap([$id => $allocations]);
             $allocations    = $this->enrichAllocationsWithKavlingMeta($allocations, $kavlingMetaMap);
+        } elseif (! empty($header->id_kavling) && (int) $header->id_kavling > 0) {
+            $kavlingMetaMap = $this->repo->getKavlingMetaMapByIds([(int) $header->id_kavling]);
         }
         $rawSources   = $this->sourceRepo->getByCashoutId($id);
         $sources      = [];
@@ -358,10 +366,13 @@ class CashOutService
             ];
         }
 
-        $targetMeta   = $this->summarizeTargets($allocations, $header->id_kavling ?? null);
+        $targetMeta   = $this->summarizeTargets($allocations, $header->id_kavling ?? null, $kavlingMetaMap);
         $isVoid       = (int) ($header->is_deleted ?? 0) === 1 || (($header->status ?? '') === 'void');
         $total        = round((float) (($header->total ?? 0) > 0 ? $header->total : ($header->nominal ?? 0)), 2);
         $lampiranPath = trim((string) ($header->lampiran_path ?? ''));
+        $idCoa        = (isset($header->id_coa) && $header->id_coa !== null && (int) $header->id_coa > 0) ? (int) $header->id_coa : null;
+        $coaNoAkun    = $this->nullableString($header->coa_no_akun ?? null) ?? $this->nullableString($header->master_coa_no_akun ?? null);
+        $coaNamaAkun  = $this->nullableString($header->coa_nama_akun ?? null) ?? $this->nullableString($header->master_coa_nama_akun ?? null);
 
         return [
             'id'                   => (int) $header->id,
@@ -376,9 +387,10 @@ class CashOutService
             'tanggal_bayar'        => $this->nullableString($header->tanggal_bayar ?? null),
             'nominal'              => round((float) ($header->nominal ?? $total), 2),
             'total'                => $total,
-            'id_coa'               => isset($header->id_coa) && $header->id_coa !== null ? (int) $header->id_coa : null,
-            'coa_no_akun'          => $this->nullableString($header->coa_no_akun ?? ($header->master_coa_no_akun ?? null)),
-            'coa_nama_akun'        => $this->nullableString($header->coa_nama_akun ?? ($header->master_coa_nama_akun ?? null)),
+            'id_coa'               => $idCoa,
+            'has_coa'              => $idCoa !== null,
+            'coa_no_akun'          => $coaNoAkun,
+            'coa_nama_akun'        => $coaNamaAkun,
             'coa_tipe_akun'        => $this->nullableString($header->coa_tipe_akun ?? null),
             'id_coa_kas'           => isset($header->id_coa_kas) && $header->id_coa_kas !== null ? (int) $header->id_coa_kas : null,
             'coa_kas_no_akun'      => $this->nullableString($header->coa_kas_no_akun ?? null),
@@ -922,6 +934,101 @@ class CashOutService
         ];
     }
 
+    public function updateCashOutCoa(int $id, array $input, ?int $userId = null): array
+    {
+        if ($id <= 0) {
+            return $this->failResult('Data cashout tidak ditemukan.', 404);
+        }
+
+        $existing = $this->repo->findRawById($id);
+        if (! $existing) {
+            return $this->failResult('Data cashout tidak ditemukan.', 404);
+        }
+
+        if ((string) ($existing->status ?? '') === 'void' || (int) ($existing->is_deleted ?? 0) === 1) {
+            return $this->failResult('Transaksi cashout yang sudah di-void tidak dapat diubah COA-nya.', 422);
+        }
+
+        $resolvedIdProyek = $this->repo->resolveProjectIdForCashout($id);
+        $inputIdProyek    = (int) ($input['id_proyek'] ?? 0);
+        if ($resolvedIdProyek === null || $resolvedIdProyek <= 0) {
+            if ($inputIdProyek <= 0 || ! $this->coaRepo->proyekExists($inputIdProyek)) {
+                return $this->failResult(
+                    'Proyek wajib dipilih untuk transaksi lama yang belum memiliki proyek.',
+                    422,
+                    ['id_proyek' => 'Proyek wajib dipilih dan valid.']
+                );
+            }
+            $resolvedIdProyek = $inputIdProyek;
+        }
+
+        $idCoa = (int) ($input['id_coa'] ?? 0);
+        if ($idCoa <= 0) {
+            return $this->failResult('Akun COA biaya wajib dipilih.', 422, [
+                'id_coa' => 'Akun COA biaya wajib dipilih.',
+            ]);
+        }
+
+        $coaCheck = $this->validateCoaSelection($idCoa, $resolvedIdProyek, 'Akun COA biaya', 'id_coa');
+        if (isset($coaCheck['error'])) {
+            return $coaCheck['error'];
+        }
+        $coa = $coaCheck['coa'];
+
+        $idCoaKasRaw = $input['id_coa_kas'] ?? null;
+        $idCoaKas    = ($idCoaKasRaw !== null && $idCoaKasRaw !== '' && (int) $idCoaKasRaw > 0)
+            ? (int) $idCoaKasRaw
+            : null;
+        if ($idCoaKas !== null) {
+            $coaKasCheck = $this->validateCoaSelection($idCoaKas, $resolvedIdProyek, 'Akun COA kas/bank', 'id_coa_kas');
+            if (isset($coaKasCheck['error'])) {
+                return $coaKasCheck['error'];
+            }
+        }
+
+        $actorId       = ($userId !== null && $userId > 0) ? $userId : null;
+        $now           = date('Y-m-d H:i:s');
+        $updatePayload = [
+            'id_coa'        => $idCoa,
+            'coa_no_akun'   => (string) $coa->no_akun,
+            'coa_nama_akun' => (string) $coa->nama_akun,
+            'id_coa_kas'    => $idCoaKas,
+            'edit_by'       => $actorId,
+            'updated_at'    => $now,
+        ];
+        if (empty($existing->id_proyek)) {
+            $updatePayload['id_proyek'] = $resolvedIdProyek;
+        }
+
+        try {
+            $this->db->transBegin();
+
+            if (! $this->repo->updateCoaFields($id, $updatePayload)) {
+                throw new \RuntimeException('Gagal memperbarui akun COA cashout.');
+            }
+
+            $this->repo->syncLedgerProyekIfNull($id, $resolvedIdProyek, $actorId, $now);
+
+            if ($this->db->transStatus() === false) {
+                throw new \RuntimeException('Transaksi pembaruan COA cashout gagal.');
+            }
+
+            $this->db->transCommit();
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+            log_message('error', 'CashOutService::updateCashOutCoa error: ' . $e->getMessage());
+
+            return $this->failResult('Gagal memperbarui akun COA cashout.', 500);
+        }
+
+        return [
+            'success'     => true,
+            'messages'    => 'Akun COA cashout berhasil diperbarui.',
+            'status_code' => 200,
+            'data'        => $this->getDetailV2($id, $actorId),
+        ];
+    }
+
     public function voidCashOut(int $id, string $reason, ?int $userId = null): array
     {
         if ($id <= 0) {
@@ -1431,18 +1538,25 @@ class CashOutService
 
     /**
      * @param array<int, array<string, mixed>> $allocations
+     * @param array<int, array<string, mixed>> $kavlingMetaMap
      * @return array{target_type: string, allocation_type: string, kavling_count: int, kavling_summary: string}
      */
-    private function summarizeTargets(array $allocations, mixed $legacyKavlingId = null): array
+    private function summarizeTargets(array $allocations, mixed $legacyKavlingId = null, array $kavlingMetaMap = []): array
     {
         if ($allocations === []) {
-            $isKavling = ! empty($legacyKavlingId) && (int) $legacyKavlingId > 0;
+            $legacyId  = ! empty($legacyKavlingId) ? (int) $legacyKavlingId : 0;
+            $isKavling = $legacyId > 0;
+            $summary   = 'Biaya Umum Proyek';
+            if ($isKavling) {
+                $resolvedLabel = trim((string) ($kavlingMetaMap[$legacyId]['kavling_label'] ?? ''));
+                $summary       = $resolvedLabel !== '' ? $resolvedLabel : "Kavling #{$legacyId}";
+            }
 
             return [
                 'target_type'     => $isKavling ? 'kavling' : 'umum',
                 'allocation_type' => $isKavling ? 'direct' : 'umum',
                 'kavling_count'   => $isKavling ? 1 : 0,
-                'kavling_summary' => $isKavling ? "Kavling #{$legacyKavlingId}" : 'Biaya Umum Proyek',
+                'kavling_summary' => $summary,
             ];
         }
 
@@ -1490,9 +1604,10 @@ class CashOutService
 
     /**
      * @param array<int|string, array<int, array<string, mixed>>> $allocMap
+     * @param array<int, array<string, mixed>> $rows
      * @return array<int, array<string, mixed>>
      */
-    private function loadKavlingMetaMapForAllocationMap(array $allocMap): array
+    private function loadKavlingMetaMapForAllocationMap(array $allocMap, array $rows = []): array
     {
         $kavlingIds = [];
         foreach ($allocMap as $allocations) {
@@ -1504,6 +1619,12 @@ class CashOutService
                 if ($idKavling > 0) {
                     $kavlingIds[$idKavling] = $idKavling;
                 }
+            }
+        }
+        foreach ($rows as $row) {
+            $idKavling = (int) ($row['id_kavling'] ?? 0);
+            if ($idKavling > 0) {
+                $kavlingIds[$idKavling] = $idKavling;
             }
         }
 
@@ -1596,13 +1717,41 @@ class CashOutService
         return $date !== false && $date->format('Y-m-d') === $value;
     }
 
-    private function failResult(string $message, int $statusCode = 422): array
+    private function validateCoaSelection(int $idCoa, int $idProyek, string $label, string $field): array
     {
-        return [
+        $coa = $this->coaRepo->findById($idCoa);
+        if (! $coa) {
+            return ['error' => $this->failResult("{$label} tidak ditemukan.", 422, [$field => "{$label} tidak ditemukan."])];
+        }
+        if ((int) $coa->id_proyek !== $idProyek) {
+            return ['error' => $this->failResult("{$label} bukan milik proyek transaksi ini.", 422, [$field => "{$label} bukan milik proyek transaksi ini."])];
+        }
+        if ((int) $coa->is_active !== 1) {
+            return ['error' => $this->failResult("{$label} yang dipilih sedang nonaktif.", 422, [$field => "{$label} yang dipilih sedang nonaktif."])];
+        }
+        if ((int) $coa->is_header === 1) {
+            $msg = $field === 'id_coa'
+                ? 'Akun COA header tidak boleh dipilih. Pilih akun detail (leaf).'
+                : 'Akun COA kas/bank tidak boleh berupa akun header.';
+
+            return ['error' => $this->failResult($msg, 422, [$field => $msg])];
+        }
+
+        return ['coa' => $coa];
+    }
+
+    private function failResult(string $message, int $statusCode = 422, array $errors = []): array
+    {
+        $result = [
             'success'     => false,
             'messages'    => $message,
             'status_code' => $statusCode,
         ];
+        if ($errors !== []) {
+            $result['errors'] = $errors;
+        }
+
+        return $result;
     }
 
     private function formatRp(float $amount): string

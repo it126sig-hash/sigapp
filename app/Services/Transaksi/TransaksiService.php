@@ -18,6 +18,7 @@ use App\Services\NotifikasiService;
 use App\Services\BookingPaymentService;
 use App\Services\MkdtFinancialBreakdownService;
 use App\Services\NupService;
+use App\Services\Siteplan\KavlingCatatanService;
 use App\Models\MkdtModel;
 use App\Models\KavlingModel;
 
@@ -41,9 +42,12 @@ class TransaksiService
     protected $mkdtHistoryService;
     protected BookingPaymentService $bookingPaymentService;
     protected MkdtFinancialBreakdownService $financialBreakdownService;
+    protected KavlingCatatanService $kavlingCatatanService;
 
-    public function __construct(?\CodeIgniter\Database\BaseConnection $db = null)
-    {
+    public function __construct(
+        ?\CodeIgniter\Database\BaseConnection $db = null,
+        ?KavlingCatatanService $kavlingCatatanService = null
+    ) {
         $this->db = $db ?? \Config\Database::connect();
 
         $this->konsumenService = $db !== null
@@ -76,6 +80,18 @@ class TransaksiService
             : new MkdtHistoryService();
         $this->bookingPaymentService = new BookingPaymentService($this->db);
         $this->financialBreakdownService = new MkdtFinancialBreakdownService($this->db);
+        $this->kavlingCatatanService = $kavlingCatatanService ?? new KavlingCatatanService(
+            new \App\Repositories\Siteplan\KavlingCatatanRepository($this->db),
+            new \App\Repositories\Produksi\ProduksiRepository($this->db),
+            $db !== null
+                ? new \App\Services\AuditTrail\HistoryService(
+                    new \App\Repositories\AuditTrail\HistoryRepository($this->db)
+                )
+                : null,
+            null,
+            $this->fileAccessService,
+            $this->db
+        );
 
         $this->mkdt = new MkdtModel($this->db);
         $this->kavling = new KavlingModel($this->db);
@@ -889,6 +905,19 @@ class TransaksiService
                 $oldData ? (array) $oldData : null,
                 $data,
                 user_id()
+            );
+
+            $catatanActorId = function_exists('user_id') ? (int) (user_id() ?? 0) : 0;
+            if ($catatanActorId <= 0) {
+                $catatanActorId = (int) ($data['edit_by'] ?? $oldData->edit_by ?? $oldData->add_by ?? 1);
+            }
+            $this->kavlingCatatanService->appendFromMkdtStatus(
+                (int) $idKavling,
+                (int) $idMkdt,
+                array_key_exists('keterangan_status', $data) ? (string) ($data['keterangan_status'] ?? '') : ($oldData->keterangan_status ?? null),
+                array_key_exists('keterangan', $data) ? (string) ($data['keterangan'] ?? '') : ($oldData->keterangan ?? null),
+                $catatanActorId,
+                'status'
             );
 
             $db->transComplete();

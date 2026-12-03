@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-02 08:55:40` @ `35bacfd`  
+**Last Synced:** `2026-12-03 09:47:19` @ `6a3d481`  
 
 ## Purpose
 Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operasional, SPP, bank KPR, pajak, dan ledger kas.
@@ -157,17 +157,11 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 | `GET` | `/api/keuangan/cashout/meta` | `Explicit` | `CashOutController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/cashout/kavling` | `Explicit` | `\App\Controllers\Web\Keuangan\Cashout\CashoutKavlingController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/keuangan/cashout-kavling/meta` | `Explicit` | `Cashout\CashoutKavlingController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `GET|POST` | `/api/keuangan/cashout-kavling/list` | `Explicit` | `Cashout\CashoutKavlingController::getDataTables` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web (raw JSON + filter `id_cluster`/`id_jalan`/`search` + paginasi) |
-| `GET|POST` | `/api/keuangan/cashout-kavling/detail-list` | `Explicit` | `Cashout\CashoutKavlingController::getDetailList` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web (raw JSON + Signed URL `$actorId`) |
 | `POST` | `/cashout/kavling/list` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutKavlingController::getDataTables` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/cashout/kavling/detail-list` | `Explicit` | `\App\Controllers\Api\Keuangan\Cashout\CashoutKavlingController::getDetailList` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/cashout/subkon` | `Explicit` | `\App\Controllers\Web\Keuangan\Cashout\CashoutSubkonController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/keuangan/cashout-subkon/meta` | `Explicit` | `Cashout\CashoutSubkonController::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `GET|POST` | `/api/keuangan/cashout-subkon/list` | `Explicit` | `Cashout\CashoutSubkonController::getDataTables` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web (raw JSON + Signed URL + paginasi) |
-| `GET|POST` | `/api/keuangan/cashout-subkon/detail-list` | `Explicit` | `Cashout\CashoutSubkonController::getDetailList` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web (raw JSON + Signed URL `$actorId`) |
-| `GET|POST` | `/api/keuangan/cashout-subkon/get` | `Explicit` | `Cashout\CashoutSubkonController::get` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web (raw JSON + Signed URL `$actorId`) |
 | `POST` | `/api/keuangan/cashout-subkon/save` | `Explicit` | `Cashout\CashoutSubkonController::save` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `GET|POST` | `/api/keuangan/cashout-subkon/history` | `Explicit` | `Cashout\CashoutSubkonController::getHistory` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web (raw JSON riwayat kontrak) |
 | `POST` | `/api/keuangan/cashout-subkon/kontrabon` | `Explicit` | `Cashout\CashoutSubkonController::catatKontrabon` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/keuangan/cashout-subkon/ajukan-spp` | `Explicit` | `Cashout\CashoutSubkonController::ajukanSppBatch` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/keuangan/cashout-subkon/ajukan-direksi` | `Explicit` | `Cashout\CashoutSubkonController::ajukanDireksi` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
@@ -260,6 +254,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 | `GET` | `/api/keuangan/cashout-v2/meta` | `Explicit` | `Cashout\CashoutV2Controller::meta` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/keuangan/cashout-v2/detail/(:num)` | `Explicit` | `Cashout\CashoutV2Controller::detail/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/keuangan/cashout-v2/save` | `Explicit` | `Cashout\CashoutV2Controller::save` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
+| `POST` | `/api/keuangan/cashout-v2/update-coa/(:num)` | `Explicit` | `Cashout\CashoutV2Controller::updateCoa/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/keuangan/cashout-v2/void/(:num)` | `Explicit` | `Cashout\CashoutV2Controller::void/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/keuangan/cashout-v2/kavling-options` | `Explicit` | `Cashout\CashoutV2Controller::kavlingOptions` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/keuangan/cashout-v2/kavling/(:num)` | `Explicit` | `Cashout\CashoutV2Controller::kavlingContext/$1` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
@@ -419,6 +414,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `formatBiayaMkdt(?object $mkdt)`
 - `saveCashOutV2(array $input, ?UploadedFile $lampiranFile = null, ?int $userId = null)`
 - `saveCashOut(array $input, ?int $userId = null)`
+- `updateCashOutCoa(int $id, array $input, ?int $userId = null)`
 - `voidCashOut(int $id, string $reason, ?int $userId = null)`
 - `deleteCashOut(int $id, ?int $userId = null, string $reason = 'Dihapus melalui modal Cashout')`
 #### `CashoutKavlingService.php`
@@ -593,7 +589,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Controllers/Web/Keuangan/SumberPembayaranController.php` (48 baris, 1 public methods: `index()`)
 - `app/Controllers/Api/Keuangan/SumberPembayaranController.php` (131 baris, 3 public methods: `meta()`, `list()`, `detail()`)
 - `app/Controllers/Web/Keuangan/Cashout/CashoutController.php` (51 baris, 1 public methods: `index()`)
-- `app/Controllers/Api/Keuangan/Cashout/CashoutV2Controller.php` (308 baris, 8 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `meta()`, `list()`, `detail($id = null)`, `save()`, `void($id = null)`, `kavlingOptions()`, `kavlingContext($idKavling = null)`)
+- `app/Controllers/Api/Keuangan/Cashout/CashoutV2Controller.php` (350 baris, 9 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `meta()`, `list()`, `detail($id = null)`, `save()`, `updateCoa($id = null)`, `void($id = null)`, `kavlingOptions()`, `kavlingContext($idKavling = null)`)
 - `app/Controllers/Web/Keuangan/CashoutReportController.php` (51 baris, 1 public methods: `index()`)
 - `app/Controllers/Api/Keuangan/CashoutReportController.php` (210 baris, 6 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `meta()`, `perCoa()`, `kavlingVsUmum()`, `belumDicashout()`, `transaksi()`)
 
@@ -607,7 +603,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Services/Keuangan/BookingPaymentService.php` (483 baris, 10 public methods)
 - `app/Services/Keuangan/BookingFeeMigrationService.php` (234 baris, 2 public methods)
 - `app/Services/Keuangan/PencairanAkadService.php` (2677 baris, 30 public methods)
-- `app/Services/Keuangan/CashOutService.php` (1732 baris, 15 public methods)
+- `app/Services/Keuangan/CashOutService.php` (1864 baris, 16 public methods)
 - `app/Services/Keuangan/Cashout/CashoutKavlingService.php` (422 baris, 5 public methods)
 - `app/Services/Keuangan/Cashout/CashoutSubkonService.php` (2535 baris, 22 public methods)
 - `app/Services/Keuangan/CashInReportService.php` (212 baris, 4 public methods)
@@ -632,7 +628,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Repositories/Keuangan/FinanceLedgerRepository.php` (137 baris, 6 public methods: `findBySource(string $sourceType, int $sourceId)`, `upsertBySource(array $payload)`, `voidBySource(string $sourceType, int $sourceId, ?int $actorId = null)`, `voidBySourceDetail(string $sourceType, int $sourceDetailId, ?int $actorId = null)`, `sumIncome(array $filters = [])`, `sumExpense(array $filters = [])`)
 - `app/Repositories/Keuangan/BookingPaymentRepository.php` (306 baris, 17 public methods: `findProjectIdByMkdt(int $idMkdt)`, `clearVerification(int $idMkdt)`, `findUsernameById(?int $userId)`, `getVerifiedList(int $idProyek, array $filters = [])`, `mkdt(int $id, bool $lock = false)`, `link(int $id, bool $lock = false)`, `owners(int $payment)`, `payment(int $id)`, `details(int $payment)`, `bookingRows(int $id, bool $deleted = false)`, `item(string $category, ?string $name = null)`, `write(string $table, array $data, array $where = [])`, `saveLink(int $id, ?int $payment, array $extra = [])`, `separateBookingSql(string $detail = 'lpd', string $item = 'kl')`, `effectiveCategorySql(string $detail = 'lpd', string $item = 'kl')`, `installmentSummary(int $id)`, `recalculate(int $id)`)
 - `app/Repositories/Keuangan/PencairanAkadListRepository.php` (183 baris, 2 public methods: `buildListQuery(array $filters)`, `getSummary(array $filters, string $search = '')`)
-- `app/Repositories/Keuangan/CashOutRepository.php` (998 baris, 18 public methods: `getDb()`, `getListItem(string $search = '')`, `getListItemSelect2(string $search = '')`, `getKavlingDetail(int $idKavling)`, `hasKonsumenForKavling(int $idKavling)`, `getRiwayatBayarCashOutByIDKavling(int $id_kavling)`, `insertHeader(array $payload)`, `findRawById(int $id)`, `markVoid(int $id, array $payload)`, `getListV2(array $filters = [])`, `getKavlingMetaMapByIds(array $kavlingIds)`, `findHeaderDetail(int $id)`, `getSourcesSummaryByCashoutIds(array $idCashouts)`, `getKavlingOptions(int $idProyek, array $filters = [])`, `getClusterJalanOptions(int $idProyek)`, `generateNextVoucherNumber(string $tanggalBayar)`, `resolveProjectIdByKavling(int $idKavling)`, `resolveProjectIdsByKavlings(array $idKavlings)`)
+- `app/Repositories/Keuangan/CashOutRepository.php` (1174 baris, 21 public methods: `getDb()`, `getListItem(string $search = '')`, `getListItemSelect2(string $search = '')`, `getKavlingDetail(int $idKavling)`, `hasKonsumenForKavling(int $idKavling)`, `getRiwayatBayarCashOutByIDKavling(int $id_kavling)`, `insertHeader(array $payload)`, `findRawById(int $id)`, `markVoid(int $id, array $payload)`, `updateCoaFields(int $id, array $payload)`, `syncLedgerProyekIfNull(int $idCashout, int $idProyek, ?int $actorId = null, ?string $updatedAt = null)`, `getListV2(array $filters = [])`, `getKavlingMetaMapByIds(array $kavlingIds)`, `findHeaderDetail(int $id)`, `getSourcesSummaryByCashoutIds(array $idCashouts)`, `getKavlingOptions(int $idProyek, array $filters = [])`, `getClusterJalanOptions(int $idProyek)`, `generateNextVoucherNumber(string $tanggalBayar)`, `resolveProjectIdByKavling(int $idKavling)`, `resolveProjectIdsByKavlings(array $idKavlings)`, `resolveProjectIdForCashout(int $idCashout)`)
 - `app/Repositories/Keuangan/Cashout/CashoutKavlingRepo.php` (691 baris, 4 public methods: `getDataTables(array $var)`, `getClusterJalanOptions(?int $idProyek)`, `getDetailList(int $idKavling)`, `getCashoutRowsByKavling(int $idKavling)`)
 - `app/Repositories/Keuangan/Cashout/CashoutSubkonRepo.php` (1442 baris, 32 public methods: `getSubkonByID(int $id_subkon)`, `getDataTables(array $var)`, `getQueueCounts(?int $idProyek = null)`, `getClusterJalanOptions(?int $idProyek)`, `getSubkonOptions()`, `getKavlingMetaMapByIds(array $kavlingIds)`, `getDetailsByCashoutSubkonIds(array $ids)`, `getDetailsByIds(array $detailIds)`, `hasActiveCashoutLink(int $idDetail)`, `getListCashoutKavling(array $id_kavlings, ?int $statusFilter = null)`, `findActiveContractConflictsByKavlings(array $idKavlings, ?int $excludeContractId = null)`, `getRelatedContractsByKavlings(array $idKavlings)`, `getContractChainInfo(int $idCashoutSubkon, ?int $replacedFromId = null)`, `getCashoutSubkonByID(int $id_cashout_subkon)`, `getKavlingSubkonByID(int $id_cashout_subkon)`, `getListItemDetailByIDCashoutsubkon(int $id_cashout_subkon)`, `upsertSubkon($id_subkon, array $data)`, `saveCashoutSubkon(array $data)`, `updateContract(int $id_cashout_subkon, array $data)`, `saveCashoutSubkonDetail(array $data, ?int $syncContractId = null)`, `getKavlingBySubkonId(int $id_cashout_subkon)`, `getDetailByID(int $id_detail)`, `updateDetail(int $id_detail, array $data)`, `saveHistory(int $id_cashout_subkon, string $keterangan, int $status, ?string $action = null, array $extraMetadata = [], ?int $actorId = null)`, `getDetailByCashoutSubkonID(int $id_cashout_subkon)`, `sortDetailsByTermin(array $rows)`, `syncAutomaticDetailAllocations(int $id_cashout_subkon, array $id_kavlings)`, `rebalanceDetailAllocationsForNominal(int $idDetail, float $newNominal, array $fallbackKavlingIds = [], ?int $actorId = null)`, `getAllocationsByDetailID(int $id_cashout_subkon_detail)`, `updateCashoutSubkonStatus(int $id_cashout_subkon, int $status)`, `saveCashoutSubkonKavling(array $data)`, `getHistoryByIDCashoutSubkon($id_cashout_subkon)`)
 - `app/Repositories/Keuangan/CashInReportRepository.php` (233 baris, 4 public methods: `getAvailableYearBounds(int $idProyek)`, `getMonthlyPaymentTotals(int $idProyek, array $years)`, `getMonthlyAkadTotals(int $idProyek, array $years)`, `getDetailRows(int $idProyek, int $year, int $month, string $category, array $dataTable)`)
@@ -675,7 +671,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Views/keuangan/coa` (1 file: `index.php`)
 - `app/Views/keuangan/sumber_pembayaran` (1 file: `index.php`)
 - `app/Views/keuangan/cashout` (1 file: `index.php`)
-- `app/Views/keuangan/cashout/partials` (2 file: `detail_modal.php`, `form_modal.php`)
+- `app/Views/keuangan/cashout/partials` (3 file: `detail_modal.php`, `edit_coa_modal.php`, `form_modal.php`)
 - `app/Views/keuangan/laporan_cashout` (1 file: `index.php`)
 - `app/Views/keuangan/laporan_cashout/partials` (1 file: `transaksi_modal.php`)
 - `app/Views/cashout_kavling` (1 file: `index.php`)
@@ -685,7 +681,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `app/Views/pdf` (17 file: `invoice.php`, `kuitansi_pembayaran-uangmuka.php`, `kuitansi_pembayaran.bak.php`, `kuitansi_pembayaran.php`, `penagihan.php`, `poskon-batal.php`, `poskon.php`, `slf.php`, `slf_page3.php`, `spptb-memo.php`, `spptb-new-page2.php`, `spptb-new-page3.php`, `spptb-new.php`, `spptb-page-next.php`, `spptb-page1.php`, `tagihan_keuangan.php`, `testpdf.php`)
 
 ### JavaScript (15 file)
-- `public/assets/js/siteplan/keuangan.js` (3559 baris)
+- `public/assets/js/siteplan/keuangan.js` (4035 baris)
 - `public/assets/js/siteplan/cashout_subkon.js` (3441 baris)
 - `public/assets/js/tagihan-bayar-modal.js` (2256 baris)
 - `public/assets/js/pencairan-akad-modal.js` (1576 baris)
@@ -694,7 +690,7 @@ Sentralisasi finansial: Cash-In penagihan & pembayaran, Cash-Out subkon & operas
 - `public/assets/js/keuangan/booking-verified.js` (410 baris)
 - `public/assets/js/keuangan-coa.js` (1163 baris)
 - `public/assets/js/keuangan-sumber-pembayaran.js` (1016 baris)
-- `public/assets/js/keuangan-cashout.js` (2868 baris)
+- `public/assets/js/keuangan-cashout.js` (3245 baris)
 - `public/assets/js/keuangan-cashout-subkon.js` (1990 baris)
 - `public/assets/js/keuangan-laporan-cashout.js` (1524 baris)
 - `public/assets/js/cashout_kavling/index.js` (273 baris)
@@ -1127,6 +1123,10 @@ _Jalankan `php spark module:deadcode Keuangan` untuk mengaudit dead code kandida
   - 6 Service lain (`PembayaranService`, `PajakService`, `CashOutService`, `CashoutSubkonService`, `DireksiService`, `PenagihanService`) hanya memakai `db_connect()` untuk transaksi DB tanpa `->table()`/`->query()` langsung.
 
 ## Change Log
+- **2026-12-03 [`BUGFIX`] — Resolusi Target Kavling Spesifik & Pembersihan Label Mode pada Daftar Cashout:**
+  - `app/Services/Keuangan/CashOutService.php`: Memperluas `loadKavlingMetaMapForAllocationMap()` dan `summarizeTargets()` pada `getListV2()` dan `getDetailV2()` agar tetap me-resolve `kavling_label` spesifik (`nama_jalan No no_kavling`) dari `cashout.id_kavling` meskipun `cashout_alokasi` belum terisi.
+  - `public/assets/js/keuangan-cashout.js`: Menghapus suffix `· Bagi Rata` / `· Manual` pada `renderTargetCell()` dan menampilkan `- (Data Historis)` pada kolom pembuat / `#kco-detail-creator` saat `add_by_name` historis kosong.
+  - `tests/database/CashoutMultiKavlingAndUmumTest.php`: Menambahkan assertion resolusi `kavling_summary` spesifik sebelum `cashout_alokasi` terisi (`22 tests, 559 assertions` PASS).
 - **2026-12-01 [`API_BRIDGE`] — API Bridge Cash Out (`CashoutKavling`, `CashoutSubkon`, `CashoutV2`, & `SumberPembayaran`) (`e6823861`, `0abd1fd0`, `35bacfd5`):**
   - **Routes & Public Contracts (`app/Config/Routes.php`):**
     - Menambahkan 2 rute JSON bersih `GET|POST /api/keuangan/cashout-kavling/{list,detail-list}` (Fase A1) dengan guard `ensureAuthorized()` + `ensureMenuAccess(['/cashout/kavling', '/siteplan'])` serta mode raw envelope otomatis pada `/api/*` (`shouldReturnRawEnvelope`).
@@ -1292,6 +1292,24 @@ _Jalankan `php spark module:deadcode Keuangan` untuk mengaudit dead code kandida
     - `app/Views/keuangan/cashout/index.php`, `partials/form_modal.php`, `partials/detail_modal.php`, `public/assets/css/keuangan-cashout.css`, `public/assets/js/keuangan-cashout.js`
     - `app/Views/keuangan/laporan_cashout/index.php`, `public/assets/css/keuangan-laporan-cashout.css`, `public/assets/js/keuangan-laporan-cashout.js`
   - **Deprecations:** Rute legacy `/keuangan/cashout/*` & `CashOutService::insert/delete` dipertahankan Zero-Downtime; `FinanceLedgerService::recordExpenseFromBayarProduksi()` dipertahankan untuk data historis pre-cutoff.
+## Change Log
+- **2026-12-03 [`FEATURE`] — Cashout Tanpa COA & Fitur Edit COA Cashout:**
+  - **Routes & Public Contracts:**
+    - Tambah rute eksplisit `POST /api/keuangan/cashout-v2/update-coa/(:num)` (`\App\Controllers\Api\Keuangan\Cashout\CashoutV2Controller::updateCoa/$1`).
+    - Perluas parameter & filter pada `GET /api/keuangan/cashout-v2/meta` (menambahkan permission `can_edit_coa`) dan `GET|POST /api/keuangan/cashout-v2/list` (mendukung filter `id_coa='none'|'0'|'tanpa_coa'`, fallback proyek kavling, serta field `has_coa`).
+  - **Controller / Service / Repo / Model:**
+    - `App\Controllers\Api\Keuangan\Cashout\CashoutV2Controller`: Menambahkan method `updateCoa($id)`.
+    - `App\Services\Keuangan\CashOutService`: Menambahkan method `updateCashOutCoa(int $id, array $input, ?int $userId = null): array`, `validateCoaSelection()`, serta memperluas `getMetaV2()`, `getListV2()`, dan `getDetailV2()`.
+    - `App\Repositories\Keuangan\CashOutRepository`: Menambahkan method `getListV2()`, `findHeaderDetail()`, `updateCoaFields()`, `syncLedgerProyekIfNull()`, `resolveProjectIdForCashout()`, dan `resolveProjectMetaFromAllocations()`.
+    - Unit / Database Test: `tests/database/CashoutMultiKavlingAndUmumTest.php`.
+  - **View / CSS / JS:**
+    - `app/Views/keuangan/cashout/index.php`: Penyesuaian tombol dan filter tabel cashout.
+    - `app/Views/keuangan/cashout/partials/edit_coa_modal.php` (NEW): Modal dialog interaktif untuk memilih/mengubah COA cashout.
+    - `app/Views/keuangan/cashout/partials/detail_modal.php`: Integrasi tombol edit COA dan informasi status COA.
+    - `public/assets/js/keuangan-cashout.js`: Penanganan interaksi modal edit COA, reload DataTables, dan pemfilteran tanpa COA.
+    - `public/assets/css/keuangan-cashout.css`: Styling tambahan untuk badge status COA dan modal edit COA.
+  - **Deprecations:** Tidak ada.
+
 - **`2026-11-24` [`FEATURE`] — Sinkronisasi Filter Aktif & Progress Tracking pada `PrintService` Export Posisi Konsumen (Caller Lintas Modul: `MKDT`):**
   - **Routes & Public Contracts:** Tidak ada perubahan rute HTTP di modul `Keuangan`. Memperluas parameter opsional pada `PrintService::exportPoskonPdf()`, `PrintService::exportPoskonXlsx()`, `PrintService::exportPBataloskonPdf()`, dan `PrintService::exportBatalPoskonXlsx()` dengan `array $filters = []` dan `?string $progressToken = null` (kompatibel penuh dengan pemanggil lama).
   - **Controller / Service / Repo / Model:**

@@ -23,6 +23,7 @@ class HistoryService
         'master_tipe'     => 'Master Tipe',
         'fee_sales'       => 'Fee Sales External',
         'copilot'         => 'AI Copilot',
+        'catatan'         => 'Catatan Kavling',
     ];
 
     protected HistoryRepository $repo;
@@ -165,6 +166,7 @@ class HistoryService
             'update_progres'                => 'Update Progres Bangunan',
             'pengajuan'                     => 'Pengajuan Pencairan',
             'pencairan'                     => 'Pencairan Jaminan',
+            'tambah_catatan'                => 'Tambah Catatan Kavling',
             'update'                        => 'Pembaruan Data',
         ];
 

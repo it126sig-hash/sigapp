@@ -8,6 +8,7 @@ $activeId      = (int) ($activeProject['id'] ?? ($active_project->id_proyek ?? 0
 $activeName    = (string) ($activeProject['name'] ?? ($active_project->nama_proyek ?? ''));
 $permissions   = is_array($metaData['permissions'] ?? null) ? $metaData['permissions'] : [];
 $canCreate       = ! empty($permissions['can_create']);
+$canEditCoa      = ! empty($permissions['can_edit_coa']);
 $canVoid         = ! empty($permissions['can_void']);
 $todayDate       = date('Y-m-d');
 $defaultDateFrom = date('Y-m-01');
@@ -100,6 +101,7 @@ $defaultDateTo   = date('Y-m-t');
                     <button type="button" class="kco-preset-btn" data-preset="7d" aria-pressed="false">7 Hari</button>
                     <button type="button" class="kco-preset-btn is-active" data-preset="1m" aria-pressed="true">1 Bulan</button>
                     <button type="button" class="kco-preset-btn" data-preset="ytd" aria-pressed="false">Tahun Berjalan</button>
+                    <button type="button" class="kco-preset-btn" data-preset="all" aria-pressed="false">Semua Periode</button>
                 </div>
                 <div class="kco-filter-fields">
                     <div class="kco-filter-group">
@@ -224,7 +226,12 @@ $defaultDateTo   = date('Y-m-t');
 ]) ?>
 
 <?= view('keuangan/cashout/partials/detail_modal', [
-    'canVoid' => $canVoid,
+    'canVoid'    => $canVoid,
+    'canEditCoa' => $canEditCoa,
+]) ?>
+
+<?= view('keuangan/cashout/partials/edit_coa_modal', [
+    'proyekList' => $proyekList,
 ]) ?>
 
 <script src="<?= base_url('app-assets/vendors/js/vendors.min.js') ?>"></script>
@@ -237,6 +244,7 @@ window.KEUANGAN_CASHOUT_CONFIG = <?= json_encode([
         'list'           => base_url('api/keuangan/cashout-v2/list'),
         'detail'         => base_url('api/keuangan/cashout-v2/detail'),
         'save'           => base_url('api/keuangan/cashout-v2/save'),
+        'updateCoa'      => base_url('api/keuangan/cashout-v2/update-coa'),
         'void'           => base_url('api/keuangan/cashout-v2/void'),
         'kavlingOptions' => base_url('api/keuangan/cashout-v2/kavling-options'),
         'sumberList'     => base_url('api/keuangan/sumber-pembayaran/list'),
@@ -250,10 +258,11 @@ window.KEUANGAN_CASHOUT_CONFIG = <?= json_encode([
     'proyekList'    => $proyekList,
     'initialMeta'   => $metaData,
     'permissions'   => [
-        'can_view'   => ! empty($permissions['can_view']),
-        'can_create' => $canCreate,
-        'can_void'   => $canVoid,
-        'can_manage' => ! empty($permissions['can_manage']),
+        'can_view'     => ! empty($permissions['can_view']),
+        'can_create'   => $canCreate,
+        'can_edit_coa' => $canEditCoa,
+        'can_void'     => $canVoid,
+        'can_manage'   => ! empty($permissions['can_manage']),
     ],
     'today'           => $todayDate,
     'defaultDateFrom' => $defaultDateFrom,

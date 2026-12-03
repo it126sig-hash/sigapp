@@ -1,4 +1,7 @@
 <!-- modal detail kavling -->
+<?php if (!defined('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED')): define('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED', true); ?>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-catatan.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-catatan.css') ?>">
+<?php endif; ?>
 <div class="modal fade" id="modal_detail">
     <div class="modal-dialog modal-dialog-scrollable modal-xl">
         <div class="add-new-record modal-content pt-0">
@@ -480,7 +483,7 @@
                                         </div>
 
                                         <!-- Card Bawah: Timeline Aktivitas Kavling -->
-                                        <div class="card detail-summary-section-card mb-0">
+                                        <div class="card detail-summary-section-card mb-1">
                                             <div class="card-body p-1">
                                                 <div class="d-flex align-items-center mb-1">
                                                     <div class="detail-card-icon-pill mr-50 bg-light-primary text-primary">
@@ -492,6 +495,105 @@
                                                 <div class="kavling-timeline-wrapper">
                                                     <div class="kavling-timeline" id="s-kavling-timeline">
                                                         <!-- Konten Timeline dirender via JavaScript -->
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Card Catatan Terakhir per Departemen & Riwayat Catatan -->
+                                        <div class="card detail-summary-section-card scn-summary-card mb-0" id="dt-catatan-summary-card">
+                                            <div class="card-body p-1">
+                                                <div class="scn-card-header">
+                                                    <div class="scn-card-title-wrap">
+                                                        <div class="detail-card-icon-pill mr-25 bg-light-primary text-primary">
+                                                            <i class="far fa-sticky-note"></i>
+                                                        </div>
+                                                        <h5 class="mb-0 font-weight-bold">Catatan Terakhir per Departemen</h5>
+                                                        <span class="scn-count-pill" id="dt-catatan-dept-count">0/6</span>
+                                                    </div>
+                                                    <div class="scn-header-actions">
+                                                        <button type="button" class="btn btn-primary btn-sm" id="dt-catatan-quick-add-toggle" hidden aria-expanded="false" aria-controls="dt-catatan-quick-add-panel">
+                                                            <i class="fas fa-plus mr-25"></i><span>Tambah Catatan</span>
+                                                        </button>
+                                                        <button type="button" class="btn btn-outline-primary btn-sm" id="dt-catatan-history-toggle-btn" aria-expanded="false" aria-controls="dt-catatan-history-panel">
+                                                            <i class="fas fa-history mr-25"></i><span>Riwayat Catatan</span>
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                <div class="scn-quick-add-panel" id="dt-catatan-quick-add-panel" hidden>
+                                                    <div class="scn-quick-add-grid">
+                                                        <div class="form-group mb-0">
+                                                            <label for="dt-catatan-quick-dept">Departemen</label>
+                                                            <select id="dt-catatan-quick-dept" class="form-control form-control-sm">
+                                                                <option value="keuangan">Keuangan</option>
+                                                                <option value="mkdt">MKDT</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="form-group mb-0">
+                                                            <label for="dt-catatan-quick-konteks">Konteks</label>
+                                                            <select id="dt-catatan-quick-konteks" class="form-control form-control-sm">
+                                                                <option value="umum">Umum</option>
+                                                                <option value="status">Status</option>
+                                                                <option value="tagihan">Tagihan</option>
+                                                                <option value="akad">Akad / Pencairan</option>
+                                                                <option value="progress">Progress</option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                    <div class="form-group mb-0">
+                                                        <label for="dt-catatan-quick-input">Isi Catatan Baru</label>
+                                                        <textarea id="dt-catatan-quick-input" class="form-control" rows="3" placeholder="Tulis catatan baru (append-only, tidak menimpa riwayat lama)..."></textarea>
+                                                    </div>
+                                                    <div class="scn-quick-add-actions">
+                                                        <button type="button" class="btn btn-outline-secondary btn-sm" id="dt-catatan-quick-cancel">Batal</button>
+                                                        <button type="button" class="btn btn-primary btn-sm" id="dt-catatan-quick-submit">
+                                                            <i class="fas fa-save mr-25"></i>Simpan Catatan
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                <div id="dt-catatan-empty-banner" class="scn-empty-banner" hidden>
+                                                    <i class="far fa-comment-dots"></i>
+                                                    <span>Belum ada catatan departemen untuk kavling ini.</span>
+                                                </div>
+
+                                                <div class="scn-latest-grid" id="dt-catatan-latest-grid">
+                                                    <!-- Dirender via JavaScript -->
+                                                </div>
+
+                                                <div class="scn-history-panel" id="dt-catatan-history-panel" hidden>
+                                                    <div class="divider divider-left mt-1 mb-75">
+                                                        <div class="divider-text">Riwayat Catatan Kavling</div>
+                                                    </div>
+                                                    <div class="scn-history-toolbar">
+                                                        <div class="scn-history-controls">
+                                                            <select id="dt-catatan-history-dept-filter" class="form-control form-control-sm" aria-label="Filter departemen riwayat catatan">
+                                                                <option value="">Semua Departemen</option>
+                                                                <option value="produksi">Produksi</option>
+                                                                <option value="keuangan">Keuangan</option>
+                                                                <option value="mkdt">MKDT</option>
+                                                                <option value="legal">Legal</option>
+                                                                <option value="planning">Planning</option>
+                                                                <option value="promosi">Promosi</option>
+                                                            </select>
+                                                            <button type="button" class="btn btn-outline-primary btn-sm" id="dt-catatan-history-refresh-btn" title="Muat ulang riwayat catatan">
+                                                                <i class="fas fa-sync-alt"></i>
+                                                            </button>
+                                                        </div>
+                                                        <span class="scn-history-total" id="dt-catatan-history-total">Memuat riwayat...</span>
+                                                    </div>
+                                                    <div class="scn-history-list" id="dt-catatan-history-list"></div>
+                                                    <div class="scn-history-pagination" id="dt-catatan-history-pagination" hidden>
+                                                        <span class="scn-history-page-info" id="dt-catatan-history-page-info"></span>
+                                                        <div class="btn-group btn-group-sm" role="group" aria-label="Navigasi halaman riwayat catatan">
+                                                            <button type="button" class="btn btn-outline-secondary" id="dt-catatan-history-prev">
+                                                                <i class="fas fa-chevron-left mr-25"></i>Sebelumnya
+                                                            </button>
+                                                            <button type="button" class="btn btn-outline-secondary" id="dt-catatan-history-next">
+                                                                Berikutnya<i class="fas fa-chevron-right ml-25"></i>
+                                                            </button>
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>
@@ -2208,6 +2310,7 @@
                                                         <option value="">Semua Modul</option>
                                                         <option value="mkdt">MKDT / Kavling</option>
                                                         <option value="produksi">Produksi</option>
+                                                        <option value="catatan">Catatan Kavling</option>
                                                         <option value="dana_jaminan">Dana Jaminan</option>
                                                         <option value="cashout_subkon">Cashout Subkon</option>
                                                     </select>

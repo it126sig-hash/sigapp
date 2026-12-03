@@ -373,13 +373,52 @@ class CashOutRepository extends Model
             ->update($payload);
     }
 
+    public function updateCoaFields(int $id, array $payload): bool
+    {
+        if ($id <= 0 || $payload === []) {
+            return false;
+        }
+
+        return (bool) $this->db->table('cashout')
+            ->where('id', $id)
+            ->update($payload);
+    }
+
+    public function syncLedgerProyekIfNull(int $idCashout, int $idProyek, ?int $actorId = null, ?string $updatedAt = null): int
+    {
+        if ($idCashout <= 0 || $idProyek <= 0 || ! $this->db->tableExists('finance_ledger')) {
+            return 0;
+        }
+
+        $payload = [
+            'id_proyek' => $idProyek,
+        ];
+        if ($updatedAt !== null && $updatedAt !== '') {
+            $payload['updated_at'] = $updatedAt;
+        }
+        if ($actorId !== null && $actorId > 0) {
+            $payload['edit_by'] = $actorId;
+        }
+
+        $this->db->table('finance_ledger')
+            ->where('source_type', 'cashout_alokasi')
+            ->where('source_detail_id', $idCashout)
+            ->groupStart()
+                ->where('id_proyek', null)
+                ->orWhere('id_proyek', 0)
+            ->groupEnd()
+            ->update($payload);
+
+        return (int) $this->db->affectedRows();
+    }
+
     public function getListV2(array $filters = []): array
     {
         $builder = $this->db->table('cashout c')
             ->select([
                 'c.id',
                 'c.no_voucher',
-                'c.id_proyek',
+                'COALESCE(c.id_proyek, cl_p.id_proyek) AS id_proyek',
                 'p.nama_proyek',
                 'c.id_kavling',
                 'c.id_item_cashout',
@@ -391,6 +430,8 @@ class CashOutRepository extends Model
                 'c.id_coa',
                 'c.coa_no_akun',
                 'c.coa_nama_akun',
+                'coa.no_akun AS master_coa_no_akun',
+                'coa.nama_akun AS master_coa_nama_akun',
                 'c.id_coa_kas',
                 'ck.no_akun AS coa_kas_no_akun',
                 'ck.nama_akun AS coa_kas_nama_akun',
@@ -411,15 +452,32 @@ class CashOutRepository extends Model
                 "COALESCE(NULLIF(u.name, ''), u.username) AS add_by_name",
                 "COALESCE(NULLIF(uv.name, ''), uv.username) AS void_by_name",
             ], false)
-            ->join('proyek p', 'p.id_proyek = c.id_proyek', 'left')
+            ->join('kavling k_p', 'k_p.id_kavling = c.id_kavling', 'left')
+            ->join('jalan j_p', 'j_p.id_jalan = k_p.id_jalan', 'left')
+            ->join('cluster cl_p', 'cl_p.id_cluster = j_p.id_cluster', 'left')
+            ->join('proyek p', 'p.id_proyek = COALESCE(c.id_proyek, cl_p.id_proyek)', 'left', false)
             ->join('list_cashout lc', 'lc.id = c.id_item_cashout', 'left')
+            ->join('coa coa', 'coa.id = c.id_coa', 'left')
             ->join('coa ck', 'ck.id = c.id_coa_kas', 'left')
             ->join('users u', 'u.id = c.add_by', 'left')
             ->join('users uv', 'uv.id = c.void_by', 'left');
 
         $idProyek = isset($filters['id_proyek']) && $filters['id_proyek'] !== '' ? (int) $filters['id_proyek'] : 0;
         if ($idProyek > 0) {
-            $builder->where('c.id_proyek', $idProyek);
+            $builder->groupStart()
+                ->where('c.id_proyek', $idProyek)
+                ->orGroupStart()
+                    ->where('c.id_proyek', null)
+                    ->groupStart()
+                        ->where('cl_p.id_proyek', $idProyek)
+                        ->orWhere(
+                            "EXISTS (SELECT 1 FROM cashout_alokasi ca_p JOIN kavling ka_p ON ka_p.id_kavling = ca_p.id_kavling JOIN jalan ja_p ON ja_p.id_jalan = ka_p.id_jalan JOIN cluster cla_p ON cla_p.id_cluster = ja_p.id_cluster WHERE ca_p.id_cashout = c.id AND cla_p.id_proyek = {$idProyek})",
+                            null,
+                            false
+                        )
+                    ->groupEnd()
+                ->groupEnd()
+            ->groupEnd();
         }
 
         $dateFrom = trim((string) ($filters['date_from'] ?? ''));
@@ -432,9 +490,17 @@ class CashOutRepository extends Model
             $builder->where('c.tanggal_bayar <=', $dateTo);
         }
 
-        $idCoa = isset($filters['id_coa']) && $filters['id_coa'] !== '' ? (int) $filters['id_coa'] : 0;
-        if ($idCoa > 0) {
-            $builder->where('c.id_coa', $idCoa);
+        $idCoaRaw = strtolower(trim((string) ($filters['id_coa'] ?? '')));
+        if (in_array($idCoaRaw, ['none', '0', 'tanpa_coa'], true)) {
+            $builder->groupStart()
+                ->where('c.id_coa', null)
+                ->orWhere('c.id_coa', 0)
+            ->groupEnd();
+        } else {
+            $idCoa = (int) $idCoaRaw;
+            if ($idCoa > 0) {
+                $builder->where('c.id_coa', $idCoa);
+            }
         }
 
         $targetType = strtolower(trim((string) ($filters['target_type'] ?? '')));
@@ -490,6 +556,8 @@ class CashOutRepository extends Model
                 ->orLike('c.keterangan', $search)
                 ->orLike('c.coa_no_akun', $search)
                 ->orLike('c.coa_nama_akun', $search)
+                ->orLike('coa.no_akun', $search)
+                ->orLike('coa.nama_akun', $search)
                 ->orLike('lc.item', $search)
                 ->groupEnd();
         }
@@ -499,6 +567,26 @@ class CashOutRepository extends Model
             ->orderBy('c.id', 'DESC')
             ->get()
             ->getResultArray();
+
+        $missingProyekCashoutIds = [];
+        foreach ($rows as $row) {
+            if (empty($row['id_proyek'])) {
+                $missingProyekCashoutIds[] = (int) $row['id'];
+            }
+        }
+        if ($missingProyekCashoutIds !== []) {
+            $allocProyekMap = $this->resolveProjectMetaFromAllocations($missingProyekCashoutIds);
+            foreach ($rows as &$row) {
+                if (empty($row['id_proyek'])) {
+                    $cid = (int) $row['id'];
+                    if (isset($allocProyekMap[$cid])) {
+                        $row['id_proyek']   = $allocProyekMap[$cid]['id_proyek'];
+                        $row['nama_proyek'] = $allocProyekMap[$cid]['nama_proyek'];
+                    }
+                }
+            }
+            unset($row);
+        }
 
         $paidCount       = 0;
         $voidCount       = 0;
@@ -702,6 +790,7 @@ class CashOutRepository extends Model
         $row = $this->db->table('cashout c')
             ->select([
                 'c.*',
+                'COALESCE(c.id_proyek, cl_p.id_proyek) AS resolved_id_proyek',
                 'p.nama_proyek',
                 'p.kode_keuangan',
                 'lc.item',
@@ -718,7 +807,10 @@ class CashOutRepository extends Model
                 'uv.username AS uvoid_by',
                 "COALESCE(NULLIF(uv.name, ''), uv.username) AS void_by_name",
             ], false)
-            ->join('proyek p', 'p.id_proyek = c.id_proyek', 'left')
+            ->join('kavling k_p', 'k_p.id_kavling = c.id_kavling', 'left')
+            ->join('jalan j_p', 'j_p.id_jalan = k_p.id_jalan', 'left')
+            ->join('cluster cl_p', 'cl_p.id_cluster = j_p.id_cluster', 'left')
+            ->join('proyek p', 'p.id_proyek = COALESCE(c.id_proyek, cl_p.id_proyek)', 'left', false)
             ->join('list_cashout lc', 'lc.id = c.id_item_cashout', 'left')
             ->join('coa coa', 'coa.id = c.id_coa', 'left')
             ->join('coa ck', 'ck.id = c.id_coa_kas', 'left')
@@ -729,7 +821,25 @@ class CashOutRepository extends Model
             ->get()
             ->getRow();
 
-        return $row ?: null;
+        if (! $row) {
+            return null;
+        }
+
+        if (empty($row->id_proyek)) {
+            if (! empty($row->resolved_id_proyek)) {
+                $row->id_proyek = (int) $row->resolved_id_proyek;
+            } else {
+                $allocProyekMap = $this->resolveProjectMetaFromAllocations([$id]);
+                if (isset($allocProyekMap[$id])) {
+                    $row->id_proyek     = $allocProyekMap[$id]['id_proyek'];
+                    $row->nama_proyek   = $row->nama_proyek ?? $allocProyekMap[$id]['nama_proyek'];
+                    $row->kode_keuangan = $row->kode_keuangan ?? $allocProyekMap[$id]['kode_keuangan'];
+                }
+            }
+        }
+        unset($row->resolved_id_proyek);
+
+        return $row;
     }
 
     /**
@@ -989,6 +1099,72 @@ class CashOutRepository extends Model
         foreach ($rows as $row) {
             if (! empty($row['id_proyek'])) {
                 $map[(int) $row['id_kavling']] = (int) $row['id_proyek'];
+            }
+        }
+
+        return $map;
+    }
+
+    public function resolveProjectIdForCashout(int $idCashout): ?int
+    {
+        if ($idCashout <= 0) {
+            return null;
+        }
+
+        $row = $this->db->table('cashout c')
+            ->select('COALESCE(c.id_proyek, cl.id_proyek) AS id_proyek', false)
+            ->join('kavling k', 'k.id_kavling = c.id_kavling', 'left')
+            ->join('jalan j', 'j.id_jalan = k.id_jalan', 'left')
+            ->join('cluster cl', 'cl.id_cluster = j.id_cluster', 'left')
+            ->where('c.id', $idCashout)
+            ->get()
+            ->getRow();
+
+        if ($row && ! empty($row->id_proyek)) {
+            return (int) $row->id_proyek;
+        }
+
+        $allocMap = $this->resolveProjectMetaFromAllocations([$idCashout]);
+
+        return $allocMap[$idCashout]['id_proyek'] ?? null;
+    }
+
+    /**
+     * @param int[] $idCashouts
+     * @return array<int, array{id_proyek: int, nama_proyek: ?string, kode_keuangan: ?string}>
+     */
+    private function resolveProjectMetaFromAllocations(array $idCashouts): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $idCashouts),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        if ($ids === [] || ! $this->db->tableExists('cashout_alokasi')) {
+            return [];
+        }
+
+        $rows = $this->db->table('cashout_alokasi ca')
+            ->select('ca.id_cashout, cl.id_proyek, p.nama_proyek, p.kode_keuangan')
+            ->join('kavling k', 'k.id_kavling = ca.id_kavling')
+            ->join('jalan j', 'j.id_jalan = k.id_jalan')
+            ->join('cluster cl', 'cl.id_cluster = j.id_cluster')
+            ->join('proyek p', 'p.id_proyek = cl.id_proyek', 'left')
+            ->whereIn('ca.id_cashout', $ids)
+            ->orderBy('ca.id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $map = [];
+        foreach ($rows as $row) {
+            $cid = (int) ($row['id_cashout'] ?? 0);
+            $pid = (int) ($row['id_proyek'] ?? 0);
+            if ($cid > 0 && $pid > 0 && ! isset($map[$cid])) {
+                $map[$cid] = [
+                    'id_proyek'     => $pid,
+                    'nama_proyek'   => isset($row['nama_proyek']) ? (string) $row['nama_proyek'] : null,
+                    'kode_keuangan' => isset($row['kode_keuangan']) ? (string) $row['kode_keuangan'] : null,
+                ];
             }
         }
 

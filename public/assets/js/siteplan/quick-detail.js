@@ -470,6 +470,94 @@
         `;
     }
 
+    function resolveCatatanDeptBadgeTone(dept) {
+        const key = String(dept || '').trim().toLowerCase();
+        if (key === 'produksi') return 'primary';
+        if (key === 'keuangan') return 'success';
+        if (key === 'mkdt') return 'info';
+        if (key === 'legal') return 'warning';
+        if (key === 'planning') return 'primary';
+        return 'secondary';
+    }
+
+    function renderLatestNotesSectionHtml(latestNotes) {
+        const deptOrder = ['produksi', 'keuangan', 'mkdt', 'legal', 'planning', 'promosi'];
+        const deptFallbackLabels = {
+            produksi: 'Produksi',
+            keuangan: 'Keuangan',
+            mkdt: 'MKDT',
+            legal: 'Legal',
+            planning: 'Planning',
+            promosi: 'Promosi',
+        };
+
+        const map = (latestNotes && typeof latestNotes === 'object' && !Array.isArray(latestNotes))
+            ? latestNotes
+            : {};
+
+        const orderedKeys = deptOrder.slice();
+        Object.keys(map).forEach(function (key) {
+            const norm = String(key || '').trim().toLowerCase();
+            if (norm && !orderedKeys.includes(norm)) {
+                orderedKeys.push(norm);
+            }
+        });
+
+        const entries = [];
+        orderedKeys.forEach(function (key) {
+            const item = map[key];
+            if (item && typeof item === 'object' && String(item.catatan || '').trim() !== '') {
+                entries.push({ key: key, item: item });
+            }
+        });
+
+        let bodyHtml = '';
+        if (entries.length === 0) {
+            bodyHtml = '<div class="sqd-catatan-empty">Belum ada catatan departemen.</div>';
+        } else {
+            const itemsHtml = entries.map(function (entry) {
+                const key = entry.key;
+                const note = entry.item;
+                const deptLabel = note.departemen_label || deptFallbackLabels[key] || key.toUpperCase();
+                const badgeTone = resolveCatatanDeptBadgeTone(key);
+                const timeText = note.created_at_formatted || formatIndoDate(note.created_at) || '';
+                const authorText = note.author_name || note.author_username || '';
+                const rawText = String(note.catatan || '').trim();
+                const snippet = rawText.length > 160 ? rawText.slice(0, 157) + '...' : rawText;
+
+                return `
+                    <div class="sqd-catatan-item" data-departemen="${escapeHtml(key)}">
+                        <div class="sqd-catatan-top">
+                            <span class="sqd-badge sqd-badge--${badgeTone}">${escapeHtml(deptLabel)}</span>
+                            ${timeText ? `<span class="sqd-catatan-time">${escapeHtml(timeText)}</span>` : ''}
+                        </div>
+                        <div class="sqd-catatan-text" title="${escapeHtml(rawText)}">${escapeHtml(snippet)}</div>
+                        ${authorText ? `<div class="sqd-catatan-author">Oleh: ${escapeHtml(authorText)}</div>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            bodyHtml = `<div class="sqd-catatan-list">${itemsHtml}</div>`;
+        }
+
+        const countBadge = entries.length > 0
+            ? `<span class="sqd-badge sqd-badge--primary">${escapeHtml(entries.length)}</span>`
+            : '';
+
+        return `
+            <section class="sqd-section sqd-section--catatan" aria-label="Catatan Terakhir Departemen">
+                <div class="sqd-section-head">
+                    <h4 class="sqd-section-title">
+                        <i class="far fa-sticky-note" aria-hidden="true"></i>
+                        <span>Catatan Terakhir Departemen</span>
+                    </h4>
+                    ${countBadge}
+                </div>
+                ${bodyHtml}
+            </section>
+        `;
+    }
+
     function renderFullContent(data) {
         const cardEl = getCardEl();
         if (!cardEl) return;
@@ -484,6 +572,7 @@
         `;
         const targetHtml = renderTargetKerjaSectionHtml(data.target_kerja);
         const masalahHtml = renderTagMasalahSectionHtml(data.tag_masalah);
+        const latestNotesHtml = renderLatestNotesSectionHtml(data.latest_notes);
 
         cardEl.innerHTML = `
             ${headerHtml}
@@ -491,6 +580,7 @@
                 ${metricsHtml}
                 ${targetHtml}
                 ${masalahHtml}
+                ${latestNotesHtml}
             </div>
         `;
     }

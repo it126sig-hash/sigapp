@@ -560,6 +560,12 @@ Date.prototype.toDateInputValue = (function() {
                     endPt = { x: (p3.x + p2.x) / 2, y: (p3.y + p2.y) / 2 };
                 }
 
+                if (startPt.y > endPt.y + 1 || (Math.abs(startPt.y - endPt.y) <= 1 && startPt.x > endPt.x)) {
+                    const tmp = startPt;
+                    startPt = endPt;
+                    endPt = tmp;
+                }
+
                 return {
                     axis: [startPt, endPt],
                     width: Math.max(4, shortSide)
@@ -793,9 +799,8 @@ Date.prototype.toDateInputValue = (function() {
 
     function getJalanSegmentColor(progres) {
         const val = Number(progres) || 0;
-        if (val >= 100) return '#28c76f';
-        if (val > 0) return '#ff9f43';
-        return '#6c757d';
+        if (val >= 100) return '#6c757d';
+        return '#ff9f43';
     }
 
     function createPolygonClipFunc(flatPoly) {
@@ -812,7 +817,297 @@ Date.prototype.toDateInputValue = (function() {
         };
     }
 
+    function isPointInJalanPolygon(pt, polyPts) {
+        if (!pt || !Array.isArray(polyPts) || polyPts.length < 3) {
+            return false;
+        }
+        const px = Number(pt.x);
+        const py = Number(pt.y);
+        if (!Number.isFinite(px) || !Number.isFinite(py)) {
+            return false;
+        }
+        let inside = false;
+        for (let i = 0, j = polyPts.length - 1; i < polyPts.length; j = i++) {
+            const xi = Number(polyPts[i].x) || 0;
+            const yi = Number(polyPts[i].y) || 0;
+            const xj = Number(polyPts[j].x) || 0;
+            const yj = Number(polyPts[j].y) || 0;
+            const intersect = ((yi > py) !== (yj > py)) &&
+                (px < ((xj - xi) * (py - yi)) / (yj - yi) + xi);
+            if (intersect) {
+                inside = !inside;
+            }
+        }
+        return inside;
+    }
+
+    function rayDistanceToJalanPolygon(origin, dirX, dirY, polyPts, maxDist) {
+        const limit = Number.isFinite(Number(maxDist)) && Number(maxDist) > 0 ? Number(maxDist) : 0;
+        if (!origin || !Array.isArray(polyPts) || polyPts.length < 3 || limit <= 0) {
+            return limit;
+        }
+        const ox = Number(origin.x);
+        const oy = Number(origin.y);
+        const dirLen = Math.hypot(Number(dirX) || 0, Number(dirY) || 0);
+        if (!Number.isFinite(ox) || !Number.isFinite(oy) || dirLen <= 1e-9) {
+            return limit;
+        }
+        const dx = Number(dirX) / dirLen;
+        const dy = Number(dirY) / dirLen;
+        let minT = limit;
+
+        for (let i = 0, j = polyPts.length - 1; i < polyPts.length; j = i++) {
+            const ax = Number(polyPts[j].x) || 0;
+            const ay = Number(polyPts[j].y) || 0;
+            const bx = Number(polyPts[i].x) || 0;
+            const by = Number(polyPts[i].y) || 0;
+            const ex = bx - ax;
+            const ey = by - ay;
+            const denom = (dx * ey) - (dy * ex);
+            if (Math.abs(denom) < 1e-9) {
+                continue;
+            }
+            const wx = ax - ox;
+            const wy = ay - oy;
+            const t = ((wx * ey) - (wy * ex)) / denom;
+            const u = ((wx * dy) - (wy * dx)) / denom;
+            if (t > 1e-4 && t < minT && u >= -1e-6 && u <= 1 + 1e-6) {
+                minT = t;
+            }
+        }
+        return minT;
+    }
+
+    function getRotatedTextCorners(x, y, width, height, offsetX, offsetY, angleDeg) {
+        const rad = (Number(angleDeg) || 0) * Math.PI / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const ox = Number(offsetX) || 0;
+        const oy = Number(offsetY) || 0;
+        const w = Number(width) || 0;
+        const h = Number(height) || 0;
+        const px = Number(x) || 0;
+        const py = Number(y) || 0;
+        const localCorners = [
+            { lx: 0, ly: 0 },
+            { lx: w, ly: 0 },
+            { lx: w, ly: h },
+            { lx: 0, ly: h }
+        ];
+        return localCorners.map(function(c) {
+            const dx = c.lx - ox;
+            const dy = c.ly - oy;
+            return {
+                x: px + (dx * cos) - (dy * sin),
+                y: py + (dx * sin) + (dy * cos)
+            };
+        });
+    }
+
+    function getJalanDirectionAtPercent(centerline, percent) {
+        if (!Array.isArray(centerline) || centerline.length < 2) {
+            return { ux: 1, uy: 0, angleDeg: 0 };
+        }
+        const metrics = getJalanPolylineMetrics(centerline);
+        const cum = metrics.cum;
+        const totalLen = metrics.totalLen;
+        if (totalLen <= 0.001) {
+            return { ux: 1, uy: 0, angleDeg: 0 };
+        }
+        const pct = Math.max(0, Math.min(100, Number(percent) || 0));
+        const clamped = Math.max(0, Math.min(totalLen, (pct / 100) * totalLen));
+        let fallback = { ux: 1, uy: 0, angleDeg: 0 };
+
+        for (let i = 1; i < cum.length; i++) {
+            const ax = Number(centerline[i - 1].x) || 0;
+            const ay = Number(centerline[i - 1].y) || 0;
+            const bx = Number(centerline[i].x) || 0;
+            const by = Number(centerline[i].y) || 0;
+            const dx = bx - ax;
+            const dy = by - ay;
+            const segLen = Math.hypot(dx, dy);
+            if (segLen > 0.0001) {
+                let angleDeg = Math.atan2(dy, dx) * 180 / Math.PI;
+                if (angleDeg > 90) {
+                    angleDeg -= 180;
+                } else if (angleDeg < -90) {
+                    angleDeg += 180;
+                }
+                fallback = {
+                    ux: dx / segLen,
+                    uy: dy / segLen,
+                    angleDeg: angleDeg
+                };
+                if (clamped <= cum[i] || i === cum.length - 1) {
+                    return fallback;
+                }
+            }
+        }
+        return fallback;
+    }
+
+    function addJalanStartCornerText(labelsGroup, centerline, pctStart, textStr, roadStrokeWidth, polyPts) {
+        if (!labelsGroup || !Array.isArray(centerline) || centerline.length < 2 || !textStr) {
+            return;
+        }
+        const startPt = interpolatePointAtPercent(centerline, pctStart);
+        if (!startPt) {
+            return;
+        }
+
+        const dir = getJalanDirectionAtPercent(centerline, pctStart);
+        const angleDeg = dir.angleDeg;
+        const ux = dir.ux;
+        const uy = dir.uy;
+
+        const rad = angleDeg * Math.PI / 180;
+        const tx = Math.cos(rad);
+        const ty = Math.sin(rad);
+        const nx = Math.sin(rad);
+        const ny = -Math.cos(rad);
+        const dot = (ux * tx) + (uy * ty);
+
+        const hasPoly = Array.isArray(polyPts) && polyPts.length >= 3;
+        let anchorPt = { x: startPt.x, y: startPt.y };
+        let anchorBase = { x: startPt.x + (ux * 4), y: startPt.y + (uy * 4) };
+        let dTop = roadStrokeWidth / 2;
+        let dBot = roadStrokeWidth / 2;
+
+        if (hasPoly) {
+            if (!isPointInJalanPolygon(anchorPt, polyPts)) {
+                const snapSteps = [4, 8, 14, 20, 28, 36];
+                for (let s = 0; s < snapSteps.length; s++) {
+                    const candidatePt = {
+                        x: startPt.x + (ux * snapSteps[s]),
+                        y: startPt.y + (uy * snapSteps[s])
+                    };
+                    if (isPointInJalanPolygon(candidatePt, polyPts)) {
+                        anchorPt = candidatePt;
+                        break;
+                    }
+                }
+            }
+            anchorBase = {
+                x: anchorPt.x + (ux * 4),
+                y: anchorPt.y + (uy * 4)
+            };
+            if (!isPointInJalanPolygon(anchorBase, polyPts)) {
+                anchorBase = { x: anchorPt.x, y: anchorPt.y };
+            }
+            dTop = rayDistanceToJalanPolygon(anchorBase, nx, ny, polyPts, roadStrokeWidth);
+            dBot = rayDistanceToJalanPolygon(anchorBase, -nx, -ny, polyPts, roadStrokeWidth);
+        }
+
+        const localWidth = Math.max(8, dTop + dBot);
+        const labelFontSize = Math.max(6.5, Math.min(9, Math.round(localWidth * 0.17)));
+
+        const textNode = new Konva.Text({
+            x: anchorBase.x,
+            y: anchorBase.y,
+            text: String(textStr),
+            fontFamily: "'Plus Jakarta Sans', sans-serif",
+            fontSize: labelFontSize,
+            fontStyle: 'bold',
+            lineHeight: 1.1,
+            align: dot >= 0 ? 'left' : 'right',
+            fill: '#ffffff',
+            stroke: 'rgba(15, 23, 42, 0.85)',
+            strokeWidth: 2,
+            fillAfterStrokeEnabled: true,
+            rotation: angleDeg,
+            listening: false
+        });
+        const textW = textNode.width();
+        const textH = textNode.height();
+        const offsetX = dot >= 0 ? 0 : textW;
+
+        let chosenX = anchorBase.x + (nx * Math.max(0, (roadStrokeWidth / 2) - 3));
+        let chosenY = anchorBase.y + (ny * Math.max(0, (roadStrokeWidth / 2) - 3));
+        let chosenOffsetY = 0;
+
+        if (hasPoly) {
+            const inwardSteps = [4, 10, 18];
+            let bestFit = null;
+            let foundAll = false;
+
+            for (let candIdx = 0; candIdx < 3 && !foundAll; candIdx++) {
+                for (let iIdx = 0; iIdx < inwardSteps.length; iIdx++) {
+                    const inw = inwardSteps[iIdx];
+                    const testOrigin = {
+                        x: anchorPt.x + (ux * inw),
+                        y: anchorPt.y + (uy * inw)
+                    };
+                    if (inw > 4 && !isPointInJalanPolygon(testOrigin, polyPts)) {
+                        continue;
+                    }
+
+                    const cTop = rayDistanceToJalanPolygon(testOrigin, nx, ny, polyPts, roadStrokeWidth);
+                    const cBot = rayDistanceToJalanPolygon(testOrigin, -nx, -ny, polyPts, roadStrokeWidth);
+
+                    let edgeInset;
+                    let candOffsetY;
+                    if (candIdx === 0) {
+                        edgeInset = Math.max(0, cTop - 2.5);
+                        candOffsetY = 0;
+                    } else if (candIdx === 1) {
+                        edgeInset = Math.max(0, cTop * 0.45);
+                        candOffsetY = 0;
+                    } else {
+                        edgeInset = (cTop - cBot) / 2;
+                        candOffsetY = textH / 2;
+                    }
+
+                    const cx = testOrigin.x + (nx * edgeInset);
+                    const cy = testOrigin.y + (ny * edgeInset);
+                    const corners = getRotatedTextCorners(cx, cy, textW, textH, offsetX, candOffsetY, angleDeg);
+                    let insideCount = 0;
+                    for (let c = 0; c < corners.length; c++) {
+                        if (isPointInJalanPolygon(corners[c], polyPts)) {
+                            insideCount++;
+                        }
+                    }
+
+                    if (insideCount === 4) {
+                        bestFit = { x: cx, y: cy, offsetY: candOffsetY, insideCount: 4, candIdx: candIdx };
+                        foundAll = true;
+                        break;
+                    }
+
+                    if (!bestFit ||
+                        insideCount > bestFit.insideCount ||
+                        (insideCount === bestFit.insideCount && candIdx === 2 && bestFit.candIdx !== 2)) {
+                        bestFit = { x: cx, y: cy, offsetY: candOffsetY, insideCount: insideCount, candIdx: candIdx };
+                    }
+                }
+            }
+
+            if (bestFit) {
+                chosenX = bestFit.x;
+                chosenY = bestFit.y;
+                chosenOffsetY = bestFit.offsetY;
+            } else {
+                const centerInset = (dTop - dBot) / 2;
+                chosenX = anchorBase.x + (nx * centerInset);
+                chosenY = anchorBase.y + (ny * centerInset);
+                chosenOffsetY = textH / 2;
+            }
+        }
+
+        textNode.x(chosenX);
+        textNode.y(chosenY);
+        textNode.offsetX(offsetX);
+        textNode.offsetY(chosenOffsetY);
+        labelsGroup.add(textNode);
+    }
+
     function clearSiteplanJalanOverlay() {
+        if (typeof siteplan !== 'undefined' && siteplan) {
+            const existingBars = siteplan.find('#siteplan-jalan-bars-group');
+            if (existingBars && existingBars.length) {
+                existingBars.forEach(function(node) { node.destroy(); });
+            }
+            siteplan.batchDraw();
+        }
         if (typeof jalanOverlayLayer !== 'undefined' && jalanOverlayLayer) {
             jalanOverlayLayer.destroyChildren();
             jalanOverlayLayer.batchDraw();
@@ -823,20 +1118,40 @@ Date.prototype.toDateInputValue = (function() {
         if (typeof jalanOverlayLayer === 'undefined' || !jalanOverlayLayer) return;
         jalanOverlayLayer.destroyChildren();
 
+        if (typeof siteplan !== 'undefined' && siteplan) {
+            const existingBars = siteplan.find('#siteplan-jalan-bars-group');
+            if (existingBars && existingBars.length) {
+                existingBars.forEach(function(node) { node.destroy(); });
+            }
+        }
+
         if (!Array.isArray(siteplanJalanItems) || siteplanJalanItems.length === 0) {
+            if (typeof siteplan !== 'undefined' && siteplan) {
+                siteplan.batchDraw();
+            }
             jalanOverlayLayer.batchDraw();
             return;
+        }
+
+        const barsContainer = new Konva.Group({
+            id: 'siteplan-jalan-bars-group',
+            name: 'siteplan-jalan-bars',
+            listening: false
+        });
+        if (typeof siteplan !== 'undefined' && siteplan) {
+            siteplan.add(barsContainer);
         }
 
         const labelsGroup = new Konva.Group({ listening: false });
 
         siteplanJalanItems.forEach(function(item) {
-            const baseNode = siteplan.findOne('#others' + item.id);
+            const baseNode = (typeof siteplan !== 'undefined' && siteplan)
+                ? siteplan.findOne('#others' + item.id)
+                : null;
             if (baseNode && typeof baseNode.visible === 'function' && !baseNode.visible()) {
                 return;
             }
             const segments = Array.isArray(item.segments) ? item.segments : [];
-            if (!segments.length) return;
 
             const polyPoints = parseJalanCoordsList(item.points);
             let flatPoly = [];
@@ -844,19 +1159,89 @@ Date.prototype.toDateInputValue = (function() {
             if (flatPoly.length < 6 && baseNode && typeof baseNode.points === 'function') {
                 flatPoly = baseNode.points() || [];
             }
+            const resolvedPolyPoints = polyPoints.length >= 3
+                ? polyPoints
+                : (function() {
+                    const pts = [];
+                    for (let i = 0; i + 1 < flatPoly.length; i += 2) {
+                        pts.push({ x: Number(flatPoly[i]) || 0, y: Number(flatPoly[i + 1]) || 0 });
+                    }
+                    return pts;
+                })();
 
             const resolved = resolveJalanCenterlineAndWidth(item.arah_points, flatPoly);
+            const roadStrokeWidth = Math.max(4, (resolved.strokeWidth || 8) * 1.15);
+
+            if (!segments.length) {
+                if (baseNode) {
+                    baseNode.fill('#e2e8f0');
+                    baseNode.globalCompositeOperation('multiply');
+                }
+                if (resolved.line.length >= 2) {
+                    addJalanStartCornerText(labelsGroup, resolved.line, 0, '0%', roadStrokeWidth, resolvedPolyPoints);
+                }
+                return;
+            }
+
             if (!resolved.line.length) return;
 
-            const roadStrokeWidth = Math.max(4, (resolved.strokeWidth || 8) * 1.15);
+            if (baseNode) {
+                baseNode.fill('#ffffff');
+                baseNode.globalCompositeOperation('multiply');
+            }
+
             const clipFn = createPolygonClipFunc(flatPoly);
             const barGroup = clipFn
                 ? new Konva.Group({ listening: false, clipFunc: clipFn })
                 : new Konva.Group({ listening: false });
 
-            const roadName = (item.nama_jalan && String(item.nama_jalan).trim() !== '')
-                ? String(item.nama_jalan).trim()
-                : ('Jalan #' + (item.id || '-'));
+            const coveredIntervals = segments
+                .map(function(seg) {
+                    const a = Math.max(0, Math.min(100, Number(seg.titik_awal) || 0));
+                    const b = Math.max(0, Math.min(100, Number(seg.titik_akhir) || 0));
+                    return b > a ? [a, b] : null;
+                })
+                .filter(Boolean)
+                .sort(function(x, y) { return x[0] - y[0]; });
+
+            const mergedIntervals = [];
+            coveredIntervals.forEach(function(iv) {
+                if (!mergedIntervals.length || iv[0] > mergedIntervals[mergedIntervals.length - 1][1]) {
+                    mergedIntervals.push([iv[0], iv[1]]);
+                } else {
+                    mergedIntervals[mergedIntervals.length - 1][1] = Math.max(
+                        mergedIntervals[mergedIntervals.length - 1][1],
+                        iv[1]
+                    );
+                }
+            });
+
+            const gapIntervals = [];
+            let cursor = 0;
+            mergedIntervals.forEach(function(iv) {
+                if (iv[0] - cursor > 0.01) {
+                    gapIntervals.push([cursor, iv[0]]);
+                }
+                cursor = Math.max(cursor, iv[1]);
+            });
+            if (100 - cursor > 0.01) {
+                gapIntervals.push([cursor, 100]);
+            }
+
+            gapIntervals.forEach(function(gap) {
+                const gapSliced = sliceJalanPolyline(resolved.line, gap[0], gap[1]);
+                if (gapSliced.points.length < 4) return;
+                barGroup.add(new Konva.Line({
+                    points: gapSliced.points,
+                    stroke: '#e2e8f0',
+                    strokeWidth: roadStrokeWidth,
+                    globalCompositeOperation: 'multiply',
+                    opacity: 0.92,
+                    lineCap: 'butt',
+                    lineJoin: 'round',
+                    listening: false
+                }));
+            });
 
             segments.forEach(function(seg) {
                 const sliced = sliceJalanPolyline(resolved.line, seg.titik_awal, seg.titik_akhir);
@@ -867,66 +1252,44 @@ Date.prototype.toDateInputValue = (function() {
 
                 barGroup.add(new Konva.Line({
                     points: sliced.points,
-                    stroke: '#ffffff',
-                    strokeWidth: roadStrokeWidth + 2,
-                    opacity: 0.78,
-                    lineCap: 'butt',
-                    lineJoin: 'round',
-                    listening: false
-                }));
-
-                barGroup.add(new Konva.Line({
-                    points: sliced.points,
                     stroke: color,
                     strokeWidth: roadStrokeWidth,
+                    globalCompositeOperation: 'multiply',
                     opacity: 0.92,
                     lineCap: 'butt',
                     lineJoin: 'round',
                     listening: false
                 }));
 
-                if (sliced.mid) {
+                const pctStart = Math.max(0, Math.min(100, Number(seg.titik_awal) || 0));
+                let labelStr = '100%';
+                if (prog < 100) {
                     const segName = (seg.nama_segmen && String(seg.nama_segmen).trim() !== '')
                         ? String(seg.nama_segmen).trim()
-                        : ('Segmen ' + (seg.titik_awal ?? 0) + '%–' + (seg.titik_akhir ?? 0) + '%');
+                        : '';
                     const jobName = (seg.jenis_pekerjaan && String(seg.jenis_pekerjaan).trim() !== '')
                         ? String(seg.jenis_pekerjaan).trim()
                         : '';
-                    const detailParts = [segName];
-                    if (jobName && jobName.toLowerCase() !== segName.toLowerCase()) {
-                        detailParts.push(jobName);
+                    const titleParts = [];
+                    if (segName) {
+                        titleParts.push(segName);
                     }
-                    const detailText = detailParts.join(' • ') + ' (' + prog + '%)';
-                    const labelText = roadStrokeWidth >= 26
-                        ? (roadName + '\n' + detailText)
-                        : (roadName + ' • ' + detailText);
-                    const labelFontSize = Math.max(8, Math.min(11, Math.round(roadStrokeWidth * 0.22)));
-
-                    const textNode = new Konva.Text({
-                        x: sliced.mid.x,
-                        y: sliced.mid.y,
-                        text: labelText,
-                        fontFamily: "'Plus Jakarta Sans', sans-serif",
-                        fontSize: labelFontSize,
-                        fontStyle: 'bold',
-                        lineHeight: 1.15,
-                        align: 'center',
-                        fill: '#ffffff',
-                        stroke: 'rgba(15, 23, 42, 0.85)',
-                        strokeWidth: 2.5,
-                        fillAfterStrokeEnabled: true,
-                        rotation: sliced.midAngle || 0,
-                        listening: false
-                    });
-                    textNode.offsetX(textNode.width() / 2);
-                    textNode.offsetY(textNode.height() / 2);
-                    labelsGroup.add(textNode);
+                    if (jobName && jobName.toLowerCase() !== segName.toLowerCase()) {
+                        titleParts.push(jobName);
+                    }
+                    labelStr = titleParts.length
+                        ? (titleParts.join(' • ') + ' ' + prog + '%')
+                        : (prog + '%');
                 }
+                addJalanStartCornerText(labelsGroup, resolved.line, pctStart, labelStr, roadStrokeWidth, resolvedPolyPoints);
             });
 
-            jalanOverlayLayer.add(barGroup);
+            barsContainer.add(barGroup);
         });
 
+        if (typeof siteplan !== 'undefined' && siteplan) {
+            siteplan.batchDraw();
+        }
         jalanOverlayLayer.add(labelsGroup);
         jalanOverlayLayer.batchDraw();
     }
@@ -2424,6 +2787,18 @@ Date.prototype.toDateInputValue = (function() {
                 $("#loading").addClass("hidden");
                 const menu = r.menu;
                 $("#menu_here").html(menu);
+                if ($("#produksi_menu").length && $("#btn-dock-catatan-produksi").length === 0) {
+                    $("#produksi_menu").append(
+                        '<button id="btn-dock-catatan-produksi" type="button" class="btn-icon btn btn-primary btn-round btn-sm my-float btn-prod" onclick="open_catatan_produksi_batch()">' +
+                        '<i class="far fa-sticky-note"></i> Catatan Multi-Kavling</button>'
+                    );
+                }
+                if ($("#keuangan_menu").length && $("#btn-dock-catatan-keuangan").length === 0) {
+                    $("#keuangan_menu").append(
+                        '<button id="btn-dock-catatan-keuangan" type="button" class="btn-icon btn btn-primary btn-round btn-sm my-float" onclick="open_keuangan_catatan()">' +
+                        '<i class="far fa-sticky-note"></i> Catatan Keuangan</button>'
+                    );
+                }
                 initAdminDockSwitcher();
                 syncTargetMenuVisibility();
                 if (roleid == 7 && has_akses.proyek == false) {
@@ -4010,7 +4385,7 @@ Date.prototype.toDateInputValue = (function() {
 
                 for (var p = 0; p < r.length; p++) {
                     if (r[p].tipe == "jalan")
-                        set_fill("#ccc", "#000", "0", null) // warna abu
+                        set_fill("#e2e8f0", "#000", "0", null) // warna abu sangat muda multiply
                     else if (r[p].tipe == "fasos")
                         set_fill("#9000ff", "#000", "0", null) // warna ungu
                     else if (r[p].tipe == "rth")
@@ -5812,14 +6187,55 @@ Date.prototype.toDateInputValue = (function() {
 
             container.appendChild(btn);
         });
+
+        const curRoleId = parseInt(roleid, 10);
+        const hasCatatanBatchMenu = items.some(function(it) {
+            return String(it && it.onclick ? it.onclick : '').indexOf('open_catatan_produksi_batch') !== -1;
+        });
+        if ((curRoleId === 7 || curRoleId === 1) && !hasCatatanBatchMenu && typeof window.open_catatan_produksi_batch === 'function') {
+            const batchBtn = document.createElement('button');
+            const batchIcon = document.createElement('i');
+            batchIcon.className = 'far fa-sticky-note';
+            batchIcon.style.marginRight = '6px';
+            batchBtn.appendChild(batchIcon);
+            batchBtn.appendChild(document.createTextNode('Catatan Produksi (Batch)'));
+            batchBtn.addEventListener('click', function() {
+                menuNode.style.display = 'none';
+                runSiteplanMenuActionFromCanvas('open_catatan_produksi_batch()', sh, { item_key: 'produksi_catatan_batch' });
+            });
+            container.appendChild(batchBtn);
+        }
+
+        const hasKeuCatatanMenu = items.some(function(it) {
+            return String(it && it.onclick ? it.onclick : '').indexOf('open_keuangan_catatan') !== -1;
+        });
+        if ((curRoleId === 3 || curRoleId === 1) && !hasKeuCatatanMenu && typeof window.open_keuangan_catatan === 'function') {
+            const keuBtn = document.createElement('button');
+            const keuIcon = document.createElement('i');
+            keuIcon.className = 'far fa-sticky-note';
+            keuIcon.style.marginRight = '6px';
+            keuBtn.appendChild(keuIcon);
+            keuBtn.appendChild(document.createTextNode('Catatan Keuangan'));
+            keuBtn.addEventListener('click', function() {
+                menuNode.style.display = 'none';
+                runSiteplanMenuActionFromCanvas('open_keuangan_catatan()', sh, { item_key: 'keuangan_catatan' });
+            });
+            container.appendChild(keuBtn);
+        }
     }
 
     function runSiteplanMenuActionFromCanvas(onclick, sh, menuItem) {
         if (!onclick || !sh) return;
 
         const targetOnclick = String(onclick).trim();
-        const isMultiSelectAction = Boolean(menuItem && menuItem.item_key === 'mkdt_backfill_selesai')
-            || targetOnclick.indexOf('open_backfill_selesai') !== -1;
+        const isMultiSelectAction = Boolean(menuItem && (
+            menuItem.item_key === 'mkdt_backfill_selesai'
+            || menuItem.item_key === 'produksi_catatan_batch'
+            || menuItem.item_key === 'keuangan_catatan'
+        ))
+            || targetOnclick.indexOf('open_backfill_selesai') !== -1
+            || targetOnclick.indexOf('open_catatan_produksi_batch') !== -1
+            || targetOnclick.indexOf('open_keuangan_catatan') !== -1;
         const shId = sh && sh.id ? sh.id : '';
         const hasMultiSelection = Array.isArray(editdtt) && editdtt.length > 1 && editdtt.some(function(selected) {
             return selected && selected.id === shId;

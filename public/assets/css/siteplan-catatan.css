@@ -1,0 +1,1268 @@
+/* ==========================================================================
+   MODUL: Siteplan Catatan Kavling per Departemen
+   Scope: #modal_detail, #siteplan-quick-detail-card
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. #modal_detail — Kartu Catatan Terakhir & Panel Riwayat Catatan
+   -------------------------------------------------------------------------- */
+#modal_detail .scn-summary-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: none;
+}
+
+#modal_detail .scn-card-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem .75rem;
+    margin-bottom: .85rem;
+}
+
+#modal_detail .scn-card-title-wrap {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .45rem;
+}
+
+#modal_detail .scn-count-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: .18rem .55rem;
+    border-radius: 999px;
+    background: #edf4ff;
+    color: #2057a3;
+    border: 1px solid #d5e4fa;
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+#modal_detail .scn-empty-banner {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .65rem .8rem;
+    margin-bottom: .75rem;
+    border: 1px dashed #d8dde3;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #6b7280;
+    font-size: .82rem;
+    font-weight: 600;
+}
+
+#modal_detail .scn-latest-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .65rem;
+}
+
+#modal_detail .scn-note-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: .45rem;
+    padding: .7rem .8rem;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-left: 3px solid #2057a3;
+    border-radius: 8px;
+    min-width: 0;
+}
+
+#modal_detail .scn-note-card.is-empty {
+    background: #f9fafb;
+    border-color: #edf0f2;
+    border-left: 3px solid #d1d5db;
+}
+
+#modal_detail .scn-note-card[data-departemen="produksi"] { border-left-color: #2057a3; }
+#modal_detail .scn-note-card[data-departemen="keuangan"] { border-left-color: #15803d; }
+#modal_detail .scn-note-card[data-departemen="mkdt"]     { border-left-color: #1f7a8c; }
+#modal_detail .scn-note-card[data-departemen="legal"]    { border-left-color: #b45309; }
+#modal_detail .scn-note-card[data-departemen="planning"] { border-left-color: #0369a1; }
+#modal_detail .scn-note-card[data-departemen="promosi"]  { border-left-color: #be185d; }
+#modal_detail .scn-note-card.is-empty { border-left-color: #d1d5db; }
+
+#modal_detail .scn-note-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .35rem;
+}
+
+#modal_detail .scn-dept-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    padding: .16rem .52rem;
+    border-radius: 999px;
+    font-size: .7rem;
+    font-weight: 700;
+    line-height: 1.25;
+    border: 1px solid transparent;
+}
+
+#modal_detail .scn-dept-badge--produksi {
+    background: #edf3ff;
+    color: #2057a3;
+    border-color: #bfdbfe;
+}
+
+#modal_detail .scn-dept-badge--keuangan {
+    background: #ecfdf3;
+    color: #166534;
+    border-color: #bbf7d0;
+}
+
+#modal_detail .scn-dept-badge--mkdt {
+    background: #ecfeff;
+    color: #155e75;
+    border-color: #a5f3fc;
+}
+
+#modal_detail .scn-dept-badge--legal {
+    background: #fff7ed;
+    color: #9a3412;
+    border-color: #fed7aa;
+}
+
+#modal_detail .scn-dept-badge--planning {
+    background: #f0f9ff;
+    color: #075985;
+    border-color: #bae6fd;
+}
+
+#modal_detail .scn-dept-badge--promosi {
+    background: #fdf2f8;
+    color: #9d174d;
+    border-color: #fbcfe8;
+}
+
+#modal_detail .scn-dept-badge--default {
+    background: #f3f4f6;
+    color: #4b5563;
+    border-color: #d1d5db;
+}
+
+#modal_detail .scn-note-time {
+    color: #6b7280;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .71rem;
+    font-weight: 600;
+}
+
+#modal_detail .scn-note-body {
+    color: #111827;
+    font-size: .84rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+#modal_detail .scn-note-empty-text {
+    color: #9ca3af;
+    font-size: .79rem;
+    font-style: italic;
+}
+
+#modal_detail .scn-note-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .35rem .75rem;
+    color: #6b7280;
+    font-size: .74rem;
+    padding-top: .2rem;
+    border-top: 1px solid #f1f5f9;
+}
+
+#modal_detail .scn-note-meta strong {
+    color: #374151;
+}
+
+/* Toggleable History Panel inside Catatan Card */
+#modal_detail .scn-history-panel[hidden] {
+    display: none !important;
+}
+
+#modal_detail .scn-history-panel {
+    margin-top: .85rem;
+    padding-top: .25rem;
+}
+
+#modal_detail .scn-history-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem .75rem;
+    margin-bottom: .75rem;
+}
+
+#modal_detail .scn-history-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem;
+}
+
+#modal_detail .scn-history-controls .form-control-sm {
+    min-width: 175px;
+    min-height: 32px;
+    height: auto;
+    border-color: #d8dde3;
+    border-radius: 6px;
+}
+
+#modal_detail .scn-history-total {
+    color: #6b7280;
+    font-size: .78rem;
+    font-weight: 600;
+}
+
+#modal_detail .scn-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: .55rem;
+    max-height: 340px;
+    overflow-y: auto;
+    padding-right: .2rem;
+}
+
+#modal_detail .scn-history-item {
+    padding: .65rem .8rem;
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-left: 3px solid #2057a3;
+    border-radius: 6px;
+}
+
+#modal_detail .scn-history-item[data-departemen="produksi"] { border-left-color: #2057a3; }
+#modal_detail .scn-history-item[data-departemen="keuangan"] { border-left-color: #15803d; }
+#modal_detail .scn-history-item[data-departemen="mkdt"]     { border-left-color: #1f7a8c; }
+#modal_detail .scn-history-item[data-departemen="legal"]    { border-left-color: #b45309; }
+#modal_detail .scn-history-item[data-departemen="planning"] { border-left-color: #0369a1; }
+#modal_detail .scn-history-item[data-departemen="promosi"]  { border-left-color: #be185d; }
+
+#modal_detail .scn-history-item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .35rem .5rem;
+    margin-bottom: .3rem;
+}
+
+#modal_detail .scn-history-item-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+}
+
+#modal_detail .scn-history-konteks-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: .1rem .42rem;
+    border-radius: 4px;
+    background: #f3f4f6;
+    color: #4b5563;
+    border: 1px solid #d1d5db;
+    font-size: .68rem;
+    font-weight: 600;
+}
+
+#modal_detail .scn-history-item-body {
+    color: #111827;
+    font-size: .84rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin-bottom: .35rem;
+}
+
+#modal_detail .scn-history-item-foot {
+    color: #6b7280;
+    font-size: .74rem;
+}
+
+#modal_detail .scn-history-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-top: .7rem;
+    padding-top: .6rem;
+    border-top: 1px solid #edf0f2;
+}
+
+#modal_detail .scn-history-pagination[hidden] {
+    display: none !important;
+}
+
+#modal_detail .scn-history-page-info {
+    color: #6b7280;
+    font-size: .76rem;
+    font-weight: 600;
+}
+
+/* Tab Riwayat Perubahan: module "catatan" styling */
+#modal_detail .detail-kavling-history-item.module-catatan {
+    border-left-color: #2057a3;
+}
+
+#modal_detail .badge-module-catatan {
+    background-color: #edf3ff;
+    color: #2057a3;
+    border: 1px solid #bfdbfe;
+}
+
+@media (max-width: 767.98px) {
+    #modal_detail .scn-latest-grid {
+        grid-template-columns: 1fr;
+    }
+
+    #modal_detail .scn-history-controls {
+        width: 100%;
+    }
+
+    #modal_detail .scn-history-controls .form-control-sm {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+}
+
+/* Dark Layout (#modal_detail) */
+.dark-layout #modal_detail .scn-summary-card,
+.dark-layout #modal_detail .scn-note-card {
+    background: #283046;
+    border-color: rgba(255, 255, 255, .1);
+}
+
+.dark-layout #modal_detail .scn-note-card.is-empty,
+.dark-layout #modal_detail .scn-empty-banner,
+.dark-layout #modal_detail .scn-history-item {
+    background: #1f273b;
+    border-color: rgba(255, 255, 255, .08);
+}
+
+.dark-layout #modal_detail .scn-note-body,
+.dark-layout #modal_detail .scn-history-item-body {
+    color: #f3f4f6;
+}
+
+.dark-layout #modal_detail .scn-note-time,
+.dark-layout #modal_detail .scn-note-meta,
+.dark-layout #modal_detail .scn-history-total,
+.dark-layout #modal_detail .scn-history-item-foot,
+.dark-layout #modal_detail .scn-history-page-info {
+    color: #9ca3af;
+}
+
+.dark-layout #modal_detail .scn-note-meta strong {
+    color: #e5e7eb;
+}
+
+.dark-layout #modal_detail .scn-note-meta,
+.dark-layout #modal_detail .scn-history-pagination {
+    border-color: rgba(255, 255, 255, .08);
+}
+
+.dark-layout #modal_detail .scn-count-pill {
+    background: rgba(59, 130, 246, .2);
+    color: #93c5fd;
+    border-color: rgba(96, 165, 250, .4);
+}
+
+.dark-layout #modal_detail .scn-history-konteks-pill {
+    background: rgba(156, 163, 175, .16);
+    color: #d1d5db;
+    border-color: rgba(156, 163, 175, .32);
+}
+
+/* --------------------------------------------------------------------------
+   2. #siteplan-quick-detail-card — Blok Catatan Terakhir Departemen
+   -------------------------------------------------------------------------- */
+#siteplan-quick-detail-card .sqd-catatan-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+#siteplan-quick-detail-card .sqd-catatan-item {
+    padding: 0.44rem 0.55rem;
+    background: var(--sqd-surface-subtle);
+    border: 1px solid var(--sqd-border-subtle);
+    border-left: 3px solid var(--sqd-primary);
+    border-radius: 7px;
+}
+
+#siteplan-quick-detail-card .sqd-catatan-item[data-departemen="produksi"] { border-left-color: #2057a3; }
+#siteplan-quick-detail-card .sqd-catatan-item[data-departemen="keuangan"] { border-left-color: #15803d; }
+#siteplan-quick-detail-card .sqd-catatan-item[data-departemen="mkdt"]     { border-left-color: #1f7a8c; }
+#siteplan-quick-detail-card .sqd-catatan-item[data-departemen="legal"]    { border-left-color: #b45309; }
+#siteplan-quick-detail-card .sqd-catatan-item[data-departemen="planning"] { border-left-color: #0369a1; }
+#siteplan-quick-detail-card .sqd-catatan-item[data-departemen="promosi"]  { border-left-color: #be185d; }
+
+#siteplan-quick-detail-card .sqd-catatan-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    margin-bottom: 0.22rem;
+}
+
+#siteplan-quick-detail-card .sqd-catatan-time {
+    font-size: 0.65rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--sqd-muted);
+    white-space: nowrap;
+}
+
+#siteplan-quick-detail-card .sqd-catatan-text {
+    font-size: 0.74rem;
+    color: var(--sqd-text);
+    line-height: 1.38;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+#siteplan-quick-detail-card .sqd-catatan-author {
+    margin-top: 0.2rem;
+    font-size: 0.67rem;
+    color: var(--sqd-muted);
+    font-weight: 500;
+}
+
+#siteplan-quick-detail-card .sqd-catatan-empty {
+    padding: 0.45rem 0.55rem;
+    background: var(--sqd-surface-subtle);
+    border: 1px dashed var(--sqd-border);
+    border-radius: 7px;
+    color: var(--sqd-muted);
+    font-size: 0.73rem;
+}
+
+.dark-layout #siteplan-quick-detail-card .sqd-catatan-item,
+.dark-layout #siteplan-quick-detail-card .sqd-catatan-empty {
+    background: var(--sqd-surface-subtle);
+    border-color: var(--sqd-border-subtle);
+}
+
+/* --------------------------------------------------------------------------
+   3. #modal_divisi7 — Catatan Terakhir, Tambah Catatan Baru & Riwayat Catatan
+   -------------------------------------------------------------------------- */
+#modal_divisi7 .prod-catatan-latest-box {
+    padding: .55rem .7rem;
+    margin-bottom: .65rem;
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-left: 3px solid #2057a3;
+    border-radius: 6px;
+}
+
+#modal_divisi7 .prod-catatan-latest-box.is-empty {
+    border-left-color: #cbd5e1;
+    color: #6b7280;
+    font-size: .78rem;
+    font-style: italic;
+}
+
+#modal_divisi7 .prod-catatan-latest-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .3rem;
+    margin-bottom: .25rem;
+}
+
+#modal_divisi7 .prod-catatan-latest-label {
+    font-size: .71rem;
+    font-weight: 700;
+    color: #2057a3;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+}
+
+#modal_divisi7 .prod-catatan-latest-text {
+    color: #111827;
+    font-size: .82rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+#modal_divisi7 .prod-catatan-latest-meta {
+    margin-top: .25rem;
+    color: #6b7280;
+    font-size: .72rem;
+}
+
+#modal_divisi7 .prod-catatan-append-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .45rem;
+    margin-top: .45rem;
+}
+
+#modal_divisi7 .prod-catatan-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: .45rem;
+    max-height: 220px;
+    overflow-y: auto;
+    padding-right: .15rem;
+}
+
+#modal_divisi7 .prod-catatan-history-item {
+    padding: .5rem .65rem;
+    background: #f9fafb;
+    border: 1px solid #edf0f2;
+    border-left: 3px solid #2057a3;
+    border-radius: 6px;
+}
+
+#modal_divisi7 .prod-catatan-history-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem .45rem;
+    margin-bottom: .2rem;
+}
+
+#modal_divisi7 .prod-catatan-history-time {
+    color: #6b7280;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .7rem;
+}
+
+#modal_divisi7 .prod-catatan-history-text {
+    color: #111827;
+    font-size: .8rem;
+    line-height: 1.42;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+#modal_divisi7 .prod-catatan-history-author {
+    margin-top: .2rem;
+    color: #6b7280;
+    font-size: .71rem;
+}
+
+#modal_divisi7 .scn-batch-badge,
+#modal_produksi_catatan_batch .scn-batch-badge,
+.produksi-mobile-page .scn-batch-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+    padding: .1rem .42rem;
+    border-radius: 999px;
+    background: #edf4ff;
+    color: #2057a3;
+    border: 1px solid #bfdbfe;
+    font-size: .67rem;
+    font-weight: 700;
+}
+
+#modal_divisi7 .prod-catatan-pagination[hidden] {
+    display: none !important;
+}
+
+#modal_divisi7 .prod-catatan-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem;
+    margin-top: .45rem;
+    padding-top: .45rem;
+    border-top: 1px solid #edf0f2;
+}
+
+/* --------------------------------------------------------------------------
+   4. #modal_produksi_catatan_batch — Modal Catatan Produksi Multi-Kavling
+   -------------------------------------------------------------------------- */
+#modal_produksi_catatan_batch .modal-dialog {
+    max-width: min(760px, calc(100vw - 24px));
+    margin: 1rem auto;
+}
+
+#modal_produksi_catatan_batch .modal-content {
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    box-shadow: 0 18px 42px rgba(15, 23, 42, .18);
+    overflow: hidden;
+}
+
+#modal_produksi_catatan_batch .modal-header,
+#modal_produksi_catatan_batch .modal-footer {
+    background: #ffffff;
+    border-color: #e5e7eb;
+    padding: .9rem 1.2rem;
+}
+
+#modal_produksi_catatan_batch .modal-title {
+    color: #111827;
+    font-size: 1.02rem;
+    font-weight: 700;
+}
+
+#modal_produksi_catatan_batch .modal-body {
+    background: #f3f5f7;
+    max-height: calc(100vh - 10rem);
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+#modal_produksi_catatan_batch .card {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: none;
+    margin-bottom: .85rem;
+}
+
+#modal_produksi_catatan_batch .prod-batch-chips-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    min-height: 36px;
+    padding: .5rem .6rem;
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+}
+
+#modal_produksi_catatan_batch .prod-batch-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .25rem .55rem;
+    background: #edf4ff;
+    color: #1e3a8a;
+    border: 1px solid #bfdbfe;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 700;
+}
+
+#modal_produksi_catatan_batch .prod-batch-chip-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(32, 87, 163, .14);
+    color: #2057a3;
+    font-size: .75rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+#modal_produksi_catatan_batch .prod-batch-chip-remove:hover {
+    background: #2057a3;
+    color: #ffffff;
+}
+
+#modal_produksi_catatan_batch .prod-batch-count-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .2rem .58rem;
+    border-radius: 999px;
+    background: #edf4ff;
+    color: #2057a3;
+    border: 1px solid #bfdbfe;
+    font-size: .74rem;
+    font-weight: 700;
+}
+
+#modal_produksi_catatan_batch .select2-container--default .select2-selection--multiple {
+    border-color: #d8dde3;
+    border-radius: 6px;
+    min-height: 38px;
+}
+
+#modal_produksi_catatan_batch .select2-container--default .select2-selection--multiple .select2-selection__choice {
+    background-color: #edf4ff;
+    border: 1px solid #bfdbfe;
+    color: #2057a3;
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+   5. .produksi-mobile-page — Multi-Kavling Batch & Riwayat Catatan Mobile
+   -------------------------------------------------------------------------- */
+.produksi-mobile-page .select2-container--default .select2-selection--multiple {
+    border-color: #d8dde3;
+    border-radius: 6px;
+    min-height: 40px;
+}
+
+.produksi-mobile-page .select2-container--default .select2-selection--multiple .select2-selection__choice {
+    background-color: #edf4ff;
+    border: 1px solid #bfdbfe;
+    color: #2057a3;
+    font-size: .76rem;
+    font-weight: 700;
+    border-radius: 999px;
+    padding: 2px 8px;
+}
+
+.produksi-mobile-page .pm-latest-note-box {
+    padding: .6rem .75rem;
+    margin-bottom: .65rem;
+    background: #f8fafc;
+    border: 1px solid #e5eaf2;
+    border-left: 3px solid #2057a3;
+    border-radius: 8px;
+}
+
+.produksi-mobile-page .pm-latest-note-box.is-empty {
+    border-left-color: #cbd5e1;
+    color: #6b7280;
+    font-size: .78rem;
+    font-style: italic;
+}
+
+.produksi-mobile-page .pm-latest-note-text {
+    color: #111827;
+    font-size: .84rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.produksi-mobile-page .pm-latest-note-meta {
+    margin-top: .25rem;
+    color: #667085;
+    font-size: .74rem;
+}
+
+.produksi-mobile-page .pm-batch-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    margin-bottom: .75rem;
+}
+
+.produksi-mobile-page .pm-batch-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: .22rem .55rem;
+    background: #edf4ff;
+    color: #2057a3;
+    border: 1px solid #bfdbfe;
+    border-radius: 999px;
+    font-size: .74rem;
+    font-weight: 700;
+}
+
+.produksi-mobile-page .pm-catatan-history-item {
+    background: #f8fafc;
+    border: 1px solid #e5eaf2;
+    border-left: 3px solid #2057a3;
+    border-radius: 8px;
+    padding: .7rem .75rem;
+}
+
+.produksi-mobile-page .pm-catatan-history-text {
+    color: #111827;
+    font-size: .84rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.dark-layout #modal_divisi7 .prod-catatan-latest-box,
+.dark-layout #modal_divisi7 .prod-catatan-history-item,
+.dark-layout #modal_produksi_catatan_batch .modal-body,
+.dark-layout #modal_produksi_catatan_batch .prod-batch-chips-wrap {
+    background: #1f273b;
+    border-color: rgba(255, 255, 255, .1);
+}
+
+.dark-layout #modal_produksi_catatan_batch .modal-header,
+.dark-layout #modal_produksi_catatan_batch .modal-footer,
+.dark-layout #modal_produksi_catatan_batch .card {
+    background: #283046;
+    border-color: rgba(255, 255, 255, .1);
+}
+
+.dark-layout #modal_divisi7 .prod-catatan-latest-text,
+.dark-layout #modal_divisi7 .prod-catatan-history-text,
+.dark-layout #modal_produksi_catatan_batch .modal-title {
+    color: #f3f4f6;
+}
+
+/* --------------------------------------------------------------------------
+   6. #modal_detail — Quick-Add Catatan Keuangan Panel
+   -------------------------------------------------------------------------- */
+#modal_detail .scn-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+}
+
+#modal_detail #dt-catatan-quick-add-toggle[hidden],
+#modal_detail .scn-quick-add-panel[hidden] {
+    display: none !important;
+}
+
+#modal_detail .scn-quick-add-panel {
+    margin-bottom: .85rem;
+    padding: .75rem .85rem;
+    background: #f8fafc;
+    border: 1px solid #d5e4fa;
+    border-left: 3px solid #15803d;
+    border-radius: 8px;
+}
+
+#modal_detail .scn-quick-add-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6rem;
+    margin-bottom: .55rem;
+}
+
+#modal_detail .scn-quick-add-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .45rem;
+    margin-top: .55rem;
+}
+
+@media (max-width: 767.98px) {
+    #modal_detail .scn-quick-add-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.dark-layout #modal_detail .scn-quick-add-panel {
+    background: #1f273b;
+    border-color: rgba(255, 255, 255, .1);
+    border-left-color: #34d399;
+}
+
+/* --------------------------------------------------------------------------
+   7. #modal_keuangan_catatan — Modal Catatan Keuangan Kavling
+   -------------------------------------------------------------------------- */
+#modal_keuangan_catatan .modal-dialog {
+    max-width: min(820px, calc(100vw - 24px));
+    margin: 1rem auto;
+}
+
+#modal_keuangan_catatan .modal-content {
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    box-shadow: 0 18px 42px rgba(15, 23, 42, .18);
+    overflow: hidden;
+}
+
+#modal_keuangan_catatan .modal-header,
+#modal_keuangan_catatan .modal-footer {
+    background: #ffffff;
+    border-color: #e5e7eb;
+    padding: .9rem 1.2rem;
+}
+
+#modal_keuangan_catatan .modal-title {
+    color: #111827;
+    font-size: 1.02rem;
+    font-weight: 700;
+}
+
+#modal_keuangan_catatan .modal-body {
+    background: #f3f5f7;
+    max-height: calc(100vh - 9rem);
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+#modal_keuangan_catatan .card {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: none;
+    margin-bottom: .85rem;
+}
+
+#modal_keuangan_catatan .keu-catatan-single-banner {
+    padding: .65rem .8rem;
+    background: #edf4ff;
+    border: 1px solid #d5e4fa;
+    border-left: 3px solid #2057a3;
+    border-radius: 8px;
+    margin-bottom: .75rem;
+}
+
+#modal_keuangan_catatan .keu-catatan-single-title {
+    color: #111827;
+    font-size: .92rem;
+    font-weight: 700;
+}
+
+#modal_keuangan_catatan .keu-catatan-single-sub {
+    color: #374151;
+    font-size: .78rem;
+    margin-top: .15rem;
+}
+
+#modal_keuangan_catatan .keu-catatan-latest-box {
+    padding: .6rem .75rem;
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-left: 3px solid #15803d;
+    border-radius: 6px;
+}
+
+#modal_keuangan_catatan .keu-catatan-latest-box.is-empty {
+    border-left-color: #cbd5e1;
+    color: #6b7280;
+    font-size: .8rem;
+    font-style: italic;
+}
+
+#modal_keuangan_catatan .keu-catatan-chips-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    min-height: 36px;
+    padding: .5rem .6rem;
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+}
+
+#modal_keuangan_catatan .keu-catatan-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .24rem .55rem;
+    background: #edf4ff;
+    color: #1e3a8a;
+    border: 1px solid #bfdbfe;
+    border-radius: 999px;
+    font-size: .74rem;
+    font-weight: 700;
+}
+
+#modal_keuangan_catatan .keu-catatan-chip-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(32, 87, 163, .14);
+    color: #2057a3;
+    font-size: .75rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+#modal_keuangan_catatan .keu-catatan-chip-remove:hover {
+    background: #2057a3;
+    color: #ffffff;
+}
+
+#modal_keuangan_catatan .keu-catatan-count-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .2rem .58rem;
+    border-radius: 999px;
+    background: #edf4ff;
+    color: #2057a3;
+    border: 1px solid #bfdbfe;
+    font-size: .74rem;
+    font-weight: 700;
+}
+
+#modal_keuangan_catatan .keu-catatan-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    max-height: 260px;
+    overflow-y: auto;
+    padding-right: .15rem;
+}
+
+#modal_keuangan_catatan .keu-catatan-history-item {
+    padding: .6rem .75rem;
+    background: #f9fafb;
+    border: 1px solid #edf0f2;
+    border-left: 3px solid #15803d;
+    border-radius: 6px;
+}
+
+#modal_keuangan_catatan .keu-catatan-history-text {
+    color: #111827;
+    font-size: .83rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+#modal_keuangan_catatan .keu-catatan-history-time {
+    color: #6b7280;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .71rem;
+}
+
+#modal_keuangan_catatan .keu-catatan-history-meta {
+    margin-top: .22rem;
+    color: #6b7280;
+    font-size: .73rem;
+}
+
+#modal_keuangan_catatan .scn-batch-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+    padding: .1rem .42rem;
+    border-radius: 999px;
+    background: #edf4ff;
+    color: #2057a3;
+    border: 1px solid #bfdbfe;
+    font-size: .67rem;
+    font-weight: 700;
+}
+
+#modal_keuangan_catatan .keu-catatan-konteks-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: .1rem .42rem;
+    border-radius: 4px;
+    background: #f3f4f6;
+    color: #4b5563;
+    border: 1px solid #d1d5db;
+    font-size: .68rem;
+    font-weight: 600;
+}
+
+#modal_keuangan_catatan .keu-catatan-pagination[hidden] {
+    display: none !important;
+}
+
+#modal_keuangan_catatan .keu-catatan-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-top: .55rem;
+    padding-top: .5rem;
+    border-top: 1px solid #edf0f2;
+}
+
+#modal_keuangan_catatan .select2-container--default .select2-selection--multiple {
+    border-color: #d8dde3;
+    border-radius: 6px;
+    min-height: 38px;
+}
+
+#modal_keuangan_catatan .select2-container--default .select2-selection--multiple .select2-selection__choice {
+    background-color: #edf4ff;
+    border: 1px solid #bfdbfe;
+    color: #2057a3;
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+.dark-layout #modal_keuangan_catatan .modal-body,
+.dark-layout #modal_keuangan_catatan .keu-catatan-chips-wrap,
+.dark-layout #modal_keuangan_catatan .keu-catatan-latest-box,
+.dark-layout #modal_keuangan_catatan .keu-catatan-history-item {
+    background: #1f273b;
+    border-color: rgba(255, 255, 255, .1);
+}
+
+.dark-layout #modal_keuangan_catatan .modal-header,
+.dark-layout #modal_keuangan_catatan .modal-footer,
+.dark-layout #modal_keuangan_catatan .card {
+    background: #283046;
+    border-color: rgba(255, 255, 255, .1);
+}
+
+.dark-layout #modal_keuangan_catatan .modal-title,
+.dark-layout #modal_keuangan_catatan .keu-catatan-single-title,
+.dark-layout #modal_keuangan_catatan .keu-catatan-history-text {
+    color: #f3f4f6;
+}
+
+/* --------------------------------------------------------------------------
+   8. #modal_divisi4 — Riwayat Catatan Status MKDT
+   -------------------------------------------------------------------------- */
+#modal_divisi4 .mkdt-catatan-section {
+    margin-top: .85rem;
+    padding-top: .75rem;
+    border-top: 1px solid #edf0f2;
+}
+
+#modal_divisi4 .mkdt-catatan-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-bottom: .65rem;
+}
+
+#modal_divisi4 .mkdt-catatan-latest-box {
+    padding: .55rem .7rem;
+    margin-bottom: .65rem;
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-left: 3px solid #1f7a8c;
+    border-radius: 6px;
+}
+
+#modal_divisi4 .mkdt-catatan-latest-box.is-empty {
+    border-left-color: #cbd5e1;
+    color: #6b7280;
+    font-size: .78rem;
+    font-style: italic;
+}
+
+#modal_divisi4 .mkdt-catatan-quick-box {
+    padding: .6rem .7rem;
+    margin-bottom: .75rem;
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+}
+
+#modal_divisi4 .mkdt-catatan-quick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem;
+    margin-top: .45rem;
+}
+
+#modal_divisi4 .mkdt-catatan-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: .45rem;
+    max-height: 240px;
+    overflow-y: auto;
+    padding-right: .15rem;
+}
+
+#modal_divisi4 .mkdt-catatan-history-item {
+    padding: .55rem .7rem;
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-left: 3px solid #1f7a8c;
+    border-radius: 6px;
+}
+
+#modal_divisi4 .mkdt-catatan-history-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem .45rem;
+    margin-bottom: .2rem;
+}
+
+#modal_divisi4 .mkdt-catatan-history-time {
+    color: #6b7280;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .71rem;
+}
+
+#modal_divisi4 .mkdt-catatan-history-text {
+    color: #111827;
+    font-size: .82rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+#modal_divisi4 .mkdt-catatan-history-meta {
+    margin-top: .22rem;
+    color: #6b7280;
+    font-size: .72rem;
+}
+
+#modal_divisi4 .scn-batch-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+    padding: .1rem .42rem;
+    border-radius: 999px;
+    background: #edf4ff;
+    color: #2057a3;
+    border: 1px solid #bfdbfe;
+    font-size: .67rem;
+    font-weight: 700;
+}
+
+#modal_divisi4 .mkdt-catatan-konteks-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: .1rem .42rem;
+    border-radius: 4px;
+    background: #ecfeff;
+    color: #155e75;
+    border: 1px solid #a5f3fc;
+    font-size: .68rem;
+    font-weight: 600;
+}
+
+#modal_divisi4 .mkdt-catatan-pagination[hidden] {
+    display: none !important;
+}
+
+#modal_divisi4 .mkdt-catatan-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem;
+    margin-top: .5rem;
+    padding-top: .45rem;
+    border-top: 1px solid #edf0f2;
+}
+
+.dark-layout #modal_divisi4 .mkdt-catatan-latest-box,
+.dark-layout #modal_divisi4 .mkdt-catatan-quick-box,
+.dark-layout #modal_divisi4 .mkdt-catatan-history-item {
+    background: #1f273b;
+    border-color: rgba(255, 255, 255, .1);
+}
+
+.dark-layout #modal_divisi4 .mkdt-catatan-history-text {
+    color: #f3f4f6;
+}
+
+.dark-layout #modal_divisi4 .mkdt-catatan-history-time,
+.dark-layout #modal_divisi4 .mkdt-catatan-history-meta {
+    color: #9ca3af;
+}
+
+.dark-layout #modal_divisi4 .mkdt-catatan-section,
+.dark-layout #modal_divisi4 .mkdt-catatan-pagination {
+    border-color: rgba(255, 255, 255, .08);
+}

@@ -1,3 +1,6 @@
+<?php if (!defined('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED')): define('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED', true); ?>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-catatan.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-catatan.css') ?>">
+<?php endif; ?>
 <style>
     .sticky-button-wrapper {
         position: sticky;
@@ -2062,6 +2065,46 @@
                                 <div class="form-group">
                                     <label for="status_keterangan">Keterangan Status</label>
                                     <textarea class="form-control" id="status_keterangan" name="status_keterangan" rows="3" placeholder="Keterangan detail status kavling"></textarea>
+                                </div>
+
+                                <div id="mkdt-catatan-section" class="mkdt-catatan-section">
+                                    <div class="mkdt-catatan-header">
+                                        <div class="divider divider-left mb-0 mt-0">
+                                            <div class="divider-text font-weight-bold">
+                                                <i class="fas fa-history mr-50"></i>Riwayat Catatan Status MKDT
+                                                <span class="badge badge-light-primary ml-25" id="mkdt-catatan-history-total">0</span>
+                                            </div>
+                                        </div>
+                                        <button type="button" class="btn btn-outline-primary btn-sm" id="btn-mkdt-catatan-refresh" title="Muat ulang riwayat catatan MKDT">
+                                            <i class="fas fa-sync-alt"></i>
+                                        </button>
+                                    </div>
+
+                                    <div id="mkdt-catatan-latest-box" class="mkdt-catatan-latest-box is-empty">
+                                        Belum ada catatan MKDT.
+                                    </div>
+
+                                    <div id="mkdt-catatan-quick-box" class="mkdt-catatan-quick-box">
+                                        <label for="mkdt-catatan-quick-input" class="mb-25">Tambah Catatan Cepat ke Log (Tanpa Ubah Status)</label>
+                                        <textarea class="form-control form-control-sm" id="mkdt-catatan-quick-input" rows="2" placeholder="Tulis catatan MKDT baru (append-only)..."></textarea>
+                                        <div class="mkdt-catatan-quick-actions">
+                                            <small class="text-muted">Perubahan pada Keterangan Status di atas juga otomatis tercatat saat Simpan.</small>
+                                            <button type="button" class="btn btn-outline-primary btn-sm" id="btn-mkdt-catatan-append">
+                                                <i class="fas fa-plus mr-25"></i>Catat ke Log
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div id="mkdt-catatan-history-list" class="mkdt-catatan-history-list">
+                                        <div class="text-muted small">Memuat riwayat catatan MKDT...</div>
+                                    </div>
+                                    <div id="mkdt-catatan-history-pagination" class="mkdt-catatan-pagination" hidden>
+                                        <span class="small text-muted" id="mkdt-catatan-history-page-info"></span>
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <button type="button" class="btn btn-outline-secondary" id="mkdt-catatan-history-prev">Sebelumnya</button>
+                                            <button type="button" class="btn btn-outline-secondary" id="mkdt-catatan-history-next">Berikutnya</button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>

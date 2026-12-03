@@ -11,6 +11,7 @@ use App\Repositories\Siteplan\SiteplanRepository;
 use App\Services\FileAccessService;
 use App\Services\Keuangan\FinanceLedgerService;
 use App\Services\PencairanAkadService;
+use App\Services\Siteplan\KavlingCatatanService;
 
 /**
  * Service khusus agregasi detail kavling untuk modal/halaman detail Siteplan.
@@ -24,6 +25,7 @@ class SiteplanDetailService
     protected FileAccessService $fileAccessService;
     protected PajakRepository $pajakRepository;
     protected CashoutSourceRepository $cashoutSourceRepository;
+    protected KavlingCatatanService $kavlingCatatanService;
 
     public function __construct(
         ?SiteplanRepository $siteplanRepository = null,
@@ -32,7 +34,8 @@ class SiteplanDetailService
         ?PencairanAkadService $pencairanAkadService = null,
         ?FileAccessService $fileAccessService = null,
         ?PajakRepository $pajakRepository = null,
-        ?CashoutSourceRepository $cashoutSourceRepository = null
+        ?CashoutSourceRepository $cashoutSourceRepository = null,
+        ?KavlingCatatanService $kavlingCatatanService = null
     ) {
         $this->siteplanRepository      = $siteplanRepository ?? new SiteplanRepository();
         $this->cashOutRepository       = $cashOutRepository ?? new CashOutRepository();
@@ -41,6 +44,7 @@ class SiteplanDetailService
         $this->fileAccessService       = $fileAccessService ?? new FileAccessService();
         $this->pajakRepository         = $pajakRepository ?? new PajakRepository();
         $this->cashoutSourceRepository = $cashoutSourceRepository ?? new CashoutSourceRepository();
+        $this->kavlingCatatanService   = $kavlingCatatanService ?? new KavlingCatatanService();
     }
 
     /**
@@ -169,6 +173,14 @@ class SiteplanDetailService
             $userId
         );
 
+        $effectiveKavlingId = $idKavling > 0 ? $idKavling : (int) ($mkdt->id_kavling ?? 0);
+        $d['latest_notes']  = $effectiveKavlingId > 0
+            ? $this->kavlingCatatanService->getLatestByDepartemen($effectiveKavlingId)
+            : [];
+        $catatanMeta                     = $this->kavlingCatatanService->getMeta((int) ($userId ?? 0));
+        $d['catatan_permissions']        = $catatanMeta['permissions'];
+        $d['catatan_departemen_options'] = $catatanMeta['departemen_options'];
+
         $d['status'] = true;
 
         return $d;
@@ -269,6 +281,8 @@ class SiteplanDetailService
                 'highest_prioritas' => $tiketItems[0]['prioritas'] ?? null,
                 'items'             => $tiketItems,
             ],
+            'latest_notes'        => $this->kavlingCatatanService->getLatestByDepartemen($idKavling),
+            'catatan_permissions' => $this->kavlingCatatanService->getMeta((int) ($userId ?? 0))['permissions'],
         ];
     }
 

@@ -1,4 +1,7 @@
 <link rel="stylesheet" href="<?= base_url('assets/css/produksi.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/produksi.css') ?>">
+<?php if (!defined('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED')): define('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED', true); ?>
+<link rel="stylesheet" href="<?= base_url('assets/css/siteplan-catatan.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-catatan.css') ?>">
+<?php endif; ?>
 <div class="modal modal-slide-in fade text-left" id="modal_fothersproduksi" tabindex="-1" role="dialog"
 	aria-labelledby="modal_fothersproduksi_title" aria-hidden="true">
 	<div class="modal-dialog sidebar-lg" role="document">
@@ -281,6 +284,10 @@
 								class="btn btn-primary btn-block waves-effect">
 								<i class="fas fa-download mr-50"></i>Unduh Gambar Kerja
 							</button>
+							<button id="btn-prod-open-catatan-batch" type="button"
+								class="btn btn-outline-primary btn-block waves-effect">
+								<i class="far fa-sticky-note mr-50"></i>Catatan Multi-Kavling
+							</button>
 							<a id="produksi-mobile-link" class="btn btn-outline-primary btn-block waves-effect mt-50"
 								href="<?= base_url('siteplan/produksi-mobile') ?>">
 								<i class="fas fa-mobile-alt mr-50"></i>Mode Mobile
@@ -460,10 +467,36 @@
 											<span class="produksi-range-value"><span id="t_progres_bangunan"></span>%</span>
 										</div>
 									</div>
-									<div class="form-group">
-										<label for="produksi_keterangan">Keterangan Pembangunan</label>
-										<textarea class="form-control" id="produksi_keterangan"
-											name="produksi_keterangan" rows="3" placeholder="Keterangan"></textarea>
+									<input type="hidden" id="produksi_keterangan" name="produksi_keterangan" value="">
+									<div class="prod-catatan-latest-box is-empty" id="prod-latest-note-box">
+										Belum ada catatan produksi.
+									</div>
+									<div class="form-group mb-75">
+										<label for="prod-catatan-baru">Tambah Catatan Baru</label>
+										<textarea class="form-control" id="prod-catatan-baru" rows="3"
+											placeholder="Tulis catatan baru (append-only, tidak menimpa riwayat lama)..."></textarea>
+										<div class="prod-catatan-append-row">
+											<small class="text-muted">Atau klik Simpan di bawah untuk update progres sekaligus.</small>
+											<button type="button" class="btn btn-outline-primary btn-sm" id="btn-prod-append-catatan">
+												<i class="fas fa-plus mr-25"></i>Tambah Catatan
+											</button>
+										</div>
+									</div>
+									<div class="divider divider-left mt-50 mb-50">
+										<div class="divider-text">
+											<i class="fas fa-comments mr-50"></i>Riwayat Catatan Produksi
+											<span class="badge badge-light-primary ml-25" id="prod-catatan-history-total">0</span>
+										</div>
+									</div>
+									<div id="prod-catatan-history-list" class="prod-catatan-history-list">
+										<div class="text-muted small">Memuat riwayat catatan...</div>
+									</div>
+									<div id="prod-catatan-history-pagination" class="prod-catatan-pagination" hidden>
+										<span class="small text-muted" id="prod-catatan-history-page-info"></span>
+										<div class="btn-group btn-group-sm" role="group">
+											<button type="button" class="btn btn-outline-secondary" id="prod-catatan-history-prev">Sebelumnya</button>
+											<button type="button" class="btn btn-outline-secondary" id="prod-catatan-history-next">Berikutnya</button>
+										</div>
 									</div>
 
 								</div>
@@ -1686,6 +1719,63 @@
 					href="javascript:void(0)">Simpan</button>
 				<button type="reset" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>
 			</div>
+		</div>
+	</div>
+</div>
+
+<div class="modal fade text-left" id="modal_produksi_catatan_batch" tabindex="-1" role="dialog" aria-labelledby="modalProduksiCatatanBatchLabel" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-scrollable" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title" id="modalProduksiCatatanBatchLabel">
+					<i class="far fa-sticky-note text-primary mr-50"></i>Catatan Produksi Multi-Kavling
+				</h5>
+				<button type="button" class="close" data-dismiss="modal" aria-label="Close">
+					<span aria-hidden="true">&times;</span>
+				</button>
+			</div>
+			<form id="fm-produksi-catatan-batch">
+				<div class="modal-body">
+					<div class="card">
+						<div class="card-body">
+							<div class="d-flex flex-wrap align-items-center justify-content-between mb-75" style="gap:.5rem;">
+								<div class="divider divider-left mb-0 mt-0">
+									<div class="divider-text">Kavling Terpilih</div>
+								</div>
+								<span class="prod-batch-count-pill" id="prod-batch-selected-count">
+									<i class="fas fa-th-large"></i> 0 Kavling Dipilih
+								</span>
+							</div>
+							<div id="prod-batch-selected-chips" class="prod-batch-chips-wrap mb-1">
+								<span class="text-muted small">Belum ada kavling dipilih.</span>
+							</div>
+							<div class="form-group mb-0">
+								<label for="prod-batch-kavling-select">Pilih / Tambah Kavling</label>
+								<select id="prod-batch-kavling-select" class="form-control" multiple="multiple"></select>
+								<small class="form-text text-muted">Anda dapat memilih beberapa kavling sekaligus dari siteplan (Ctrl+Klik) atau mencari di sini.</small>
+							</div>
+						</div>
+					</div>
+					<div class="card mb-0">
+						<div class="card-body">
+							<div class="divider divider-left mt-0">
+								<div class="divider-text">Catatan Produksi Baru</div>
+							</div>
+							<div class="form-group mb-0">
+								<label for="prod-batch-catatan-input">Isi Catatan</label>
+								<textarea class="form-control" id="prod-batch-catatan-input" rows="4"
+									placeholder="Tulis catatan produksi yang akan dicatat untuk seluruh kavling terpilih..."></textarea>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Tutup</button>
+					<button type="submit" id="btn-submit-prod-catatan-batch" class="btn btn-primary">
+						<i class="fas fa-save mr-50"></i>Simpan Catatan ke Semua Kavling
+					</button>
+				</div>
+			</form>
 		</div>
 	</div>
 </div>

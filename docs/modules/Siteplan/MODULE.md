@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-02 16:58:24` @ `bed883f`  
+**Last Synced:** `2026-12-02 20:48:59` @ `6a3d481`  
 
 ## Purpose
 Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial visual.
@@ -189,7 +189,7 @@ Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial
 
 ### Services (8)
 - `app/Services/Siteplan/SiteplanService.php` (1251 baris, 17 public methods)
-- `app/Services/Siteplan/SiteplanDetailService.php` (1289 baris, 2 public methods)
+- `app/Services/Siteplan/SiteplanDetailService.php` (1303 baris, 2 public methods)
 - `app/Services/Siteplan/SiteplanDataService.php` (153 baris, 3 public methods)
 - `app/Services/Siteplan/SiteplanUrgentService.php` (410 baris, 7 public methods)
 - `app/Services/Siteplan/SiteplanVisualStatusService.php` (443 baris, 3 public methods)
@@ -221,12 +221,12 @@ Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial
 - `app/Views/misc` (1 file: `kalender.php`)
 
 ### JavaScript (11 file)
-- `public/assets/js/siteplan/master.js` (7220 baris)
+- `public/assets/js/siteplan/master.js` (7662 baris)
 - `public/assets/js/siteplan/composite-shape.js` (440 baris)
 - `public/assets/js/siteplan/interaction-highlight.js` (143 baris)
 - `public/assets/js/siteplan/shape-filter.js` (65 baris)
 - `public/assets/js/siteplan/polygon-clip.js` (312 baris)
-- `public/assets/js/siteplan-detail-modal.js` (3064 baris)
+- `public/assets/js/siteplan-detail-modal.js` (3550 baris)
 - `public/assets/js/siteplan/target.js` (3628 baris)
 - `public/assets/js/siteplan/target-kerja.js` (2518 baris)
 - `public/assets/js/siteplan/tiket-overlay.js` (462 baris)
@@ -444,6 +444,17 @@ _Jalankan `php spark module:deadcode Siteplan` untuk mengaudit dead code kandida
   - `app/Services/Siteplan/TargetSiteplanService.php` (`__construct()`, L31-33): masih menginstansiasi `TargetSiteplanModel`, `TargetSiteplanKavlingModel`, dan `TargetSiteplanHistoryModel` ke properti yang tidak terpakai.
 
 ## Change Log
+- **`2026-12-02` [`BUGFIX`] — Perbaikan Penempatan Teks Label Jalan Agar Selalu di Dalam Poligon Jalan:**
+  - **View / CSS / JS (`public/assets/js/siteplan/master.js`):**
+    - `computeJalanAxisMetrics()` menormalisasi urutan sumbu fallback MABR (`startPt -> endPt` dari atas/kiri ke bawah/kanan) saat `arah_points` kosong.
+    - Menambahkan `isPointInJalanPolygon()`, `rayDistanceToJalanPolygon()`, dan `getRotatedTextCorners()`, serta memperbarui `addJalanStartCornerText()` & `syncSiteplanJalanOverlay()` untuk mengukur lebar lokal aktual poligon jalan, menyesuaikan `fontSize`, dan memverifikasi keempat sudut teks agar berada di dalam poligon jalan (mencegah teks keluar ke area RTH pada jalan miring atau ujung melebar/flared).
+  - **Verification:** Terverifikasi QA independen (`PASS` — `node --check`, `git diff --check`, 0 broken callers, Playwright E2E proyek `13` `DAHAYU RAYA 1` & `CALYA DALAM 1` dengan `4/4` sudut label berada di dalam poligon jalan dan `0` console/network error).
+- **`2026-12-02` [`UI_REPORT`] — Pewarnaan Jalan `multiply` & Teks Kecil Pojok Kiri Atas Titik Awal:**
+  - **View / CSS / JS (`public/assets/js/siteplan/master.js`):**
+    - `syncSiteplanJalanOverlay()` & `clearSiteplanJalanOverlay()` memindahkan rendering bar segmen jalan ke grup `#siteplan-jalan-bars-group` di layer `siteplan` dengan `globalCompositeOperation: 'multiply'` agar menyatu langsung dengan peta dasar `sp` (sambil menyetel `fill: '#ffffff'` pada shape `#others*` bersegmen agar hit-detection tetap aktif tanpa menggelapkan warna segmen).
+    - Skema warna `getJalanSegmentColor()`: jalan tanpa segmen memakai `#e2e8f0` + `multiply` (`0%`), segmen terbagi `0–99%` memakai orange `#ff9f43` + `multiply` (`<nama pekerjaan> <prog>%`), dan segmen `100%` memakai abu gelap `#6c757d` + `multiply` (`100%`).
+    - `getJalanDirectionAtPercent()` & `addJalanStartCornerText()` menempatkan teks kecil miring searah jalan di pojok kiri-atas titik awal tiap jalan/segmen pada `jalanOverlayLayer`.
+  - **Verification:** Terverifikasi QA independen (`PASS` — `node --check`, `git diff --check`, 0 broken callers, Playwright E2E pada `DAHAYU RAYA 1` & `CALYA RAYA` untuk kondisi `0%`, segmen `0%`/`71%` orange, dan `100%` abu gelap dengan 0 error).
 - **`2026-12-02` [`UI_REPORT`] — Label Segmen Jalan Langsung Mengikuti Arah Jalan (A → B) Tanpa Kotak & Border:**
   - **View / CSS / JS (`public/assets/js/siteplan/master.js`):**
     - `angleAlongJalanPolyline()` & `sliceJalanPolyline()` kini menghitung dan mengembalikan `midAngle` (sudut tangen arah jalan ternormalisasi ke `[-90°, 90°]` agar tetap terbaca tegak).

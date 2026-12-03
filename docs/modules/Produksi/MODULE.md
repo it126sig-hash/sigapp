@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-02 16:58:18` @ `bed883f`  
+**Last Synced:** `2026-12-02 19:56:17` @ `6a3d481`  
 
 ## Purpose
 Manajemen konstruksi lapangan perumahan, monitoring tahapan serah terima fisik (ST 0%, 25%, 50%, 75%, 100%), pelaporan komplain paska serah terima, pengawasan sub-kontraktor (subkon), pengelolaan gambar kerja & SLF, serta sistem checklist inspeksi lapangan berbasis hierarki grup, item, dan sub-item.
@@ -174,7 +174,7 @@ Manajemen konstruksi lapangan perumahan, monitoring tahapan serah terima fisik (
 - `app/Controllers/Api/Produksi/ChecklistSubItemController.php` (98 baris, 5 public methods: `getAll()`, `getOne()`, `add()`, `edit($id = null)`, `remove()`)
 
 ### Services (4)
-- `app/Services/Produksi/ProduksiService.php` (1446 baris, 25 public methods)
+- `app/Services/Produksi/ProduksiService.php` (1463 baris, 25 public methods)
 - `app/Services/Produksi/ProduksiFileService.php` (238 baris, 2 public methods)
 - `app/Services/Produksi/PhotoGpsMetadataService.php` (191 baris, 2 public methods)
 - `app/Services/Produksi/ChecklistService.php` (334 baris, 17 public methods)
@@ -200,8 +200,8 @@ Manajemen konstruksi lapangan perumahan, monitoring tahapan serah terima fisik (
 - `app/Views/direksi` (1 file: `list-tagihan-pending.php`)
 
 ### JavaScript (3 file)
-- `public/assets/js/siteplan/produksi.js` (3255 baris)
-- `public/assets/js/siteplan/produksi_mobile.js` (354 baris)
+- `public/assets/js/siteplan/produksi.js` (3797 baris)
+- `public/assets/js/siteplan/produksi_mobile.js` (639 baris)
 - `public/assets/js/siteplan/direksi.js` (131 baris)
 
 ### Zero-Downtime Shims (11 file)

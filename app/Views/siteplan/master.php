@@ -953,6 +953,9 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-backfill.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-backfill.css') ?>">
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-bottom-dock.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-bottom-dock.css') ?>">
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-quick-detail.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-quick-detail.css') ?>">
+<?php if (!defined('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED')): define('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED', true); ?>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-catatan.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-catatan.css') ?>">
+<?php endif; ?>
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-date-filter.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-date-filter.css') ?>">
 <?php if ($k != 7 && $k != 1): ?>
     <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/produksi.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/produksi.css') ?>">

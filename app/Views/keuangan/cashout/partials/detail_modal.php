@@ -1,5 +1,6 @@
 <?php
-$canVoid = ! empty($canVoid);
+$canVoid    = ! empty($canVoid);
+$canEditCoa = ! empty($canEditCoa);
 ?>
 
 <!-- Modal Detail & Void Cashout -->
@@ -191,6 +192,11 @@ $canVoid = ! empty($canVoid);
                 <small class="text-muted">Transaksi yang di-void tidak dihitung dalam realisasi biaya proyek &amp; buku besar.</small>
                 <div class="d-flex align-items-center" style="gap: .5rem;">
                     <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Tutup</button>
+                    <?php if ($canEditCoa): ?>
+                        <button type="button" class="btn btn-primary" id="kco-detail-btn-edit-coa" hidden>
+                            <i class="fas fa-tags mr-50"></i><span id="kco-detail-btn-edit-coa-label">Edit COA</span>
+                        </button>
+                    <?php endif; ?>
                     <?php if ($canVoid): ?>
                         <button type="button" class="btn btn-danger" id="kco-detail-btn-void" hidden>
                             <i class="fas fa-ban mr-50"></i>Void Cashout

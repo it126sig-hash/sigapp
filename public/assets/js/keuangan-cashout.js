@@ -27,6 +27,18 @@
         currentRow: null
     };
 
+    var editCoaState = {
+        cashoutId: 0,
+        row: null,
+        proyekId: 0,
+        needsProyekSelection: false,
+        coaOptions: [],
+        coaKasOptions: [],
+        metaReqSeq: 0,
+        isSubmitting: false,
+        reopenDetailOnHide: false
+    };
+
     var formState = {
         proyekId: activeProjectId > 0 ? activeProjectId : 0,
         meta: {
@@ -278,7 +290,7 @@
         return null;
     }
 
-    function buildGroupedCoaOptionsHtml(coaOptions, emptyLabel, selectedId) {
+    function buildGroupedCoaOptionsHtml(coaOptions, emptyLabel, selectedId, topExtraOptionsHtml) {
         var groups = {};
         var groupOrder = [];
 
@@ -296,6 +308,9 @@
         });
 
         var html = '<option value="">' + escapeHtml(emptyLabel || '-- Pilih Akun COA --') + '</option>';
+        if (topExtraOptionsHtml) {
+            html += topExtraOptionsHtml;
+        }
         groupOrder.forEach(function (key) {
             var grp = groups[key];
             html += '<optgroup label="' + escapeHtml(grp.label) + '">';
@@ -350,6 +365,13 @@
     }
 
     function getDatePresetRange(preset) {
+        if (preset === 'all') {
+            return {
+                date_from: '',
+                date_to: ''
+            };
+        }
+
         var base = getBaseDateObj();
         var year = base.getFullYear();
         var month = base.getMonth();
@@ -398,7 +420,7 @@
     function syncActiveDatePreset() {
         var fromVal = $('#kco-filter-date-from').val() || '';
         var toVal = $('#kco-filter-date-to').val() || '';
-        var presets = ['7d', '1m', 'ytd'];
+        var presets = ['7d', '1m', 'ytd', 'all'];
         var matched = '';
         for (var i = 0; i < presets.length; i++) {
             var r = getDatePresetRange(presets[i]);
@@ -412,9 +434,12 @@
 
     function renderFilterCoaOptions(coaOptions) {
         var $select = $('#kco-filter-coa');
-        var prevVal = $select.val() || '';
-        $select.html(buildGroupedCoaOptionsHtml(coaOptions || [], 'Semua Akun COA', prevVal));
-        if (prevVal && !$select.find('option[value="' + prevVal + '"]').length) {
+        var prevVal = String($select.val() || '');
+        var noneOptionHtml = '<option value="none"' + (prevVal === 'none' ? ' selected' : '') + '>Tanpa COA</option>';
+        $select.html(buildGroupedCoaOptionsHtml(coaOptions || [], 'Semua Akun COA', prevVal, noneOptionHtml));
+        if (prevVal && $select.find('option[value="' + prevVal + '"]').length) {
+            $select.val(prevVal);
+        } else {
             $select.val('');
         }
         initSelect2($select, {
@@ -563,11 +588,8 @@
               '</span>';
 
         var sub = row.kavling_summary || (isUmum ? 'Biaya Umum Proyek' : '-');
-        var modeSuffix = Number(row.kavling_count || 0) > 1
-            ? ' · ' + formatAllocationModeLabel(row.allocation_type)
-            : '';
 
-        return badge + '<span class="kco-cell-sub">' + escapeHtml(sub + modeSuffix) + '</span>';
+        return badge + '<span class="kco-cell-sub">' + escapeHtml(sub) + '</span>';
     }
 
     function renderSourceLampiranPills(row) {
@@ -591,6 +613,14 @@
         return '<div class="kco-meta-pills">' + pills.join('') + '</div>';
     }
 
+    function isMissingCoa(row) {
+        return !(row && (row.has_coa || row.coa_no_akun));
+    }
+
+    function renderMissingCoaBadgeHtml() {
+        return '<span class="kco-badge kco-badge--warning kco-badge-tanpa-coa"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i>Tanpa COA</span>';
+    }
+
     function renderDesktopTable(rows) {
         var $tbody = $('#kco-table-body');
         if (!rows || rows.length === 0) {
@@ -602,10 +632,16 @@
             var id = Number(row.id || 0);
             var isVoid = row.status === 'void';
             var voucher = row.no_voucher || ('#' + id);
-            var coaLabel = row.coa_no_akun
-                ? '<span class="kco-badge kco-badge--coa"><span class="kco-code">' + escapeHtml(row.coa_no_akun) + '</span></span>' +
-                  '<span class="kco-cell-sub">' + escapeHtml(row.coa_nama_akun || '-') + '</span>'
-                : '<span class="text-muted">-</span>';
+            var missingCoa = isMissingCoa(row);
+            var coaLabel;
+            if (missingCoa) {
+                coaLabel = renderMissingCoaBadgeHtml();
+            } else if (row.coa_no_akun) {
+                coaLabel = '<span class="kco-badge kco-badge--coa"><span class="kco-code">' + escapeHtml(row.coa_no_akun) + '</span></span>' +
+                    '<span class="kco-cell-sub">' + escapeHtml(row.coa_nama_akun || '-') + '</span>';
+            } else {
+                coaLabel = '<span class="kco-badge kco-badge--coa">COA #' + escapeHtml(row.id_coa || '-') + '</span>';
+            }
 
             var penerimaText = row.penerima || '-';
             var ketText = row.keterangan || '';
@@ -615,6 +651,14 @@
                     '<button type="button" class="btn btn-outline-primary btn-sm kco-btn-action kco-btn-detail" data-id="' + id + '">' +
                         '<i class="fas fa-eye mr-25"></i>Detail' +
                     '</button>';
+            if (permissions.can_edit_coa && !isVoid) {
+                var editCoaLabel = missingCoa ? 'Lengkapi COA' : 'Edit COA';
+                var editCoaBtnClass = missingCoa ? 'btn-outline-warning' : 'btn-outline-secondary';
+                actionHtml +=
+                    '<button type="button" class="btn ' + editCoaBtnClass + ' btn-sm kco-btn-action kco-btn-edit-coa" data-id="' + id + '" title="' + editCoaLabel + '">' +
+                        '<i class="fas fa-tags mr-25"></i>' + editCoaLabel +
+                    '</button>';
+            }
             if (permissions.can_void && !isVoid) {
                 actionHtml +=
                     '<button type="button" class="btn btn-outline-danger btn-sm kco-btn-action kco-btn-row-void" data-id="' + id + '" title="Void Cashout">' +
@@ -628,7 +672,7 @@
                     '<td>' +
                         '<div class="kco-code">' + escapeHtml(voucher) + '</div>' +
                         '<span class="kco-cell-sub">' + escapeHtml(formatTanggal(row.tanggal_bayar)) + '</span>' +
-                        (row.add_by_name ? '<span class="kco-cell-sub">Oleh: ' + escapeHtml(row.add_by_name) + '</span>' : '') +
+                        '<span class="kco-cell-sub">Oleh: ' + escapeHtml(row.add_by_name || '- (Data Historis)') + '</span>' +
                     '</td>' +
                     '<td>' +
                         '<div class="kco-cell-primary">' + escapeHtml(row.nama_item || row.item || '-') + '</div>' +
@@ -662,11 +706,20 @@
             var id = Number(row.id || 0);
             var isVoid = row.status === 'void';
             var voucher = row.no_voucher || ('#' + id);
-            var coaSummary = row.coa_no_akun ? (row.coa_no_akun + ' - ' + (row.coa_nama_akun || '')) : '-';
+            var missingCoa = isMissingCoa(row);
+            var coaMobileHtml = missingCoa
+                ? renderMissingCoaBadgeHtml()
+                : escapeHtml(row.coa_no_akun ? (row.coa_no_akun + ' - ' + (row.coa_nama_akun || '')) : ('COA #' + (row.id_coa || '-')));
             var targetText = row.kavling_summary || (row.target_type === 'umum' ? 'Biaya Umum Proyek' : '-');
 
             var actions =
                 '<button type="button" class="btn btn-outline-primary btn-sm kco-btn-action kco-btn-detail" data-id="' + id + '">Detail</button>';
+            if (permissions.can_edit_coa && !isVoid) {
+                var editCoaLabel = missingCoa ? 'Lengkapi COA' : 'Edit COA';
+                var editCoaBtnClass = missingCoa ? 'btn-outline-warning' : 'btn-outline-secondary';
+                actions +=
+                    '<button type="button" class="btn ' + editCoaBtnClass + ' btn-sm kco-btn-action kco-btn-edit-coa" data-id="' + id + '">' + editCoaLabel + '</button>';
+            }
             if (permissions.can_void && !isVoid) {
                 actions +=
                     '<button type="button" class="btn btn-outline-danger btn-sm kco-btn-action kco-btn-row-void" data-id="' + id + '">Void</button>';
@@ -685,7 +738,7 @@
                         escapeHtml(formatTanggal(row.tanggal_bayar)) + ' · ' + escapeHtml(row.nama_proyek || '-') +
                     '</div>' +
                     '<div class="kco-mobile-info-box">' +
-                        '<div><div class="kco-mobile-info-label">Akun COA</div><div class="kco-mobile-info-val">' + escapeHtml(coaSummary) + '</div></div>' +
+                        '<div><div class="kco-mobile-info-label">Akun COA</div><div class="kco-mobile-info-val">' + coaMobileHtml + '</div></div>' +
                         '<div><div class="kco-mobile-info-label">Target</div><div class="kco-mobile-info-val">' + escapeHtml(targetText) + '</div></div>' +
                         '<div><div class="kco-mobile-info-label">Penerima</div><div class="kco-mobile-info-val">' + escapeHtml(row.penerima || '-') + '</div></div>' +
                         '<div><div class="kco-mobile-info-label">Nominal</div><div class="kco-mobile-info-val kco-money">' + escapeHtml(formatRupiah(row.total || 0)) + '</div></div>' +
@@ -830,12 +883,16 @@
         $('#kco-detail-tanggal').text(formatTanggal(detail.tanggal_bayar));
         $('#kco-detail-proyek').text(detail.nama_proyek || '-');
         $('#kco-detail-item').text(detail.nama_item || detail.item || '-');
-        $('#kco-detail-creator').text(detail.add_by_name || '-');
+        $('#kco-detail-creator').text(detail.add_by_name || '- (Data Historis)');
 
-        var coaText = detail.coa_no_akun
-            ? (detail.coa_no_akun + ' - ' + (detail.coa_nama_akun || ''))
-            : '-';
-        $('#kco-detail-coa').text(coaText);
+        if (isMissingCoa(detail)) {
+            $('#kco-detail-coa').html(renderMissingCoaBadgeHtml());
+        } else {
+            var coaText = detail.coa_no_akun
+                ? (detail.coa_no_akun + ' - ' + (detail.coa_nama_akun || ''))
+                : ('COA #' + (detail.id_coa || '-'));
+            $('#kco-detail-coa').text(coaText);
+        }
 
         var coaKasText = detail.coa_kas_no_akun
             ? (detail.coa_kas_no_akun + ' - ' + (detail.coa_kas_nama_akun || ''))
@@ -940,7 +997,20 @@
             $('#kco-detail-lampiran-empty').prop('hidden', false);
         }
 
-        // Void button visibility
+        // Edit COA & Void button visibility
+        var $editCoaBtn = $('#kco-detail-btn-edit-coa');
+        if ($editCoaBtn.length) {
+            var canShowEditCoa = Boolean(permissions.can_edit_coa && !isVoid);
+            $editCoaBtn.prop('hidden', !canShowEditCoa);
+            if (canShowEditCoa) {
+                var missingCoaDetail = isMissingCoa(detail);
+                $('#kco-detail-btn-edit-coa-label').text(missingCoaDetail ? 'Lengkapi COA' : 'Edit COA');
+                $editCoaBtn
+                    .toggleClass('btn-warning', missingCoaDetail)
+                    .toggleClass('btn-primary', !missingCoaDetail);
+            }
+        }
+
         var $voidBtn = $('#kco-detail-btn-void');
         if ($voidBtn.length) {
             $voidBtn.prop('hidden', !(permissions.can_void && !isVoid));
@@ -962,6 +1032,7 @@
         $('#kco-detail-loading').prop('hidden', false);
         $('#kco-detail-error').prop('hidden', true).empty();
         $('#kco-detail-content').prop('hidden', true);
+        $('#kco-detail-btn-edit-coa').prop('hidden', true);
         $('#kco-detail-btn-void').prop('hidden', true);
 
         $('#modal-cashout-detail').modal('show');
@@ -1048,6 +1119,276 @@
             if (result.isConfirmed && result.value) {
                 executeVoidCashout(cashoutId, $.trim(result.value));
             }
+        });
+    }
+
+    /* ======================================================================
+       MODAL LENGKAPI / EDIT AKUN COA CASHOUT
+       ====================================================================== */
+
+    function showEditCoaError(message) {
+        $('#kco-edit-coa-error').text(message || 'Periksa kembali pilihan akun COA.').prop('hidden', false);
+        var $body = $('#modal-cashout-edit-coa .modal-body');
+        if ($body.length) {
+            $body.scrollTop(0);
+        }
+    }
+
+    function clearEditCoaError() {
+        $('#kco-edit-coa-error').prop('hidden', true).empty();
+    }
+
+    function setEditCoaLoading(loading) {
+        $('#kco-edit-coa-loading').prop('hidden', !loading);
+    }
+
+    function updateEditCoaHint(mode) {
+        var $hint = $('#kco-edit-coa-hint');
+        $hint.removeClass('text-danger');
+        if (mode === 'need_proyek') {
+            $hint.text('Pilih proyek terlebih dahulu untuk menampilkan daftar akun COA Leaf aktif.');
+            return;
+        }
+        if (mode === 'empty') {
+            $hint.addClass('text-danger').text('Proyek ini belum memiliki akun COA Leaf aktif. Tambahkan akun di menu Master COA terlebih dahulu.');
+            return;
+        }
+        $hint.text('Hanya akun COA Leaf aktif milik proyek terkait yang dapat dipilih.');
+    }
+
+    function populateEditCoaDropdowns(coaOptions, coaKasOptions, selectedCoaId, selectedCoaKasId, hasProyek) {
+        var $modal = $('#modal-cashout-edit-coa');
+        var coaList = Array.isArray(coaOptions) ? coaOptions : [];
+        var coaKasList = Array.isArray(coaKasOptions) ? coaKasOptions : [];
+
+        var $coa = $('#kco-edit-coa-akun');
+        $coa.html(buildGroupedCoaOptionsHtml(coaList, '-- Pilih Akun COA Biaya --', selectedCoaId));
+        $coa.prop('disabled', !hasProyek || coaList.length === 0);
+        initSelect2($coa, {
+            dropdownParent: $modal,
+            placeholder: '-- Pilih Akun COA Biaya --'
+        });
+
+        var $coaKas = $('#kco-edit-coa-kas');
+        $coaKas.html(buildGroupedCoaOptionsHtml(coaKasList, '-- Tidak ditentukan --', selectedCoaKasId));
+        $coaKas.prop('disabled', !hasProyek);
+        initSelect2($coaKas, {
+            dropdownParent: $modal,
+            allowClear: true,
+            placeholder: '-- Tidak ditentukan --'
+        });
+
+        if (!hasProyek) {
+            updateEditCoaHint('need_proyek');
+        } else if (coaList.length === 0) {
+            updateEditCoaHint('empty');
+        } else {
+            updateEditCoaHint('default');
+        }
+
+        $('#kco-edit-coa-submit').prop('disabled', !hasProyek || coaList.length === 0 || editCoaState.isSubmitting);
+    }
+
+    function loadEditCoaMetaForProject(proyekId, selectedCoaId, selectedCoaKasId) {
+        var pid = Number(proyekId || 0);
+        editCoaState.proyekId = pid;
+        var reqSeq = ++editCoaState.metaReqSeq;
+
+        if (pid <= 0) {
+            editCoaState.coaOptions = [];
+            editCoaState.coaKasOptions = [];
+            setEditCoaLoading(false);
+            populateEditCoaDropdowns([], [], '', '', false);
+            return $.Deferred().resolve().promise();
+        }
+
+        clearEditCoaError();
+        setEditCoaLoading(true);
+        $('#kco-edit-coa-akun, #kco-edit-coa-kas, #kco-edit-coa-submit').prop('disabled', true);
+
+        return $.ajax({
+            url: urls.meta,
+            type: 'GET',
+            dataType: 'json',
+            data: { id_proyek: pid }
+        }).done(function (res) {
+            updateToken(res);
+            if (reqSeq !== editCoaState.metaReqSeq) {
+                return;
+            }
+            var data = (res && res.data) || {};
+            editCoaState.coaOptions = Array.isArray(data.coa_options) ? data.coa_options : [];
+            editCoaState.coaKasOptions = Array.isArray(data.coa_kas_options) ? data.coa_kas_options : [];
+            populateEditCoaDropdowns(editCoaState.coaOptions, editCoaState.coaKasOptions, selectedCoaId, selectedCoaKasId, true);
+        }).fail(function (xhr) {
+            if (reqSeq !== editCoaState.metaReqSeq) {
+                return;
+            }
+            showEditCoaError(extractErrorMessage(xhr, 'Gagal memuat daftar akun COA proyek.'));
+            populateEditCoaDropdowns([], [], '', '', false);
+        }).always(function () {
+            if (reqSeq === editCoaState.metaReqSeq) {
+                setEditCoaLoading(false);
+            }
+        });
+    }
+
+    function populateAndShowEditCoaModal(row, fromDetail) {
+        if (!row || row.status === 'void' || !permissions.can_edit_coa) {
+            return;
+        }
+
+        var cashoutId = Number(row.id || 0);
+        if (cashoutId <= 0) {
+            return;
+        }
+
+        var missingCoa = isMissingCoa(row);
+        editCoaState.cashoutId = cashoutId;
+        editCoaState.row = row;
+        editCoaState.isSubmitting = false;
+
+        clearEditCoaError();
+        $('#kco-edit-coa-id').val(String(cashoutId));
+        $('#kco-edit-coa-heading').text(missingCoa ? 'Lengkapi Akun COA' : 'Edit Akun COA');
+        $('#kco-edit-coa-subtitle').text((row.no_voucher || ('Cashout #' + cashoutId)) + ' · ' + formatTanggal(row.tanggal_bayar));
+        $('#kco-edit-coa-submit').html('<i class="fas fa-save mr-50"></i>' + (missingCoa ? 'Simpan COA' : 'Perbarui COA'));
+
+        $('#kco-edit-coa-voucher').text(row.no_voucher || ('#' + cashoutId));
+        $('#kco-edit-coa-tanggal').text(formatTanggal(row.tanggal_bayar));
+        $('#kco-edit-coa-item').text(row.nama_item || row.item || '-');
+        $('#kco-edit-coa-total').text(formatRupiah(row.total || 0));
+        $('#kco-edit-coa-penerima').text(row.penerima || '-');
+        $('#kco-edit-coa-target').text(row.kavling_summary || (row.target_type === 'umum' ? 'Biaya Umum Proyek' : '-'));
+
+        var resolvedProyekId = Number(row.id_proyek || 0);
+        editCoaState.needsProyekSelection = resolvedProyekId <= 0;
+
+        if (resolvedProyekId > 0) {
+            $('#kco-edit-coa-proyek-group').prop('hidden', true);
+            $('#kco-edit-coa-proyek-static').prop('hidden', false);
+            $('#kco-edit-coa-proyek-name').text(row.nama_proyek || ('Proyek #' + resolvedProyekId));
+            loadEditCoaMetaForProject(resolvedProyekId, row.id_coa || '', row.id_coa_kas || '');
+        } else {
+            $('#kco-edit-coa-proyek-static').prop('hidden', true);
+            $('#kco-edit-coa-proyek-group').prop('hidden', false);
+            $('#kco-edit-coa-proyek').val('');
+            populateEditCoaDropdowns([], [], '', '', false);
+        }
+
+        var showEditModal = function () {
+            $('#modal-cashout-edit-coa').modal('show');
+        };
+
+        if (fromDetail && $('#modal-cashout-detail').hasClass('show')) {
+            editCoaState.reopenDetailOnHide = true;
+            $('#modal-cashout-detail').one('hidden.bs.modal', showEditModal).modal('hide');
+        } else {
+            editCoaState.reopenDetailOnHide = false;
+            showEditModal();
+        }
+    }
+
+    function openEditCoaModal(id, rowSource, fromDetail) {
+        var cashoutId = Number(id || 0);
+        if (cashoutId <= 0 || !permissions.can_edit_coa) {
+            return;
+        }
+
+        var row = rowSource || listState.rowMap[cashoutId] || null;
+        if (row && row.status === 'void') {
+            notifyWarning('Transaksi Void', 'Transaksi yang sudah di-void tidak dapat diubah COA-nya.');
+            return;
+        }
+
+        if (!row || (!row.id_proyek && Number(row.kavling_count || 0) > 0)) {
+            $.ajax({
+                url: urls.detail + '/' + cashoutId,
+                type: 'GET',
+                dataType: 'json'
+            }).done(function (res) {
+                updateToken(res);
+                var detail = (res && res.data) || null;
+                if (!res || !res.success || !detail) {
+                    notifyError('Data Tidak Ditemukan', (res && res.messages) || 'Detail cashout tidak ditemukan.');
+                    return;
+                }
+                populateAndShowEditCoaModal(detail, Boolean(fromDetail));
+            }).fail(function (xhr) {
+                notifyError('Gagal Memuat', extractErrorMessage(xhr, 'Gagal memuat detail transaksi cashout.'));
+            });
+            return;
+        }
+
+        populateAndShowEditCoaModal(row, Boolean(fromDetail));
+    }
+
+    function submitEditCoaForm(event) {
+        event.preventDefault();
+        clearEditCoaError();
+
+        if (!permissions.can_edit_coa || editCoaState.isSubmitting || editCoaState.cashoutId <= 0) {
+            return;
+        }
+
+        var proyekId = editCoaState.needsProyekSelection
+            ? Number($('#kco-edit-coa-proyek').val() || 0)
+            : Number(editCoaState.proyekId || 0);
+        var coaId = Number($('#kco-edit-coa-akun').val() || 0);
+        var coaKasId = Number($('#kco-edit-coa-kas').val() || 0);
+
+        if (editCoaState.needsProyekSelection && proyekId <= 0) {
+            showEditCoaError('Proyek wajib dipilih untuk transaksi historis yang belum memiliki proyek.');
+            $('#kco-edit-coa-proyek').trigger('focus');
+            return;
+        }
+        if (coaId <= 0) {
+            showEditCoaError('Akun COA biaya wajib dipilih.');
+            return;
+        }
+
+        var payload = {
+            id_coa: String(coaId),
+            id_coa_kas: coaKasId > 0 ? String(coaKasId) : ''
+        };
+        if (editCoaState.needsProyekSelection && proyekId > 0) {
+            payload.id_proyek = String(proyekId);
+        }
+
+        editCoaState.isSubmitting = true;
+        var $btn = $('#kco-edit-coa-submit');
+        var originalHtml = $btn.html();
+        $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm mr-50"></span>Menyimpan...');
+
+        $.ajax({
+            url: urls.updateCoa + '/' + editCoaState.cashoutId,
+            type: 'POST',
+            dataType: 'json',
+            headers: csrfHeaders(),
+            data: appendCsrf(payload)
+        }).done(function (res) {
+            updateToken(res);
+            if (!res || !res.success) {
+                showEditCoaError((res && res.messages) || 'Gagal memperbarui akun COA cashout.');
+                return;
+            }
+
+            if (res.data) {
+                listState.rowMap[editCoaState.cashoutId] = res.data;
+                if (detailState.currentId === editCoaState.cashoutId) {
+                    detailState.currentRow = res.data;
+                    renderDetailModalContent(res.data);
+                }
+            }
+
+            $('#modal-cashout-edit-coa').data('isConfirmedClose', true).modal('hide');
+            notifySuccess('COA Diperbarui', res.messages || 'Akun COA cashout berhasil diperbarui.');
+            loadList();
+        }).fail(function (xhr) {
+            showEditCoaError(extractErrorMessage(xhr, 'Gagal memperbarui akun COA cashout.'));
+        }).always(function () {
+            editCoaState.isSubmitting = false;
+            $btn.html(originalHtml).prop('disabled', false);
         });
     }
 
@@ -2606,10 +2947,42 @@
             }
         });
 
+        $(document).on('click', '.kco-btn-edit-coa', function () {
+            var id = Number($(this).data('id') || 0);
+            if (id > 0) {
+                openEditCoaModal(id, listState.rowMap[id] || null, false);
+            }
+        });
+
+        $('#kco-detail-btn-edit-coa').on('click', function () {
+            if (detailState.currentId > 0) {
+                openEditCoaModal(detailState.currentId, detailState.currentRow || null, true);
+            }
+        });
+
         $('#kco-detail-btn-void').on('click', function () {
             if (detailState.currentId > 0) {
                 var row = detailState.currentRow;
                 promptVoidCashout(detailState.currentId, row ? row.no_voucher : '');
+            }
+        });
+
+        // Modal Edit / Lengkapi COA
+        $('#kco-edit-coa-proyek').on('change', function () {
+            var pid = Number($(this).val() || 0);
+            loadEditCoaMetaForProject(pid, '', '');
+        });
+
+        $('#kco-edit-coa-form').on('submit', submitEditCoaForm);
+
+        $('#modal-cashout-edit-coa').on('hidden.bs.modal', function () {
+            clearEditCoaError();
+            setEditCoaLoading(false);
+            if (editCoaState.reopenDetailOnHide) {
+                editCoaState.reopenDetailOnHide = false;
+                if (detailState.currentId > 0) {
+                    $('#modal-cashout-detail').modal('show');
+                }
             }
         });
 
@@ -2860,6 +3233,7 @@
         bindEvents();
         if (typeof window.initModalListener === 'function') {
             window.initModalListener('#modal-cashout-form');
+            window.initModalListener('#modal-cashout-edit-coa');
         }
         loadList();
         handleUrlPrefillIfNeeded();

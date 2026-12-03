@@ -1,4 +1,7 @@
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-cashout-modal.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-cashout-modal.css') ?>">
+<?php if (!defined('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED')): define('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED', true); ?>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-catatan.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-catatan.css') ?>">
+<?php endif; ?>
 <style>
     /* SIGAPP UI Acuan - Modal Dana Jaminan */
     #dana_akad_modal .modal-dialog {
@@ -1146,6 +1149,115 @@
                 <button type="reset" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>
             </div>
         </form>
+    </div>
+</div>
+
+<div class="modal fade text-left" id="modal_keuangan_catatan" tabindex="-1" role="dialog" aria-labelledby="modalKeuanganCatatanLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalKeuanganCatatanLabel">
+                    <i class="far fa-sticky-note text-primary mr-50"></i>Catatan Keuangan Kavling
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form id="fm-keuangan-catatan">
+                <div class="modal-body">
+                    <div id="keu-catatan-single-info" class="d-none">
+                        <div class="keu-catatan-single-banner">
+                            <div class="keu-catatan-single-title" id="keu-catatan-single-kavling">-</div>
+                            <div class="keu-catatan-single-sub" id="keu-catatan-single-konsumen">-</div>
+                        </div>
+                        <div class="card">
+                            <div class="card-body">
+                                <div class="divider divider-left mt-0 mb-50">
+                                    <div class="divider-text">Catatan Terakhir Keuangan</div>
+                                </div>
+                                <div class="keu-catatan-latest-box is-empty" id="keu-catatan-latest-box">
+                                    Belum ada catatan keuangan.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card" id="keu-catatan-selection-card">
+                        <div class="card-body">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between mb-75" style="gap:.5rem;">
+                                <div class="divider divider-left mb-0 mt-0">
+                                    <div class="divider-text">Kavling Terpilih</div>
+                                </div>
+                                <span class="keu-catatan-count-pill" id="keu-catatan-selected-count">
+                                    <i class="fas fa-th-large"></i> 0 Kavling Dipilih
+                                </span>
+                            </div>
+                            <div id="keu-catatan-selected-chips" class="keu-catatan-chips-wrap mb-1">
+                                <span class="text-muted small">Belum ada kavling dipilih.</span>
+                            </div>
+                            <div class="form-group mb-0">
+                                <label for="keu-catatan-kavling-select">Pilih / Tambah Kavling</label>
+                                <select id="keu-catatan-kavling-select" class="form-control" multiple="multiple"></select>
+                                <small class="form-text text-muted">Pilih 1 kavling untuk lihat riwayat &amp; catat, atau pilih &gt;1 kavling untuk catatan batch.</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="divider divider-left mt-0">
+                                <div class="divider-text">Tambah Catatan Keuangan Baru</div>
+                            </div>
+                            <div class="form-group">
+                                <label for="keu-catatan-konteks">Konteks Catatan</label>
+                                <select id="keu-catatan-konteks" class="form-control">
+                                    <option value="umum">Umum</option>
+                                    <option value="tagihan">Tagihan</option>
+                                    <option value="akad">Akad / Pencairan</option>
+                                </select>
+                            </div>
+                            <div class="form-group mb-0">
+                                <label for="keu-catatan-input">Isi Catatan</label>
+                                <textarea class="form-control" id="keu-catatan-input" rows="4"
+                                    placeholder="Tulis catatan keuangan baru (append-only, tidak menimpa riwayat lama)..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-0 d-none" id="keu-catatan-history-card">
+                        <div class="card-body">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between mb-75" style="gap:.5rem;">
+                                <div class="divider divider-left mb-0 mt-0">
+                                    <div class="divider-text">
+                                        Riwayat Catatan Keuangan
+                                        <span class="badge badge-light-primary ml-25" id="keu-catatan-history-total">0</span>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="btn-keu-catatan-history-refresh" title="Muat Ulang">
+                                    <i class="fas fa-sync-alt"></i>
+                                </button>
+                            </div>
+                            <div id="keu-catatan-history-list" class="keu-catatan-history-list">
+                                <div class="text-muted small">Memuat riwayat catatan...</div>
+                            </div>
+                            <div id="keu-catatan-history-pagination" class="keu-catatan-pagination" hidden>
+                                <span class="small text-muted" id="keu-catatan-history-page-info"></span>
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <button type="button" class="btn btn-outline-secondary" id="keu-catatan-history-prev">Sebelumnya</button>
+                                    <button type="button" class="btn btn-outline-secondary" id="keu-catatan-history-next">Berikutnya</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Tutup</button>
+                    <button type="submit" id="btn-submit-keu-catatan" class="btn btn-primary">
+                        <i class="fas fa-save mr-50"></i>Simpan Catatan Keuangan
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 

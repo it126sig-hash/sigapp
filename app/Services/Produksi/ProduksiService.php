@@ -9,6 +9,7 @@ use App\Services\FileAccessService;
 use App\Services\FinanceLedgerService;
 use App\Services\KonsumenService;
 use App\Services\NotifikasiService;
+use App\Services\Siteplan\KavlingCatatanService;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use RuntimeException;
@@ -22,6 +23,7 @@ class ProduksiService
     protected FinanceLedgerService    $ledgerService;
     protected KonsumenService         $konsumenService;
     protected CashoutSourceRepository $cashoutSourceRepo;
+    protected KavlingCatatanService   $kavlingCatatanService;
     protected $db;
 
     public function __construct(
@@ -32,16 +34,25 @@ class ProduksiService
         ?FinanceLedgerService    $ledgerService = null,
         ?KonsumenService         $konsumenService = null,
         ?CashoutSourceRepository $cashoutSourceRepo = null,
-        ?BaseConnection          $db = null
+        ?BaseConnection          $db = null,
+        ?KavlingCatatanService   $kavlingCatatanService = null
     ) {
-        $this->repo              = $repo ?? new ProduksiRepository();
-        $this->fileService       = $fileService ?? new ProduksiFileService();
-        $this->notifService      = $notifService ?? new NotifikasiService();
-        $this->fileAccessService = $fileAccessService ?? new FileAccessService();
-        $this->ledgerService     = $ledgerService ?? new FinanceLedgerService();
-        $this->konsumenService   = $konsumenService ?? new KonsumenService();
-        $this->db                = $db ?? $cashoutSourceRepo?->getDb() ?? \Config\Database::connect();
-        $this->cashoutSourceRepo = $cashoutSourceRepo ?? new CashoutSourceRepository($this->db);
+        $this->repo                  = $repo ?? new ProduksiRepository();
+        $this->fileService           = $fileService ?? new ProduksiFileService();
+        $this->notifService          = $notifService ?? new NotifikasiService();
+        $this->fileAccessService     = $fileAccessService ?? new FileAccessService();
+        $this->ledgerService         = $ledgerService ?? new FinanceLedgerService();
+        $this->konsumenService       = $konsumenService ?? new KonsumenService();
+        $this->db                    = $db ?? $cashoutSourceRepo?->getDb() ?? \Config\Database::connect();
+        $this->cashoutSourceRepo     = $cashoutSourceRepo ?? new CashoutSourceRepository($this->db);
+        $this->kavlingCatatanService = $kavlingCatatanService ?? new KavlingCatatanService(
+            null,
+            $this->repo,
+            null,
+            null,
+            $this->fileAccessService,
+            $this->db
+        );
     }
 
     public function cleanNumeric(mixed $value): float
@@ -122,6 +133,12 @@ class ProduksiService
                 'add_by'      => $userId,
                 'created_at'  => date('Y-m-d H:i:s'),
             ]);
+        }
+
+        $oldKeterangan = trim((string) ($oldProduksi['keterangan'] ?? ''));
+        $newKeterangan = trim((string) ($f['keterangan'] ?? ''));
+        if ($idKavling > 0 && $newKeterangan !== '' && $newKeterangan !== $oldKeterangan) {
+            $this->kavlingCatatanService->appendFromProduksiSave($idKavling, $newKeterangan, $userId, 'progress');
         }
 
         $this->db->transComplete();

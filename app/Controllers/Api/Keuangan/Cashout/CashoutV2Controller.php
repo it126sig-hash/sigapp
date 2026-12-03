@@ -192,6 +192,48 @@ class CashoutV2Controller extends BaseApiController
         }
     }
 
+    public function updateCoa($id = null): ResponseInterface
+    {
+        if ($denied = $this->ensureMenuAccess(self::MANAGE_MENU_URLS)) {
+            return $denied;
+        }
+
+        $input     = $this->readRequestData();
+        $idCashout = (int) ($id ?? $input['id'] ?? 0);
+        if ($idCashout <= 0) {
+            return $this->error('ID cashout tidak valid.', 422);
+        }
+
+        $userId = function_exists('user_id') ? (int) (user_id() ?? 0) : 0;
+
+        try {
+            $result = $this->cashoutService->updateCashOutCoa(
+                $idCashout,
+                $input,
+                $userId > 0 ? $userId : null
+            );
+
+            if (! ($result['success'] ?? false)) {
+                return $this->error(
+                    (string) ($result['messages'] ?? 'Gagal memperbarui akun COA cashout.'),
+                    (int) ($result['status_code'] ?? 422),
+                    $result['errors'] ?? null
+                );
+            }
+
+            return $this->success(
+                $result['data'] ?? null,
+                (string) ($result['messages'] ?? 'Akun COA cashout berhasil diperbarui.')
+            );
+        } catch (ServiceException $e) {
+            return $this->error($e->getMessage(), $e->getStatusCode(), $e->getErrors() ?: null);
+        } catch (Throwable $e) {
+            log_message('error', 'CashoutV2Controller::updateCoa error: ' . $e->getMessage());
+
+            return $this->error('Gagal memperbarui akun COA cashout.', 500);
+        }
+    }
+
     public function void($id = null): ResponseInterface
     {
         if ($denied = $this->ensureMenuAccess(self::MANAGE_MENU_URLS)) {

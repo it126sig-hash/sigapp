@@ -295,6 +295,10 @@ function save_produksi() {
 
   let form = $("#fm-produksi")[0];
   let fd = new FormData(form);
+  const newCatatanBaru = $.trim($("#prod-catatan-baru").val() || "");
+  if (newCatatanBaru !== "") {
+    fd.set("produksi_keterangan", newCatatanBaru);
+  }
   fd.append(csrfName, csrfHash);
 
   let hasFiles = false;
@@ -881,14 +885,22 @@ function save_komplain_produksi() {
 }
 //open form add/edit
 function open_produksi() {
-  if (editdtt.length == 0)
-            return swal('error', 'Terjad Kesalahan', 'Tidak ada kavling yang dipilih')
+  if (!Array.isArray(editdtt) || editdtt.length === 0) {
+    return swal("error", "Terjadi Kesalahan", "Tidak ada kavling yang dipilih");
+  }
 
-  //bug isi data with addmode
   if (editdtt.length > 1) {
-      swal('error', 'Terjad Kesalahan', 'Tidak bisa merubah data lebih dari 1 kavling')
-      hapus_seleksi();
-      return;
+    const kavlingShapes = editdtt.filter(function (sh) {
+      const tipe = sh && sh.data && sh.data.tipe ? String(sh.data.tipe).toLowerCase() : "";
+      const rawId = sh && sh.id ? String(sh.id) : "";
+      return tipe === "kavling" || rawId.indexOf("kav") === 0;
+    });
+
+    if (kavlingShapes.length === 0) {
+      return swal("error", "Terjadi Kesalahan", "Multi-pilih hanya mendukung data kavling");
+    }
+
+    return open_catatan_produksi_batch(kavlingShapes);
   }
 
   const role = 7,
@@ -2580,6 +2592,9 @@ function open_fproduksi(sh, role, id_kavling) {
 
   $("#t_progres_bangunan").html("0");
   $("#fm-produksi")[0].reset();
+  $("#produksi_keterangan").val("");
+  $("#prod-catatan-baru").val("");
+  resetProduksiCatatanSection(id_kavling);
   $("#last_update_checklist_prod").html("Terakhir diupdate oleh: -, pada: -");
 
   $(".id_kavling").val(id_kavling);
@@ -2589,6 +2604,7 @@ function open_fproduksi(sh, role, id_kavling) {
     base_url + "siteplan/produksi-mobile?id_kavling=" + encodeURIComponent(id_kavling),
   );
   loadProduksiHistory(id_kavling, false);
+  loadProduksiCatatanHistory(id_kavling, 1);
 
   $("#download_gambar_kerja").off("click").on("click", function () {
     simpanBtn(
@@ -2755,7 +2771,10 @@ function open_fproduksi(sh, role, id_kavling) {
           );
         }
 
-        $("#produksi_keterangan").val(r.keterangan);
+        $("#produksi_keterangan").val(r.keterangan || "");
+        if ($("#prod-latest-note-box").data("has-loaded-catatan") !== true && r.keterangan) {
+          renderProduksiLatestNoteFallback(r.keterangan);
+        }
 
         showFoto(r.files);
       }
@@ -3252,3 +3271,526 @@ function save_bayar_produksi() {
     }
   });
 }
+
+/******************************** Catatan Kavling Produksi (Single & Batch) ******************************************/
+let prodCatatanHistorySeq = 0;
+let prodCatatanCurrentKavlingId = 0;
+let prodCatatanCurrentPage = 1;
+const PROD_CATATAN_PER_PAGE = 10;
+const prodBatchSelectedMap = new Map();
+let prodBatchSelect2Initialized = false;
+
+function prodUpdateCsrfToken(token) {
+  if (!token) return;
+  if (typeof csrfHash !== "undefined") {
+    csrfHash = token;
+  }
+  if (typeof csrfName !== "undefined" && csrfName) {
+    $('input[name="' + csrfName + '"]').val(token);
+  }
+}
+
+function getProduksiProyekId() {
+  if (typeof dt_proyek === "object" && dt_proyek && dt_proyek.id_proyek) {
+    return Number(dt_proyek.id_proyek) || 0;
+  }
+  if (typeof activeProyekId === "function") {
+    return Number(activeProyekId()) || 0;
+  }
+  if (window.SIGAPP && window.SIGAPP.activeProyekId) {
+    return Number(window.SIGAPP.activeProyekId) || 0;
+  }
+  return 0;
+}
+
+function resetProduksiCatatanSection(idKavling) {
+  prodCatatanCurrentKavlingId = Number(idKavling || 0);
+  prodCatatanCurrentPage = 1;
+  prodCatatanHistorySeq++;
+
+  $("#prod-latest-note-box")
+    .data("has-loaded-catatan", false)
+    .addClass("is-empty")
+    .html("Belum ada catatan produksi.");
+  $("#prod-catatan-history-total").text("0");
+  $("#prod-catatan-history-list").html('<div class="text-muted small">Memuat riwayat catatan...</div>');
+  $("#prod-catatan-history-pagination").prop("hidden", true);
+}
+
+function renderProduksiLatestNoteFallback(rawKeterangan) {
+  const text = String(rawKeterangan || "").trim();
+  const $box = $("#prod-latest-note-box");
+  if (!$box.length) return;
+  if (!text) {
+    $box.addClass("is-empty").html("Belum ada catatan produksi.");
+    return;
+  }
+  $box.removeClass("is-empty").html(
+    '<div class="prod-catatan-latest-head">' +
+      '<span class="prod-catatan-latest-label">Catatan Terakhir Produksi</span>' +
+    "</div>" +
+    '<div class="prod-catatan-latest-text">' + escapeProduksiHistoryValue(text) + "</div>"
+  );
+}
+
+function renderProduksiLatestNoteFromApi(latestNote) {
+  const $box = $("#prod-latest-note-box");
+  if (!$box.length) return;
+  $box.data("has-loaded-catatan", true);
+
+  if (!latestNote || typeof latestNote !== "object" || !String(latestNote.catatan || "").trim()) {
+    const fallbackText = $.trim($("#produksi_keterangan").val() || "");
+    if (fallbackText) {
+      renderProduksiLatestNoteFallback(fallbackText);
+      return;
+    }
+    $box.addClass("is-empty").html("Belum ada catatan produksi.");
+    return;
+  }
+
+  const timeText = latestNote.created_at_formatted || (typeof format_datetime === "function" && latestNote.created_at ? format_datetime(latestNote.created_at) : (latestNote.created_at || "-"));
+  const authorText = latestNote.author_name || latestNote.author_username || "-";
+  const batchBadge = latestNote.batch_uuid
+    ? '<span class="scn-batch-badge"><i class="fas fa-layer-group"></i> Batch</span>'
+    : "";
+
+  $box.removeClass("is-empty").html(
+    '<div class="prod-catatan-latest-head">' +
+      '<span class="prod-catatan-latest-label">Catatan Terakhir Produksi</span>' +
+      '<div class="d-flex align-items-center" style="gap:.3rem;">' +
+        batchBadge +
+        '<span class="prod-catatan-history-time">' + escapeProduksiHistoryValue(timeText) + "</span>" +
+      "</div>" +
+    "</div>" +
+    '<div class="prod-catatan-latest-text">' + escapeProduksiHistoryValue(latestNote.catatan) + "</div>" +
+    '<div class="prod-catatan-latest-meta">Oleh: <strong>' + escapeProduksiHistoryValue(authorText) + "</strong></div>"
+  );
+}
+
+function loadProduksiCatatanHistory(idKavling, page) {
+  const targetId = Number(idKavling || prodCatatanCurrentKavlingId || 0);
+  if (!targetId) return;
+
+  const targetPage = Math.max(1, Number(page || 1));
+  const seq = ++prodCatatanHistorySeq;
+  prodCatatanCurrentKavlingId = targetId;
+  prodCatatanCurrentPage = targetPage;
+
+  const $list = $("#prod-catatan-history-list");
+  const $pagination = $("#prod-catatan-history-pagination");
+  $list.html('<div class="text-muted small"><i class="fa fa-spinner fa-spin mr-25"></i>Memuat riwayat catatan...</div>');
+  $pagination.prop("hidden", true);
+
+  $.ajax({
+    url: base_url + "api/catatan-kavling/" + encodeURIComponent(targetId) + "?departemen=produksi&page=" + encodeURIComponent(targetPage) + "&per_page=" + PROD_CATATAN_PER_PAGE,
+    type: "GET",
+    dataType: "json",
+    success: function (res) {
+      if (seq !== prodCatatanHistorySeq || Number(prodCatatanCurrentKavlingId) !== targetId) {
+        return;
+      }
+      if (res && res.token) prodUpdateCsrfToken(res.token);
+      const data = (res && res.data) ? res.data : {};
+      const latestMap = data.latest_notes && typeof data.latest_notes === "object" ? data.latest_notes : {};
+      renderProduksiLatestNoteFromApi(latestMap.produksi || null);
+      renderProduksiCatatanHistoryList(data);
+    },
+    error: function () {
+      if (seq !== prodCatatanHistorySeq || Number(prodCatatanCurrentKavlingId) !== targetId) {
+        return;
+      }
+      $list.html('<div class="text-danger small">Gagal memuat riwayat catatan produksi.</div>');
+    },
+  });
+}
+
+function renderProduksiCatatanHistoryList(data) {
+  const $list = $("#prod-catatan-history-list");
+  const $total = $("#prod-catatan-history-total");
+  const $pagination = $("#prod-catatan-history-pagination");
+  const $pageInfo = $("#prod-catatan-history-page-info");
+  const $prevBtn = $("#prod-catatan-history-prev");
+  const $nextBtn = $("#prod-catatan-history-next");
+
+  const items = Array.isArray(data.items) ? data.items : [];
+  const meta = data.meta || {};
+  const page = Math.max(1, Number(meta.page || 1));
+  const total = Math.max(0, Number(meta.total || 0));
+  const totalPages = Math.max(0, Number(meta.total_pages || 0));
+
+  prodCatatanCurrentPage = page;
+  $total.text(String(total));
+
+  if (items.length === 0) {
+    $list.html('<div class="text-muted small">Belum ada riwayat catatan produksi.</div>');
+    $pagination.prop("hidden", true);
+    return;
+  }
+
+  const html = items.map(function (item) {
+    const timeText = item.created_at_formatted || (typeof format_datetime === "function" && item.created_at ? format_datetime(item.created_at) : (item.created_at || "-"));
+    const authorText = item.author_name || item.author_username || "-";
+    const batchBadge = item.batch_uuid
+      ? '<span class="scn-batch-badge"><i class="fas fa-layer-group"></i> Batch</span>'
+      : "";
+
+    return (
+      '<div class="prod-catatan-history-item">' +
+        '<div class="prod-catatan-history-head">' +
+          '<div>' + batchBadge + "</div>" +
+          '<span class="prod-catatan-history-time">' + escapeProduksiHistoryValue(timeText) + "</span>" +
+        "</div>" +
+        '<div class="prod-catatan-history-text">' + escapeProduksiHistoryValue(item.catatan || "") + "</div>" +
+        '<div class="prod-catatan-history-author">Oleh: <strong>' + escapeProduksiHistoryValue(authorText) + "</strong></div>" +
+      "</div>"
+    );
+  }).join("");
+
+  $list.html(html);
+
+  if (totalPages > 1) {
+    $pageInfo.text("Hal " + page + " / " + totalPages);
+    $prevBtn.prop("disabled", page <= 1);
+    $nextBtn.prop("disabled", page >= totalPages);
+    $pagination.prop("hidden", false);
+  } else {
+    $pagination.prop("hidden", true);
+  }
+}
+
+function submitSingleProduksiCatatan() {
+  const idKavling = Number($(".id_kavling").val() || prodCatatanCurrentKavlingId || 0);
+  const catatan = $.trim($("#prod-catatan-baru").val() || "");
+
+  if (!idKavling) {
+    return swal("error", "Kavling tidak ditemukan");
+  }
+  if (!catatan) {
+    $("#prod-catatan-baru").focus();
+    return Swal.fire({
+      icon: "warning",
+      title: "Catatan masih kosong",
+      text: "Tulis catatan produksi terlebih dahulu sebelum menambahkan.",
+      timer: 1600,
+      showConfirmButton: false,
+    });
+  }
+
+  const $btn = $("#btn-prod-append-catatan");
+  $btn.prop("disabled", true).html('<i class="fa fa-spinner fa-spin mr-25"></i>Menyimpan...');
+
+  const payload = {
+    departemen: "produksi",
+    id_kavling: [idKavling],
+    catatan: catatan,
+    konteks: "progress",
+  };
+  if (typeof csrfName !== "undefined" && csrfName && typeof csrfHash !== "undefined") {
+    payload[csrfName] = csrfHash;
+  }
+
+  $.ajax({
+    url: base_url + "api/catatan-kavling",
+    type: "POST",
+    contentType: "application/json; charset=utf-8",
+    headers: typeof csrfHash !== "undefined" && csrfHash ? { "X-CSRF-TOKEN": csrfHash } : {},
+    data: JSON.stringify(payload),
+    dataType: "json",
+    success: function (res) {
+      if (res && res.token) prodUpdateCsrfToken(res.token);
+      $("#prod-catatan-baru").val("");
+      $("#produksi_keterangan").val(catatan);
+      loadProduksiCatatanHistory(idKavling, 1);
+      loadProduksiHistory(idKavling, false);
+      if (typeof load_kavling === "function") {
+        load_kavling();
+      }
+      Swal.fire({
+        icon: "success",
+        title: (res && res.messages) || "Catatan produksi ditambahkan",
+        timer: 1400,
+        showConfirmButton: false,
+      });
+    },
+    error: function (xhr) {
+      const resp = (xhr && xhr.responseJSON) ? xhr.responseJSON : {};
+      if (resp.token) prodUpdateCsrfToken(resp.token);
+      Swal.fire({
+        icon: "error",
+        title: "Gagal menyimpan catatan",
+        text: resp.messages || "Terjadi kesalahan saat menyimpan catatan produksi.",
+      });
+    },
+    complete: function () {
+      $btn.prop("disabled", false).html('<i class="fas fa-plus mr-25"></i>Tambah Catatan');
+    },
+  });
+}
+
+function normalizeBatchKavlingEntry(item) {
+  if (!item) return null;
+  if (item.data && item.id) {
+    const d = item.data || {};
+    const idKav = Number(d.id_kavling || String(item.id).replace(/^kav/i, "")) || 0;
+    if (!idKav) return null;
+    const label = (d.nama_jalan ? d.nama_jalan + " " : "") + "No. " + (d.no_kavling || idKav)
+      + (d.nama_konsumen ? " (" + d.nama_konsumen + ")" : "");
+    return { id_kavling: idKav, label: label };
+  }
+  const idKav = Number(item.id_kavling || item.id || 0);
+  if (!idKav) return null;
+  const label = item.label || item.text || (
+    (item.nama_jalan ? item.nama_jalan + " " : "") + "No. " + (item.no_kavling || idKav)
+    + (item.nama_konsumen ? " (" + item.nama_konsumen + ")" : "")
+  );
+  return { id_kavling: idKav, label: label };
+}
+
+function renderProdBatchChips() {
+  const $wrap = $("#prod-batch-selected-chips");
+  const $count = $("#prod-batch-selected-count");
+  const items = Array.from(prodBatchSelectedMap.values());
+
+  $count.html('<i class="fas fa-th-large"></i> ' + items.length + " Kavling Dipilih");
+
+  if (items.length === 0) {
+    $wrap.html('<span class="text-muted small">Belum ada kavling dipilih. Pilih dari siteplan atau cari melalui kolom di bawah.</span>');
+    return;
+  }
+
+  $wrap.html(items.map(function (it) {
+    return (
+      '<span class="prod-batch-chip">' +
+        "<span>" + escapeProduksiHistoryValue(it.label) + "</span>" +
+        '<button type="button" class="prod-batch-chip-remove" data-id-kavling="' + escapeProduksiHistoryValue(it.id_kavling) + '" title="Hapus dari daftar" aria-label="Hapus kavling">&times;</button>' +
+      "</span>"
+    );
+  }).join(""));
+}
+
+function syncProdBatchSelect2FromMap() {
+  const $sel = $("#prod-batch-kavling-select");
+  if (!$sel.length) return;
+
+  const selectedIds = [];
+  prodBatchSelectedMap.forEach(function (entry, id) {
+    const key = String(id);
+    selectedIds.push(key);
+    if ($sel.find('option[value="' + key + '"]').length === 0) {
+      $sel.append(new Option(entry.label, key, true, true));
+    }
+  });
+  $sel.val(selectedIds).trigger("change.select2");
+}
+
+function ensureProdBatchSelect2() {
+  const $sel = $("#prod-batch-kavling-select");
+  if (!$sel.length || prodBatchSelect2Initialized || typeof $.fn.select2 !== "function") return;
+  prodBatchSelect2Initialized = true;
+
+  $sel.select2({
+    placeholder: "Cari jalan, nomor kavling, atau konsumen...",
+    width: "100%",
+    dropdownParent: $("#modal_produksi_catatan_batch"),
+    ajax: {
+      url: base_url + "api/produksi/getKavling",
+      dataType: "json",
+      delay: 250,
+      method: "post",
+      data: function (params) {
+        const reqData = {
+          search: params.term || "",
+          id_proyek: getProduksiProyekId(),
+        };
+        if (typeof csrfName !== "undefined" && csrfName && typeof csrfHash !== "undefined") {
+          reqData[csrfName] = csrfHash;
+        }
+        return reqData;
+      },
+      processResults: function (response) {
+        if (response && response.token) prodUpdateCsrfToken(response.token);
+        const rows = Array.isArray(response && response.data) ? response.data : [];
+        return {
+          results: rows.map(function (item) {
+            const entry = normalizeBatchKavlingEntry(item);
+            return {
+              id: String(entry.id_kavling),
+              text: entry.label,
+              raw: entry,
+            };
+          }),
+        };
+      },
+      cache: true,
+    },
+  }).on("select2:select", function (e) {
+    const data = e.params && e.params.data ? e.params.data : null;
+    if (data && data.id) {
+      const idNum = Number(data.id);
+      if (idNum > 0) {
+        prodBatchSelectedMap.set(idNum, { id_kavling: idNum, label: data.text || ("Kavling #" + idNum) });
+        renderProdBatchChips();
+      }
+    }
+  }).on("select2:unselect", function (e) {
+    const data = e.params && e.params.data ? e.params.data : null;
+    if (data && data.id) {
+      prodBatchSelectedMap.delete(Number(data.id));
+      renderProdBatchChips();
+    }
+  });
+}
+
+window.open_catatan_produksi_batch = function (preselectedItems) {
+  const $modal = $("#modal_produksi_catatan_batch");
+  if (!$modal.length) {
+    return swal("error", "Modal catatan multi-kavling tidak tersedia");
+  }
+
+  prodBatchSelectedMap.clear();
+  const sourceList = Array.isArray(preselectedItems)
+    ? preselectedItems
+    : (typeof editdtt !== "undefined" && Array.isArray(editdtt) ? editdtt : []);
+
+  sourceList.forEach(function (item) {
+    const entry = normalizeBatchKavlingEntry(item);
+    if (entry && entry.id_kavling > 0) {
+      prodBatchSelectedMap.set(entry.id_kavling, entry);
+    }
+  });
+
+  ensureProdBatchSelect2();
+  $("#prod-batch-catatan-input").val("");
+  renderProdBatchChips();
+  syncProdBatchSelect2FromMap();
+
+  $modal.modal({
+    backdrop: "static",
+    keyboard: false,
+  });
+};
+
+function submitProdCatatanBatch() {
+  const ids = Array.from(prodBatchSelectedMap.keys());
+  const catatan = $.trim($("#prod-batch-catatan-input").val() || "");
+
+  if (ids.length === 0) {
+    return Swal.fire({
+      icon: "warning",
+      title: "Belum ada kavling dipilih",
+      text: "Pilih minimal 1 kavling terlebih dahulu.",
+    });
+  }
+  if (!catatan) {
+    $("#prod-batch-catatan-input").focus();
+    return Swal.fire({
+      icon: "warning",
+      title: "Catatan masih kosong",
+      text: "Silakan isi catatan produksi sebelum menyimpan.",
+    });
+  }
+
+  const $btn = $("#btn-submit-prod-catatan-batch");
+  $btn.prop("disabled", true).html('<i class="fa fa-spinner fa-spin mr-50"></i>Menyimpan...');
+
+  const payload = {
+    departemen: "produksi",
+    id_kavling: ids,
+    catatan: catatan,
+    konteks: "progress",
+  };
+  if (typeof csrfName !== "undefined" && csrfName && typeof csrfHash !== "undefined") {
+    payload[csrfName] = csrfHash;
+  }
+
+  $.ajax({
+    url: base_url + "api/catatan-kavling",
+    type: "POST",
+    contentType: "application/json; charset=utf-8",
+    headers: typeof csrfHash !== "undefined" && csrfHash ? { "X-CSRF-TOKEN": csrfHash } : {},
+    data: JSON.stringify(payload),
+    dataType: "json",
+    success: function (res) {
+      if (res && res.token) prodUpdateCsrfToken(res.token);
+      const count = (res && res.data && res.data.count) ? res.data.count : ids.length;
+      const isBatch = Boolean(res && res.data && res.data.batch_uuid);
+
+      if (typeof load_kavling === "function") {
+        load_kavling();
+      }
+      if (typeof hapus_seleksi === "function") {
+        hapus_seleksi();
+      }
+
+      Swal.fire({
+        icon: "success",
+        title: "Catatan Produksi Tersimpan",
+        html: "Berhasil mencatat ke <strong>" + escapeProduksiHistoryValue(count) + "</strong> kavling"
+          + (isBatch ? ' <span class="badge badge-light-primary ml-25">Batch</span>' : "") + ".",
+        timer: 1800,
+        showConfirmButton: false,
+      }).then(function () {
+        $("#modal_produksi_catatan_batch").modal("hide");
+      });
+    },
+    error: function (xhr) {
+      const resp = (xhr && xhr.responseJSON) ? xhr.responseJSON : {};
+      if (resp.token) prodUpdateCsrfToken(resp.token);
+      Swal.fire({
+        icon: "error",
+        title: "Gagal Menyimpan Catatan",
+        text: resp.messages || "Terjadi kesalahan saat menyimpan catatan multi-kavling.",
+      });
+    },
+    complete: function () {
+      $btn.prop("disabled", false).html('<i class="fas fa-save mr-50"></i>Simpan Catatan ke Semua Kavling');
+    },
+  });
+}
+
+$(document)
+  .off("click.prodCatatanAppend", "#btn-prod-append-catatan")
+  .on("click.prodCatatanAppend", "#btn-prod-append-catatan", submitSingleProduksiCatatan);
+
+$(document)
+  .off("click.prodCatatanPrev", "#prod-catatan-history-prev")
+  .on("click.prodCatatanPrev", "#prod-catatan-history-prev", function () {
+    if (prodCatatanCurrentPage > 1) {
+      loadProduksiCatatanHistory(prodCatatanCurrentKavlingId, prodCatatanCurrentPage - 1);
+    }
+  });
+
+$(document)
+  .off("click.prodCatatanNext", "#prod-catatan-history-next")
+  .on("click.prodCatatanNext", "#prod-catatan-history-next", function () {
+    loadProduksiCatatanHistory(prodCatatanCurrentKavlingId, prodCatatanCurrentPage + 1);
+  });
+
+$(document)
+  .off("click.prodOpenBatchFromModal", "#btn-prod-open-catatan-batch")
+  .on("click.prodOpenBatchFromModal", "#btn-prod-open-catatan-batch", function () {
+    const idKav = Number($(".id_kavling").val() || prodCatatanCurrentKavlingId || 0);
+    const labelRaw = $.trim($("#label_alamat7").text() || "").replace(/\s+/g, " ");
+    const seed = idKav > 0 ? [{ id_kavling: idKav, label: labelRaw || ("Kavling #" + idKav) }] : [];
+    $("#modal_divisi7").one("hidden.bs.modal", function () {
+      open_catatan_produksi_batch(seed);
+    }).modal("hide");
+  });
+
+$(document)
+  .off("click.prodBatchRemoveChip", "#prod-batch-selected-chips .prod-batch-chip-remove")
+  .on("click.prodBatchRemoveChip", "#prod-batch-selected-chips .prod-batch-chip-remove", function () {
+    const idKav = Number($(this).data("id-kavling") || 0);
+    if (idKav > 0) {
+      prodBatchSelectedMap.delete(idKav);
+      renderProdBatchChips();
+      syncProdBatchSelect2FromMap();
+    }
+  });
+
+$(document)
+  .off("submit.prodBatchSubmit", "#fm-produksi-catatan-batch")
+  .on("submit.prodBatchSubmit", "#fm-produksi-catatan-batch", function (e) {
+    e.preventDefault();
+    submitProdCatatanBatch();
+  });

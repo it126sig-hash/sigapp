@@ -232,6 +232,13 @@ $routes->group('api/kalendar', ['namespace' => 'App\Controllers\Api\Siteplan', '
     $routes->get('meta', 'KalendarController::meta');
 });
 
+// ── Modul Catatan Kavling (API Routes) ──
+$routes->group('api/catatan-kavling', ['namespace' => 'App\Controllers\Api\Siteplan', 'filter' => 'login'], static function ($routes) {
+    $routes->get('meta', 'CatatanKavlingController::meta');
+    $routes->post('', 'CatatanKavlingController::create');
+    $routes->get('(:num)', 'CatatanKavlingController::history/$1');
+});
+
 
 
 // $routes->get("bank", 'ListBank::index');
@@ -637,6 +644,7 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
     $routes->match(['get', 'post'], 'cashout-v2/list', 'Cashout\CashoutV2Controller::list');
     $routes->get('cashout-v2/detail/(:num)', 'Cashout\CashoutV2Controller::detail/$1');
     $routes->post('cashout-v2/save', 'Cashout\CashoutV2Controller::save');
+    $routes->post('cashout-v2/update-coa/(:num)', 'Cashout\CashoutV2Controller::updateCoa/$1');
     $routes->post('cashout-v2/void/(:num)', 'Cashout\CashoutV2Controller::void/$1');
     $routes->get('cashout-v2/kavling-options', 'Cashout\CashoutV2Controller::kavlingOptions');
     $routes->get('cashout-v2/kavling/(:num)', 'Cashout\CashoutV2Controller::kavlingContext/$1');

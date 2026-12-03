@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-11-30 15:49:51` @ `ae7c366`  
+**Last Synced:** `2026-12-02 20:49:04` @ `6a3d481`  
 
 ## Purpose
 Modul inti (*Core Domain*) yang bertanggung jawab atas eksekusi transaksi jual-beli unit kavling, pengelolaan master daftar harga (*pricelist* `hargajual` & lampiran dokumen SK `file_hargajual`), penetapan harga jual akhir unit kavling (`set_harga`), pergantian konsumen (*consumer replacement*), pembaruan status transaksi & perintah bangun, serta alur pengajuan dan persetujuan pembukaan/request unit kavling (`kavling_request`). Dibangun dengan arsitektur modular **Thin Controller → Service → Repository**, pemisahan tegas antara Web Controller dan API Controller, serta dukungan penuh kontrak **`RAW_JSON_READY`** (`?format=raw` dan endpoint `/meta`) untuk kesiapan integrasi SPA/Mobile.
@@ -147,7 +147,7 @@ Modul inti (*Core Domain*) yang bertanggung jawab atas eksekusi transaksi jual-b
 - `app/Controllers/Api/Transaksi/KavlingController.php` (45 baris, 1 public methods: `getList()`)
 
 ### Services (3)
-- `app/Services/Transaksi/TransaksiService.php` (1087 baris, 9 public methods)
+- `app/Services/Transaksi/TransaksiService.php` (1116 baris, 9 public methods)
 - `app/Services/Transaksi/KavlingRequestService.php` (1385 baris, 8 public methods)
 - `app/Services/Transaksi/HargaJualService.php` (576 baris, 11 public methods)
 

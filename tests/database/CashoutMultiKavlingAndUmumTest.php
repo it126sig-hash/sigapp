@@ -909,6 +909,266 @@ final class CashoutMultiKavlingAndUmumTest extends CIUnitTestCase
         $this->assertSame(225000.0, (float) $afterSave['riwayat_bayar'][0]->nominal);
     }
 
+    public function testFilterTanpaCoaAndLegacyNullProyekKavlingVisibility(): void
+    {
+        // 1. Transaksi baru dengan COA lengkap pada Proyek 10
+        $withCoa = $this->cashoutService->saveCashOutV2([
+            'id_proyek'       => 10,
+            'id_item_cashout' => 1,
+            'id_coa'          => 101,
+            'tanggal_bayar'   => '2026-11-26',
+            'total'           => 300000,
+            'target_type'     => 'kavling',
+            'kavling_ids'     => [101],
+            'keterangan'      => 'Sudah punya COA',
+        ], null, 9);
+        $this->assertTrue($withCoa['success']);
+
+        // 2. Transaksi lama tanpa id_proyek & tanpa id_coa, namun punya id_kavling (Proyek 10)
+        $this->testDb->table('cashout')->insert([
+            'id_kavling'      => 102,
+            'id_item_cashout' => 1,
+            'nominal'         => 175000,
+            'total'           => 175000,
+            'tanggal_bayar'   => '2026-11-25',
+            'keterangan'      => 'Transaksi lama kavling tanpa proyek dan COA',
+            'no_voucher'      => 'CO/2026/11/9001',
+            'id_proyek'       => null,
+            'id_coa'          => null,
+            'coa_no_akun'     => null,
+            'coa_nama_akun'   => null,
+            'status'          => 'paid',
+            'is_deleted'      => 0,
+            'add_by'          => 9,
+            'created_at'      => '2026-11-25 10:00:00',
+        ]);
+        $legacyKavlingId = (int) $this->testDb->insertID();
+
+        // 3. Transaksi lama proyek 20 tanpa COA -> tidak boleh muncul di filter Proyek 10
+        $this->testDb->table('cashout')->insert([
+            'id_kavling'      => 201,
+            'id_item_cashout' => 1,
+            'nominal'         => 99000,
+            'total'           => 99000,
+            'tanggal_bayar'   => '2026-11-25',
+            'keterangan'      => 'Transaksi lama proyek Beta',
+            'no_voucher'      => 'CO/2026/11/9002',
+            'id_proyek'       => null,
+            'id_coa'          => null,
+            'status'          => 'paid',
+            'is_deleted'      => 0,
+            'add_by'          => 9,
+            'created_at'      => '2026-11-25 10:00:00',
+        ]);
+
+        // 4. Transaksi dengan id_coa terisi namun snapshot nama/no kosong -> fallback ke master coa
+        $this->testDb->table('cashout')->insert([
+            'id_kavling'      => 103,
+            'id_item_cashout' => 1,
+            'nominal'         => 125000,
+            'total'           => 125000,
+            'tanggal_bayar'   => '2026-11-24',
+            'keterangan'      => 'COA tanpa snapshot',
+            'no_voucher'      => 'CO/2026/11/9003',
+            'id_proyek'       => 10,
+            'id_coa'          => 101,
+            'coa_no_akun'     => null,
+            'coa_nama_akun'   => null,
+            'status'          => 'paid',
+            'is_deleted'      => 0,
+            'add_by'          => 9,
+            'created_at'      => '2026-11-24 10:00:00',
+        ]);
+        $snapshotMissingId = (int) $this->testDb->insertID();
+
+        // Filter Proyek 10 tanpa filter COA: transaksi lama kavling 102 harus ikut tampil dengan has_coa=false
+        $allProyek10 = $this->cashoutService->getListV2(['id_proyek' => 10], 9);
+        $this->assertCount(3, $allProyek10['rows']);
+
+        $byId = [];
+        foreach ($allProyek10['rows'] as $row) {
+            $byId[(int) $row['id']] = $row;
+        }
+        $this->assertTrue($byId[(int) $withCoa['data']['id']]['has_coa']);
+        $this->assertFalse($byId[$legacyKavlingId]['has_coa']);
+        $this->assertSame(10, $byId[$legacyKavlingId]['id_proyek']);
+        $this->assertSame('Proyek Alpha', $byId[$legacyKavlingId]['nama_proyek']);
+        $this->assertNull($byId[$legacyKavlingId]['coa_no_akun']);
+
+        // Fallback master COA saat snapshot kosong
+        $this->assertTrue($byId[$snapshotMissingId]['has_coa']);
+        $this->assertSame('6101', $byId[$snapshotMissingId]['coa_no_akun']);
+        $this->assertSame('Biaya Listrik PLN', $byId[$snapshotMissingId]['coa_nama_akun']);
+
+        // Filter id_coa = 'none', '0', 'tanpa_coa'
+        foreach (['none', '0', 'tanpa_coa'] as $filterVal) {
+            $tanpaCoa = $this->cashoutService->getListV2([
+                'id_proyek' => 10,
+                'id_coa'    => $filterVal,
+            ], 9);
+            $this->assertCount(1, $tanpaCoa['rows']);
+            $this->assertSame($legacyKavlingId, $tanpaCoa['rows'][0]['id']);
+            $this->assertFalse($tanpaCoa['rows'][0]['has_coa']);
+        }
+
+        // Detail untuk transaksi lama tetap resolve id_proyek
+        $detail = $this->cashoutService->getDetailV2($legacyKavlingId, 9);
+        $this->assertNotNull($detail);
+        $this->assertSame(10, $detail['id_proyek']);
+        $this->assertFalse($detail['has_coa']);
+    }
+
+    public function testUpdateCashOutCoaValidationsProjectResolutionAndInvariants(): void
+    {
+        $meta = $this->cashoutService->getMetaV2(10);
+        $this->assertArrayHasKey('can_edit_coa', $meta['permissions']);
+        $this->assertIsBool($meta['permissions']['can_edit_coa']);
+
+        // 1. Siapkan transaksi lama (id_proyek = null, id_coa = null) dengan alokasi kavling & ledger (id_proyek = null)
+        $this->testDb->table('cashout')->insert([
+            'id_kavling'      => 101,
+            'id_item_cashout' => 1,
+            'nominal'         => 450000,
+            'total'           => 450000,
+            'tanggal_bayar'   => '2026-11-20',
+            'keterangan'      => 'Cashout lama perlu dilengkapi COA',
+            'no_voucher'      => 'CO/2026/11/9100',
+            'id_proyek'       => null,
+            'id_coa'          => null,
+            'status'          => 'paid',
+            'is_deleted'      => 0,
+            'add_by'          => 9,
+            'created_at'      => '2026-11-20 08:00:00',
+        ]);
+        $legacyId = (int) $this->testDb->insertID();
+
+        // Sebelum cashout_alokasi diisi, getListV2 & getDetailV2 tetap harus me-resolve label kavling spesifik
+        $preList = $this->cashoutService->getListV2(['id_proyek' => 10, 'id_coa' => 'none'], 9);
+        $this->assertCount(1, $preList['rows']);
+        $this->assertSame('Blok A No 1', $preList['rows'][0]['kavling_summary']);
+        $preDetail = $this->cashoutService->getDetailV2($legacyId, 9);
+        $this->assertSame('Blok A No 1', $preDetail['kavling_summary']);
+
+        $this->testDb->table('cashout_alokasi')->insert([
+            'id_cashout'      => $legacyId,
+            'target_type'     => 'kavling',
+            'id_kavling'      => 101,
+            'nominal'         => 450000,
+            'allocation_type' => 'direct',
+            'created_at'      => '2026-11-20 08:00:00',
+            'updated_at'      => '2026-11-20 08:00:00',
+        ]);
+        $alokasiId = (int) $this->testDb->insertID();
+
+        $this->testDb->table('finance_ledger')->insert([
+            'direction'         => 'expense',
+            'source_type'       => FinanceLedgerService::SOURCE_CASHOUT_ALOKASI,
+            'source_id'         => $alokasiId,
+            'source_detail_id'  => $legacyId,
+            'id_kavling'        => 101,
+            'id_proyek'         => null,
+            'nominal'           => 450000,
+            'tanggal_transaksi' => '2026-11-20',
+            'label'             => 'Cashout Keuangan',
+            'status'            => 'active',
+            'is_deleted'        => 0,
+            'add_by'            => 9,
+            'created_at'        => '2026-11-20 08:00:00',
+        ]);
+
+        // Validasi penolakan: header COA (100), nonaktif COA (103), beda proyek (201), dan kas non-leaf (100)
+        $errHeader = $this->cashoutService->updateCashOutCoa($legacyId, ['id_coa' => 100], 9);
+        $this->assertFalse($errHeader['success']);
+        $this->assertSame(422, $errHeader['status_code']);
+
+        $errInactive = $this->cashoutService->updateCashOutCoa($legacyId, ['id_coa' => 103], 9);
+        $this->assertFalse($errInactive['success']);
+        $this->assertSame(422, $errInactive['status_code']);
+
+        $errCrossProject = $this->cashoutService->updateCashOutCoa($legacyId, ['id_coa' => 201], 9);
+        $this->assertFalse($errCrossProject['success']);
+        $this->assertSame(422, $errCrossProject['status_code']);
+
+        $errKasHeader = $this->cashoutService->updateCashOutCoa($legacyId, [
+            'id_coa'     => 101,
+            'id_coa_kas' => 100,
+        ], 9);
+        $this->assertFalse($errKasHeader['success']);
+        $this->assertSame(422, $errKasHeader['status_code']);
+
+        // Sukses update COA biaya + kas pada transaksi lama -> proyek otomatis terisi 10, nominal/alokasi/ledger tetap utuh
+        $updated = $this->cashoutService->updateCashOutCoa($legacyId, [
+            'id_coa'     => 101,
+            'id_coa_kas' => 102,
+        ], 7);
+        $this->assertTrue($updated['success']);
+        $this->assertSame(200, $updated['status_code']);
+        $this->assertSame(10, $updated['data']['id_proyek']);
+        $this->assertSame(101, $updated['data']['id_coa']);
+        $this->assertTrue($updated['data']['has_coa']);
+        $this->assertSame('6101', $updated['data']['coa_no_akun']);
+        $this->assertSame('Biaya Listrik PLN', $updated['data']['coa_nama_akun']);
+        $this->assertSame(102, $updated['data']['id_coa_kas']);
+        $this->assertSame('1101', $updated['data']['coa_kas_no_akun']);
+        $this->assertSame(450000.0, $updated['data']['total']);
+        $this->assertSame(7, $updated['data']['edit_by']);
+
+        $ledgerRow = $this->testDb->table('finance_ledger')->where('source_detail_id', $legacyId)->get()->getRowArray();
+        $this->assertSame(10, (int) $ledgerRow['id_proyek']);
+        $this->assertSame(450000.0, (float) $ledgerRow['nominal']);
+        $this->assertSame('active', $ledgerRow['status']);
+
+        $alokasiRows = $this->testDb->table('cashout_alokasi')->where('id_cashout', $legacyId)->get()->getResultArray();
+        $this->assertCount(1, $alokasiRows);
+        $this->assertSame(450000.0, (float) $alokasiRows[0]['nominal']);
+
+        // Tidak lagi muncul di filter Tanpa COA
+        $afterNone = $this->cashoutService->getListV2(['id_proyek' => 10, 'id_coa' => 'none'], 9);
+        $this->assertCount(0, $afterNone['rows']);
+
+        // 2. Transaksi umum lama tanpa id_proyek & tanpa kavling -> wajib kirim id_proyek
+        $this->testDb->table('cashout')->insert([
+            'id_kavling'      => null,
+            'id_item_cashout' => 2,
+            'nominal'         => 80000,
+            'total'           => 80000,
+            'tanggal_bayar'   => '2026-11-21',
+            'keterangan'      => 'Biaya umum lama tanpa proyek',
+            'no_voucher'      => 'CO/2026/11/9101',
+            'id_proyek'       => null,
+            'id_coa'          => null,
+            'status'          => 'paid',
+            'is_deleted'      => 0,
+            'add_by'          => 9,
+            'created_at'      => '2026-11-21 08:00:00',
+        ]);
+        $legacyUmumId = (int) $this->testDb->insertID();
+
+        $missingProyek = $this->cashoutService->updateCashOutCoa($legacyUmumId, ['id_coa' => 101], 9);
+        $this->assertFalse($missingProyek['success']);
+        $this->assertSame(422, $missingProyek['status_code']);
+
+        $umumOk = $this->cashoutService->updateCashOutCoa($legacyUmumId, [
+            'id_proyek' => 10,
+            'id_coa'    => 101,
+        ], 9);
+        $this->assertTrue($umumOk['success']);
+        $this->assertSame(10, $umumOk['data']['id_proyek']);
+        $this->assertSame(101, $umumOk['data']['id_coa']);
+
+        // 3. Tolak transaksi yang sudah void & transaksi tidak ditemukan
+        $voidRes = $this->cashoutService->voidCashOut($legacyId, 'Uji void', 9);
+        $this->assertTrue($voidRes['success']);
+
+        $errVoid = $this->cashoutService->updateCashOutCoa($legacyId, ['id_coa' => 101], 9);
+        $this->assertFalse($errVoid['success']);
+        $this->assertSame(422, $errVoid['status_code']);
+
+        $errNotFound = $this->cashoutService->updateCashOutCoa(999999, ['id_coa' => 101], 9);
+        $this->assertFalse($errNotFound['success']);
+        $this->assertSame(404, $errNotFound['status_code']);
+    }
+
     private function createSchema(): void
     {
         $this->testDb->query('CREATE TABLE proyek (id_proyek INTEGER PRIMARY KEY, nama_proyek TEXT, kode_keuangan TEXT, order_by INTEGER, deleted_at TEXT)');
