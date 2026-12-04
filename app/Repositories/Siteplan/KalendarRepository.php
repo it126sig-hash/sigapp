@@ -37,7 +37,7 @@ class KalendarRepository
     public function getPembayaranEvents(int $idProyek, string $start, string $end): array
     {
         return $this->db->table('log_pembayaran as lp')
-            ->select('lp.tanggal_bayar, lp.nominal, lp.keterangan')
+            ->select('lp.tanggal_bayar, lp.nominal, lp.keterangan, lp.id_mkdt, kavling.id_kavling, jalan.nama_jalan, kavling.no_kavling')
             ->join('mkdt', 'mkdt.id_mkdt = lp.id_mkdt')
             ->join('kavling', 'kavling.id_kavling = mkdt.id_kavling')
             ->join('jalan', 'jalan.id_jalan = kavling.id_jalan')
@@ -53,7 +53,7 @@ class KalendarRepository
     public function getJatuhTempoEvents(int $idProyek, string $start, string $end): array
     {
         return $this->db->table('keuangan')
-            ->select('keuangan.jatuh_tempo_tgl, konsumen.nama_konsumen, jalan.nama_jalan, kavling.no_kavling, tipe.tipe_rumah')
+            ->select('keuangan.jatuh_tempo_tgl, keuangan.id_mkdt, keuangan.nominal, keuangan.berita_acara, kavling.id_kavling, konsumen.nama_konsumen, jalan.nama_jalan, kavling.no_kavling, tipe.tipe_rumah')
             ->join('mkdt', 'mkdt.id_mkdt = keuangan.id_mkdt')
             ->join('konsumen', 'konsumen.id_konsumen = keuangan.id_mkdt')
             ->join('kavling', 'kavling.id_kavling = mkdt.id_kavling')
@@ -72,6 +72,8 @@ class KalendarRepository
     {
         return $this->db->table('mkdt')
             ->select('
+                mkdt.id_mkdt,
+                kavling.id_kavling,
                 mkdt.akad,
                 mkdt.rencana_akad_tgl,
                 mkdt.akad_tgl,

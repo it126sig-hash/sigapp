@@ -27,10 +27,63 @@ class TargetKerjaRepository
 
     public function listByProyek(int $idProyek, array $filters = []): array
     {
+        $sort    = strtolower(trim((string) ($filters['sort'] ?? 'deadline_asc')));
+        $builder = $this->buildListQuery($idProyek, $filters);
+
+        switch ($sort) {
+            case 'updated_desc':
+                $builder->orderBy('tk.updated_at', 'DESC')
+                    ->orderBy('tk.id', 'DESC');
+                break;
+
+            case 'urgensi_desc':
+                $builder->orderBy(
+                    "CASE tk.urgensi WHEN 'urgent' THEN 1 WHEN 'tinggi' THEN 2 WHEN 'normal' THEN 3 WHEN 'rendah' THEN 4 ELSE 5 END",
+                    'ASC',
+                    false
+                )
+                    ->orderBy('tk.tanggal_target', 'ASC')
+                    ->orderBy('tk.id', 'DESC');
+                break;
+
+            case 'deadline_asc':
+            default:
+                $builder->orderBy('tk.tanggal_target', 'ASC')
+                    ->orderBy('tk.updated_at', 'DESC')
+                    ->orderBy('tk.id', 'DESC');
+                break;
+        }
+
+        $limit  = isset($filters['limit']) ? (int) $filters['limit'] : null;
+        $offset = isset($filters['offset']) ? max(0, (int) $filters['offset']) : 0;
+        if ($limit === null && (isset($filters['page']) || isset($filters['per_page']))) {
+            $page    = max(1, (int) ($filters['page'] ?? 1));
+            $perPage = max(1, min(100, (int) ($filters['per_page'] ?? 20)));
+            $limit   = $perPage;
+            $offset  = ($page - 1) * $perPage;
+        }
+        if ($limit !== null && $limit > 0) {
+            $builder->limit($limit, $offset);
+        }
+
+        $rows = $builder->get()->getResultArray();
+        if ($rows === []) {
+            return [];
+        }
+
+        return $this->hydrateTargetRows($rows, false);
+    }
+
+    public function countByProyek(int $idProyek, array $filters = []): int
+    {
+        return (int) $this->buildListQuery($idProyek, $filters)->countAllResults();
+    }
+
+    private function buildListQuery(int $idProyek, array $filters = []): \CodeIgniter\Database\BaseBuilder
+    {
         $status  = strtolower(trim((string) ($filters['status'] ?? 'aktif')));
         $urgensi = strtolower(trim((string) ($filters['urgensi'] ?? '')));
         $q       = trim((string) ($filters['q'] ?? ''));
-        $sort    = strtolower(trim((string) ($filters['sort'] ?? 'deadline_asc')));
 
         $matchingKavlingTargetIds = $q !== ''
             ? $this->findTargetIdsMatchingKavlingSearch($idProyek, $q)
@@ -71,36 +124,7 @@ class TargetKerjaRepository
             $builder->groupEnd();
         }
 
-        switch ($sort) {
-            case 'updated_desc':
-                $builder->orderBy('tk.updated_at', 'DESC')
-                    ->orderBy('tk.id', 'DESC');
-                break;
-
-            case 'urgensi_desc':
-                $builder->orderBy(
-                    "CASE tk.urgensi WHEN 'urgent' THEN 1 WHEN 'tinggi' THEN 2 WHEN 'normal' THEN 3 WHEN 'rendah' THEN 4 ELSE 5 END",
-                    'ASC',
-                    false
-                )
-                    ->orderBy('tk.tanggal_target', 'ASC')
-                    ->orderBy('tk.id', 'DESC');
-                break;
-
-            case 'deadline_asc':
-            default:
-                $builder->orderBy('tk.tanggal_target', 'ASC')
-                    ->orderBy('tk.updated_at', 'DESC')
-                    ->orderBy('tk.id', 'DESC');
-                break;
-        }
-
-        $rows = $builder->get()->getResultArray();
-        if ($rows === []) {
-            return [];
-        }
-
-        return $this->hydrateTargetRows($rows, false);
+        return $builder;
     }
 
     /**

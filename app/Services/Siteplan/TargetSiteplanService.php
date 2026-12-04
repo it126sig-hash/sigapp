@@ -686,9 +686,31 @@ class TargetSiteplanService
         return $this->get($idTarget);
     }
 
-    public function history(int $idTarget): array
+    public function history(int $idTarget, ?int $page = null, ?int $perPage = null): array
     {
-        return $this->repository->getHistory($idTarget);
+        if ($page === null && $perPage === null) {
+            return $this->repository->getHistory($idTarget);
+        }
+
+        $resolvedPage    = max(1, $page ?? 1);
+        $resolvedPerPage = max(1, min(100, $perPage ?? 20));
+        $offset          = ($resolvedPage - 1) * $resolvedPerPage;
+        $total           = $this->repository->countTargetHistory($idTarget);
+        $items           = $total > 0
+            ? $this->repository->getHistory($idTarget, $resolvedPerPage, $offset, $total)
+            : [];
+        $totalPages      = $total > 0 ? (int) ceil($total / $resolvedPerPage) : 0;
+
+        return [
+            'items' => $items,
+            'meta'  => [
+                'page'        => $resolvedPage,
+                'per_page'    => $resolvedPerPage,
+                'total'       => $total,
+                'total_pages' => $totalPages,
+                'last_page'   => $totalPages,
+            ],
+        ];
     }
 
     public function requestTipeChange(array $data, int $actorId): array
@@ -767,8 +789,14 @@ class TargetSiteplanService
         ];
     }
 
-    public function listRequests(int $idProyek, ?int $idTarget = null, ?int $tahunTarget = null, ?string $status = null): array
-    {
+    public function listRequests(
+        int $idProyek,
+        ?int $idTarget = null,
+        ?int $tahunTarget = null,
+        ?string $status = null,
+        ?int $page = null,
+        ?int $perPage = null
+    ): array {
         if ($idProyek <= 0) {
             throw new RuntimeException('Proyek harus diisi');
         }
@@ -784,9 +812,33 @@ class TargetSiteplanService
             }
         }
 
+        if ($page === null && $perPage === null) {
+            return [
+                'requests' => $this->repository->getRequests($idProyek, $idTarget, $tahunTarget, $normalizedStatus),
+                'counts'   => $this->repository->getRequestCounts($idProyek, $idTarget, $tahunTarget),
+            ];
+        }
+
+        $resolvedPage    = max(1, $page ?? 1);
+        $resolvedPerPage = max(1, min(100, $perPage ?? 20));
+        $offset          = ($resolvedPage - 1) * $resolvedPerPage;
+        $total           = $this->repository->countRequests($idProyek, $idTarget, $tahunTarget, $normalizedStatus);
+        $items           = $total > 0
+            ? $this->repository->getRequests($idProyek, $idTarget, $tahunTarget, $normalizedStatus, $resolvedPerPage, $offset)
+            : [];
+        $totalPages      = $total > 0 ? (int) ceil($total / $resolvedPerPage) : 0;
+
         return [
-            'requests' => $this->repository->getRequests($idProyek, $idTarget, $tahunTarget, $normalizedStatus),
+            'requests' => $items,
+            'items'    => $items,
             'counts'   => $this->repository->getRequestCounts($idProyek, $idTarget, $tahunTarget),
+            'meta'     => [
+                'page'        => $resolvedPage,
+                'per_page'    => $resolvedPerPage,
+                'total'       => $total,
+                'total_pages' => $totalPages,
+                'last_page'   => $totalPages,
+            ],
         ];
     }
 

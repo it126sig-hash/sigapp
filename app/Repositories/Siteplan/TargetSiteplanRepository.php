@@ -519,16 +519,19 @@ class TargetSiteplanRepository
         ]);
     }
 
-    public function getHistory(int $idTarget): array
+    public function getHistory(int $idTarget, int $limit = 1000, int $offset = 0, ?int $knownTotal = null): array
     {
+        $safeOffset = max(0, $offset);
         $result = $this->historyService->getList([
             'module'         => 'target_siteplan',
             'reference_type' => 'target_siteplan',
             'reference_id'   => $idTarget,
-        ], 1000, 0);
+        ], $limit, $safeOffset);
 
         $dataRows = $result['data'] ?? [];
-        $totalRows = count($dataRows);
+        $totalRows = $knownTotal !== null
+            ? max(0, $knownTotal)
+            : max(count($dataRows), (int) ($result['total'] ?? 0));
         $rows = [];
 
         foreach ($dataRows as $index => $row) {
@@ -538,7 +541,7 @@ class TargetSiteplanRepository
 
             $version = isset($metadata['version']) && (int) $metadata['version'] > 0
                 ? (int) $metadata['version']
-                : max(1, $totalRows - $index);
+                : max(1, $totalRows - $safeOffset - $index);
 
             $beforeSnapshot = null;
             if (array_key_exists('before', $newData) && is_array($newData['before'])) {
@@ -780,13 +783,29 @@ class TargetSiteplanRepository
         return (bool) $this->requestModel->update($idRequest, $data);
     }
 
-    public function getRequests(int $idProyek, ?int $idTarget = null, ?int $tahunTarget = null, ?string $status = null): array
+    public function countRequests(int $idProyek, ?int $idTarget = null, ?int $tahunTarget = null, ?string $status = null): int
     {
+        if ($idProyek <= 0) {
+            return 0;
+        }
+
+        return (int) $this->buildRequestsBaseQuery($idProyek, $idTarget, $tahunTarget, $status)
+            ->countAllResults();
+    }
+
+    public function getRequests(
+        int $idProyek,
+        ?int $idTarget = null,
+        ?int $tahunTarget = null,
+        ?string $status = null,
+        ?int $limit = null,
+        int $offset = 0
+    ): array {
         if ($idProyek <= 0) {
             return [];
         }
 
-        $builder = $this->db->table('target_siteplan_request r')
+        $builder = $this->buildRequestsBaseQuery($idProyek, $idTarget, $tahunTarget, $status)
             ->select('
                 r.id_request,
                 r.id_target,
@@ -820,7 +839,6 @@ class TargetSiteplanRepository
                 req_u.username as request_by_username,
                 app_u.username as approve_by_username
             ')
-            ->join('target_siteplan t', 't.id_target = r.id_target')
             ->join('kavling k', 'k.id_kavling = r.id_kavling')
             ->join('jalan j', 'j.id_jalan = k.id_jalan')
             ->join('cluster c', 'c.id_cluster = j.id_cluster')
@@ -829,24 +847,14 @@ class TargetSiteplanRepository
             ->join('tipe master_t', 'master_t.id_tipe = k.id_tipe', 'left')
             ->join('users req_u', 'req_u.id = r.request_by', 'left')
             ->join('users app_u', 'app_u.id = r.approve_by', 'left')
-            ->where('t.id_proyek', $idProyek)
-            ->where('t.deleted_at', null);
+            ->orderBy("CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END", 'asc', false)
+            ->orderBy('r.id_request', 'desc');
 
-        if ($idTarget !== null && $idTarget > 0) {
-            $builder->where('r.id_target', $idTarget);
-        }
-
-        if ($tahunTarget !== null && $tahunTarget > 0) {
-            $builder->where('t.tahun_target', $tahunTarget);
-        }
-
-        if ($status !== null && trim($status) !== '' && strtolower(trim($status)) !== 'all') {
-            $builder->where('r.status', strtolower(trim($status)));
+        if ($limit !== null && $limit > 0) {
+            $builder->limit($limit, max(0, $offset));
         }
 
         $rows = $builder
-            ->orderBy("CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END", 'asc', false)
-            ->orderBy('r.id_request', 'desc')
             ->get()
             ->getResult();
 
@@ -896,6 +904,32 @@ class TargetSiteplanRepository
         }
 
         return $rows;
+    }
+
+    private function buildRequestsBaseQuery(
+        int $idProyek,
+        ?int $idTarget = null,
+        ?int $tahunTarget = null,
+        ?string $status = null
+    ): \CodeIgniter\Database\BaseBuilder {
+        $builder = $this->db->table('target_siteplan_request r')
+            ->join('target_siteplan t', 't.id_target = r.id_target')
+            ->where('t.id_proyek', $idProyek)
+            ->where('t.deleted_at', null);
+
+        if ($idTarget !== null && $idTarget > 0) {
+            $builder->where('r.id_target', $idTarget);
+        }
+
+        if ($tahunTarget !== null && $tahunTarget > 0) {
+            $builder->where('t.tahun_target', $tahunTarget);
+        }
+
+        if ($status !== null && trim($status) !== '' && strtolower(trim($status)) !== 'all') {
+            $builder->where('r.status', strtolower(trim($status)));
+        }
+
+        return $builder;
     }
 
     public function getRequestCounts(int $idProyek, ?int $idTarget = null, ?int $tahunTarget = null): array

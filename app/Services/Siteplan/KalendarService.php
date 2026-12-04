@@ -116,6 +116,13 @@ class KalendarService
                     'pembayaran',
                     $row->tanggal_bayar,
                     $row->keterangan . ' : (Rp. ' . number_format((float) $row->nominal) . ')',
+                    [
+                        'id_kavling'    => $this->nullableInt($row->id_kavling ?? null),
+                        'id_mkdt'       => $this->nullableInt($row->id_mkdt ?? null),
+                        'kavling_label' => $this->formatKavlingLabel($row->nama_jalan ?? null, $row->no_kavling ?? null),
+                        'nominal'       => $this->nullableFloat($row->nominal ?? null),
+                        'keterangan'    => $this->nullableTrim($row->keterangan ?? null),
+                    ]
                 );
             }
         }
@@ -127,18 +134,36 @@ class KalendarService
                     'jatuh_tempo',
                     $row->jatuh_tempo_tgl,
                     "Jatuh Tempo \n {$row->nama_konsumen} \n {$row->nama_jalan} No. {$row->no_kavling} ({$row->tipe_rumah})",
+                    [
+                        'id_kavling'    => $this->nullableInt($row->id_kavling ?? null),
+                        'id_mkdt'       => $this->nullableInt($row->id_mkdt ?? null),
+                        'kavling_label' => $this->formatKavlingLabel($row->nama_jalan ?? null, $row->no_kavling ?? null),
+                        'nama_konsumen' => $this->nullableTrim($row->nama_konsumen ?? null),
+                        'tipe_rumah'    => $this->nullableTrim($row->tipe_rumah ?? null),
+                        'nominal'       => $this->nullableFloat($row->nominal ?? null),
+                        'keterangan'    => $this->nullableTrim($row->berita_acara ?? null),
+                    ]
                 );
             }
         }
 
         if (array_intersect(['akad', 'rencana_akad', 'perintah_bangun'], $types) !== []) {
             foreach ($this->repo->getMkdtEvents($idProyek, $start, $end) as $row) {
+                $sharedMkdtProps = [
+                    'id_kavling'    => $this->nullableInt($row->id_kavling ?? null),
+                    'id_mkdt'       => $this->nullableInt($row->id_mkdt ?? null),
+                    'kavling_label' => $this->formatKavlingLabel($row->nama_jalan ?? null, $row->no_kavling ?? null),
+                    'nama_konsumen' => $this->nullableTrim($row->nama_konsumen ?? null),
+                    'tipe_rumah'    => $this->nullableTrim($row->tipe_rumah ?? null),
+                ];
+
                 if (in_array('akad', $types, true) && (int) $row->akad === 1 && $this->dateInRange($row->akad_tgl, $start, $end)) {
                     $events[] = $this->formatEvent(
                         ++$seq,
                         'akad',
                         $row->akad_tgl,
                         "Akad \n {$row->nama_konsumen} \n {$row->nama_jalan} No. {$row->no_kavling} ({$row->tipe_rumah})",
+                        $sharedMkdtProps
                     );
                 }
 
@@ -148,6 +173,7 @@ class KalendarService
                         'rencana_akad',
                         $row->rencana_akad_tgl,
                         "Rencana Akad \n {$row->nama_konsumen} \n {$row->nama_jalan} No. {$row->no_kavling} ({$row->tipe_rumah})",
+                        $sharedMkdtProps
                     );
                 }
 
@@ -157,6 +183,7 @@ class KalendarService
                         'perintah_bangun',
                         $row->perintah_bangun_tgl,
                         "Perintah Bangun \n {$row->nama_jalan} No. {$row->no_kavling} ({$row->tipe_rumah})",
+                        $sharedMkdtProps
                     );
                 }
             }
@@ -165,10 +192,24 @@ class KalendarService
         return $events;
     }
 
-    protected function formatEvent(int $id, string $eventKey, string $date, string $title): array
+    protected function formatEvent(int $id, string $eventKey, string $date, string $title, array $extraProps = []): array
     {
         $meta      = self::EVENT_META[$eventKey];
         $divisiKey = $this->eventKeyToDivisiKey($eventKey);
+
+        $extendedProps = array_merge([
+            'calendar'      => $meta['label'],
+            'eventKey'      => $eventKey,
+            'event_type'    => $eventKey,
+            'divisiKey'     => $divisiKey,
+            'id_kavling'    => null,
+            'id_mkdt'       => null,
+            'kavling_label' => null,
+            'nama_konsumen' => null,
+            'tipe_rumah'    => null,
+            'nominal'       => null,
+            'keterangan'    => null,
+        ], $extraProps);
 
         return [
             'id'            => $id,
@@ -179,12 +220,44 @@ class KalendarService
             'start'         => $date,
             'end'           => $date,
             'allDay'        => true,
-            'extendedProps' => [
-                'calendar'  => $meta['label'],
-                'eventKey'  => $eventKey,
-                'divisiKey' => $divisiKey,
-            ],
+            'extendedProps' => $extendedProps,
         ];
+    }
+
+    private function formatKavlingLabel(?string $namaJalan, ?string $noKavling): ?string
+    {
+        $jalan = trim((string) ($namaJalan ?? ''));
+        $nomor = trim((string) ($noKavling ?? ''));
+        $label = trim($jalan . ' ' . $nomor);
+
+        return $label !== '' ? $label : null;
+    }
+
+    private function nullableInt(mixed $value): ?int
+    {
+        $intVal = (int) $value;
+
+        return $intVal > 0 ? $intVal : null;
+    }
+
+    private function nullableFloat(mixed $value): ?float
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return (float) $value;
+    }
+
+    private function nullableTrim(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $trimmed = trim((string) $value);
+
+        return $trimmed !== '' ? $trimmed : null;
     }
 
     protected function eventKeyToDivisiKey(string $eventKey): string

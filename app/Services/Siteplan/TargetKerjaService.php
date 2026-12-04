@@ -115,14 +115,45 @@ class TargetKerjaService
             $sort = 'deadline_asc';
         }
 
+        $repoFilters = [
+            'status'  => $status,
+            'urgensi' => $urgensi,
+            'q'       => $q,
+            'sort'    => $sort,
+        ];
+
+        $rawPage     = isset($filters['page']) ? (int) $filters['page'] : 0;
+        $rawPerPage  = isset($filters['per_page']) ? (int) $filters['per_page'] : 0;
+        $isPaginated = $rawPage > 0 || $rawPerPage > 0;
+
+        if (! $isPaginated) {
+            return [
+                'items'  => $this->repository->listByProyek($idProyek, $repoFilters),
+                'counts' => $this->repository->countByStatus($idProyek),
+            ];
+        }
+
+        $page    = max(1, $rawPage > 0 ? $rawPage : 1);
+        $perPage = max(1, min(100, $rawPerPage > 0 ? $rawPerPage : 20));
+        $total   = $this->repository->countByProyek($idProyek, $repoFilters);
+        $items   = $total > 0
+            ? $this->repository->listByProyek($idProyek, $repoFilters + [
+                'page'     => $page,
+                'per_page' => $perPage,
+            ])
+            : [];
+        $totalPages = $total > 0 ? (int) ceil($total / $perPage) : 0;
+
         return [
-            'items'  => $this->repository->listByProyek($idProyek, [
-                'status'  => $status,
-                'urgensi' => $urgensi,
-                'q'       => $q,
-                'sort'    => $sort,
-            ]),
+            'items'  => $items,
             'counts' => $this->repository->countByStatus($idProyek),
+            'meta'   => [
+                'page'        => $page,
+                'per_page'    => $perPage,
+                'total'       => $total,
+                'total_pages' => $totalPages,
+                'last_page'   => $totalPages,
+            ],
         ];
     }
 

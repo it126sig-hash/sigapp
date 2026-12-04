@@ -378,7 +378,12 @@ class TargetController extends BaseApiController
             return $denied;
         }
 
-        return $this->success($this->targetService->history($idTarget));
+        $rawPage    = isset($input['page']) ? (int) $input['page'] : 0;
+        $rawPerPage = isset($input['per_page']) ? (int) $input['per_page'] : 0;
+        $page       = $rawPage > 0 ? $rawPage : null;
+        $perPage    = $rawPerPage > 0 ? $rawPerPage : null;
+
+        return $this->success($this->targetService->history($idTarget, $page, $perPage));
     }
 
     public function requestChange(): ResponseInterface
@@ -479,8 +484,13 @@ class TargetController extends BaseApiController
             return $denied;
         }
 
+        $rawPage    = isset($input['page']) ? (int) $input['page'] : 0;
+        $rawPerPage = isset($input['per_page']) ? (int) $input['per_page'] : 0;
+        $page       = $rawPage > 0 ? $rawPage : null;
+        $perPage    = $rawPerPage > 0 ? $rawPerPage : null;
+
         try {
-            return $this->success($this->targetService->listRequests($idProyek, $idTarget, $tahunTarget, $status));
+            return $this->success($this->targetService->listRequests($idProyek, $idTarget, $tahunTarget, $status, $page, $perPage));
         } catch (\Throwable $e) {
             $statusCode = str_contains(strtolower($e->getMessage()), 'tidak ditemukan') ? 404 : 422;
 

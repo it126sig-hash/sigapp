@@ -66,12 +66,20 @@ class TargetKerjaController extends BaseApiController
         }
 
         try {
-            $result = $this->service->list($idProyek, [
+            $filters = [
                 'status'  => $input['status'] ?? 'aktif',
                 'urgensi' => $input['urgensi'] ?? '',
                 'q'       => $input['q'] ?? '',
                 'sort'    => $input['sort'] ?? 'deadline_asc',
-            ]);
+            ];
+            if (isset($input['page']) && (int) $input['page'] > 0) {
+                $filters['page'] = (int) $input['page'];
+            }
+            if (isset($input['per_page']) && (int) $input['per_page'] > 0) {
+                $filters['per_page'] = (int) $input['per_page'];
+            }
+
+            $result = $this->service->list($idProyek, $filters);
 
             return $this->success($result);
         } catch (ServiceException $e) {
