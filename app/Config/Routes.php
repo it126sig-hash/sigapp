@@ -1081,18 +1081,19 @@ $routes->group('api/riwayat-perubahan', ['namespace' => 'App\Controllers\Api\Aud
 });
 
 $routes->group('api/tiket-masalah', ['namespace' => 'App\Controllers\Api\TiketMasalah', 'filter' => 'login'], function ($routes) {
-    $routes->post('list',               'TiketMasalahController::list');
-    $routes->post('detail',             'TiketMasalahController::detail');
-    $routes->post('progress',           'TiketMasalahController::progress');
+    $routes->match(['GET', 'POST'], 'meta',               'TiketMasalahController::meta');
+    $routes->match(['GET', 'POST'], 'list',               'TiketMasalahController::list');
+    $routes->match(['GET', 'POST'], 'detail',             'TiketMasalahController::detail');
+    $routes->match(['GET', 'POST'], 'progress',           'TiketMasalahController::progress');
     $routes->post('store',              'TiketMasalahController::store');
     $routes->post('update',             'TiketMasalahController::update');
     $routes->post('add-progress',       'TiketMasalahController::addProgress');
-    $routes->post('ref-info',           'TiketMasalahController::refInfo');
+    $routes->match(['GET', 'POST'], 'ref-info',           'TiketMasalahController::refInfo');
     $routes->get('users',               'TiketMasalahController::users');
     $routes->get('divisions',           'TiketMasalahController::divisions');
     $routes->get('creators',            'TiketMasalahController::creators');
     $routes->post('create-others-area', 'TiketMasalahController::createOthersArea');
-    $routes->post('datatable',          'TiketMasalahController::datatable');
+    $routes->match(['GET', 'POST'], 'datatable',          'TiketMasalahController::datatable');
     $routes->post('toggle-pin',         'TiketMasalahController::togglePin');
 });
 
