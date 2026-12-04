@@ -566,6 +566,8 @@ class SiteplanRepository
         return $this->kavlingModel
             ->select('
                 kavling.id_kavling,
+                kavling.id_mkdt,
+                kavling.id_legal,
                 perintah_bangun,
                 perintah_bangun_tgl,
                 perintah_bangun_file,

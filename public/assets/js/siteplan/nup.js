@@ -30,6 +30,11 @@
     return [1, 3, 4, 8].includes(r);
   }
 
+  function canCancelNup() {
+    const r = Number((typeof roleid !== 'undefined' ? roleid : window.roleid) || 0);
+    return [1, 3, 4].includes(r);
+  }
+
   function escHtml(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -131,6 +136,7 @@
     cachedList: [],
     requestCalonKonsumenList: [],
     selectedKavlingData: null,
+    catatanHistoryState: { id: 0, page: 1, totalPages: 1 },
 
     init: function () {
       const self = this;
@@ -157,6 +163,24 @@
       $(document).on('change', '#form-nup .custom-file-input, #form-tarik-nup .custom-file-input, #pindah-kavling-file', function () {
         const fileName = this.files && this.files[0] ? this.files[0].name : 'Pilih file...';
         $(this).siblings('.custom-file-label').text(fileName);
+      });
+
+      $(document).on('change', '#batal-nup-surat_batal', function () {
+        self.renderCancelNupFilePreview(this.files && this.files[0] ? this.files[0] : null);
+      });
+
+      $(document).on('click', '#btn-clear-batal-nup-file', function () {
+        $('#batal-nup-surat_batal').val('');
+        self.renderCancelNupFilePreview(null);
+      });
+
+      $(document).on('dragenter dragover', '#batal-nup-dropzone', function (e) {
+        e.preventDefault();
+        $(this).addClass('is-dragging');
+      });
+
+      $(document).on('dragleave dragend drop', '#batal-nup-dropzone', function () {
+        $(this).removeClass('is-dragging');
       });
 
       $(document).on('change', '#filter-kavling-hargajual-nup', function () {
@@ -240,6 +264,25 @@
         }
       });
 
+      $(document).on('click', '.rck-btn-catatan-history', function () {
+        const id = Number($(this).data('id') || 0);
+        if (id > 0) {
+          self.openCatatanHistoryModal(id, 1);
+        }
+      });
+
+      $(document).on('click', '#rck-history-prev', function () {
+        if (self.catatanHistoryState.id > 0 && self.catatanHistoryState.page > 1) {
+          self.loadCatatanHistoryPage(self.catatanHistoryState.id, self.catatanHistoryState.page - 1);
+        }
+      });
+
+      $(document).on('click', '#rck-history-next', function () {
+        if (self.catatanHistoryState.id > 0 && self.catatanHistoryState.page < self.catatanHistoryState.totalPages) {
+          self.loadCatatanHistoryPage(self.catatanHistoryState.id, self.catatanHistoryState.page + 1);
+        }
+      });
+
       self.handleTarikCalonKonsumenFromUrl();
     },
 
@@ -278,7 +321,7 @@
       const $tbModal = $('#tbody-modal-daftar-nup');
       const $tbTab = $('#tbody-tab-daftar-nup');
 
-      const loadingRow = '<tr><td colspan="9" class="text-center py-2"><i class="fa fa-spinner fa-spin mr-50"></i> Memuat daftar NUP...</td></tr>';
+      const loadingRow = '<tr><td colspan="8" class="text-center py-2"><i class="fa fa-spinner fa-spin mr-50"></i> Memuat daftar NUP...</td></tr>';
       if ($tbModal.length) $tbModal.html(loadingRow);
       if ($tbTab.length) $tbTab.html(loadingRow);
 
@@ -303,7 +346,7 @@
           if ($tbTab.length) $tbTab.html(html);
         },
         error: function () {
-          const errRow = '<tr><td colspan="9" class="text-center text-danger py-2">Gagal memuat data NUP.</td></tr>';
+          const errRow = '<tr><td colspan="8" class="text-center text-danger py-2">Gagal memuat data NUP.</td></tr>';
           if ($tbModal.length) $tbModal.html(errRow);
           if ($tbTab.length) $tbTab.html(errRow);
         }
@@ -312,11 +355,12 @@
 
     renderListRows: function (rows) {
       if (!rows || rows.length === 0) {
-        return '<tr><td colspan="9" class="text-center text-muted py-2">Belum ada konsumen dengan status NUP pada proyek ini.</td></tr>';
+        return '<tr><td colspan="8" class="text-center text-muted py-2">Belum ada konsumen dengan status NUP pada proyek ini.</td></tr>';
       }
 
       const isMkdt = canManageMkdt();
       const canEdit = canInputNup();
+      const canCancel = canCancelNup();
 
       return rows.map(function (r, idx) {
         const isTarikan = String(r.nup_source || '').toUpperCase() === 'TARIKAN';
@@ -342,18 +386,36 @@
         const actions = [];
         if (isMkdt) {
           actions.push(
-            '<button type="button" class="btn btn-success btn-sm mb-25 btn-block" onclick="window.SIGAPP_NUP.openActivateNupModal(' + Number(r.id_mkdt) + ')" title="Pilih Kavling & Aktifkan menjadi Konsumen Aktif">' +
+            '<button type="button" class="btn btn-success btn-sm btn-block" onclick="window.SIGAPP_NUP.openActivateNupModal(' + Number(r.id_mkdt) + ')" title="Pilih Kavling & Aktifkan menjadi Konsumen Aktif">' +
               '<i class="fas fa-check-circle mr-25"></i> Pilih Kavling' +
             '</button>'
           );
         }
         if (canEdit) {
           actions.push(
-            '<button type="button" class="btn btn-outline-primary btn-sm btn-block" onclick="window.SIGAPP_NUP.openFormModal(' + Number(r.id_mkdt) + ')" title="Lihat / Edit Data NUP">' +
-              '<i class="fas fa-edit mr-25"></i> Detail / Edit' +
+            '<button type="button" class="btn btn-outline-primary btn-sm btn-block" onclick="window.SIGAPP_NUP.openFormModal(' + Number(r.id_mkdt) + ')" title="Edit Data NUP">' +
+              '<i class="fas fa-edit mr-25"></i> Edit' +
             '</button>'
           );
         }
+        if (canCancel) {
+          actions.push(
+            '<button type="button" class="btn btn-outline-danger btn-sm btn-block nup-btn-batal" data-id-mkdt="' + Number(r.id_mkdt) + '" onclick="window.SIGAPP_NUP.openCancelNupModal(' + Number(r.id_mkdt) + ')" title="Batalkan NUP">' +
+              '<i class="fas fa-ban mr-25"></i> Batal NUP' +
+            '</button>'
+          );
+        }
+
+        const contactHtml = (window.SIGAPP_PHONE && typeof window.SIGAPP_PHONE.renderContactActions === 'function')
+          ? window.SIGAPP_PHONE.renderContactActions(r.hp_konsumen, { emptyText: 'HP: -' })
+          : (r.hp_konsumen ? escHtml(r.hp_konsumen) : '<span class="text-muted small">HP: -</span>');
+
+        const salesHtml = r.sales
+          ? '<div class="small text-primary font-weight-bold mt-25"><i class="fas fa-user-tie mr-25"></i>Sales: ' + escHtml(r.sales) + '</div>'
+          : '';
+        const salesKetHtml = r.keterangan_sales
+          ? '<div class="small text-muted">Ket: ' + escHtml(r.keterangan_sales) + '</div>'
+          : '';
 
         const noNupDisplay = escHtml(r.no_nup || '-');
         const noNupBadge = r.no_nup
@@ -364,25 +426,27 @@
           '<tr>' +
             '<td class="text-center">' + (idx + 1) + '</td>' +
             '<td class="text-center">' + noNupBadge + '</td>' +
-            '<td>' + (actions.join('') || '-') + '</td>' +
-            '<td>' + formatDateDisplay(r.booking_tgl) + '<div class="small text-muted">Oleh: ' + escHtml(r.diinput_oleh || '-') + '</div></td>' +
+            '<td>' + (actions.length ? ('<div class="nup-action-stack">' + actions.join('') + '</div>') : '-') + '</td>' +
+            '<td>' +
+              '<div>' + formatDateDisplay(r.booking_tgl) + '</div>' +
+              '<div class="small text-muted">Oleh: ' + escHtml(r.diinput_oleh || '-') + '</div>' +
+              salesHtml +
+              salesKetHtml +
+            '</td>' +
             '<td>' +
               '<div class="d-flex align-items-center flex-wrap mb-25" style="gap:.35rem;">' +
                 '<span class="font-weight-bold">' + escHtml(r.nama_konsumen || '-') + '</span>' +
                 sourceBadge +
               '</div>' +
+              '<div class="mt-25 mb-25">' + contactHtml + '</div>' +
               eksKavlingInfo +
               (r.nik ? '<div class="small text-muted">NIK: ' + escHtml(r.nik) + '</div>' : '') +
               (r.npwp ? '<div class="small text-muted">NPWP: ' + escHtml(r.npwp) + '</div>' : '') +
             '</td>' +
-            '<td>' +
-              (r.hp_konsumen ? '<div><i class="fa fa-phone-alt text-muted mr-25"></i>' + escHtml(r.hp_konsumen) + '</div>' : '-') +
-              (r.sales ? '<div class="small text-primary font-weight-bold">Sales: ' + escHtml(r.sales) + '</div>' : '') +
-            '</td>' +
             '<td><div class="font-weight-bold text-success">' + formatRupiah(r.total_sudah_bayar) + '</div>' +
               (Number(r.total_angsuran_masuk) > 0 ? '<div class="small text-muted">Termasuk angsuran: ' + formatRupiah(r.total_angsuran_masuk) + '</div>' : '') +
             '</td>' +
-            '<td style="max-width:240px; white-space:normal;">' + escHtml(r.catatan_nup || '-') + '</td>' +
+            '<td class="nup-catatan-cell">' + escHtml(r.catatan_nup || '-') + '</td>' +
             '<td>' + (files.length ? files.join(' ') : '<span class="text-muted small">-</span>') + '</td>' +
           '</tr>'
         );
@@ -593,6 +657,167 @@
           if (json && json.token) csrfHash = json.token;
           Swal.fire('Gagal', (json && json.messages) || 'Terjadi kesalahan saat menyimpan data NUP.', 'error');
         }
+      });
+    },
+
+    renderCancelNupFilePreview: function (file) {
+      const $preview = $('#batal-nup-surat-preview');
+      if (!$preview.length) return;
+      if (!file) {
+        $preview.empty();
+        return;
+      }
+
+      const sizeKb = Math.max(1, Math.round((Number(file.size || 0)) / 1024));
+      const isImage = /^image\//i.test(file.type || '') || /\.(jpe?g|png)$/i.test(file.name || '');
+      let thumbHtml = '<i class="fas fa-file-pdf text-danger mr-50"></i>';
+      if (isImage && typeof window.URL !== 'undefined' && typeof window.URL.createObjectURL === 'function') {
+        const objUrl = window.URL.createObjectURL(file);
+        thumbHtml = '<img src="' + escHtml(objUrl) + '" alt="Pratinjau surat batal" class="mr-50 rounded" style="width:32px;height:32px;object-fit:cover;">';
+      }
+
+      $preview.html(
+        '<div class="nup-file-preview-item">' +
+          '<div class="d-flex align-items-center" style="min-width:0;">' +
+            thumbHtml +
+            '<span class="text-truncate font-weight-bold">' + escHtml(file.name) + '</span>' +
+            '<small class="text-muted ml-50 text-nowrap">(' + sizeKb + ' KB)</small>' +
+          '</div>' +
+          '<button type="button" class="btn btn-outline-danger btn-sm py-25 px-50" id="btn-clear-batal-nup-file" title="Hapus file">' +
+            '<i class="fas fa-times"></i>' +
+          '</button>' +
+        '</div>'
+      );
+    },
+
+    openCancelNupModal: function (idMkdt) {
+      const self = this;
+      if (!canCancelNup()) {
+        return Swal.fire('Akses Ditolak', 'Pembatalan NUP hanya dapat dilakukan oleh MKDT, Keuangan, atau Administrator.', 'warning');
+      }
+
+      const targetId = Number(idMkdt || 0);
+      if (!targetId) {
+        return Swal.fire('Perhatian', 'Data NUP tidak ditemukan.', 'warning');
+      }
+
+      const cached = (self.cachedList || []).find(function (item) {
+        return Number(item.id_mkdt) === targetId;
+      }) || null;
+
+      const formEl = document.getElementById('form-batal-nup');
+      if (formEl) formEl.reset();
+
+      $('#batal-nup-id_mkdt').val(targetId);
+      $('#batal-nup-keterangan_batal').val('');
+      $('#batal-nup-perlu_refund_0').prop('checked', true);
+      $('#batal-nup-surat_batal').val('');
+      self.renderCancelNupFilePreview(null);
+
+      $('#batal-nup-info-no_nup').text((cached && cached.no_nup) ? cached.no_nup : '-');
+      $('#batal-nup-info-konsumen').text((cached && cached.nama_konsumen) ? cached.nama_konsumen : 'Memuat...');
+      $('#batal-nup-info-bayar').text(cached ? formatRupiah(cached.total_sudah_bayar || cached.booking_fee || 0) : 'Memuat...');
+
+      $('#modal-batal-nup').modal({ backdrop: 'static', keyboard: false }).modal('show');
+
+      if (!cached) {
+        $.ajax({
+          url: base_url + 'api/nup/detail',
+          type: 'POST',
+          dataType: 'json',
+          data: {
+            [csrfName]: csrfHash,
+            id_mkdt: targetId
+          },
+          success: function (res) {
+            if (res && res.token) csrfHash = res.token;
+            if (res && res.data) {
+              $('#batal-nup-info-no_nup').text(res.data.no_nup || '-');
+              $('#batal-nup-info-konsumen').text(res.data.nama_konsumen || '-');
+              $('#batal-nup-info-bayar').text(formatRupiah(res.data.total_sudah_bayar || res.data.booking_fee || 0));
+            }
+          }
+        });
+      }
+    },
+
+    submitCancelNup: function () {
+      const self = this;
+      if (!canCancelNup()) {
+        return Swal.fire('Akses Ditolak', 'Pembatalan NUP hanya dapat dilakukan oleh MKDT, Keuangan, atau Administrator.', 'warning');
+      }
+
+      const idMkdt = Number($('#batal-nup-id_mkdt').val() || 0);
+      const keterangan = $.trim($('#batal-nup-keterangan_batal').val());
+      const noNupText = $.trim($('#batal-nup-info-no_nup').text()) || '-';
+      const namaText = $.trim($('#batal-nup-info-konsumen').text()) || '-';
+
+      if (!idMkdt) {
+        return Swal.fire('Validasi', 'ID transaksi NUP tidak valid.', 'warning');
+      }
+      if (!keterangan) {
+        $('#batal-nup-keterangan_batal').focus();
+        return Swal.fire('Validasi', 'Keterangan / alasan batal wajib diisi.', 'warning');
+      }
+
+      Swal.fire({
+        title: 'Batalkan NUP Ini?',
+        html: 'NUP <strong>' + escHtml(noNupText) + '</strong> atas nama <strong>' + escHtml(namaText) + '</strong> akan dibatalkan dan dipindahkan ke daftar <strong>Posisi Konsumen Batal</strong>.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        confirmButtonText: 'Ya, Batalkan NUP',
+        cancelButtonText: 'Batal'
+      }).then(function (confirmRes) {
+        if (!confirmRes.isConfirmed && !confirmRes.value) return;
+
+        const formEl = document.getElementById('form-batal-nup');
+        const fd = new FormData(formEl);
+        fd.append(csrfName, csrfHash);
+
+        const $btn = $('#btn-submit-batal-nup');
+        const oldHtml = $btn.html();
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin mr-50"></i> Memproses...');
+
+        $.ajax({
+          url: base_url + 'api/nup/cancel',
+          type: 'POST',
+          data: fd,
+          processData: false,
+          contentType: false,
+          dataType: 'json',
+          success: function (res) {
+            if (res && res.token) csrfHash = res.token;
+            $btn.prop('disabled', false).html(oldHtml);
+
+            if (!res || !res.success) {
+              return Swal.fire('Gagal', (res && res.messages) || 'Gagal membatalkan NUP.', 'error');
+            }
+
+            forceCloseModal('#modal-batal-nup');
+
+            Swal.fire({
+              icon: 'success',
+              title: 'NUP Dibatalkan',
+              text: res.messages || 'Pembatalan NUP berhasil disimpan.',
+              timer: 1800,
+              showConfirmButton: false
+            });
+
+            self.reloadAll();
+          },
+          error: function (xhr) {
+            $btn.prop('disabled', false).html(oldHtml);
+            const json = xhr && xhr.responseJSON ? xhr.responseJSON : null;
+            if (json && json.token) csrfHash = json.token;
+            let errMsg = (json && json.messages) || 'Terjadi kesalahan saat membatalkan NUP.';
+            if (json && json.errors && typeof json.errors === 'object') {
+              const firstErr = Object.values(json.errors)[0];
+              if (firstErr) errMsg = String(firstErr);
+            }
+            Swal.fire('Gagal', errMsg, 'error');
+          }
+        });
       });
     },
 
@@ -1213,7 +1438,9 @@
             return Swal.fire('Akses Ditolak', 'Aktivasi calon konsumen ke Form Isi Data Konsumen hanya dapat dilakukan oleh MKDT atau Administrator.', 'warning');
           }
 
-          const targetKavId = urlKavlingId > 0 ? urlKavlingId : Number(ck.id_kavling || 0);
+          const targetKavId = urlKavlingId > 0
+            ? urlKavlingId
+            : Number((ck.latest_request && ck.latest_request.id_kavling_tujuan) || ck.id_kavling || 0);
           const proyekId = Number(ck.id_proyek || getActiveProyekId() || 0);
 
           if (targetKavId <= 0) {
@@ -1445,7 +1672,7 @@
       const idProyek = getActiveProyekId();
       const $tbody = $('#tbody-modal-request-calon-konsumen');
       if ($tbody.length) {
-        $tbody.html('<tr><td colspan="8" class="text-center text-muted py-2"><i class="fa fa-spinner fa-spin mr-50"></i> Memuat request calon konsumen...</td></tr>');
+        $tbody.html('<tr><td colspan="6" class="text-center text-muted py-2"><i class="fa fa-spinner fa-spin mr-50"></i> Memuat request calon konsumen...</td></tr>');
       }
 
       $.ajax({
@@ -1472,7 +1699,7 @@
         },
         error: function () {
           if ($tbody.length) {
-            $tbody.html('<tr><td colspan="8" class="text-center text-danger py-2">Gagal memuat daftar request calon konsumen.</td></tr>');
+            $tbody.html('<tr><td colspan="6" class="text-center text-danger py-2">Gagal memuat daftar request calon konsumen.</td></tr>');
           }
         }
       });
@@ -1492,14 +1719,18 @@
           r.nama_sales_display,
           r.keterangan_sales,
           r.nama_kavling,
+          r.nama_cluster,
+          lr.nama_kavling_tujuan,
+          lr.nama_cluster_tujuan,
           lr.target_tujuan,
-          lr.catatan_request
+          lr.catatan_request,
+          r.latest_catatan
         ].join(' ').toLowerCase();
         return haystack.indexOf(q) !== -1;
       });
 
       if (!filtered.length) {
-        $tbody.html('<tr><td colspan="8" class="text-center text-muted py-2">Tidak ada request calon konsumen yang menunggu respon.</td></tr>');
+        $tbody.html('<tr><td colspan="6" class="text-center text-muted py-2">Tidak ada request calon konsumen yang menunggu respon.</td></tr>');
         return;
       }
 
@@ -1512,16 +1743,46 @@
 
         const targetVal = String(lr.target_tujuan || 'isi_data_konsumen').toLowerCase();
         const targetBadge = targetVal === 'nup'
-          ? '<span class="badge badge-light-primary"><i class="fas fa-ticket-alt mr-25"></i> NUP</span>'
-          : '<span class="badge badge-light-success"><i class="fas fa-user-check mr-25"></i> Isi Data Konsumen</span>';
+          ? '<span class="badge badge-light-primary"><i class="fas fa-ticket-alt mr-25"></i> Tujuan: NUP</span>'
+          : '<span class="badge badge-light-success"><i class="fas fa-user-check mr-25"></i> Tujuan: Isi Data Konsumen</span>';
 
-        const kavHtml = r.nama_kavling
-          ? '<div class="font-weight-bold">' + escHtml(r.nama_kavling) + '</div>' +
-            (r.nama_cluster ? '<div class="small text-muted">' + escHtml(r.nama_cluster) + '</div>' : '')
-          : '<span class="text-muted">-</span>';
+        const targetKav = lr.nama_kavling_tujuan || r.nama_kavling || '';
+        const targetCluster = lr.nama_kavling_tujuan
+          ? (lr.nama_cluster_tujuan || '')
+          : (r.nama_cluster || '');
+        let kavHtml = targetKav
+          ? '<div class="font-weight-bold mt-25">' + escHtml(targetKav) + '</div>' +
+            (targetCluster ? '<div class="small text-muted">' + escHtml(targetCluster) + '</div>' : '')
+          : '<div class="text-muted small mt-25">Belum pilih kavling</div>';
+        if (lr.nama_kavling_tujuan && r.nama_kavling && lr.nama_kavling_tujuan !== r.nama_kavling) {
+          kavHtml += '<div class="small text-muted">Minat awal: ' + escHtml(r.nama_kavling) + '</div>';
+        }
 
-        const catatanReq = lr.catatan_request
-          ? '<div style="max-width:220px; white-space:normal;">' + escHtml(lr.catatan_request) + '</div>'
+        const contactHtml = (window.SIGAPP_PHONE && typeof window.SIGAPP_PHONE.renderContactActions === 'function')
+          ? window.SIGAPP_PHONE.renderContactActions(r.kontak, { emptyText: 'Kontak: -' })
+          : (r.kontak ? escHtml(r.kontak) : '<span class="text-muted small">Kontak: -</span>');
+
+        const catatanReqHtml = lr.catatan_request
+          ? '<div class="rck-request-note mb-25">' + escHtml(lr.catatan_request) + '</div>'
+          : '';
+
+        const totalNotes = Number(r.catatan_count || 0);
+        const hasSalesNote = Boolean(r.latest_catatan) || totalNotes > 0;
+        const latestNoteBtnHtml = hasSalesNote
+          ? (
+            '<button type="button" class="rck-latest-note-btn rck-btn-catatan-history" data-id="' + Number(r.id) + '" title="Klik untuk melihat riwayat catatan sales">' +
+              '<div class="rck-latest-note-meta">' +
+                '<span><i class="fas fa-comments mr-25"></i>Catatan Sales' + (totalNotes > 0 ? ' (' + totalNotes + ')' : '') + '</span>' +
+                '<span class="small font-weight-normal"><i class="fas fa-history mr-25"></i>Riwayat</span>' +
+              '</div>' +
+              '<div class="rck-latest-note-text">' + escHtml(r.latest_catatan || 'Lihat riwayat catatan sales...') + '</div>' +
+              (r.latest_catatan_at ? '<div class="small text-muted mt-25">' + formatDateTimeDisplay(r.latest_catatan_at) + '</div>' : '') +
+            '</button>'
+          )
+          : '';
+
+        const catatanColHtml = (catatanReqHtml || latestNoteBtnHtml)
+          ? (catatanReqHtml + latestNoteBtnHtml)
           : '<span class="text-muted small">-</span>';
 
         const salesKet = r.keterangan_sales
@@ -1539,18 +1800,20 @@
             '<td class="text-left text-muted">' + (idx + 1) + '</td>' +
             '<td class="text-left">' +
               '<div class="font-weight-bold">' + escHtml(r.nama_konsumen || '-') + '</div>' +
+              '<div class="mt-25 mb-25">' + contactHtml + '</div>' +
               (r.alamat ? '<div class="small text-muted">' + escHtml(r.alamat) + '</div>' : '') +
               (lr.created_at ? '<div class="small text-muted">Diajukan: ' + formatDateTimeDisplay(lr.created_at) + '</div>' : '') +
             '</td>' +
-            '<td class="text-left">' + (r.kontak ? escHtml(r.kontak) : '<span class="text-muted">-</span>') + '</td>' +
             '<td class="text-left">' +
               '<div class="font-weight-bold">' + escHtml(r.nama_sales_display || '-') + '</div>' +
               salesKet +
               '<div class="mt-25">' + sumberBadge + '</div>' +
             '</td>' +
-            '<td class="text-left">' + targetBadge + '</td>' +
-            '<td class="text-left">' + kavHtml + '</td>' +
-            '<td class="text-left">' + catatanReq + '</td>' +
+            '<td class="text-left">' +
+              '<div>' + targetBadge + '</div>' +
+              kavHtml +
+            '</td>' +
+            '<td class="text-left">' + catatanColHtml + '</td>' +
             '<td class="text-left">' +
               '<div class="d-flex flex-wrap" style="gap:.3rem;">' + actionBtns + '</div>' +
             '</td>' +
@@ -1559,6 +1822,113 @@
       }).join('');
 
       $tbody.html(html);
+    },
+
+    openCatatanHistoryModal: function (idCalonKonsumen, page) {
+      const id = Number(idCalonKonsumen || 0);
+      if (id <= 0) return;
+      const row = this.findRequestCalonKonsumenById(id) || {};
+      this.catatanHistoryState = {
+        id: id,
+        page: Number(page || 1),
+        totalPages: 1
+      };
+
+      $('#rck-history-konsumen').text(row.nama_konsumen || ('Calon Konsumen #' + id));
+      $('#rck-history-subtitle').text(
+        row.nama_sales_display
+          ? ('Sales: ' + row.nama_sales_display)
+          : 'Kronologi catatan follow up calon konsumen'
+      );
+      $('#rck-history-total').text((Number(row.catatan_count || 0)) + ' Catatan');
+      $('#rck-history-pagination').addClass('d-none');
+
+      $('#modal-rck-catatan-history').modal('show');
+      this.loadCatatanHistoryPage(id, Number(page || 1));
+    },
+
+    loadCatatanHistoryPage: function (idCalonKonsumen, page) {
+      const self = this;
+      const id = Number(idCalonKonsumen || 0);
+      const targetPage = Math.max(1, Number(page || 1));
+      if (id <= 0) return;
+
+      $('#rck-history-list').html('<div class="text-center text-muted py-2"><i class="fa fa-spinner fa-spin mr-50"></i> Memuat riwayat catatan sales...</div>');
+
+      $.ajax({
+        url: base_url + 'api/calon-konsumen/catatan/' + encodeURIComponent(id),
+        type: 'GET',
+        dataType: 'json',
+        data: {
+          page: targetPage,
+          per_page: 10
+        },
+        success: function (res) {
+          if (!res || res.success === false) {
+            $('#rck-history-list').html('<div class="alert alert-danger mb-0">' + escHtml((res && res.messages) || 'Gagal memuat riwayat catatan sales.') + '</div>');
+            return;
+          }
+          const data = res.data || res;
+          self.renderCatatanHistory(data);
+        },
+        error: function (xhr) {
+          const json = xhr && xhr.responseJSON ? xhr.responseJSON : null;
+          $('#rck-history-list').html('<div class="alert alert-danger mb-0">' + escHtml((json && json.messages) || 'Terjadi kesalahan saat memuat riwayat catatan sales.') + '</div>');
+        }
+      });
+    },
+
+    renderCatatanHistory: function (data) {
+      const items = (data && Array.isArray(data.items)) ? data.items : [];
+      const meta = (data && data.meta) || { page: 1, per_page: 10, total: items.length, total_pages: 1 };
+      const total = Number(meta.total || items.length || 0);
+      const page = Number(meta.page || 1);
+      const totalPages = Math.max(1, Number(meta.total_pages || 1));
+
+      this.catatanHistoryState.page = page;
+      this.catatanHistoryState.totalPages = totalPages;
+
+      $('#rck-history-total').text(total + ' Catatan');
+
+      if (!items.length) {
+        $('#rck-history-list').html('<div class="text-center text-muted py-2">Belum ada riwayat catatan sales untuk calon konsumen ini.</div>');
+        $('#rck-history-pagination').addClass('d-none');
+        return;
+      }
+
+      const html = items.map(function (note) {
+        const isExt = String(note.sumber_sales || '').toLowerCase() === 'external';
+        const sumberBadge = isExt
+          ? '<span class="badge badge-light-warning ml-25">External</span>'
+          : '<span class="badge badge-light-primary ml-25">Internal</span>';
+        const kavBadge = note.nama_kavling
+          ? '<span class="badge badge-light-secondary ml-25">' + escHtml(note.nama_kavling) + '</span>'
+          : '';
+        return (
+          '<div class="rck-history-item">' +
+            '<div class="rck-history-meta">' +
+              '<div>' +
+                '<span class="rck-history-author">' + escHtml(note.add_by_name || 'User') + '</span>' +
+                sumberBadge +
+                kavBadge +
+              '</div>' +
+              '<span class="rck-history-time">' + formatDateTimeDisplay(note.created_at) + '</span>' +
+            '</div>' +
+            '<div class="rck-history-text">' + escHtml(note.catatan || '-') + '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      $('#rck-history-list').html(html);
+
+      if (Number(meta.total_pages || 0) > 1) {
+        $('#rck-history-page-info').text('Halaman ' + page + ' dari ' + totalPages + ' (' + total + ' catatan)');
+        $('#rck-history-prev').prop('disabled', page <= 1);
+        $('#rck-history-next').prop('disabled', page >= totalPages);
+        $('#rck-history-pagination').removeClass('d-none');
+      } else {
+        $('#rck-history-pagination').addClass('d-none');
+      }
     },
 
     rejectRequestCalonKonsumen: function (row) {

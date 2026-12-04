@@ -538,12 +538,11 @@
                   <table class="table table-bordered table-hover compact" id="table-tab-daftar-nup">
                     <thead>
                       <tr>
-                        <th style="width:45px;">No</th>
-                        <th style="width:110px;">No NUP</th>
-                        <th style="width:150px;">Aksi</th>
-                        <th>Tgl Booking</th>
-                        <th>Nama Konsumen &amp; NIK/NPWP</th>
-                        <th>Kontak &amp; Sales</th>
+                        <th style="width:44px;">No</th>
+                        <th style="width:105px;">No NUP</th>
+                        <th style="width:125px;">Aksi</th>
+                        <th>Tgl Booking &amp; Sales</th>
+                        <th>Konsumen</th>
                         <th>Total Sudah Bayar</th>
                         <th>Catatan NUP</th>
                         <th>Berkas</th>
@@ -551,7 +550,7 @@
                     </thead>
                     <tbody id="tbody-tab-daftar-nup">
                       <tr>
-                        <td colspan="9" class="text-center text-muted">Memuat data NUP...</td>
+                        <td colspan="8" class="text-center text-muted">Memuat data NUP...</td>
                       </tr>
                     </tbody>
                   </table>

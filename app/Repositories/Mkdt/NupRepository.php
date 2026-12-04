@@ -419,6 +419,17 @@ class NupRepository
         return $builder->countAllResults() > 0;
     }
 
+    public function updateBatalNup(int $idMkdt, array $data): bool
+    {
+        if ($idMkdt <= 0 || $data === []) {
+            return false;
+        }
+
+        return (bool) $this->db->table('mkdt')
+            ->where('id_mkdt', $idMkdt)
+            ->update($data);
+    }
+
     public function generateNextNupNumber(int $idProyek): string
     {
         $maxNum = 0;

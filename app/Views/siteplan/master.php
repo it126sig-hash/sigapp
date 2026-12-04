@@ -593,58 +593,7 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
         background-color: #fff !important;
     }
 
-    <?= view('siteplan/partials/modal_detail_styles') ?>@media (max-width: 1199.98px) {
-        #modal_detail .detail-kavling-layout {
-            flex-wrap: wrap;
-        }
-
-        #modal_detail .detail-kavling-sidebar,
-        #modal_detail .detail-kavling-content {
-            flex: 0 0 100%;
-            max-width: 100%;
-        }
-
-        #modal_detail .detail-kavling-sidebar {
-            position: static;
-        }
-    }
-
-    @media (max-width: 767.98px) {
-        #modal_detail .modal-dialog {
-            max-width: calc(100vw - 12px);
-            margin: .5rem auto;
-        }
-
-        #modal_detail .modal-body {
-            max-height: calc(100vh - 5.5rem);
-            padding: .75rem;
-        }
-
-        #modal_detail .nav-pills {
-            flex-direction: row !important;
-            flex-wrap: nowrap;
-            overflow-x: auto;
-            padding-bottom: .25rem;
-        }
-
-        #modal_detail .detail-dashboard-grid,
-        #modal_detail .detail-card-grid,
-        #modal_detail .detail-production-dashboard,
-        #modal_detail .detail-tagihan-grid {
-            grid-template-columns: 1fr;
-        }
-
-        #modal_detail .detail-tagihan-col-status {
-            border-left: 0;
-            border-top: 1px solid #edf0f2;
-            padding-left: 0;
-            padding-top: 1rem;
-        }
-
-        #modal_detail .card-body {
-            padding: .85rem;
-        }
-    }
+    <?= view('siteplan/partials/modal_detail_styles') ?>
 
 
     .siteplan-main-card {
@@ -1048,7 +997,7 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
                             <?php if (!empty(array_intersect($userRoleIds, [1, 3, 4, 8]))): ?>
                                 <div class="mb-2">
                                     <button type="button" id="btn-open-daftar-nup" class="btn btn-primary btn-sm btn-block" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.openListModal()">
-                                        <i class="fa fa-ticket-alt mr-50"></i> Daftar NUP <span class="badge badge-light badge-nup-count ml-25">0</span>
+                                        <i class="fa fa-ticket-alt mr-50"></i> NUP <span class="badge badge-light badge-nup-count ml-25">0</span>
                                     </button>
                                 </div>
                             <?php endif; ?>

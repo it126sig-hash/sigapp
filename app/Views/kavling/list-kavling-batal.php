@@ -6,115 +6,83 @@
 <link rel="stylesheet" type="text/css" href="<?= base_url() ?>app-assets/vendors/css/forms/select/select2.min.css">
 <link rel="stylesheet" type="text/css" href="<?= base_url() ?>app-assets/vendors/css/pickers/flatpickr/flatpickr.min.css">
 <link rel="stylesheet" type="text/css" href="<?= base_url() ?>app-assets/vendors/css/bootstrap/extensions/fixed-columns/fixedColumns.bootstrap4.css">
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/poskon-list-kavling.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/poskon-list-kavling.css') ?>">
 
-<!--
-<link rel="stylesheet" href="<?= base_url() ?>app-assets/vendors/css/bootstrap/extensions/sticky-header/bootstrap-table-sticky-header.min.css">
-<link rel="stylesheet" href="<?= base_url() ?>app-assets/vendors/css/bootstrap/extensions/fixed-columns/bootstrap-table-fixed-columns.min.css"> -->
-
-<script>
-  // var csrfName = '<?= csrf_token() ?>';
-  // var csrfHash = '<?= csrf_hash() ?>';
-</script>
-
-<style>
-  table,
-  tr {
-    vertical-align: middle !important;
-    text-align: center !important;
-    font-size: 10px;
-  }
-</style>
-<!-- /.card-header -->
-<div class="app-content content ">
+<div class="app-content content poskon-page poskon-batal-page">
   <div class="content-overlay"></div>
   <div class="header-navbar-shadow"></div>
   <section id="basic-datatable">
     <div class="row">
       <div class="col-12">
-        <div class="card">
-          <h2 class="card-header">
-            Posisi Konsumen Batal
-          </h2>
-          <div class="card-header border-bottom">
-            <div class="d-flex align-items-center">
-              <button type="button" class="btn btn-outline-primary waves-effect btn-sm" data-toggle="modal" data-target="#filterModal">
-                <i class="fa fa-filter"></i> Filter
-              </button>
-              <button type="button" id="btn_clear_filter" class="btn btn-outline-danger waves-effect btn-sm ml-1">
-                <i class="fa fa-times"></i> Clear Filter
-              </button>
-              <span id="active_filter_text" class="ml-1 text-muted">Tanpa Filter</span>
-            </div>
-            <div class="btn-group">
-              <button type="button" id="btn_export_pdf" class="btn btn-danger waves-effect btn-sm"><i class="fa fa-file-pdf"></i> Export PDF</button>
+        <div class="card hidden" id="poskon-filter">
+          <div class="poskon-toolbar">
+            <div class="poskon-toolbar-title">
+              <h2>Posisi Konsumen Batal</h2>
             </div>
           </div>
+        </div>
 
-          <!-- Modal Slide In -->
-          <div class="modal modal-slide-in fade" id="filterModal">
-            <div class="modal-dialog sidebar-sm">
-              <form class="modal-content pt-0">
-                <div class="modal-header mb-1">
-                  <h5 class="modal-title" id="exampleModalLabel"><i class="fa fa-filter mr-1"></i>Filter Data</h5>
-                  <button type="button" class="close" data-dismiss="modal" aria-label="Close">×</button>
+        <div class="card poskon-table-card">
+          <div class="card-body pb-0 pt-0">
+            <div class="poskon-tabs-bar" id="poskon-tabs-bar">
+              <ul class="nav nav-tabs poskon-tabs mb-1 mt-1" role="tablist">
+                <li class="nav-item">
+                  <a class="nav-link active" id="list_poskon-tab"
+                    data-toggle="tab" href="#list_poskon"
+                    aria-controls="list_poskon" role="tab" aria-selected="true">List Posisi Konsumen Batal</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" id="riwayat_eksport-tab" data-toggle="tab"
+                    href="#riwayat_eksport" aria-controls="riwayat_eksport" role="tab"
+                    aria-selected="false">Riwayat Eksport</a>
+                </li>
+              </ul>
+              <div class="poskon-filter-actions">
+                <div id="poskon-status-filter-desktop-slot" class="poskon-status-filter-desktop-slot"></div>
+                <button type="button" id="btn_draw" class="btn btn-outline-primary waves-effect btn-sm" title="Filter Data">
+                  <i class="fa fa-filter"></i> Filter
+                </button>
+                <div class="btn-group">
+                  <button type="button" id="btn_export_toggle" class="btn btn-outline-primary waves-effect btn-sm dropdown-toggle" data-toggle="dropdown" title="Export Data">
+                    <i class="fa fa-file-export"></i> Export
+                  </button>
+                  <div class="dropdown-menu dropdown-menu-right">
+                    <button type="button" id="btn_export_excel" class="dropdown-item">
+                      <i class="fa fa-file-excel text-success mr-50"></i> Export Excel
+                    </button>
+                    <button type="button" id="btn_export_pdf" class="dropdown-item">
+                      <i class="fa fa-file-pdf text-danger mr-50"></i> Export PDF
+                    </button>
+                  </div>
                 </div>
-                <div class="modal-body flex-grow-1">
-                  <div class="form-group">
-                    <label>Cluster</label>
-                    <select disabled id="id_cluster" name="id_cluster" class="select2 form-control"></select>
-                  </div>
-                  <div class="form-group">
-                    <label>Blok</label>
-                    <select disabled id="id_jalan" name="id_jalan" class="select2 form-control"></select>
-                  </div>
-                  <div class="form-group">
-                    <label>Periode Tanggal Booking</label>
-                    <input type="text" id="periode_booking" class="form-control flatpickr-range" placeholder="Pilih Periode">
-                  </div>
-                  <div class="form-group">
-                    <label>Periode Tanggal Batal</label>
-                    <input type="text" id="periode_batal" class="form-control flatpickr-range" placeholder="Pilih Periode">
-                  </div>
-                  <button type="button" id="btn_draw_modal" class="btn btn-primary mb-1 d-grid w-100">Apply Filter</button>
-                  <button type="button" id="btn_clear_filter_modal" class="btn btn-outline-danger d-grid w-100">Clear Filter</button>
-                </div>
-              </form>
+              </div>
             </div>
           </div>
         </div>
-        <div class="card">
-          <div class="card-body pb-0 pt-0">
-            <ul class="nav nav-tabs mb-1 mt-1" role="tablist">
-              <li class="nav-item">
-                <a class="nav-link active" id="list_poskon-tab"
-                  data-toggle="tab" href="#list_poskon"
-                  aria-controls="list_poskon" role="tab" aria-selected="true">List Posisi Konsumen Batal</a>
-              </li>
-              <li class="nav-item">
-                <a class="nav-link" id="riwayat_eksport-tab" data-toggle="tab"
-                  href="#riwayat_eksport" aria-controls="riwayat_eksport" role="tab"
-                  aria-selected="true">Riwayat Eksport</a>
-              </li>
-            </ul>
-          </div>
+
+        <div class="poskon-active-filters" id="poskon-active-filters" hidden>
+          <span class="poskon-active-filters-label">Filter Aktif:</span>
+          <div class="poskon-active-filters-chips" id="poskon-active-filters-chips"></div>
+          <a href="javascript:void(0)" id="btn_filter_clear_all" class="poskon-active-filters-clear">Bersihkan</a>
         </div>
-        <div class="card">
+
+        <div class="card poskon-datatable-card">
           <div class="card-body">
             <div class="tab-content">
               <div class="tab-pane show active" id="list_poskon"
                 aria-labelledby="list_poskon-tab" role="tabpanel">
-                <table id="data_tables" class="datatables-basic table compact table-hover table-bordered">
+                <table id="data_tables" class="datatables-basic table compact sigapp-table-compact table-hover table-bordered">
                   <thead>
                     <tr>
                       <th rowspan="2" id="tb-NO">NO</th>
-                      <th colspan="2" id="tb-KAVLING">KAVLING</th>
+                      <th colspan="2" id="tb-KAVLING">KAVLING / NUP</th>
                       <th rowspan="2" id="tb-TYPE">TYPE</th>
                       <th rowspan="2" id="tb-KET_BATAL">Keterangan Batal</th>
-                      <th rowspan="2" id="tb-TGL_BATAL">Tanggal Batal & Oleh</th>
+                      <th rowspan="2" id="tb-TGL_BATAL">Tanggal Batal &amp; Oleh</th>
                       <th rowspan="2" id="tb-STATUS_REFUND">Status Refund</th>
-                      <th rowspan="2">Nama Konsumen</th>
-                      <th rowspan="2">Tanggal Booking</th>
-                      <th rowspan="2">TUNAI/KPR</th>
+                      <th rowspan="2" id="tb-NAMA_KONSUMEN">Nama Konsumen</th>
+                      <th rowspan="2" id="tb-TGL_BOOKING">Tanggal Booking</th>
+                      <th rowspan="2" id="tb-TUNAI_KPR">TUNAI/KPR</th>
                       <th rowspan="2" id="tb-TOTAL_TAGIHAN">TOTAL TAGIHAN</th>
                       <th rowspan="2" id="tb-SUDAH_BAYAR">SUDAH BAYAR</th>
                       <th rowspan="2" id="tb-SISA_TAGIHAN">SISA TAGIHAN</th>
@@ -126,32 +94,113 @@
                   </thead>
                 </table>
               </div>
-              <div class="tab-pane show" id="riwayat_eksport"
+              <div class="tab-pane" id="riwayat_eksport"
                 aria-labelledby="riwayat_eksport-tab" role="tabpanel">
-                <table id="riwayat_export" class=" table compact table-hover table-bordered">
-                  <thead>
-                    <tr>
-                      <th>No</th>
-                      <th>Proyek</th>
-                      <th>Tanggal Eksport</th>
-                      <th>Dieksport Oleh</th>
-                      <th>Tipe</th>
-                      <th>File</th>
-                    </tr>
-                  </thead>
-                  <tbody id="riwayat-here">
-                  </tbody>
-                </table>
+                <div class="table-responsive">
+                  <table id="riwayat_export" class="table compact table-hover table-bordered">
+                    <thead>
+                      <tr>
+                        <th>No</th>
+                        <th>Proyek</th>
+                        <th>Tanggal Eksport</th>
+                        <th>Dieksport Oleh</th>
+                        <th>Tipe</th>
+                        <th>File</th>
+                      </tr>
+                    </thead>
+                    <tbody id="riwayat-here">
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
-
-
           </div>
         </div>
       </div>
     </div>
-
   </section>
+</div>
+
+<div class="modal modal-slide-in fade" id="modal-filter-lanjutan">
+  <div class="modal-dialog sidebar-sm">
+    <div class="add-new-record modal-content pt-0">
+      <button type="button" class="close" data-dismiss="modal" aria-label="Close">&times;</button>
+      <div class="modal-header mb-1">
+        <h5 class="modal-title">Filter Lanjutan</h5>
+      </div>
+      <div class="modal-body flex-grow-1">
+        <div class="poskon-filter-grid">
+          <div class="poskon-filter-field">
+            <label for="id_cluster">Cluster</label>
+            <select disabled id="id_cluster" name="id_cluster" class="select2 form-control"></select>
+          </div>
+          <div class="poskon-filter-field">
+            <label for="id_jalan">Blok / Jalan</label>
+            <select disabled id="id_jalan" name="id_jalan" class="select2 form-control"></select>
+          </div>
+
+          <div id="poskon-status-filter-mobile-slot" class="poskon-status-filter-mobile-slot">
+            <div class="poskon-filter-field poskon-status-filter-wrap" id="poskon-status-filter-wrap">
+              <label for="filter_jenis_batal">Jenis / Status Batal</label>
+              <select id="filter_jenis_batal" name="jenis_batal" class="form-control">
+                <option value="" selected>Semua Status</option>
+                <option value="NUP">NUP</option>
+                <option value="Kavling">Kavling</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="poskon-filter-field">
+            <label for="filter_status_refund">Status Refund</label>
+            <select id="filter_status_refund" name="status_refund" class="form-control">
+              <option value="" selected>Semua</option>
+              <option value="1">Perlu Refund</option>
+              <option value="0">Tidak Perlu Refund</option>
+            </select>
+          </div>
+
+          <div class="poskon-filter-field">
+            <label for="periode_booking">Periode Tanggal Booking</label>
+            <input type="text" id="periode_booking" name="periode_booking" class="form-control flatpickr-range" placeholder="Pilih Periode Booking">
+          </div>
+
+          <div class="poskon-filter-field">
+            <label for="periode_batal">Periode Tanggal Batal</label>
+            <input type="text" id="periode_batal" name="periode_batal" class="form-control flatpickr-range" placeholder="Pilih Periode Batal">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn_filter_reset" class="btn btn-outline-secondary">Reset</button>
+        <button type="button" id="btn_filter_apply" class="btn btn-primary">Terapkan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modal_export_progress" tabindex="-1" role="dialog" aria-labelledby="modalExportProgressLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalExportProgressLabel">
+          <span class="poskon-export-title-icon"><i class="fa fa-file-export"></i></span>
+          <span id="poskon-export-modal-title">Mengeksport Data</span>
+        </h5>
+      </div>
+      <div class="modal-body">
+        <div class="poskon-export-card">
+          <div class="poskon-export-status-row">
+            <span id="poskon-export-progress-message" class="poskon-export-stage">Menyiapkan data export...</span>
+            <span id="poskon-export-progress-percent" class="poskon-export-percent">0%</span>
+          </div>
+          <div class="progress">
+            <div id="poskon-export-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+          </div>
+          <p class="poskon-export-hint">Mohon tunggu, proses export sedang berlangsung dan akan otomatis mengunduh file setelah selesai.</p>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- BEGIN: Page Vendor JS-->
@@ -168,322 +217,15 @@
 <script src="<?= base_url() ?>app-assets/vendors/js/extensions/polyfill.min.js"></script>
 <script src="<?= base_url() ?>app-assets/vendors/js/forms/select/select2.full.min.js"></script>
 <script src="<?= base_url() ?>app-assets/vendors/js/bootstrap/extensions/fixed-columns/dataTables.fixedColumns.js"></script>
-<!-- <script src="https://adminlte.io/themes/v3/plugins/jquery-validation/additional-methods.min.js"></script> -->
-
-<!-- <script src="<?= base_url() ?>app-assets/vendors/js/bootstrap/extensions/sticky-header/bootstrap-table-sticky-header.min.js"></script>
-<script src="<?= base_url() ?>app-assets/vendors/js/bootstrap/extensions/fixed-columns/bootstrap-table-fixed-columns.min.js"></script> -->
 
 <script>
-  $(function() {
-    var table = $('#data_tables').DataTable({
-      fnDrawCallback: function() {
-        $('[data-toggle="popover"]').popover();
-      },
-      scrollY: "50vh",
-      scrollX: true,
-      scrollCollapse: true,
-      fixedColumns: true,
-      fixedColumns: {
-        leftColumns: 6
-      },
-      processing: true,
-      serverSide: true,
-      lengthChange: true,
-      searching: true,
-      ordering: false,
-      paging: true,
-      // "info": true,
-      // "autoWidth": false,
-      // "responsive": true,
-      ajax: {
-        url: base_url + 'list-kavling/batal/ambil',
-        type: "POST",
-        dataType: "json",
-        data: {
-          [csrfName]: csrfHash
-        },
-        data: function(data) {
-          data[csrfName] = csrfHash
-          data.id_proyek = activeProyekId()
-          data.id_cluster = $("#id_cluster").val()
-          data.id_jalan = $("#id_jalan").val()
-          data.periode_booking = $("#periode_booking").val()
-          data.periode_batal = $("#periode_batal").val()
-        },
-        dataSrc: function(r) {
-          csrfHash = r.token
-          return r.data;
-        },
-        async: "true"
-      }
-    });
-
-    // Init flatpickr
-    $('.flatpickr-range').flatpickr({
-      mode: 'range',
-      dateFormat: 'Y-m-d'
-    });
-
-    //on chnage search
-    $(".dataTables_filter input")
-      .off()
-      .on('change', function(e) {
-        table.search(this.value).draw();
-      });
-
-    //select filter for sp3k, wawancara, akad
-    $(".self").select2();
-
-    if (activeProyekId()) {
-      $("#id_cluster").prop("disabled", false);
-    }
-
-    //select2 cluster
-    $("#id_cluster").select2({
-      placeholder: "Pilih Cluster",
-      allowClear: true,
-      ajax: {
-        url: base_url + "/cluster/getAll",
-        dataType: 'json',
-        delay: 250,
-        method: 'post',
-        data: function(params) {
-          return {
-            [csrfName]: csrfHash,
-            search: params.term,
-            id_proyek: activeProyekId()
-          };
-        },
-        processResults: function(r) {
-          csrfHash = r.token
-
-          let results = [];
-          $.each(r.data, function(index, item) {
-            results.push({
-              id: item[0],
-              text: item[3]
-            });
-          });
-
-          return {
-            results: results
-          };
-        },
-        cache: true
-      },
-    })
-    // on select cluster
-    $("#id_cluster").on("change", function(e) {
-      $('#id_jalan').val(null).trigger('change');
-      if (this.value)
-        $("#id_jalan").prop("disabled", false)
-      else
-        $("#id_jalan").prop("disabled", true)
-    });
-
-    //select jalan
-    $("#id_jalan").select2({
-      placeholder: "Pilih Blok",
-      allowClear: true,
-      ajax: {
-        url: base_url + "/jalan/getAll",
-        dataType: 'json',
-        delay: 250,
-        method: 'post',
-        data: function(params) {
-          return {
-            [csrfName]: csrfHash,
-            search: params.term,
-            id_cluster: $("#id_cluster").val(),
-            id_proyek: activeProyekId()
-          };
-        },
-        processResults: function(r) {
-          csrfHash = r.token
-
-          let results = [];
-          $.each(r.data, function(index, item) {
-            results.push({
-              id: item[0],
-              text: item[3]
-            });
-          });
-
-          return {
-            results: results
-          };
-        },
-        cache: true
-      },
-    })
-
-    function updateFilterText() {
-      let text = [];
-      if ($('#id_cluster').val()) text.push('Cluster: ' + $('#id_cluster option:selected').text());
-      if ($('#id_jalan').val()) text.push('Blok: ' + $('#id_jalan option:selected').text());
-      if ($('#periode_booking').val()) text.push('Booking: ' + $('#periode_booking').val());
-      if ($('#periode_batal').val()) text.push('Batal: ' + $('#periode_batal').val());
-      
-      if (text.length > 0) {
-        $('#active_filter_text').html('Filter aktif: ' + text.join(' | '));
-      } else {
-        $('#active_filter_text').html('Tanpa Filter');
-      }
-    }
-
-    //on click apply filter
-    $("#btn_draw_modal").on("click", function(e) {
-      table.draw();
-      load_riwayat();
-      updateFilterText();
-      $('#filterModal').modal('hide');
-    })
-
-    // clear filter
-    $("#btn_clear_filter, #btn_clear_filter_modal").on("click", function(e) {
-      $('#id_cluster').val(null).trigger('change');
-      $('#id_jalan').val(null).trigger('change');
-      $('#periode_booking').val('');
-      $('#periode_batal').val('');
-      
-      // Update text and table
-      updateFilterText();
-      table.draw();
-      load_riwayat();
-      
-      // If triggered from modal
-      $('#filterModal').modal('hide');
-    })
-
-    $("#btn_export_excel").on('click', function(e) {
-      if (!activeProyekId()) {
-        return Swal.fire({
-          icon: 'error',
-          title: "Proyek belum dipilih",
-          showConfirmButton: false
-        })
-      }
-      e.preventDefault();
-
-      const $btn = $(this);
-
-      // cegah klik berulang
-      $btn.prop("disabled", true);
-      $btn.data("old-text", $btn.text());
-      export_file("xlsx", $btn)
-    })
-    $("#btn_export_pdf").on('click', function(e) {
-      if (!activeProyekId()) {
-        return Swal.fire({
-          icon: 'error',
-          title: "Proyek belum dipilih",
-          showConfirmButton: false
-        })
-      }
-      e.preventDefault();
-
-      const $btn = $(this);
-
-      // cegah klik berulang
-      $btn.prop("disabled", true);
-      $btn.data("old-text", $btn.text());
-      export_file("pdf", $btn)
-    })
-
-    function export_file(type, $btn) {
-      $.ajax({
-        type: "post",
-        url: base_url + "export/poskon/" + type + "/batal",
-        data: {
-          [csrfName]: csrfHash,
-          id_proyek: activeProyekId(),
-          id_cluster: $("#id_cluster").val(),
-          id_jalan: $("#id_jalan").val(),
-        },
-        dataType: "json",
-        beforeSend: function() {
-          $btn.html("<i class='fa fa-spinner fa-spin'></i> Sedang Mengeksport")
-          $btn.prop("disabled", true)
-        },
-        success: function(data) {
-          var d = new Date()
-          d = format_date(d.getFullYear() + "-" + (parseInt(d.getMonth()) + 1) + "-" + d.getDate());
-
-          var $a = $("<a>");
-          $a.attr("href", data.file);
-          $("body").append($a);
-          $a.attr("download", "Konsumen Batal Per " + d + ": " + (window.SIGAPP.activeProyekName || "Proyek") + "." + type);
-          $a[0].click();
-          $a.remove();
-          $btn.html($btn.data("old-text"))
-          $btn.prop("disabled", false)
-        },
-        error: function() {
-          $btn.html($btn.data("old-text"))
-          $btn.prop("disabled", false)
-        }
-      });
-    }
-
-    function load_riwayat() {
-      $div = $("#riwayat-here")
-      $div.empty()
-      $.ajax({
-        type: "post",
-        url: base_url + "riwayat/poskon/batal",
-        data: {
-          [csrfName]: csrfHash,
-          id_proyek: activeProyekId(),
-          id_cluster: $("#id_cluster").val(),
-          id_jalan: $("#id_jalan").val(),
-        },
-        dataType: "json",
-        beforeSend: function() {
-          $div.append("<tr  ><td class='text-center' colspan=6><i class='fa fa-spinner fa-spin'></i> Memuat Data</td></tr>")
-        },
-        success: function(data) {
-          $div.empty()
-          let no = 1;
-          if (data.length == 0) {
-            $div.append("<tr  ><td class='text-center' colspan=6>Data Tidak Ditemukan</td></tr>")
-          }
-          $.each(data, function(index, item) {
-            let icon = "PDF <i class='fa fa-file-pdf text-danger'></i>";
-            if (item.tipe_file == "xlsx") {
-              icon = "Excel <i class='fa fa-file-excel text-success'></i>";
-            }
-            $div.append("<tr><td>" + no++ + "</td><td>" + item.nama_proyek + "</td><td>" + format_datetime(item.export_tgl) + "</td><td>" + item.export_by + "</td><td>" + icon + "</td><td>" + (item.download_url ? "<a href='" + item.download_url + "' target='_blank' rel='noopener'>Download</a>" : "-") + "</td></tr>")
-          })
-        },
-        error: function() {
-          $div.empty()
-          $div.append("<tr  ><td class='text-center' colspan=6>Data Tidak Ditemukan</td></tr>")
-        }
-      });
-    }
-    $('a[data-toggle="tab"]').on('shown.bs.tab', function(e) {
-      // e.target adalah tab yang baru saja aktif
-      var target = $(e.target).attr("href");
-
-      if (target === '#riwayat_eksport') {
-        load_riwayat();
-      }
-    });
-    //remove bug arrow select2
-    $(".select2-selection__arrow").css("pointer-events", "none")
-
-  });
-
-  $('#tb-BLOK').css({
-    'min-width': '150px',
-    'max-width': '150px'
-  });
-  $('#tb_nama_konsumen').css({
-    'min-width': '150px',
-    'max-width': '150px'
-  });
-  $('#tb-KET_BATAL').css({
-    'min-width': '250px',
-    'max-width': '250px'
-  });
+  window.POSKON_BATAL_CONFIG = <?= json_encode([
+      'ambilUrl'          => base_url('list-kavling/batal/ambil'),
+      'exportBaseUrl'     => base_url('export/poskon'),
+      'exportProgressUrl' => base_url('api/mkdt/posisi-konsumen/export/progress'),
+      'riwayatUrl'        => base_url('riwayat/poskon/batal'),
+      'clusterUrl'        => base_url('cluster/getAll'),
+      'jalanUrl'          => base_url('jalan/getAll'),
+  ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
 </script>
+<script src="<?= base_url('assets/js/poskon-list-kavling-batal.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/poskon-list-kavling-batal.js') ?>"></script>

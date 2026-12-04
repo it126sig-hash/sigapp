@@ -249,6 +249,9 @@ class CalonKonsumenRepository
             req_last.status AS latest_request_status,
             req_last.target_tujuan AS latest_request_target,
             req_last.id_kavling_tujuan AS latest_request_kavling_tujuan,
+            kv_tuj.no_kavling AS latest_request_no_kavling,
+            jl_tuj.nama_jalan AS latest_request_nama_jalan,
+            cl_tuj.nama_cluster AS latest_request_nama_cluster,
             req_last.catatan_request AS latest_request_catatan,
             req_last.catatan_respon AS latest_request_respon,
             req_last.created_at AS latest_request_created_at,
@@ -260,6 +263,9 @@ class CalonKonsumenRepository
                 'left',
                 false
             )
+            ->join('kavling kv_tuj', 'kv_tuj.id_kavling = req_last.id_kavling_tujuan', 'left')
+            ->join('jalan jl_tuj', 'jl_tuj.id_jalan = kv_tuj.id_jalan', 'left')
+            ->join('cluster cl_tuj', 'cl_tuj.id_cluster = jl_tuj.id_cluster', 'left')
             ->orderBy('ck.created_at', 'DESC')
             ->orderBy('ck.id', 'DESC');
 

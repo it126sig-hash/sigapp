@@ -19,7 +19,7 @@ function lihat_detail() {
             });
             return;
         }
-        last_update("#last_update_legal, #last_update_mkdt, #last_update_keuangan, #last_update_prod")
+        last_update("#last_update_legal, #last_update_mkdt, #last_update_keuangan, #last_update_produksi")
         var sh = editdtt[0],
             id_kavling = sh.id.substr(3);
 
@@ -557,6 +557,18 @@ function lihat_detail() {
         });
     }
 
+    function parseKavlingHistoryDateParts(raw) {
+        const str = String(raw || "").trim();
+        const match = str.match(/^(\d{4}-\d{2}-\d{2})(?:[T\s](\d{2}:\d{2}))?/);
+        const dateKey = match ? match[1] : "unknown";
+        const timeText = match && match[2] ? match[2] : "";
+        let dateLabel = dateKey;
+        if (dateKey !== "unknown") {
+            dateLabel = typeof format_date === "function" ? format_date(dateKey) : dateKey;
+        }
+        return { dateKey, dateLabel, timeText };
+    }
+
     function renderKavlingHistoryTimeline(history, meta, append) {
         const $target = $("#dt-riwayat-timeline");
         const nextOffset = meta ? (meta.history_next_offset || 0) : 0;
@@ -568,19 +580,18 @@ function lihat_detail() {
             .data("next-offset", nextOffset)
             .data("history-limit", limit);
 
-        $("#dt-riwayat-total-info").text("Total " + total + " catatan riwayat");
-
         if (!append) {
             $target.html('<div class="detail-kavling-history-list"></div><div class="detail-kavling-history-action text-center mt-2 mb-1"></div>');
         }
 
         const $list = $target.find(".detail-kavling-history-list");
         if (!history.length && !append) {
+            $("#dt-riwayat-total-info").text("0 catatan");
             $list.html('<div class="text-muted text-center py-3"><i class="fas fa-info-circle mr-50"></i>Belum ada catatan riwayat untuk kavling ini.</div>');
             return;
         }
 
-        const offsetIndex = append ? ($list.children().length) : 0;
+        const offsetIndex = append ? $list.find(".detail-kavling-history-item").length : 0;
 
         $.each(history, function(index, item) {
             const itemIdx = offsetIndex + index;
@@ -589,7 +600,7 @@ function lihat_detail() {
             const badgeClass = "badge-module-" + moduleKey;
             const moduleLabel = item.module_label || moduleKey.toUpperCase();
             const actionTitle = item.action_label || item.action || "Perubahan Data";
-            const createdAt = typeof format_datetime === 'function' ? format_datetime(item.created_at) : item.created_at;
+            const { dateKey, dateLabel, timeText } = parseKavlingHistoryDateParts(item.created_at);
             const actorName = item.username || item.add_by_username || "-";
             const summary = item.summary || "-";
 
@@ -602,11 +613,11 @@ function lihat_detail() {
             if (hasDetail) {
                 const collapseId = "kavling-hist-detail-" + itemIdx;
                 detailHtml = `
-                    <div class="mt-1">
+                    <div class="mt-50">
                         <button type="button" class="btn btn-outline-secondary btn-sm py-25 px-50" data-toggle="collapse" data-target="#${collapseId}" aria-expanded="false">
-                            <i class="fas fa-code mr-50"></i>Lihat Detail Perubahan <i class="fas fa-chevron-down ml-50"></i>
+                            <i class="fas fa-code mr-50"></i>Detail perubahan <i class="fas fa-chevron-down ml-50"></i>
                         </button>
-                        <div class="collapse mt-1" id="${collapseId}">
+                        <div class="collapse mt-75" id="${collapseId}">
                             <div class="card card-body p-1 mb-0 border">
                                 ${hasOldData ? '<div class="font-weight-bold text-muted small mb-25">Data Sebelum:</div><pre class="detail-kavling-json-view mb-1">' + escapeKavlingHistoryValue(JSON.stringify(item.old_data, null, 2)) + '</pre>' : ''}
                                 ${hasNewData ? '<div class="font-weight-bold text-muted small mb-25">Data Sesudah:</div><pre class="detail-kavling-json-view mb-1">' + escapeKavlingHistoryValue(JSON.stringify(item.new_data, null, 2)) + '</pre>' : ''}
@@ -617,23 +628,36 @@ function lihat_detail() {
                 `;
             }
 
-            $list.append(`
+            let $group = $list.children('.detail-kavling-history-date-group').last();
+            if (!$group.length || $group.attr('data-date') !== dateKey) {
+                $group = $(`
+                    <div class="detail-kavling-history-date-group" data-date="${escapeKavlingHistoryValue(dateKey)}">
+                        <div class="detail-kavling-history-date-header">${escapeKavlingHistoryValue(dateLabel)}</div>
+                        <div class="detail-kavling-history-date-items"></div>
+                    </div>
+                `);
+                $list.append($group);
+            }
+
+            $group.children('.detail-kavling-history-date-items').append(`
                 <div class="detail-kavling-history-item ${moduleClass}">
-                    <div class="d-flex justify-content-between align-items-start flex-wrap mb-25">
-                        <div class="d-flex align-items-center flex-wrap">
-                            <span class="badge ${badgeClass} mr-50 mb-25">${escapeKavlingHistoryValue(moduleLabel)}</span>
-                            <span class="detail-kavling-history-title mr-1 mb-25">${escapeKavlingHistoryValue(actionTitle)}</span>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap" style="gap: .5rem;">
+                        <div class="d-flex align-items-center flex-wrap" style="gap: .4rem;">
+                            <span class="detail-kavling-history-title">${escapeKavlingHistoryValue(actionTitle)}</span>
+                            <span class="badge ${badgeClass}">${escapeKavlingHistoryValue(moduleLabel)}</span>
                         </div>
-                        <span class="detail-kavling-history-meta mb-25"><i class="far fa-clock mr-25"></i>${escapeKavlingHistoryValue(createdAt)}</span>
+                        <span class="detail-kavling-history-time">${escapeKavlingHistoryValue(timeText)}</span>
                     </div>
-                    <div class="detail-kavling-history-meta mb-50">
-                        <i class="far fa-user mr-25"></i>Oleh: <strong>${escapeKavlingHistoryValue(actorName)}</strong>
+                    <div class="detail-kavling-history-meta mt-25">
+                        oleh ${escapeKavlingHistoryValue(actorName)} &middot; ${escapeKavlingHistoryValue(summary)}
                     </div>
-                    <div class="detail-kavling-history-summary">${escapeKavlingHistoryValue(summary)}</div>
                     ${detailHtml}
                 </div>
             `);
         });
+
+        const shownCount = $list.find(".detail-kavling-history-item").length;
+        $("#dt-riwayat-total-info").text("Menampilkan " + shownCount + " dari " + total + " catatan");
 
         const $action = $target.find(".detail-kavling-history-action");
         if (hasMore) {
@@ -681,7 +705,7 @@ function lihat_detail() {
         dr;
 
     function detail_kavling(sh, id_kavling) {
-        prepareDetailModalRedesign();
+        bindDetailModalRedesignEvents();
         resetKavlingHistoryTimeline(id_kavling);
         resetCatatanKavlingSection(id_kavling);
         $(".id_sikumbang").html("Memuat data sikumbang...");
@@ -2305,7 +2329,9 @@ function lihat_detail() {
         $(id).html(`Terakhir diubah oleh: <b>${u}</b>, pada: <b>${t}</b> `);
     }
 
-    let detailModalRedesignPrepared = false;
+    function isTruthyFlag(value) {
+        return value === true || value === 1 || value === "1";
+    }
 
     function detailMoneyValue(value) {
         if (value === null || value === undefined || value === '') return 0;
@@ -2483,44 +2509,6 @@ function lihat_detail() {
             </div>`;
     }
 
-    function detailTagihanSummaryCard() {
-        return `
-            <div class="detail-tagihan-card" data-tagihan-card="semua">
-                <input type="hidden" id="dt-total_tagihan_semua" name="dt-total_tagihan_semua">
-                <input type="hidden" id="dt-sudah_bayar_semua" name="dt-sudah_bayar_semua">
-                <div class="detail-tagihan-grid">
-                    <div class="detail-tagihan-col-total">
-                        <div class="detail-card-icon"><i class="fas fa-file-invoice-dollar"></i></div>
-                        <div>
-                            <div class="detail-tagihan-label">Total Tagihan</div>
-                            <div class="detail-tagihan-total" id="dt-total_tagihan_semua_text">Rp 0</div>
-                        </div>
-                    </div>
-                    <div class="detail-tagihan-col-status">
-                        <div class="detail-tagihan-side">
-                            <div class="detail-tagihan-side-block">
-                                <div class="detail-tagihan-side-label">Sudah Dibayar</div>
-                                <div class="detail-tagihan-side-value" id="dt-sudah_bayar_semua_text">Rp 0</div>
-                            </div>
-                            <div class="detail-tagihan-side-block">
-                                <div class="detail-tagihan-side-label">Status</div>
-                                <span class="detail-status-badge badge-secondary" id="dt-tagihan-status-badge">Belum Lunas</span>
-                            </div>
-                        </div>
-                        <div class="detail-tagihan-progress-wrap">
-                            <div class="detail-progress-track">
-                                <div class="detail-progress-fill is-empty" id="detail-tagihan-semua-bar"></div>
-                            </div>
-                            <div class="detail-tagihan-progress-labels">
-                                <span>0%</span>
-                                <span id="dt-tagihan-percent-text">0% Paid</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>`;
-    }
-
     function renderTagihanSummaryCard(total, paid) {
         const percent = total > 0 ? Math.max(0, Math.min(100, (paid / total) * 100)) : 0;
         const isLunas = total > 0 && paid >= total;
@@ -2536,136 +2524,6 @@ function lihat_detail() {
             .text(isLunas ? 'Lunas' : 'Belum Lunas')
             .toggleClass('badge-success', isLunas)
             .toggleClass('badge-secondary', !isLunas);
-    }
-
-    function prepareDetailModalRedesign() {
-        if (detailModalRedesignPrepared || !$('#modal_detail').length) return;
-        detailModalRedesignPrepared = true;
-
-        $('#dtt-hj-tab').text('Keuangan');
-        $('#dt-stdetail-tab').text('Status Konsumen');
-        $('#dt-legal-tab').text('Legal & Pajak');
-        $('#dt-tagihan-tab, #dt-cashout-tab, #dt-pajak-tab').closest('.nav-item').addClass('detail-legacy-hidden');
-
-
-        buildDetailFinancePanel();
-        buildDetailStatusPanel();
-        buildDetailLegalPanel();
-        buildDetailProductionPanel();
-        bindDetailModalRedesignEvents();
-    }
-
-    function buildDetailFinancePanel() {
-        const $finance = $('#dtt-hj');
-        if ($('#detailFinanceLayout').length) return;
-
-        const $hargaContent = $finance.children().detach();
-
-        $('#dt-tagihan').empty().append(`
-            <small id="last_update_keuangan" class="text-muted d-block mb-1"></small>
-            <div id="detail-tagihan-cards">
-                ${detailTagihanSummaryCard()}
-            </div>
-        `);
-
-        const $tagihanContent = $('#dt-tagihan').children().detach();
-        $('#dt-fm-prod-bayar_produksi').empty();
-
-        $finance.append(`
-            <div class="detail-finance-layout" id="detailFinanceLayout">
-                <div class="detail-finance-main">
-                    <div class="detail-finance-overview">
-                        <div class="detail-finance-overview-total"></div>
-                        <div class="detail-mini-card">
-                            <div class="detail-mini-label">Cash In</div>
-                            <div class="detail-mini-value detail-text-primary" id="dt-finance-income-total">Rp 0</div>
-                            <small class="text-muted" id="dt-finance-income-count">0 transaksi</small>
-                        </div>
-                        <div class="detail-mini-card">
-                            <div class="detail-mini-label">Cash Out</div>
-                            <div class="detail-mini-value detail-text-danger" id="dt-finance-expense-total">Rp 0</div>
-                            <small class="text-muted" id="dt-finance-expense-count">0 transaksi</small>
-                        </div>
-                    </div>
-                    <div class="detail-finance-transactions">
-                        <section class="detail-summary-card detail-finance-table-card">
-                            <div class="divider divider-left"><div class="divider-text">Cash In</div></div>
-                            <div class="table-responsive">
-                                <table class="table table-sm mb-0" id="dt-finance-income-table">
-                                    <thead><tr><th>Tanggal</th><th>Label</th><th class="text-right">Nominal (Rp)</th></tr></thead>
-                                    <tbody></tbody>
-                                </table>
-                            </div>
-                        </section>
-                        <section class="detail-summary-card detail-finance-table-card">
-                            <div class="divider divider-left"><div class="divider-text">Cash Out</div></div>
-                            <div class="table-responsive">
-                                <table class="table table-sm mb-0" id="dt-finance-expense-table">
-                                    <thead><tr><th>Tanggal</th><th>Item</th><th class="text-right">Nominal (Rp)</th></tr></thead>
-                                    <tbody></tbody>
-                                </table>
-                            </div>
-                        </section>
-                    </div>
-                </div>
-                <aside class="detail-finance-pricing detail-price-comparison">
-                    <div class="divider divider-left"><div class="divider-text">Rincian Harga Jual, KPR & Dokumen</div></div>
-                    <div class="detail-finance-pricing-content"></div>
-                </aside>
-            </div>
-        `);
-
-        $('#detailFinanceLayout .detail-finance-overview-total').prepend($tagihanContent);
-        $('#detailFinanceLayout .detail-finance-pricing-content').append($hargaContent);
-    }
-
-    function buildDetailStatusPanel() {
-        const $status = $('#dt-stdetail');
-        if ($('#detailMkdtTimeline').length) return;
-
-        const $cards = $status.children('.detail-dashboard-grid').children('.detail-summary-card');
-        if ($cards.length < 3) return;
-
-        const $bookingNodes = $cards.eq(0).children().detach();
-        const $sp3kNodes = $cards.eq(1).children().detach();
-        const $commandNodes = $cards.eq(2).children().detach();
-        const $timeline = $('<div class="detail-status-timeline" id="detailMkdtTimeline" aria-label="Tahapan status konsumen"></div>');
-
-        function addStep(key, header, body) {
-            const $step = $(`
-                <article class="detail-status-step-card detail-summary-card detail-status-card is-pending" data-status-stage="${key}">
-                    <span class="detail-status-marker" aria-label="Menunggu">1</span>
-                    <div class="detail-status-step-content">
-                        <div class="detail-status-step-header"></div>
-                        <div class="detail-status-step-body"></div>
-                    </div>
-                </article>
-            `);
-            $step.find('.detail-status-step-header').append(header);
-            $step.find('.detail-status-step-body').append(body);
-            $timeline.append($step);
-        }
-
-        const $bookingHeader = $bookingNodes.eq(0);
-        $bookingHeader.find('.detail-status-card-title').first().text('Booking');
-        addStep('Booking', $bookingHeader, $bookingNodes.slice(1, 4));
-
-        const $wawancaraHeader = $bookingNodes.eq(4);
-        $wawancaraHeader.find('.detail-section-title').first().text('Wawancara');
-        addStep('Wawancara', $wawancaraHeader, $bookingNodes.slice(5));
-
-        const $sp3kHeader = $sp3kNodes.eq(0);
-        addStep('SP3K', $sp3kHeader, $sp3kNodes.slice(1));
-
-        const $commandHeader = $commandNodes.eq(0);
-        $commandHeader.find('.detail-status-card-title').first().text('Perintah Bangun');
-        $commandNodes.eq(1).remove();
-        addStep('Perintah Bangun', $commandHeader, $commandNodes.slice(2, 4));
-
-        addStep('Akad Indent', $commandNodes.eq(4), $commandNodes.slice(5, 6));
-        addStep('Akad AJB', $commandNodes.eq(6), $commandNodes.slice(7));
-
-        $status.empty().append($timeline);
     }
 
     function renderDetailStatusTimeline(mkdt, currentStatus, kavling) {
@@ -2733,100 +2591,6 @@ function lihat_detail() {
         }
     }
 
-    function buildDetailLegalPanel() {
-        const $legal = $('#dt-legal');
-        if ($('#detailLegalSubtabs').length) return;
-
-        const $lastUpdate = $('#last_update_legal').detach();
-        const groups = {
-            sertifikat: [
-                $('#dt-legal-sertifikat').children().detach(),
-                $('#dt-legal-pbb').children().detach()
-            ],
-            pajak: [
-                $('#dt-legal-bphtb').children().detach(),
-                $('#dt-legal-pph').children().detach(),
-                $('#dt-pajak').children().detach()
-            ],
-            akad: [
-                $('#dt-legal-pbg').children().detach(),
-                $('#dt-legal-ajb').children().detach()
-            ]
-        };
-
-        $legal.empty().append($lastUpdate).append(`
-            <ul class="nav nav-pills detail-subtabs mt-1" id="detailLegalSubtabs" role="tablist">
-                <li class="nav-item"><a class="nav-link active" id="detail-legal-sertifikat-tab" data-toggle="tab" href="#detail-legal-sertifikat-pane" role="tab" aria-controls="detail-legal-sertifikat-pane" aria-selected="true">Sertipikat & PBB</a></li>
-                <li class="nav-item"><a class="nav-link" id="detail-legal-pajak-tab" data-toggle="tab" href="#detail-legal-pajak-pane" role="tab" aria-controls="detail-legal-pajak-pane" aria-selected="false">BPHTB, PPH & Bukti Bayar</a></li>
-                <li class="nav-item"><a class="nav-link" id="detail-legal-akad-tab" data-toggle="tab" href="#detail-legal-akad-pane" role="tab" aria-controls="detail-legal-akad-pane" aria-selected="false">PBG & AJB/PPJB</a></li>
-            </ul>
-            <div class="tab-content detail-subtabs-content" id="detailLegalPanels">
-                <div class="tab-pane fade show active" id="detail-legal-sertifikat-pane" role="tabpanel" aria-labelledby="detail-legal-sertifikat-tab"></div>
-                <div class="tab-pane fade" id="detail-legal-pajak-pane" role="tabpanel" aria-labelledby="detail-legal-pajak-tab"></div>
-                <div class="tab-pane fade" id="detail-legal-akad-pane" role="tabpanel" aria-labelledby="detail-legal-akad-tab"></div>
-            </div>
-        `);
-
-        groups.sertifikat.forEach($content => $('#detail-legal-sertifikat-pane').append($content));
-        groups.pajak.forEach($content => $('#detail-legal-pajak-pane').append($content));
-        groups.akad.forEach($content => $('#detail-legal-akad-pane').append($content));
-    }
-
-    function buildDetailProductionPanel() {
-        const $produksi = $('#dt-produksi');
-        if ($('#detailProductionSubtabs').length) return;
-
-        const $lastUpdate = $('#last_update_produksi').detach();
-        const sections = {
-            progress: $('#dt-fm-prod-progress').children().detach(),
-            dokumentasi: $('#dt-fm-prod-dokumentasi').children().detach(),
-            jalan: $('#dt-fm-prod-jalan').children().detach(),
-            listrik: $('#dt-fm-prod-listrik').children().detach(),
-            air: $('#dt-fm-prod-air').children().detach()
-        };
-
-        $produksi.empty().append($lastUpdate).append(`
-            <div class="detail-production-dashboard mt-1">
-                <div class="detail-progress-card">
-                    <div class="detail-mini-label"><i class="fas fa-chart-line text-primary mr-50"></i> Progres Bangunan</div>
-                    <div class="detail-progress-number"><span id="dt-produksi-progress-summary">0</span>%</div>
-                    <div class="detail-progress-track mt-1">
-                        <div class="detail-progress-fill is-empty" id="dt-produksi-progress-bar"></div>
-                    </div>
-                    <div class="detail-production-dates">
-                        <span>Mulai <strong id="dt-produksi-tanggal-bangun">-</strong></span>
-                        <span>Selesai <strong id="dt-produksi-tanggal-selesai">-</strong></span>
-                    </div>
-                </div>
-                <div class="detail-mini-card detail-production-utilities">
-                    <div class="detail-mini-label">Utilitas</div>
-                    <div class="detail-production-utility-row"><span><i class="fas fa-bolt text-warning mr-50"></i>Listrik</span><strong id="dt-produksi-listrik-summary">-</strong></div>
-                    <div class="detail-production-utility-row"><span><i class="fas fa-tint text-info mr-50"></i>Air</span><strong id="dt-produksi-air-summary">-</strong></div>
-                </div>
-            </div>
-            <ul class="nav nav-pills detail-subtabs mt-1" id="detailProductionSubtabs" role="tablist">
-                <li class="nav-item"><a class="nav-link active" id="detail-produksi-progress-tab" data-toggle="tab" href="#detail-produksi-progress-pane" role="tab" aria-controls="detail-produksi-progress-pane" aria-selected="true">Progres & Jadwal</a></li>
-                <li class="nav-item"><a class="nav-link" id="detail-produksi-dokumentasi-tab" data-toggle="tab" href="#detail-produksi-dokumentasi-pane" role="tab" aria-controls="detail-produksi-dokumentasi-pane" aria-selected="false">Dokumentasi</a></li>
-                <li class="nav-item"><a class="nav-link" id="detail-produksi-jalan-tab" data-toggle="tab" href="#detail-produksi-jalan-pane" role="tab" aria-controls="detail-produksi-jalan-pane" aria-selected="false">Jalan</a></li>
-                <li class="nav-item"><a class="nav-link" id="detail-produksi-listrik-tab" data-toggle="tab" href="#detail-produksi-listrik-pane" role="tab" aria-controls="detail-produksi-listrik-pane" aria-selected="false">Listrik</a></li>
-                <li class="nav-item"><a class="nav-link" id="detail-produksi-air-tab" data-toggle="tab" href="#detail-produksi-air-pane" role="tab" aria-controls="detail-produksi-air-pane" aria-selected="false">Air</a></li>
-            </ul>
-            <div class="tab-content detail-subtabs-content" id="detailProductionPanels">
-                <div class="tab-pane fade show active" id="detail-produksi-progress-pane" role="tabpanel" aria-labelledby="detail-produksi-progress-tab"></div>
-                <div class="tab-pane fade" id="detail-produksi-dokumentasi-pane" role="tabpanel" aria-labelledby="detail-produksi-dokumentasi-tab"></div>
-                <div class="tab-pane fade" id="detail-produksi-jalan-pane" role="tabpanel" aria-labelledby="detail-produksi-jalan-tab"></div>
-                <div class="tab-pane fade" id="detail-produksi-listrik-pane" role="tabpanel" aria-labelledby="detail-produksi-listrik-tab"></div>
-                <div class="tab-pane fade" id="detail-produksi-air-pane" role="tabpanel" aria-labelledby="detail-produksi-air-tab"></div>
-            </div>
-        `);
-
-        $('#detail-produksi-progress-pane').append(sections.progress);
-        $('#detail-produksi-dokumentasi-pane').append(sections.dokumentasi);
-        $('#detail-produksi-jalan-pane').append(sections.jalan);
-        $('#detail-produksi-listrik-pane').append(sections.listrik);
-        $('#detail-produksi-air-pane').append(sections.air);
-    }
-
     function bindDetailModalRedesignEvents() {
         $(document)
             .off('change.detailRedesign', '#dt-listrik_jenis')
@@ -2859,11 +2623,14 @@ function lihat_detail() {
             });
 
         $(document)
-            .off('click.detailFinanceToggle', '.detail-finance-toggle-btn')
-            .on('click.detailFinanceToggle', '.detail-finance-toggle-btn', function() {
-                const $tbody = $(this).closest('tbody');
+            .off('click.detailFinanceToggle', '.detail-finance-toggle-btn, #dt-finance-income-toggle-btn')
+            .on('click.detailFinanceToggle', '.detail-finance-toggle-btn, #dt-finance-income-toggle-btn', function() {
+                const isIncomeBtn = this.id === 'dt-finance-income-toggle-btn';
+                const $tbody = isIncomeBtn
+                    ? $('#dt-finance-income-table tbody')
+                    : $(this).closest('tbody');
                 const rows = $tbody.data('finance-rows') || [];
-                const type = $tbody.data('finance-type') || 'expense';
+                const type = $tbody.data('finance-type') || (isIncomeBtn ? 'income' : 'expense');
                 const expanded = !!$tbody.data('finance-expanded');
                 renderFinanceFlowTable($tbody, rows, type, !expanded);
             });
@@ -3004,7 +2771,12 @@ function lihat_detail() {
             setDatePicker(mkdt.tgl_harga, "#dt-tgl_harga")
             $("#dt-hargajual").text(num_format(mkdt.harga_jual))
             $("#dt-harga_diskon_hargajual").text(num_format(mkdt.harga_diskon_hargajual))
-            $("#dt-hargajual_net").text(num_format(mkdt.harga_jual_net))
+            const hargaJualNetVal = Number(mkdt.harga_jual_net || 0);
+            $("#dt-hargajual_net").html(
+                hargaJualNetVal === 0
+                    ? `0 <small class="d-block text-warning font-weight-normal" style="font-size:.7rem;">Bernilai 0 &ndash; periksa data</small>`
+                    : num_format(mkdt.harga_jual_net)
+            )
             $("#dt-kpr").text(num_format(mkdt.harga_kpr))
             $("#dt-uang_muka").text(num_format(mkdt.harga_uang_muka))
             $("#dt-harga_diskon_uang_muka").text(num_format(mkdt.harga_diskon_uang_muka))
@@ -3036,7 +2808,7 @@ function lihat_detail() {
 
             changeVal('#dt-st_booking_fee', mkdt.booking_fee)
 
-            $("#dt-st_wawancara").prop('checked', mkdt.wawancara)
+            $("#dt-st_wawancara").prop('checked', isTruthyFlag(mkdt.wawancara))
             setDatePicker(mkdt.wawancara_tgl, '#dt-st_wawancara_tgl')
 
             changeVal('#dt-st_harga_kpr', mkdt.harga_kpr)
@@ -3046,7 +2818,7 @@ function lihat_detail() {
             setDatePicker(mkdt.sp3k_tgl, "#dt-st_sp3k_tgl")
             setDatePicker(mkdt.sp3k_tgl_exp, "#dt-st_sp3k_tgl_exp")
 
-            $("#dt-sp3k").prop('checked', mkdt.sp3k == "0" || !mkdt.sp3k ? 0 : 1)
+            $("#dt-sp3k").prop('checked', isTruthyFlag(mkdt.sp3k))
             updateSp3kStatusBadge(mkdt.sp3k)
             updateSp3kExpiryStyle(mkdt.sp3k_tgl_exp)
 
@@ -3085,10 +2857,10 @@ function lihat_detail() {
 
 
 
-            $("#dt-st_akad_indent").prop('checked', mkdt.akad_indent == "1")
+            $("#dt-st_akad_indent").prop('checked', isTruthyFlag(mkdt.akad_indent))
             setDatePicker(mkdt.akad_indent_tgl, '#dt-st_akad_indent_tgl')
             setDatePicker(mkdt.rencana_akad_tgl, '#dt-st_rencana_akad_tgl')
-            $("#dt-st_akad").prop('checked', mkdt.akad == "0" ? 0 : 1)
+            $("#dt-st_akad").prop('checked', isTruthyFlag(mkdt.akad))
             setDatePicker(mkdt.akad_tgl, '#dt-st_akad_tgl')
 
             changeVal("#dt-st_debitur_no", mkdt.debitur_no)
@@ -3248,18 +3020,35 @@ function lihat_detail() {
     function loadProduksi(pr, files) {
         /************************ load produksi ***************************/
         if (pr) {
-            $("#dt-st_0").prop('checked', pr.st_0)
-            $("#dt-st_25").prop('checked', pr.st_25)
-            $("#dt-st_50").prop('checked', pr.st_50)
-            $("#dt-st_75").prop('checked', pr.st_75)
-            $("#dt-st_100").prop('checked', pr.st_100)
-            $("#dt-st_saluran").prop('checked', pr.st_saluran)
-            $("#dt-st_jalan").prop('checked', pr.st_jalan)
-            $("#dt-st_air").prop('checked', pr.st_air)
-            $("#dt-bp").prop('checked', pr.bp)
-            $("#dt-lpa").prop('checked', pr.lpa)
-            $("#dt-slo").prop('checked', pr.slo)
-            $("#dt-sumurbor").prop('checked', pr.sumurbor)
+            const checklistFlags = [
+                isTruthyFlag(pr.st_0),
+                isTruthyFlag(pr.st_25),
+                isTruthyFlag(pr.st_50),
+                isTruthyFlag(pr.st_75),
+                isTruthyFlag(pr.st_100),
+                isTruthyFlag(pr.st_saluran),
+                isTruthyFlag(pr.st_jalan),
+                isTruthyFlag(pr.st_air),
+                isTruthyFlag(pr.slo)
+            ];
+            const checkedCount = checklistFlags.filter(Boolean).length;
+            $("#dt-produksi-checklist-count")
+                .text(`${checkedCount} dari 9`)
+                .toggleClass('badge-success', checkedCount === 9)
+                .toggleClass('badge-secondary', checkedCount !== 9);
+
+            $("#dt-st_0").prop('checked', checklistFlags[0])
+            $("#dt-st_25").prop('checked', checklistFlags[1])
+            $("#dt-st_50").prop('checked', checklistFlags[2])
+            $("#dt-st_75").prop('checked', checklistFlags[3])
+            $("#dt-st_100").prop('checked', checklistFlags[4])
+            $("#dt-st_saluran").prop('checked', checklistFlags[5])
+            $("#dt-st_jalan").prop('checked', checklistFlags[6])
+            $("#dt-st_air").prop('checked', checklistFlags[7])
+            $("#dt-bp").prop('checked', isTruthyFlag(pr.bp))
+            $("#dt-lpa").prop('checked', isTruthyFlag(pr.lpa))
+            $("#dt-slo").prop('checked', checklistFlags[8])
+            $("#dt-sumurbor").prop('checked', isTruthyFlag(pr.sumurbor))
 
             setDatePicker(pr.lpa_tanggal, "#dt-lpa_tanggal")
 
@@ -3300,6 +3089,10 @@ function lihat_detail() {
             )
 
         } else {
+            $("#dt-produksi-checklist-count")
+                .text('0 dari 9')
+                .removeClass('badge-success')
+                .addClass('badge-secondary');
             $("#dt-st_0").prop('checked', false)
             $("#dt-st_25").prop('checked', false)
             $("#dt-st_50").prop('checked', false)
@@ -3486,55 +3279,43 @@ function lihat_detail() {
         `);
     }
 
+    function renderBuktiBayarList(items, targetSelector) {
+        const list = Array.isArray(items) ? items : [];
+        if (!list.length) {
+            $(targetSelector).html('<div class="text-muted small py-50">Belum ada bukti.</div>');
+            return;
+        }
+        let html = '';
+        $.each(list, function(i, v) {
+            const rawUrl = (v && (v.access_url || (v.id ? file_url('file_upload', v.id) : ''))) || '';
+            const href = rawUrl ? resolveFileHref(rawUrl) : '';
+            const hasValidHref = !!href && href.indexOf('not_found') === -1;
+            const previewHtml = hasValidHref
+                ? `<a class="detail-file-preview" href="${detailEscapeAttr(href)}" target="_blank"><embed src="${detailEscapeAttr(href)}" class="files-here dt-cl-ktp_here"></a>`
+                : `<div class="detail-file-preview d-flex align-items-center justify-content-center text-muted small">Preview tidak tersedia</div>`;
+            const actionHtml = hasValidHref
+                ? `<a href="${detailEscapeAttr(href)}" class="btn btn-outline-primary btn-sm" target="_blank"><i class="fas fa-external-link-alt"></i> Lihat</a>`
+                : '';
+
+            html += `
+                <div class="detail-file-tile">
+                    ${previewHtml}
+                    <div class="detail-file-body">
+                        <div class="detail-file-title">Bukti pembayaran ${detailEscapeHtml((v && v.default_filename) || '')}</div>
+                        <div class="detail-file-meta">${detailEscapeHtml((v && v.keterangan) || '-')}</div>
+                        <div class="detail-file-meta">Diunggah ${detailEscapeHtml(v && v.upload_at ? format_datetime(v.upload_at) : '-')} (${detailEscapeHtml((v && v.uupload_by) || '-')})</div>
+                        ${actionHtml ? `<div class="detail-file-action">${actionHtml}</div>` : ''}
+                    </div>
+                </div>
+            `;
+        });
+        $(targetSelector).html(html);
+    }
+
     function loadBuktiBayarPajak(r) {
         renderDetailPajakSummary(r ? r.pajak : null);
-
-        let dv = ''
-        $.each(r.file_pph, function(i, v) {
-            const href = v.access_url || file_url('file_upload', v.id);
-            dv += `
-                <div class="detail-file-tile">
-                    <a class="detail-file-preview" href="${href}" target="_blank">
-                        <embed src="${href}" class="files-here dt-cl-ktp_here">
-                    </a>
-                    <div class="detail-file-body">
-                        <div class="detail-file-title">Bukti pembayaran ${v.default_filename}</div>
-                        <div class="detail-file-meta">${v.keterangan || '-'}</div>
-                        <div class="detail-file-meta">Diunggah ${format_datetime(v.upload_at)} (${v.uupload_by || '-'})</div>
-                        <div class="detail-file-action">
-                            <a href="${href}" class="btn btn-outline-primary btn-sm" target="_blank">
-                                <i class="fas fa-external-link-alt"></i> Lihat
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                 `;
-        });
-        $("#dt-file_pph42-here").html(dv)
-
-        dv = '';
-        $.each(r.file_ppn, function(i, v) {
-            const href = v.access_url || file_url('file_upload', v.id);
-            dv += `
-                <div class="detail-file-tile">
-                    <a class="detail-file-preview" href="${href}" target="_blank">
-                        <embed src="${href}" class="files-here dt-cl-ktp_here">
-                    </a>
-                    <div class="detail-file-body">
-                        <div class="detail-file-title">Bukti pembayaran ${v.default_filename}</div>
-                        <div class="detail-file-meta">${v.keterangan || '-'}</div>
-                        <div class="detail-file-meta">Diunggah ${format_datetime(v.upload_at)} (${v.uupload_by || '-'})</div>
-                        <div class="detail-file-action">
-                            <a href="${href}" class="btn btn-outline-primary btn-sm" target="_blank">
-                                <i class="fas fa-external-link-alt"></i> Lihat
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                 `;
-        });
-        $("#dt-file_ppn-here").html(dv)
-
+        renderBuktiBayarList(r ? r.file_pph : [], "#dt-file_pph42-here");
+        renderBuktiBayarList(r ? r.file_ppn : [], "#dt-file_ppn-here");
     }
 
     function loadCashOut(d) {
@@ -3617,7 +3398,11 @@ function lihat_detail() {
             .empty();
 
         if (!list.length) {
-            $tbody.html(`<tr><td colspan="3" class="text-center">Data tidak ditemukan</td></tr>`);
+            if (type === 'income') {
+                $('#dt-finance-income-toggle-wrap').addClass('d-none');
+            }
+            const emptyMsg = type === 'expense' ? 'Belum ada transaksi cash out.' : 'Belum ada transaksi cash in.';
+            $tbody.html(`<tr><td colspan="3" class="text-muted">${emptyMsg}</td></tr>`);
             return;
         }
 
@@ -3688,7 +3473,21 @@ function lihat_detail() {
             `);
         });
 
-        if (hasMoreThanLimit) {
+        if (type === 'income') {
+            const $toggleWrap = $('#dt-finance-income-toggle-wrap');
+            const $toggleBtn = $('#dt-finance-income-toggle-btn');
+            if (hasMoreThanLimit) {
+                const hiddenRows = list.slice(FINANCE_FLOW_PREVIEW_LIMIT);
+                const hiddenTotal = hiddenRows.reduce((acc, r) => acc + detailMoneyValue(r && r.nominal), 0);
+                const btnLabel = isExpanded
+                    ? `Tampilkan ringkas (${FINANCE_FLOW_PREVIEW_LIMIT})`
+                    : `Tampilkan ${hiddenRows.length} transaksi lainnya (${detailRupiah(hiddenTotal)})`;
+                $toggleBtn.text(btnLabel);
+                $toggleWrap.removeClass('d-none');
+            } else {
+                $toggleWrap.addClass('d-none');
+            }
+        } else if (hasMoreThanLimit) {
             const toggleLabel = isExpanded
                 ? `Tampilkan Ringkas (${FINANCE_FLOW_PREVIEW_LIMIT})`
                 : `Tampilkan Semua (${list.length})`;

@@ -41,6 +41,7 @@
     <!-- BEGIN: Custom CSS-->
     <link rel="stylesheet" type="text/css" href="<?= base_url() ?>/assets/css/style.css?v=<?= filemtime(FCPATH . 'assets/css/style.css') ?>">
     <link rel="stylesheet" type="text/css" href="<?= base_url() ?>/assets/css/display-scale.css?v=<?= filemtime(FCPATH . 'assets/css/display-scale.css') ?>">
+    <script src="<?= base_url('assets/js/phone-helper.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/phone-helper.js') ?>"></script>
     <!-- END: Custom CSS-->
     <script>
         (function () {

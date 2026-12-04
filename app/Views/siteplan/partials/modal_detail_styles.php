@@ -2547,28 +2547,269 @@
         color: #fff;
     }
 
-    #modal_detail #dtt-hj .detail-card-icon,
-    #modal_detail #dt-stdetail .detail-card-icon,
-    #modal_detail #dt-spesifikasi .detail-card-icon,
-    #modal_detail #dt-legal .detail-card-icon,
-    #modal_detail #dt-produksi .detail-card-icon {
-        background: transparent;
-        border: 0;
-        border-radius: 0;
-        box-shadow: none;
-        color: #2057a3;
-        height: auto;
-        min-width: 0;
-        padding: 0;
-        width: auto;
+    /* Tab Keuangan: icon + divider biru & tombol expand */
+    #modal_detail .detail-mini-card-head {
+        align-items: center;
+        display: flex;
+        gap: .5rem;
+        margin-bottom: .35rem;
     }
 
-    .dark-layout #modal_detail #dtt-hj .detail-card-icon,
-    .dark-layout #modal_detail #dt-stdetail .detail-card-icon,
-    .dark-layout #modal_detail #dt-spesifikasi .detail-card-icon,
-    .dark-layout #modal_detail #dt-legal .detail-card-icon,
-    .dark-layout #modal_detail #dt-produksi .detail-card-icon {
+    #modal_detail .detail-mini-card-head .detail-card-icon {
+        height: 26px;
+        width: 26px;
+        font-size: .78rem;
+        border-radius: 6px;
+    }
+
+    #modal_detail .detail-finance-section-head {
+        align-items: center;
+        display: flex;
+        gap: .55rem;
+        margin-bottom: .45rem;
+    }
+
+    #modal_detail .detail-finance-section-head .detail-card-icon {
+        flex: 0 0 auto;
+        height: 28px;
+        width: 28px;
+        font-size: .82rem;
+        border-radius: 7px;
+    }
+
+    #modal_detail .detail-finance-section-head .divider {
+        margin: 0;
+    }
+
+    #modal_detail .detail-finance-section-head .divider .divider-text {
+        color: #2057a3;
+        font-size: .88rem;
+        font-weight: 700;
+        padding-left: 0;
+    }
+
+    #modal_detail .detail-finance-section-head .divider.divider-left::after {
+        border-top-color: #2057a3;
+        opacity: .35;
+    }
+
+    #modal_detail .detail-finance-expand-btn {
+        border-style: dashed;
+        border-color: #cbd5e1;
+        color: #2057a3;
+        font-weight: 600;
+        font-size: .78rem;
+        padding: .45rem .75rem;
+    }
+
+    #modal_detail .detail-finance-expand-btn:hover {
+        background: #eaf2ff;
+        border-color: #2057a3;
+        color: #163f78;
+    }
+
+    /* Tab Status & Akad: grid field di dalam stepper card */
+    #modal_detail #dt-stdetail .detail-step-grid {
+        display: grid;
+        gap: .5rem .85rem;
+    }
+
+    #modal_detail #dt-stdetail .detail-step-grid-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #modal_detail #dt-stdetail .detail-step-grid-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    #modal_detail #dt-stdetail .detail-step-grid .detail-info-row {
+        margin-bottom: 0;
+        padding-bottom: .35rem;
+    }
+
+    #modal_detail #dt-stdetail .detail-status-pill-select {
+        background: #ecfdf3;
+        border: 1px solid #bbf7d0;
+        border-radius: 999px;
+        color: #166534;
+        font-size: .74rem;
+        font-weight: 700;
+        padding: .18rem .65rem;
+        width: auto;
+        min-height: 0;
+        height: auto;
+    }
+
+    #modal_detail #dt-stdetail .detail-step-file-btn {
+        border-radius: 7px;
+        font-size: .78rem;
+        font-weight: 600;
+        padding: .35rem .85rem;
+    }
+
+    /* Tab Spesifikasi Teknis: horizontal key-value list */
+    #modal_detail #dt-spesifikasi .detail-spec-kv-list {
+        display: flex;
+        flex-direction: column;
+    }
+
+    #modal_detail #dt-spesifikasi .detail-spec-kv-row {
+        align-items: baseline;
+        border-bottom: 1px solid #edf0f2;
+        display: flex;
+        gap: .75rem;
+        justify-content: space-between;
+        padding: .48rem 0;
+    }
+
+    #modal_detail #dt-spesifikasi .detail-spec-kv-row:last-child {
+        border-bottom: 0;
+        padding-bottom: 0;
+    }
+
+    #modal_detail #dt-spesifikasi .detail-spec-kv-label {
+        color: #6b7280;
+        flex: 0 0 auto;
+        font-size: .8rem;
+        font-weight: 500;
+    }
+
+    #modal_detail #dt-spesifikasi .detail-spec-kv-value {
+        color: #111827;
+        font-size: .84rem;
+        font-weight: 700;
+        overflow-wrap: anywhere;
+        text-align: right;
+    }
+
+    /* Tab Bangunan: checklist pekerjaan selesai */
+    #modal_detail #dt-produksi .detail-prod-checklist {
+        display: flex;
+        flex-direction: column;
+        gap: .4rem;
+    }
+
+    #modal_detail #dt-produksi .detail-prod-check-item {
+        background: #f8fafc;
+        border: 1px solid #edf0f2;
+        border-radius: 7px;
+        padding: .42rem .65rem;
+    }
+
+    #modal_detail #dt-produksi .detail-prod-check-item .custom-control-label {
+        color: #1e293b;
+        font-size: .82rem;
+        font-weight: 500;
+    }
+
+    /* Tab Riwayat: pengelompokan tanggal */
+    #modal_detail .detail-riwayat-heading {
+        color: #111827;
+        font-size: .95rem;
+    }
+
+    #modal_detail .detail-kavling-history-date-group + .detail-kavling-history-date-group {
+        margin-top: .85rem;
+    }
+
+    #modal_detail .detail-kavling-history-date-header {
+        color: #6b7280;
+        font-size: .76rem;
+        font-weight: 700;
+        margin-bottom: .45rem;
+    }
+
+    #modal_detail .detail-kavling-history-item {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-left: 3px solid #2057a3;
+        border-radius: 8px;
+        box-shadow: none;
+        margin-bottom: .45rem;
+        padding: .65rem .9rem;
+    }
+
+    #modal_detail .detail-kavling-history-item.module-catatan {
+        border-left-color: #6366f1;
+    }
+
+    #modal_detail .detail-kavling-history-time {
+        color: #6b7280;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: .75rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    /* Dark Mode tambahan untuk komponen 6 tab */
+    .dark-layout #modal_detail .detail-finance-section-head .divider .divider-text {
         color: #9fc5ff;
+    }
+
+    .dark-layout #modal_detail .detail-finance-section-head .divider.divider-left::after {
+        border-top-color: #9fc5ff;
+    }
+
+    .dark-layout #modal_detail .detail-finance-expand-btn {
+        border-color: rgba(255, 255, 255, .18);
+        color: #9fc5ff;
+    }
+
+    .dark-layout #modal_detail .detail-finance-expand-btn:hover {
+        background: rgba(32, 87, 163, .22);
+        border-color: #60a5fa;
+    }
+
+    .dark-layout #modal_detail #dt-stdetail .detail-status-pill-select {
+        background: rgba(22, 163, 74, .2);
+        border-color: rgba(74, 222, 128, .35);
+        color: #86efac;
+    }
+
+    .dark-layout #modal_detail #dt-spesifikasi .detail-spec-kv-row {
+        border-bottom-color: rgba(255, 255, 255, .08);
+    }
+
+    .dark-layout #modal_detail #dt-spesifikasi .detail-spec-kv-label,
+    .dark-layout #modal_detail .detail-kavling-history-date-header,
+    .dark-layout #modal_detail .detail-kavling-history-time {
+        color: #94a3b8;
+    }
+
+    .dark-layout #modal_detail #dt-spesifikasi .detail-spec-kv-value,
+    .dark-layout #modal_detail .detail-riwayat-heading {
+        color: #f1f5f9;
+    }
+
+    .dark-layout #modal_detail #dt-produksi .detail-prod-check-item {
+        background: #242b3d;
+        border-color: rgba(255, 255, 255, .08);
+    }
+
+    .dark-layout #modal_detail #dt-produksi .detail-prod-check-item .custom-control-label {
+        color: #e2e8f0;
+    }
+
+    .dark-layout #modal_detail .detail-kavling-history-item {
+        background: #242b3d;
+        border-color: rgba(255, 255, 255, .08);
+    }
+
+    /* Responsivitas Global #modal_detail (single source of truth) */
+    @media (max-width: 1199.98px) {
+        #modal_detail .detail-kavling-layout {
+            flex-wrap: wrap;
+        }
+
+        #modal_detail .detail-kavling-sidebar,
+        #modal_detail .detail-kavling-content {
+            flex: 0 0 100%;
+            max-width: 100%;
+        }
+
+        #modal_detail .detail-kavling-sidebar {
+            position: static;
+        }
     }
 
     @media (max-width: 991.98px) {
@@ -2578,16 +2819,46 @@
     }
 
     @media (max-width: 767.98px) {
-        #modal_detail .detail-finance-overview {
+        #modal_detail .modal-dialog {
+            max-width: calc(100vw - 12px);
+            margin: .5rem auto;
+        }
+
+        #modal_detail .modal-body {
+            max-height: calc(100vh - 5.5rem);
+            padding: .75rem;
+        }
+
+        #modal_detail .nav-pills {
+            flex-direction: row !important;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            padding-bottom: .25rem;
+        }
+
+        #modal_detail .nav-pills .nav-link {
+            white-space: nowrap;
+        }
+
+        #modal_detail .detail-dashboard-grid,
+        #modal_detail .detail-card-grid,
+        #modal_detail .detail-production-dashboard,
+        #modal_detail .detail-tagihan-grid,
+        #modal_detail .detail-finance-overview,
+        #modal_detail #dt-stdetail .detail-step-grid-2,
+        #modal_detail #dt-stdetail .detail-step-grid-3 {
             grid-template-columns: minmax(0, 1fr);
         }
 
-        #modal_detail .detail-finance-overview .detail-tagihan-grid {
-            grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+        #modal_detail .detail-tagihan-col-status {
+            border-left: 0;
+            border-top: 1px solid #edf0f2;
+            padding-left: 0;
+            padding-top: 1rem;
         }
 
-        #modal_detail .detail-production-dashboard {
-            grid-template-columns: minmax(0, 1fr);
+        #modal_detail .card-body {
+            padding: .85rem;
         }
 
         #modal_detail .detail-subtabs {

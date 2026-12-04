@@ -725,26 +725,40 @@ class PrintService
         );
     }
 
-    function exportPBataloskonPdf($id_proyek, $id_cluster, $id_jalan, ?string $progressToken = null)
+    private function buildBatalExportRows($id_proyek, $id_cluster, $id_jalan, array $filters = []): array
+    {
+        $effectiveFilters = $filters;
+        if (!isset($effectiveFilters['id_proyek']) || $effectiveFilters['id_proyek'] === '' || $effectiveFilters['id_proyek'] === null) {
+            $effectiveFilters['id_proyek'] = $id_proyek;
+        }
+        if (!isset($effectiveFilters['id_cluster']) || $effectiveFilters['id_cluster'] === '' || $effectiveFilters['id_cluster'] === null) {
+            $effectiveFilters['id_cluster'] = $id_cluster;
+        }
+        if (!isset($effectiveFilters['id_jalan']) || $effectiveFilters['id_jalan'] === '' || $effectiveFilters['id_jalan'] === null) {
+            $effectiveFilters['id_jalan'] = $id_jalan;
+        }
+
+        $builder = $this->posisiKonsumen->getQueryBatal();
+        $this->posisiKonsumen->applyBatalFilters($builder, $effectiveFilters);
+
+        $search = trim((string) ($effectiveFilters['search'] ?? ''));
+        if ($search !== '') {
+            $this->posisiKonsumen->applyBatalSearch($builder, $search);
+        }
+
+        return $builder->get()->getResult();
+    }
+
+    function exportPBataloskonPdf($id_proyek, $id_cluster, $id_jalan, ?string $progressToken = null, array $filters = [])
     {
         PosisiKonsumenService::writeExportProgress($progressToken, 10, 'query', 'Mengambil data posisi konsumen batal...', false);
 
-        $st = "Batal";
-        $dataRumah = $this->posisiKonsumen->getQueryBatal();
-        if ($id_proyek != null) {
-            $dataRumah->where('proyek.id_proyek', $id_proyek);
-        }
-        if ($id_cluster != null) {
-            $dataRumah->where('cluster.id_cluster', $id_cluster);
-        }
-        if ($id_jalan != null) {
-            $dataRumah->where('jalan.id_jalan', $id_jalan);
-        }
-
-        $rows           = $dataRumah->get()->getResult();
-        $totalRows      = count($rows);
-        $data['poskon'] = $rows;
-        $data['status'] = $st;
+        $st                  = "Batal";
+        $rows                = $this->buildBatalExportRows($id_proyek, $id_cluster, $id_jalan, $filters);
+        $totalRows           = count($rows);
+        $data['poskon']      = $rows;
+        $data['status']      = $st;
+        $data['nama_proyek'] = $this->resolvePoskonProjectName($rows, $id_proyek);
 
         $this->reportRowIterationProgress($progressToken, $totalRows, $totalRows);
         PosisiKonsumenService::writeExportProgress($progressToken, 85, 'building', 'Menyusun file PDF...', false);
@@ -787,7 +801,7 @@ class PrintService
     public function exportPoskonPdf($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)
     {
         if (strtolower(trim((string) $status)) === "batal") {
-            $response = $this->exportPBataloskonPdf($id_proyek, $id_cluster, $id_jalan, $progressToken);
+            $response = $this->exportPBataloskonPdf($id_proyek, $id_cluster, $id_jalan, $progressToken, $filters);
             return $response;
         }
         $rows                = $this->buildPoskonExportRows($id_proyek, $id_cluster, $id_jalan, (string) $status, $filters, $progressToken);
@@ -837,7 +851,7 @@ class PrintService
         return $response;
     }
 
-    private function exportBatalPoskonXlsx($id_proyek, $id_cluster, $id_jalan, ?string $progressToken = null)
+    private function exportBatalPoskonXlsx($id_proyek, $id_cluster, $id_jalan, ?string $progressToken = null, array $filters = [])
     {
         PosisiKonsumenService::writeExportProgress($progressToken, 10, 'query', 'Mengambil data posisi konsumen batal...', false);
 
@@ -880,18 +894,7 @@ class PrintService
         ];
         $sheet->getStyle('A1:L1')->applyFromArray($headerStyle);
 
-        $dataRumah = $this->posisiKonsumen->getQueryBatal();
-        if ($id_proyek != null) {
-            $dataRumah->where('proyek.id_proyek', $id_proyek);
-        }
-        if ($id_cluster != null) {
-            $dataRumah->where('cluster.id_cluster', $id_cluster);
-        }
-        if ($id_jalan != null) {
-            $dataRumah->where('jalan.id_jalan', $id_jalan);
-        }
-
-        $dataRumah = $dataRumah->get()->getResult();
+        $dataRumah = $this->buildBatalExportRows($id_proyek, $id_cluster, $id_jalan, $filters);
         $totalRows = count($dataRumah);
         $column = 2;
         $no = 1;
@@ -904,16 +907,21 @@ class PrintService
 
         $step = max(1, (int) ceil($totalRows / 15));
         foreach ($dataRumah as $index => $row) {
-            $total = max(0.0, (float) ($row->um_raw ?? $row->um ?? 0) + (float) ($row->adm ?? 0) + (float) ($row->bb ?? 0));
-            $bayar = (float) ($row->total_um ?? 0) + (float) ($row->total_adm ?? 0) + (float) ($row->total_bb ?? 0);
-            $sisa = $total - $bayar;
+            $amounts      = PosisiKonsumenService::calculateBatalAmounts($row);
+            $isNup        = strcasecmp($amounts['jenis_batal'], 'NUP') === 0;
+            $total        = $amounts['total_tagihan'];
+            $bayar        = $amounts['sudah_bayar'];
+            $sisa         = $amounts['sisa_tagihan'];
             $statusRefund = ((int) ($row->perlu_refund ?? 0) === 1) ? 'Perlu Refund' : 'Tidak Perlu Refund';
-            $kpr = ((int) $row->is_kpr === 0) ? 'TUNAI' : 'KPR';
+            $kpr          = ((int) ($row->is_kpr ?? 0) === 0) ? 'TUNAI' : 'KPR';
+            $blokLabel    = $isNup ? 'NUP' : ($row->nama_jalan ?? '');
+            $noKavLabel   = $isNup ? (! empty($row->no_nup) ? $row->no_nup : '-') : ($row->no_kavling ?? '');
+            $typeLabel    = $isNup ? '-' : ($row->id_tipe ?? $row->tipe_rumah ?? '');
 
             $sheet->setCellValue('A' . $column, $no++);
-            $sheet->setCellValue('B' . $column, $row->nama_jalan);
-            $sheet->setCellValue('C' . $column, $row->no_kavling);
-            $sheet->setCellValue('D' . $column, $row->id_tipe ?? $row->tipe_rumah ?? '');
+            $sheet->setCellValue('B' . $column, $blokLabel);
+            $sheet->setCellValue('C' . $column, $noKavLabel);
+            $sheet->setCellValue('D' . $column, $typeLabel);
             $sheet->setCellValue('E' . $column, $row->keterangan_batal);
             $sheet->setCellValue('F' . $column, $statusRefund);
             $sheet->setCellValue('G' . $column, $row->nama_konsumen);
@@ -968,7 +976,7 @@ class PrintService
     public function exportPoskonXlsx($id_proyek, $id_cluster, $id_jalan, $status, array $filters = [], ?string $progressToken = null)
     {
         if (strtolower(trim((string) $status)) === "batal") {
-            return $this->exportBatalPoskonXlsx($id_proyek, $id_cluster, $id_jalan, $progressToken);
+            return $this->exportBatalPoskonXlsx($id_proyek, $id_cluster, $id_jalan, $progressToken, $filters);
         }
 
         $spreadsheet = new Spreadsheet();

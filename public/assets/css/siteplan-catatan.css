@@ -1113,6 +1113,10 @@
 /* --------------------------------------------------------------------------
    8. #modal_divisi4 — Riwayat Catatan Status MKDT
    -------------------------------------------------------------------------- */
+#modal_divisi4 .mkdt-catatan-section[hidden] {
+    display: none !important;
+}
+
 #modal_divisi4 .mkdt-catatan-section {
     margin-top: .85rem;
     padding-top: .75rem;
@@ -1142,23 +1146,6 @@
     color: #6b7280;
     font-size: .78rem;
     font-style: italic;
-}
-
-#modal_divisi4 .mkdt-catatan-quick-box {
-    padding: .6rem .7rem;
-    margin-bottom: .75rem;
-    background: #f9fafb;
-    border: 1px solid #e5e7eb;
-    border-radius: 6px;
-}
-
-#modal_divisi4 .mkdt-catatan-quick-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: .4rem;
-    margin-top: .45rem;
 }
 
 #modal_divisi4 .mkdt-catatan-history-list {
@@ -1247,7 +1234,6 @@
 }
 
 .dark-layout #modal_divisi4 .mkdt-catatan-latest-box,
-.dark-layout #modal_divisi4 .mkdt-catatan-quick-box,
 .dark-layout #modal_divisi4 .mkdt-catatan-history-item {
     background: #1f273b;
     border-color: rgba(255, 255, 255, .1);

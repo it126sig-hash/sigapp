@@ -101,17 +101,21 @@ class PosisiKonsumenController extends BaseApiController
         $exportToken    = $rawExportToken !== null ? trim((string) $rawExportToken) : null;
 
         $filters = [
-            'id_proyek'      => $payload['id_proyek'] ?? $this->request->getVar('id_proyek'),
-            'id_cluster'     => $payload['id_cluster'] ?? $this->request->getVar('id_cluster'),
-            'id_jalan'       => $payload['id_jalan'] ?? $this->request->getVar('id_jalan'),
-            'status_kavling' => $payload['status_kavling'] ?? $this->request->getVar('status_kavling'),
-            'bulan_field'    => $payload['bulan_field'] ?? $this->request->getVar('bulan_field'),
-            'bulan'          => $payload['bulan'] ?? $this->request->getVar('bulan'),
-            'tahun'          => $payload['tahun'] ?? $this->request->getVar('tahun'),
-            'sp3k'           => $payload['sp3k'] ?? $this->request->getVar('sp3k'),
-            'wawancara'      => $payload['wawancara'] ?? $this->request->getVar('wawancara'),
-            'search'         => $search,
-            'export_token'   => $exportToken,
+            'id_proyek'       => $payload['id_proyek'] ?? $this->request->getVar('id_proyek'),
+            'id_cluster'      => $payload['id_cluster'] ?? $this->request->getVar('id_cluster'),
+            'id_jalan'        => $payload['id_jalan'] ?? $this->request->getVar('id_jalan'),
+            'status_kavling'  => $payload['status_kavling'] ?? $this->request->getVar('status_kavling'),
+            'bulan_field'     => $payload['bulan_field'] ?? $this->request->getVar('bulan_field'),
+            'bulan'           => $payload['bulan'] ?? $this->request->getVar('bulan'),
+            'tahun'           => $payload['tahun'] ?? $this->request->getVar('tahun'),
+            'sp3k'            => $payload['sp3k'] ?? $this->request->getVar('sp3k'),
+            'wawancara'       => $payload['wawancara'] ?? $this->request->getVar('wawancara'),
+            'periode_booking' => $payload['periode_booking'] ?? $this->request->getVar('periode_booking'),
+            'periode_batal'   => $payload['periode_batal'] ?? $this->request->getVar('periode_batal'),
+            'jenis_batal'     => $payload['jenis_batal'] ?? $this->request->getVar('jenis_batal'),
+            'status_refund'   => $payload['status_refund'] ?? $this->request->getVar('status_refund'),
+            'search'          => $search,
+            'export_token'    => $exportToken,
         ];
 
         $userId = (int) (function_exists('user_id') ? (user_id() ?? 0) : 0);

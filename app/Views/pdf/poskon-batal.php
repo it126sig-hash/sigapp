@@ -1,11 +1,14 @@
 <!DOCTYPE html>
 <html>
 <?php
-function format_tgl($tgl)
-{
-    if ($tgl == "" || $tgl == "0000-00-00" || $tgl == null)
-        return "-";
-    return date_format(date_create($tgl), "d-M-Y");
+if (! function_exists('format_tgl')) {
+    function format_tgl($tgl)
+    {
+        if ($tgl == "" || $tgl == "0000-00-00" || $tgl == null) {
+            return "-";
+        }
+        return date_format(date_create($tgl), "d-M-Y");
+    }
 }
 ?>
 
@@ -63,8 +66,9 @@ function format_tgl($tgl)
 <body>
     <?php
     $tgl = date('d F Y');
+    $headerProyek = $nama_proyek ?? ($poskon[0]->nama_proyek ?? '');
     ?>
-    <h2>List Konsumen <?= $status ?> - <?= $poskon[0]->nama_proyek ?? '' ?><br>
+    <h2>List Konsumen <?= esc($status ?? 'Batal') ?><?= $headerProyek !== '' ? ' - ' . esc($headerProyek) : '' ?><br>
         <span style="font-size: 11pt;">Per <?= $tgl; ?></span>
     </h2>
 
@@ -89,38 +93,48 @@ function format_tgl($tgl)
             </tr>
         </thead>
         <tbody>
-            <?php $no = 1; ?>
-            <?php foreach ($poskon as $row): ?>
-                <?php
-                $total = max(0.0, (float) ($row->um_raw ?? $row->um ?? 0) + (float) ($row->adm ?? 0) + (float) ($row->bb ?? 0));
-                $bayar = $row->total_um + $row->total_adm + $row->total_bb;
-                $sisa = $total - $bayar;
-
-                $tanggal_batal = format_tgl($row->mkdt_batal_tgl);
-                $keterangan_batal = $row->keterangan_batal;
-                $keterangan_batal . "<br> <span class='text-muted'>Dibatalkan pada: " . $tanggal_batal . "</span>";
-                $status_refund = ((int) ($row->perlu_refund ?? 0) === 1) ? 'Perlu Refund' : 'Tidak Perlu Refund';
-
-                $kpr = "KPR";
-                if ($row->is_kpr == 0) {
-                    $kpr = 'TUNAI';
-                }
-                ?>
+            <?php if (empty($poskon)): ?>
                 <tr>
-                    <td class="center"><?= $no++; ?></td>
-                    <td><?= $row->nama_jalan; ?></td>
-                    <td class="center"><?= $row->no_kavling; ?></td>
-                    <td class="center"><?= $row->id_tipe ?? $row->tipe_rumah ?? ''; ?></td>
-                    <td><?= $keterangan_batal; ?></td>
-                    <td class="center"><?= $status_refund; ?></td>
-                    <td><?= $row->nama_konsumen; ?></td>
-                    <td class="center"><?= ($row->booking_tgl == "0000-00-00" || !$row->booking_tgl) ? "" : $row->booking_tgl; ?></td>
-                    <td class="center"><?= $kpr; ?></td>
-                    <td class="center"><?= $total; ?></td>
-                    <td class="center"><?= $bayar; ?></td>
-                    <td class="center"><?= $sisa; ?></td>
+                    <td colspan="12" class="center">Tidak ada data sesuai filter</td>
                 </tr>
-            <?php endforeach; ?>
+            <?php else: ?>
+                <?php $no = 1; ?>
+                <?php foreach ($poskon as $row): ?>
+                    <?php
+                    $amounts = \App\Services\Mkdt\PosisiKonsumenService::calculateBatalAmounts($row);
+                    $isNup   = strcasecmp($amounts['jenis_batal'], 'NUP') === 0;
+                    $total   = $amounts['total_tagihan'];
+                    $bayar   = $amounts['sudah_bayar'];
+                    $sisa    = $amounts['sisa_tagihan'];
+
+                    $blokLabel      = $isNup ? 'NUP' : ($row->nama_jalan ?? '-');
+                    $noKavlingLabel = $isNup
+                        ? (! empty($row->no_nup) ? $row->no_nup : '-')
+                        : ($row->no_kavling ?? '-');
+                    $typeLabel      = $isNup ? '-' : ($row->id_tipe ?? $row->tipe_rumah ?? '-');
+
+                    $tanggal_batal    = format_tgl($row->mkdt_batal_tgl ?? null);
+                    $keterangan_batal = (string) ($row->keterangan_batal ?? '-');
+                    $ketBatalHtml     = esc($keterangan_batal) . "<br><span style='color:#666;'>Dibatalkan pada: " . esc($tanggal_batal) . "</span>";
+                    $status_refund    = ((int) ($row->perlu_refund ?? 0) === 1) ? 'Perlu Refund' : 'Tidak Perlu Refund';
+                    $kpr              = ((int) ($row->is_kpr ?? 0) === 0) ? 'TUNAI' : 'KPR';
+                    ?>
+                    <tr>
+                        <td class="center"><?= $no++; ?></td>
+                        <td><?= esc((string) $blokLabel); ?></td>
+                        <td class="center"><?= esc((string) $noKavlingLabel); ?></td>
+                        <td class="center"><?= esc((string) $typeLabel); ?></td>
+                        <td><?= $ketBatalHtml; ?></td>
+                        <td class="center"><?= esc($status_refund); ?></td>
+                        <td><?= esc((string) ($row->nama_konsumen ?? '-')); ?></td>
+                        <td class="center"><?= (empty($row->booking_tgl) || $row->booking_tgl == "0000-00-00") ? "" : esc((string) $row->booking_tgl); ?></td>
+                        <td class="center"><?= $kpr; ?></td>
+                        <td class="center"><?= $total; ?></td>
+                        <td class="center"><?= $bayar; ?></td>
+                        <td class="center"><?= $sisa; ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            <?php endif; ?>
 
         </tbody>
     </table>

@@ -100,9 +100,27 @@
         loadMkdtHistory(idKavling, true);
     });
 
-    $(document).off("shown.bs.tab", "#mkdt-tab-history-link").on("shown.bs.tab", "#mkdt-tab-history-link", function() {
-        const idKavling = $(".id_kavling").val();
-        loadMkdtHistory(idKavling, false);
+    function setMkdtModalView(view) {
+        const showHistory = view === "history";
+        $("#mkdt-form-view").prop("hidden", showHistory);
+        $("#mkdt-history-view").prop("hidden", !showHistory);
+        $("#btn-mkdt-history-toggle")
+            .toggleClass("is-active", showHistory)
+            .attr("aria-expanded", showHistory ? "true" : "false");
+
+        if (showHistory) {
+            const idKavling = $(".id_kavling").val();
+            loadMkdtHistory(idKavling, false);
+        }
+    }
+
+    $(document).off("click.mkdtHistoryToggle", "#btn-mkdt-history-toggle").on("click.mkdtHistoryToggle", "#btn-mkdt-history-toggle", function() {
+        const isHistoryVisible = !$("#mkdt-history-view").prop("hidden");
+        setMkdtModalView(isHistoryVisible ? "form" : "history");
+    });
+
+    $(document).off("click.mkdtHistoryBack", "#btn-mkdt-history-back").on("click.mkdtHistoryBack", "#btn-mkdt-history-back", function() {
+        setMkdtModalView("form");
     });
 
     document.addEventListener("DOMContentLoaded", function() {
@@ -144,7 +162,7 @@
         });
 
         $("#modal_divisi4").on("hidden.bs.modal", function() {
-            $("#mkdt-tab-form-link").tab("show");
+            setMkdtModalView("form");
             resetMkdtHistoryTimeline();
             resetMkdtCatatanSection(0);
         });
@@ -2069,10 +2087,18 @@ function simpan_dt_konsumen_keuangan(allowDuplicateNik = false) {
 }
 
 $("#status_mkdt").change(function () {
-  if ($("#status_mkdt option:selected").val() == "Batal")
+  if ($("#status_mkdt").val() == "Batal")
     $("#show_keterangan_batal").removeClass("hidden");
   else $("#show_keterangan_batal").addClass("hidden");
 });
+
+function syncMkdtStatusFromAkad() {
+  const currentStatus = String($("#fm-mkdt #status_mkdt").val() || "").trim();
+  if (currentStatus === "Batal") return;
+
+  const isAkad = $("#akad_indent").prop("checked") || $("#akad").prop("checked");
+  $("#fm-mkdt #status_mkdt").val(isAkad ? "Akad" : "Booking").change();
+}
 
 const mkdtKprState = {
   isLoading: false,
@@ -2173,6 +2199,7 @@ $("#akad_indent").change(function () {
       $("#is_ajb").val("PPJB").trigger("change");
     }
   }
+  syncMkdtStatusFromAkad();
 });
 
 $("#akad").change(function () {
@@ -2186,6 +2213,7 @@ $("#akad").change(function () {
       $("#is_ajb").val("").trigger("change");
     }
   }
+  syncMkdtStatusFromAkad();
 });
 
 $("#refresh_fmmkdt_btn").click(function () {
@@ -2200,7 +2228,6 @@ function refresh_fmmkdt($st = true) {
     "disabled",
     $st,
   );
-  $("#btn-mkdt-catatan-append").prop("disabled", Boolean($st));
   mkdtKprState.isLoading = false;
   mkdtKprState.isPromptOpen = false;
   mkdtKprState.previousAccValue = "0";
@@ -2350,6 +2377,10 @@ function open_mkdt() {
         if (r.akad == 1) $("#akad").prop("checked", true);
         if (r.akad_indent == 1) $("#akad_indent").prop("checked", true);
 
+        if ((r.akad == 1 || r.akad_indent == 1) && r.status_mkdt !== "Batal") {
+          $("#fm-mkdt #status_mkdt").val("Akad");
+        }
+
         //set datepicker jika tanggal valid
         setDatePicker(pb.perintah_bangun_tgl, "#fm-mkdt #perintah_bangun_tgl");
 
@@ -2399,11 +2430,10 @@ function open_mkdt() {
       );
       $(".label_alamat").html(label_alamat);
 
-      $("#mkdt-tab-form-link").tab("show");
+      setMkdtModalView("form");
       resetMkdtHistoryTimeline();
       $("#mkdt-history-timeline").data("id-kavling", id_kavling);
       resetMkdtCatatanSection(id_kavling);
-      loadMkdtCatatanHistory(id_kavling, 1);
 
       $("#modal_divisi" + role).modal({
         backdrop: "static",
@@ -3441,6 +3471,7 @@ $(btnTunruKpr).click(async function (e) {
   let mkdtCatatanSeq = 0;
   let mkdtCatatanKavlingId = 0;
   let mkdtCatatanPage = 1;
+  let mkdtCatatanLoaded = false;
   const MKDT_CATATAN_PER_PAGE = 8;
 
   function mkdtCatatanEscape(value) {
@@ -3463,12 +3494,16 @@ $(btnTunruKpr).click(async function (e) {
   window.resetMkdtCatatanSection = function (idKavling) {
     mkdtCatatanKavlingId = Number(idKavling || 0);
     mkdtCatatanPage = 1;
+    mkdtCatatanLoaded = false;
     mkdtCatatanSeq++;
 
-    $("#mkdt-catatan-quick-input").val("");
+    $("#mkdt-catatan-section").prop("hidden", true);
+    $("#btn-mkdt-catatan-toggle")
+      .removeClass("active")
+      .attr("aria-expanded", "false");
     $("#mkdt-catatan-history-total").text("0");
     $("#mkdt-catatan-latest-box").addClass("is-empty").text("Belum ada catatan MKDT.");
-    $("#mkdt-catatan-history-list").html('<div class="text-muted small">Memuat riwayat catatan MKDT...</div>');
+    $("#mkdt-catatan-history-list").html('<div class="text-muted small">Klik "Riwayat Keterangan" untuk memuat riwayat.</div>');
     $("#mkdt-catatan-history-pagination").prop("hidden", true);
   };
 
@@ -3560,6 +3595,7 @@ $(btnTunruKpr).click(async function (e) {
     const seq = ++mkdtCatatanSeq;
     mkdtCatatanKavlingId = targetId;
     mkdtCatatanPage = targetPage;
+    mkdtCatatanLoaded = true;
 
     const $list = $("#mkdt-catatan-history-list");
     const $pagination = $("#mkdt-catatan-history-pagination");
@@ -3589,85 +3625,24 @@ $(btnTunruKpr).click(async function (e) {
     });
   };
 
-  function submitMkdtQuickCatatan() {
-    const idKavling = Number($(".id_kavling").val() || mkdtCatatanKavlingId || 0);
-    const catatan = $.trim($("#mkdt-catatan-quick-input").val() || "");
-
-    if (!idKavling) {
-      return Swal.fire({ icon: "error", title: "Kavling tidak ditemukan" });
-    }
-    if (!catatan) {
-      $("#mkdt-catatan-quick-input").trigger("focus");
-      return Swal.fire({
-        icon: "warning",
-        title: "Catatan masih kosong",
-        text: "Tulis catatan MKDT terlebih dahulu sebelum menyimpan.",
-      });
-    }
-
-    const $btn = $("#btn-mkdt-catatan-append");
-    $btn.prop("disabled", true).html('<i class="fa fa-spinner fa-spin mr-25"></i>Menyimpan...');
-
-    const payload = {
-      departemen: "mkdt",
-      id_kavling: [idKavling],
-      catatan: catatan,
-      konteks: "status",
-    };
-    if (typeof csrfName !== "undefined" && csrfName && typeof csrfHash !== "undefined") {
-      payload[csrfName] = csrfHash;
-    }
-
-    $.ajax({
-      url: base_url + "api/catatan-kavling",
-      type: "POST",
-      contentType: "application/json; charset=utf-8",
-      headers: typeof csrfHash !== "undefined" && csrfHash ? { "X-CSRF-TOKEN": csrfHash } : {},
-      data: JSON.stringify(payload),
-      dataType: "json",
-      success: function (res) {
-        if (res && res.token) mkdtCatatanUpdateCsrf(res.token);
-        $("#mkdt-catatan-quick-input").val("");
-
-        // Sinkronkan tampilan #status_keterangan (.richText) agar konsisten dgn reverse dual-write backend
-        const escapedForRichText = mkdtCatatanEscape(catatan).replace(/\r?\n/g, "<br>");
-        $("#status_keterangan").prev(".richText-editor").trigger("setContent", escapedForRichText);
-        $("#status_keterangan").val(catatan);
-
-        window.loadMkdtCatatanHistory(idKavling, 1);
-        if (typeof loadMkdtHistory === "function") {
-          loadMkdtHistory(idKavling, false);
-        }
-        if (typeof load_kavling === "function") {
-          load_kavling();
-        }
-        if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.refreshIfOpen === "function") {
-          window.SiteplanQuickDetail.refreshIfOpen();
-        }
-
-        Swal.fire({
-          icon: "success",
-          title: (res && res.messages) || "Catatan MKDT berhasil dicatat",
-          timer: 1400,
-          showConfirmButton: false,
-        });
-      },
-      error: function (xhr) {
-        const resp = (xhr && xhr.responseJSON) ? xhr.responseJSON : {};
-        if (resp.token) mkdtCatatanUpdateCsrf(resp.token);
-        Swal.fire({
-          icon: "error",
-          title: "Gagal menyimpan catatan MKDT",
-          text: resp.messages || "Terjadi kesalahan saat menyimpan catatan.",
-        });
-      },
-      complete: function () {
-        $btn.prop("disabled", false).html('<i class="fas fa-plus mr-25"></i>Catat ke Log');
-      },
-    });
-  }
-
   $(function () {
+    $(document)
+      .off("click.mkdtCatatanToggle", "#btn-mkdt-catatan-toggle")
+      .on("click.mkdtCatatanToggle", "#btn-mkdt-catatan-toggle", function () {
+        const $section = $("#mkdt-catatan-section");
+        if (!$section.length) return;
+
+        const willShow = Boolean($section.prop("hidden"));
+        $section.prop("hidden", !willShow);
+        $(this)
+          .toggleClass("active", willShow)
+          .attr("aria-expanded", willShow ? "true" : "false");
+
+        if (willShow && !mkdtCatatanLoaded) {
+          window.loadMkdtCatatanHistory(mkdtCatatanKavlingId, 1);
+        }
+      });
+
     $(document)
       .off("click.mkdtCatatanRefresh", "#btn-mkdt-catatan-refresh")
       .on("click.mkdtCatatanRefresh", "#btn-mkdt-catatan-refresh", function () {
@@ -3687,9 +3662,5 @@ $(btnTunruKpr).click(async function (e) {
       .on("click.mkdtCatatanNext", "#mkdt-catatan-history-next", function () {
         window.loadMkdtCatatanHistory(mkdtCatatanKavlingId, mkdtCatatanPage + 1);
       });
-
-    $(document)
-      .off("click.mkdtCatatanAppend", "#btn-mkdt-catatan-append")
-      .on("click.mkdtCatatanAppend", "#btn-mkdt-catatan-append", submitMkdtQuickCatatan);
   });
 })(window, document, jQuery);

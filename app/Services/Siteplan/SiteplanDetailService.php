@@ -61,17 +61,8 @@ class SiteplanDetailService
         ?int $idLegal = null,
         ?int $userId = null
     ): array {
-        $idMkdtInt = (int) ($idMkdt ?? 0);
-        $idLegalInt = (int) ($idLegal ?? 0);
-
         $d = [];
         $d['token'] = csrf_hash();
-
-        $mkdt = $this->siteplanRepository->getDetailMkdt($idMkdtInt);
-        if ($mkdt) {
-            $this->enrichMkdtFiles($mkdt, $userId);
-        }
-        $d['mkdt'] = $mkdt;
 
         $kavling = $this->siteplanRepository->getDetailKavling($idKavling);
         if ($kavling) {
@@ -94,6 +85,22 @@ class SiteplanDetailService
                 );
             }
         }
+
+        $idMkdtInt = (int) ($idMkdt ?? 0);
+        if ($idMkdtInt <= 0 && $kavling && ! empty($kavling->id_mkdt)) {
+            $idMkdtInt = (int) $kavling->id_mkdt;
+        }
+
+        $idLegalInt = (int) ($idLegal ?? 0);
+        if ($idLegalInt <= 0 && $kavling && ! empty($kavling->id_legal)) {
+            $idLegalInt = (int) $kavling->id_legal;
+        }
+
+        $mkdt = $this->siteplanRepository->getDetailMkdt($idMkdtInt);
+        if ($mkdt) {
+            $this->enrichMkdtFiles($mkdt, $userId);
+        }
+        $d['mkdt']    = $mkdt;
         $d['kavling'] = $kavling;
 
         $tipeDetail = null;

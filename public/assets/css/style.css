@@ -61,7 +61,7 @@ input[type=text],
 select,
 textarea,
 .form-control {
-	border: 1px solid #aaa;
+	border: 1px solid var(--sigapp-input-border, #94a3b8);
 }
 html {
 	font-size: 80%; /* Mengurangi ukuran font menjadi 80% dari ukuran default */
@@ -127,6 +127,7 @@ table.dataTable td {
   --text-muted:    var(--sigapp-secondary);
   --text-light:    var(--sigapp-gray-500);
   --border:        #dce5ec;
+  --sigapp-input-border: #94a3b8;
   --bg-body:       var(--sigapp-light);
   --bg-card:       var(--sigapp-white);
   --sidebar-bg:    var(--sigapp-dark);
@@ -3195,4 +3196,261 @@ table.dataTable.sigapp-table-compact > tbody tr td:first-child {
 .dark-layout div.dataTables_wrapper table.dataTable.sigapp-table-compact.table-hover tbody tr:hover td,
 .dark-layout table.dataTable.sigapp-table-compact.table-hover > tbody tr:hover td {
     background-color: #242b3d;
+}
+
+/* ==========================================
+   GLOBAL PHONE HELPER (.sigapp-phone-*)
+   ========================================== */
+.sigapp-phone-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+}
+
+.sigapp-phone-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    max-width: 100%;
+    padding: 2px 5px 2px 8px;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #f8fafc;
+}
+
+.sigapp-phone-number {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #111827;
+    letter-spacing: 0.01em;
+    overflow-wrap: anywhere;
+}
+
+.sigapp-phone-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.sigapp-phone-copy-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.sigapp-phone-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 24px;
+    min-block-size: 24px;
+    padding: 0 5px;
+    border-radius: 5px;
+    font-size: 0.78rem;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.sigapp-phone-copy {
+    background: #edf4ff;
+    color: #2057a3;
+    border: 1px solid #c7daf7;
+}
+
+.sigapp-phone-copy:hover,
+.sigapp-phone-copy:focus-visible {
+    background: #2057a3;
+    color: #ffffff;
+    border-color: #2057a3;
+    outline: 2px solid rgba(32, 87, 163, 0.25);
+    outline-offset: 1px;
+}
+
+.sigapp-phone-copy .sigapp-phone-icon-ok {
+    display: none;
+}
+
+.sigapp-phone-copy[data-copied] {
+    background: #ecfdf3;
+    color: #15803d;
+    border-color: #86efac;
+}
+
+.sigapp-phone-copy[data-copied] .sigapp-phone-icon-copy {
+    display: none;
+}
+
+.sigapp-phone-copy[data-copied] .sigapp-phone-icon-ok {
+    display: inline-block;
+}
+
+.sigapp-phone-copy[data-failed] {
+    background: #fef2f2;
+    color: #dc2626;
+    border-color: #fca5a5;
+}
+
+.sigapp-phone-wa {
+    background: #ecfdf3;
+    color: #15803d;
+    border: 1px solid #bbf7d0;
+}
+
+.sigapp-phone-wa svg {
+    display: block;
+}
+
+.sigapp-phone-wa:hover,
+.sigapp-phone-wa:focus-visible {
+    background: #15803d;
+    color: #ffffff;
+    border-color: #15803d;
+    text-decoration: none;
+    outline: 2px solid rgba(21, 128, 61, 0.25);
+    outline-offset: 1px;
+}
+
+.sigapp-phone-tip {
+    position: absolute;
+    bottom: calc(100% + 5px);
+    left: 50%;
+    transform: translateX(-50%) translateY(2px);
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #111827;
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 30;
+    transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.sigapp-phone-copy[data-copied] + .sigapp-phone-tip {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    background: #15803d;
+}
+
+.sigapp-phone-copy[data-failed] + .sigapp-phone-tip {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    background: #dc2626;
+}
+
+.sigapp-phone-empty,
+.sigapp-phone-text {
+    color: #6b7280;
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+}
+
+.dark-layout .sigapp-phone-item {
+    background: #283046;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.dark-layout .sigapp-phone-number {
+    color: #e2e8f0;
+}
+
+.dark-layout .sigapp-phone-copy {
+    background: rgba(32, 87, 163, 0.22);
+    color: #93c5fd;
+    border-color: rgba(147, 197, 253, 0.3);
+}
+
+.dark-layout .sigapp-phone-copy:hover,
+.dark-layout .sigapp-phone-copy:focus-visible {
+    background: #2057a3;
+    color: #ffffff;
+    border-color: #2057a3;
+}
+
+.dark-layout .sigapp-phone-copy[data-copied] {
+    background: rgba(21, 128, 61, 0.28);
+    color: #86efac;
+    border-color: rgba(134, 239, 172, 0.4);
+}
+
+.dark-layout .sigapp-phone-copy[data-failed] {
+    background: rgba(220, 38, 38, 0.28);
+    color: #fca5a5;
+    border-color: rgba(252, 165, 165, 0.4);
+}
+
+.dark-layout .sigapp-phone-wa {
+    background: rgba(21, 128, 61, 0.22);
+    color: #86efac;
+    border-color: rgba(134, 239, 172, 0.3);
+}
+
+.dark-layout .sigapp-phone-wa:hover,
+.dark-layout .sigapp-phone-wa:focus-visible {
+    background: #15803d;
+    color: #ffffff;
+    border-color: #15803d;
+}
+
+.dark-layout .sigapp-phone-empty,
+.dark-layout .sigapp-phone-text {
+    color: #9ca3af;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sigapp-phone-btn {
+        transition: none;
+    }
+
+    .sigapp-phone-tip {
+        transform: translateX(-50%);
+        transition: opacity 0.12s linear;
+    }
+
+    .sigapp-phone-copy[data-copied] + .sigapp-phone-tip,
+    .sigapp-phone-copy[data-failed] + .sigapp-phone-tip {
+        transform: translateX(-50%);
+    }
+}
+
+/* ==============================================================================
+   GLOBAL FORM INPUT BORDER CONTRAST (Light Mode)
+   ============================================================================== */
+body:not(.dark-layout) input[type="text"]:not(:focus):not(.is-invalid):not(.is-valid):not(.select2-search__field):not(.border-0),
+body:not(.dark-layout) input[type="password"]:not(:focus):not(.is-invalid):not(.is-valid):not(.border-0),
+body:not(.dark-layout) input[type="email"]:not(:focus):not(.is-invalid):not(.is-valid):not(.border-0),
+body:not(.dark-layout) input[type="number"]:not(:focus):not(.is-invalid):not(.is-valid):not(.border-0),
+body:not(.dark-layout) input[type="tel"]:not(:focus):not(.is-invalid):not(.is-valid):not(.border-0),
+body:not(.dark-layout) input[type="url"]:not(:focus):not(.is-invalid):not(.is-valid):not(.border-0),
+body:not(.dark-layout) input[type="search"]:not(:focus):not(.is-invalid):not(.is-valid):not(.select2-search__field):not(.border-0),
+body:not(.dark-layout) input[type="date"]:not(:focus):not(.is-invalid):not(.is-valid):not(.border-0),
+body:not(.dark-layout) input[type="datetime-local"]:not(:focus):not(.is-invalid):not(.is-valid):not(.border-0),
+body:not(.dark-layout) input[type="time"]:not(:focus):not(.is-invalid):not(.is-valid):not(.border-0),
+body:not(.dark-layout) input[type="week"]:not(:focus):not(.is-invalid):not(.is-valid):not(.border-0),
+body:not(.dark-layout) input[type="month"]:not(:focus):not(.is-invalid):not(.is-valid):not(.border-0),
+body:not(.dark-layout) textarea:not(:focus):not(.is-invalid):not(.is-valid):not(.border-0),
+body:not(.dark-layout) select:not(:focus):not(.is-invalid):not(.is-valid):not(.border-0),
+body:not(.dark-layout) .form-control:not(:focus):not(.is-invalid):not(.is-valid):not(.form-control-plaintext):not(.border-0),
+body:not(.dark-layout) .custom-select:not(:focus):not(.is-invalid):not(.is-valid),
+body:not(.dark-layout) .custom-file-label,
+body:not(.dark-layout) .input-group-text,
+body:not(.dark-layout) .custom-control-input:not(:checked):not(:focus):not(.is-invalid):not(.is-valid) ~ .custom-control-label::before {
+    border-color: var(--sigapp-input-border, #94a3b8);
+}
+
+body:not(.dark-layout) .form-control-custom:not(:focus):not(.is-invalid):not(.is-valid),
+body:not(.dark-layout) .select2-container--default:not(.select2-container--focus):not(.select2-container--open):not(.select2-container--invalid) .select2-selection--single,
+body:not(.dark-layout) .select2-container--default:not(.select2-container--focus):not(.select2-container--open):not(.select2-container--invalid) .select2-selection--multiple,
+body:not(.dark-layout) .select2-container--default .select2-search--dropdown .select2-search__field:not(:focus),
+body:not(.dark-layout) .select2-dropdown {
+    border-color: var(--sigapp-input-border, #94a3b8) !important;
 }

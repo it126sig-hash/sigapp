@@ -73,8 +73,8 @@ $routes->group('', ['filter' => 'login'], function ($routes) {
     $routes->post('/notif/snooze', '\App\Controllers\Api\Notifikasi\NotifikasiController::snooze');
     $routes->post('/notif/mark-as-read/(:num)', '\App\Controllers\Api\Notifikasi\NotifikasiController::markAsRead/$1');
     $routes->post('/notif/mark-all-as-read', '\App\Controllers\Api\Notifikasi\NotifikasiController::markAllAsRead');
-    $routes->match(['get', 'post'], '/notif/tambah_notif', '\App\Controllers\Api\Notifikasi\NotifikasiController::tambah_notif');
-    $routes->match(['get', 'post'], '/notif/getactivity', '\App\Controllers\Api\Notifikasi\NotifikasiController::getActivityRoute');
+    $routes->match(['GET', 'POST'], '/notif/tambah_notif', '\App\Controllers\Api\Notifikasi\NotifikasiController::tambah_notif');
+    $routes->match(['GET', 'POST'], '/notif/getactivity', '\App\Controllers\Api\Notifikasi\NotifikasiController::getActivityRoute');
 });
 $routes->get('/loadaktivitas', 'Home::loadAktivitas');
 
@@ -92,7 +92,7 @@ $routes->group('bpb', ['namespace' => 'App\Controllers\Web\Bpb'], function ($rou
 
 // ── Modul BPB (API Routes) ──
 $routes->group('api/bpb', ['namespace' => 'App\Controllers\Api\Bpb', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'list', 'BpbController::list');
+    $routes->match(['GET', 'POST'], 'list', 'BpbController::list');
     $routes->get('options', 'BpbController::options');
     $routes->get('detail/(:num)', 'BpbController::detail/$1');
     $routes->get('shared/(:segment)', 'BpbController::shared/$1');
@@ -139,53 +139,53 @@ $routes->group('', ['namespace' => 'App\Controllers\Web\Proyek', 'filter' => 'lo
 
 // ── Modul Proyek (API Routes) ──
 $routes->group('api/proyek', ['namespace' => 'App\Controllers\Api\Proyek', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'all', 'ProyekController::getAll');
-    $routes->match(['get', 'post'], 'getall', 'ProyekController::getAll');
-    $routes->match(['get', 'post'], 'getone', 'ProyekController::getOne');
-    $routes->match(['get', 'post'], 'getone/(:num)', 'ProyekController::getOne/$1');
+    $routes->match(['GET', 'POST'], 'all', 'ProyekController::getAll');
+    $routes->match(['GET', 'POST'], 'getall', 'ProyekController::getAll');
+    $routes->match(['GET', 'POST'], 'getone', 'ProyekController::getOne');
+    $routes->match(['GET', 'POST'], 'getone/(:num)', 'ProyekController::getOne/$1');
     $routes->post('add', 'ProyekController::add');
     $routes->post('edit', 'ProyekController::edit');
     $routes->post('remove', 'ProyekController::remove');
-    $routes->match(['get', 'post'], 'siteplan-list', 'ProyekController::getSiteplanList');
-    $routes->match(['get', 'post'], 'siteplan-list/(:num)', 'ProyekController::getSiteplanList/$1');
-    $routes->match(['get', 'post'], 'accessible', 'ProyekController::getAccessible');
+    $routes->match(['GET', 'POST'], 'siteplan-list', 'ProyekController::getSiteplanList');
+    $routes->match(['GET', 'POST'], 'siteplan-list/(:num)', 'ProyekController::getSiteplanList/$1');
+    $routes->match(['GET', 'POST'], 'accessible', 'ProyekController::getAccessible');
     $routes->post('set-active', 'ProyekController::setActive');
 });
 
 $routes->group('api/cluster', ['namespace' => 'App\Controllers\Api\Proyek', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'datatable', 'ClusterController::getDataTable');
-    $routes->match(['get', 'post'], 'getdatatable', 'ClusterController::getDataTable');
-    $routes->match(['get', 'post'], 'all', 'ClusterController::getAll');
-    $routes->match(['get', 'post'], 'getall', 'ClusterController::getAll');
-    $routes->match(['get', 'post'], 'getone', 'ClusterController::getOne');
-    $routes->match(['get', 'post'], 'getone/(:num)', 'ClusterController::getOne/$1');
+    $routes->match(['GET', 'POST'], 'datatable', 'ClusterController::getDataTable');
+    $routes->match(['GET', 'POST'], 'getdatatable', 'ClusterController::getDataTable');
+    $routes->match(['GET', 'POST'], 'all', 'ClusterController::getAll');
+    $routes->match(['GET', 'POST'], 'getall', 'ClusterController::getAll');
+    $routes->match(['GET', 'POST'], 'getone', 'ClusterController::getOne');
+    $routes->match(['GET', 'POST'], 'getone/(:num)', 'ClusterController::getOne/$1');
     $routes->post('add', 'ClusterController::add');
     $routes->post('edit', 'ClusterController::edit');
     $routes->post('remove', 'ClusterController::remove');
 });
 
 $routes->group('api/tipe', ['namespace' => 'App\Controllers\Api\Proyek', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'datatables', 'TipeController::getDataTables');
-    $routes->match(['get', 'post'], 'getdatatables', 'TipeController::getDataTables');
-    $routes->match(['get', 'post'], 'all', 'TipeController::getAll');
-    $routes->match(['get', 'post'], 'getall', 'TipeController::getAll');
-    $routes->match(['get', 'post'], 'getone', 'TipeController::getOne');
-    $routes->match(['get', 'post'], 'getone/(:num)', 'TipeController::getOne/$1');
+    $routes->match(['GET', 'POST'], 'datatables', 'TipeController::getDataTables');
+    $routes->match(['GET', 'POST'], 'getdatatables', 'TipeController::getDataTables');
+    $routes->match(['GET', 'POST'], 'all', 'TipeController::getAll');
+    $routes->match(['GET', 'POST'], 'getall', 'TipeController::getAll');
+    $routes->match(['GET', 'POST'], 'getone', 'TipeController::getOne');
+    $routes->match(['GET', 'POST'], 'getone/(:num)', 'TipeController::getOne/$1');
     $routes->post('add', 'TipeController::add');
     $routes->post('edit', 'TipeController::edit');
     $routes->post('remove', 'TipeController::remove');
-    $routes->match(['get', 'post'], 'list-kavling', 'TipeController::getListKavling');
-    $routes->match(['get', 'post'], 'list-kavling/(:num)', 'TipeController::getListKavling/$1');
-    $routes->match(['get', 'post'], 'getlistkavling', 'TipeController::getListKavling');
+    $routes->match(['GET', 'POST'], 'list-kavling', 'TipeController::getListKavling');
+    $routes->match(['GET', 'POST'], 'list-kavling/(:num)', 'TipeController::getListKavling/$1');
+    $routes->match(['GET', 'POST'], 'getlistkavling', 'TipeController::getListKavling');
 });
 
 $routes->group('api/jalan', ['namespace' => 'App\Controllers\Api\Proyek', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'datatable', 'JalanController::getDatatable');
-    $routes->match(['get', 'post'], 'getdatatable', 'JalanController::getDatatable');
-    $routes->match(['get', 'post'], 'all', 'JalanController::getAll');
-    $routes->match(['get', 'post'], 'getall', 'JalanController::getAll');
-    $routes->match(['get', 'post'], 'getone', 'JalanController::getOne');
-    $routes->match(['get', 'post'], 'getone/(:num)', 'JalanController::getOne/$1');
+    $routes->match(['GET', 'POST'], 'datatable', 'JalanController::getDatatable');
+    $routes->match(['GET', 'POST'], 'getdatatable', 'JalanController::getDatatable');
+    $routes->match(['GET', 'POST'], 'all', 'JalanController::getAll');
+    $routes->match(['GET', 'POST'], 'getall', 'JalanController::getAll');
+    $routes->match(['GET', 'POST'], 'getone', 'JalanController::getOne');
+    $routes->match(['GET', 'POST'], 'getone/(:num)', 'JalanController::getOne/$1');
     $routes->post('add', 'JalanController::add');
     $routes->post('edit', 'JalanController::edit');
     $routes->post('remove', 'JalanController::remove');
@@ -193,10 +193,10 @@ $routes->group('api/jalan', ['namespace' => 'App\Controllers\Api\Proyek', 'filte
 
 $routes->group('api/aksesproyek', ['namespace' => 'App\Controllers\Api\Proyek', 'filter' => 'login'], function ($routes) {
     $routes->get('meta', 'AksesProyekController::meta');
-    $routes->match(['get', 'post'], 'all', 'AksesProyekController::getAll');
-    $routes->match(['get', 'post'], 'getone', 'AksesProyekController::getOne');
-    $routes->match(['get', 'post'], 'getone/(:num)', 'AksesProyekController::getOne/$1');
-    $routes->match(['get', 'post'], 'search-users', 'AksesProyekController::getAkses');
+    $routes->match(['GET', 'POST'], 'all', 'AksesProyekController::getAll');
+    $routes->match(['GET', 'POST'], 'getone', 'AksesProyekController::getOne');
+    $routes->match(['GET', 'POST'], 'getone/(:num)', 'AksesProyekController::getOne/$1');
+    $routes->match(['GET', 'POST'], 'search-users', 'AksesProyekController::getAkses');
     $routes->post('edit', 'AksesProyekController::edit');
 });
 
@@ -292,36 +292,36 @@ $routes->group('api/setting-fee-sales', ['namespace' => 'App\Controllers\Api\Sal
 // ── Modul Settings (API Routes Modern) ──
 $routes->group('api/menu-setting', ['namespace' => 'App\Controllers\Api\Settings', 'filter' => 'login'], function ($routes) {
     $routes->get('meta', 'MenuSettingController::meta');
-    $routes->match(['get', 'post'], 'menu/list', 'MenuSettingController::menuList');
-    $routes->match(['get', 'post'], 'menu/get', 'MenuSettingController::menuGet');
+    $routes->match(['GET', 'POST'], 'menu/list', 'MenuSettingController::menuList');
+    $routes->match(['GET', 'POST'], 'menu/get', 'MenuSettingController::menuGet');
     $routes->post('menu/save', 'MenuSettingController::menuSave');
     $routes->post('menu/toggle', 'MenuSettingController::menuToggle');
-    $routes->match(['get', 'post'], 'access/group', 'MenuSettingController::groupAccess');
+    $routes->match(['GET', 'POST'], 'access/group', 'MenuSettingController::groupAccess');
     $routes->post('access/group/save', 'MenuSettingController::groupSave');
-    $routes->match(['get', 'post'], 'access/user', 'MenuSettingController::userAccess');
+    $routes->match(['GET', 'POST'], 'access/user', 'MenuSettingController::userAccess');
     $routes->post('access/user/save', 'MenuSettingController::userSave');
-    $routes->match(['get', 'post'], 'siteplan-menu/list', 'MenuSettingController::siteplanMenuList');
-    $routes->match(['get', 'post'], 'siteplan-menu/get', 'MenuSettingController::siteplanMenuGet');
+    $routes->match(['GET', 'POST'], 'siteplan-menu/list', 'MenuSettingController::siteplanMenuList');
+    $routes->match(['GET', 'POST'], 'siteplan-menu/get', 'MenuSettingController::siteplanMenuGet');
     $routes->post('siteplan-menu/save', 'MenuSettingController::siteplanMenuSave');
     $routes->post('siteplan-menu/toggle', 'MenuSettingController::siteplanMenuToggle');
 });
 
 $routes->group('api/setting-data', ['namespace' => 'App\Controllers\Api\Settings', 'filter' => 'login'], function ($routes) {
     $routes->get('meta', 'SettingDataController::meta');
-    $routes->match(['get', 'post'], 'list/(:segment)', 'SettingDataController::list/$1');
-    $routes->match(['get', 'post'], 'get/(:segment)', 'SettingDataController::get/$1');
+    $routes->match(['GET', 'POST'], 'list/(:segment)', 'SettingDataController::list/$1');
+    $routes->match(['GET', 'POST'], 'get/(:segment)', 'SettingDataController::get/$1');
     $routes->post('save/(:segment)', 'SettingDataController::save/$1');
-    $routes->match(['delete', 'post'], 'delete/(:segment)', 'SettingDataController::delete/$1');
+    $routes->match(['DELETE', 'POST'], 'delete/(:segment)', 'SettingDataController::delete/$1');
 });
 
 $routes->group('api/pengaturan-warna', ['namespace' => 'App\Controllers\Api\Settings', 'filter' => 'login'], function ($routes) {
     $routes->get('meta', 'PengaturanWarnaController::meta');
-    $routes->match(['get', 'post'], 'all', 'PengaturanWarnaController::getAll');
-    $routes->match(['get', 'post'], 'getall', 'PengaturanWarnaController::getAll');
-    $routes->match(['get', 'post'], 'getone', 'PengaturanWarnaController::getOne');
+    $routes->match(['GET', 'POST'], 'all', 'PengaturanWarnaController::getAll');
+    $routes->match(['GET', 'POST'], 'getall', 'PengaturanWarnaController::getAll');
+    $routes->match(['GET', 'POST'], 'getone', 'PengaturanWarnaController::getOne');
     $routes->post('add', 'PengaturanWarnaController::add');
     $routes->post('edit', 'PengaturanWarnaController::edit');
-    $routes->match(['delete', 'post'], 'remove', 'PengaturanWarnaController::remove');
+    $routes->match(['DELETE', 'POST'], 'remove', 'PengaturanWarnaController::remove');
 });
 
 // ── Modul Settings (Legacy Routes Zero-Downtime Aliases) ──
@@ -426,8 +426,8 @@ $routes->get('getmodal', '\App\Controllers\Web\Siteplan\ModalController::index')
 $routes->group('kalendar', ['filter' => 'login'], function ($routes) {
     $routes->get('/', '\App\Controllers\Web\Siteplan\KalendarController::index');
     $routes->get('index', '\App\Controllers\Web\Siteplan\KalendarController::index');
-    $routes->match(['get', 'post'], 'getEvents', '\App\Controllers\Api\Siteplan\KalendarController::getEvents');
-    $routes->match(['get', 'post'], 'getevents', '\App\Controllers\Api\Siteplan\KalendarController::getEvents');
+    $routes->match(['GET', 'POST'], 'getEvents', '\App\Controllers\Api\Siteplan\KalendarController::getEvents');
+    $routes->match(['GET', 'POST'], 'getevents', '\App\Controllers\Api\Siteplan\KalendarController::getEvents');
 });
 
 $routes->group('files', ['filter' => 'login'], function ($routes) {
@@ -487,14 +487,14 @@ $routes->group('', ['namespace' => 'App\Controllers\Web\Transaksi', 'filter' => 
 $routes->get('promo', '\App\Controllers\Web\Mkdt\PromoController::index', ['filter' => 'login']);
 $routes->group('promo', ['filter' => 'login'], function ($routes) {
     $routes->get('index', 'Promo::index');
-    $routes->match(['get', 'post'], 'getDataTable', 'Promo::getDataTable');
-    $routes->match(['get', 'post'], 'getdatatable', 'Promo::getDataTable');
-    $routes->match(['get', 'post'], 'getAll', 'Promo::getAll');
-    $routes->match(['get', 'post'], 'getall', 'Promo::getAll');
-    $routes->match(['get', 'post'], 'getOne', 'Promo::getOne');
-    $routes->match(['get', 'post'], 'getone', 'Promo::getOne');
-    $routes->match(['get', 'post'], 'getOne/(:num)', 'Promo::getOne/$1');
-    $routes->match(['get', 'post'], 'getone/(:num)', 'Promo::getOne/$1');
+    $routes->match(['GET', 'POST'], 'getDataTable', 'Promo::getDataTable');
+    $routes->match(['GET', 'POST'], 'getdatatable', 'Promo::getDataTable');
+    $routes->match(['GET', 'POST'], 'getAll', 'Promo::getAll');
+    $routes->match(['GET', 'POST'], 'getall', 'Promo::getAll');
+    $routes->match(['GET', 'POST'], 'getOne', 'Promo::getOne');
+    $routes->match(['GET', 'POST'], 'getone', 'Promo::getOne');
+    $routes->match(['GET', 'POST'], 'getOne/(:num)', 'Promo::getOne/$1');
+    $routes->match(['GET', 'POST'], 'getone/(:num)', 'Promo::getOne/$1');
     $routes->post('add', 'Promo::add');
     $routes->post('edit', 'Promo::edit');
     $routes->post('edit/(:num)', 'Promo::edit/$1');
@@ -573,15 +573,15 @@ $routes->group('tagihan', ['namespace' => 'App\Controllers\Api\Keuangan', 'filte
 // Zero-Downtime API aliases for SPA / Mobile (sigapp-vue)
 $routes->group('api/tagihan', ['namespace' => 'App\Controllers\Api\Keuangan', 'filter' => 'login'], function ($routes) {
     $routes->get('meta', 'TagihanController::meta');
-    $routes->match(['get', 'post'], 'list', 'TagihanController::getListTagihanGrouped');
-    $routes->match(['get', 'post'], 'list-flat', 'TagihanController::getListTagihan');
-    $routes->match(['get', 'post'], 'list-flat/(:segment)', 'TagihanController::getListTagihan/$1');
-    $routes->match(['get', 'post'], 'detail', 'TagihanController::getListTagihanDetail');
-    $routes->match(['get', 'post'], 'riwayat-bayar', 'TagihanController::getRiwayatBayar');
-    $routes->match(['get', 'post'], 'riwayat-surat', 'TagihanController::getListRiwayatSurat');
-    $routes->match(['get', 'post'], 'get-by-id', 'TagihanController::getByID');
-    $routes->match(['get', 'post'], 'riwayat-by-id', 'TagihanController::getRiwayatByID');
-    $routes->match(['get', 'post'], 'jatuh-tempo', 'TagihanController::getAllJatuhTempo');
+    $routes->match(['GET', 'POST'], 'list', 'TagihanController::getListTagihanGrouped');
+    $routes->match(['GET', 'POST'], 'list-flat', 'TagihanController::getListTagihan');
+    $routes->match(['GET', 'POST'], 'list-flat/(:segment)', 'TagihanController::getListTagihan/$1');
+    $routes->match(['GET', 'POST'], 'detail', 'TagihanController::getListTagihanDetail');
+    $routes->match(['GET', 'POST'], 'riwayat-bayar', 'TagihanController::getRiwayatBayar');
+    $routes->match(['GET', 'POST'], 'riwayat-surat', 'TagihanController::getListRiwayatSurat');
+    $routes->match(['GET', 'POST'], 'get-by-id', 'TagihanController::getByID');
+    $routes->match(['GET', 'POST'], 'riwayat-by-id', 'TagihanController::getRiwayatByID');
+    $routes->match(['GET', 'POST'], 'jatuh-tempo', 'TagihanController::getAllJatuhTempo');
     $routes->post('export-excel', 'TagihanController::exportExcelTagihan');
     $routes->post('save', 'TagihanController::save');
     $routes->post('hapus', 'TagihanController::hapus');
@@ -593,8 +593,8 @@ $routes->group('api/tagihan', ['namespace' => 'App\Controllers\Api\Keuangan', 'f
 
 $routes->group('api/pembayaran', ['namespace' => 'App\Controllers\Api\Keuangan', 'filter' => 'login'], function ($routes) {
     $routes->get('meta', 'PembayaranController::meta');
-    $routes->match(['get', 'post'], 'unit/(:num)', 'PembayaranController::getByID/$1');
-    $routes->match(['get', 'post'], 'get-by-id', 'PembayaranController::getByID');
+    $routes->match(['GET', 'POST'], 'unit/(:num)', 'PembayaranController::getByID/$1');
+    $routes->match(['GET', 'POST'], 'get-by-id', 'PembayaranController::getByID');
     $routes->post('simpan', 'PembayaranController::save');
     $routes->post('hapus', 'PembayaranController::removeLP');
     $routes->post('recalculate/(:num)', 'PembayaranController::recalculateSummary/$1');
@@ -641,7 +641,7 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
     $routes->get('dana-jaminan/meta', 'DanaJaminanController::meta');
     $routes->get('cashout/meta', 'CashOutController::meta');
     $routes->get('cashout-v2/meta', 'Cashout\CashoutV2Controller::meta');
-    $routes->match(['get', 'post'], 'cashout-v2/list', 'Cashout\CashoutV2Controller::list');
+    $routes->match(['GET', 'POST'], 'cashout-v2/list', 'Cashout\CashoutV2Controller::list');
     $routes->get('cashout-v2/detail/(:num)', 'Cashout\CashoutV2Controller::detail/$1');
     $routes->post('cashout-v2/save', 'Cashout\CashoutV2Controller::save');
     $routes->post('cashout-v2/update-coa/(:num)', 'Cashout\CashoutV2Controller::updateCoa/$1');
@@ -649,14 +649,14 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
     $routes->get('cashout-v2/kavling-options', 'Cashout\CashoutV2Controller::kavlingOptions');
     $routes->get('cashout-v2/kavling/(:num)', 'Cashout\CashoutV2Controller::kavlingContext/$1');
     $routes->get('cashout-kavling/meta', 'Cashout\CashoutKavlingController::meta');
-    $routes->match(['get', 'post'], 'cashout-kavling/list', 'Cashout\CashoutKavlingController::getDataTables');
-    $routes->match(['get', 'post'], 'cashout-kavling/detail-list', 'Cashout\CashoutKavlingController::getDetailList');
+    $routes->match(['GET', 'POST'], 'cashout-kavling/list', 'Cashout\CashoutKavlingController::getDataTables');
+    $routes->match(['GET', 'POST'], 'cashout-kavling/detail-list', 'Cashout\CashoutKavlingController::getDetailList');
     $routes->get('cashout-subkon/meta', 'Cashout\CashoutSubkonController::meta');
-    $routes->match(['get', 'post'], 'cashout-subkon/list', 'Cashout\CashoutSubkonController::getDataTables');
-    $routes->match(['get', 'post'], 'cashout-subkon/detail-list', 'Cashout\CashoutSubkonController::getDetailList');
-    $routes->match(['get', 'post'], 'cashout-subkon/get', 'Cashout\CashoutSubkonController::get');
+    $routes->match(['GET', 'POST'], 'cashout-subkon/list', 'Cashout\CashoutSubkonController::getDataTables');
+    $routes->match(['GET', 'POST'], 'cashout-subkon/detail-list', 'Cashout\CashoutSubkonController::getDetailList');
+    $routes->match(['GET', 'POST'], 'cashout-subkon/get', 'Cashout\CashoutSubkonController::get');
     $routes->post('cashout-subkon/save', 'Cashout\CashoutSubkonController::save');
-    $routes->match(['get', 'post'], 'cashout-subkon/history', 'Cashout\CashoutSubkonController::getHistory');
+    $routes->match(['GET', 'POST'], 'cashout-subkon/history', 'Cashout\CashoutSubkonController::getHistory');
     $routes->post('cashout-subkon/kontrabon', 'Cashout\CashoutSubkonController::catatKontrabon');
     $routes->post('cashout-subkon/ajukan-spp', 'Cashout\CashoutSubkonController::ajukanSppBatch');
     $routes->post('cashout-subkon/ajukan-direksi', 'Cashout\CashoutSubkonController::ajukanDireksi');
@@ -674,43 +674,43 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
     $routes->post('penagihan/isi-tagihan', 'PenagihanController::isi_tagihan');
     $routes->post('penagihan/save-sb', 'PenagihanController::save_sb');
     $routes->post('penagihan/save', 'PenagihanController::save');
-    $routes->match(['get', 'post'], 'penagihan/get-tagihan', 'PenagihanController::get_tagihan');
-    $routes->match(['get', 'post'], 'penagihan/get-tagihan/(:segment)', 'PenagihanController::get_tagihan/$1');
-    $routes->match(['get', 'post'], 'penagihan/riwayat', 'PenagihanController::get_riwayat_tagihan');
+    $routes->match(['GET', 'POST'], 'penagihan/get-tagihan', 'PenagihanController::get_tagihan');
+    $routes->match(['GET', 'POST'], 'penagihan/get-tagihan/(:segment)', 'PenagihanController::get_tagihan/$1');
+    $routes->match(['GET', 'POST'], 'penagihan/riwayat', 'PenagihanController::get_riwayat_tagihan');
     $routes->post('penagihan/simpan', 'PenagihanController::simpan_penagihan');
     $routes->post('penagihan/update-status', 'PenagihanController::update_status_penagihan');
-    $routes->match(['get', 'post'], 'kopsurat/list', 'PenagihanController::get_kopsurat_list');
-    $routes->match(['get', 'post'], 'kopsurat/detail', 'PenagihanController::get_kopsurat_detail');
+    $routes->match(['GET', 'POST'], 'kopsurat/list', 'PenagihanController::get_kopsurat_list');
+    $routes->match(['GET', 'POST'], 'kopsurat/detail', 'PenagihanController::get_kopsurat_detail');
     $routes->post('kopsurat/simpan', 'PenagihanController::simpan_kopsurat');
     $routes->post('kopsurat/hapus', 'PenagihanController::hapus_kopsurat');
     $routes->post('booking/verifikasi', 'BookingPaymentController::verify');
     $routes->post('booking/batal-verifikasi', 'BookingPaymentController::unverify');
-    $routes->match(['get', 'post'], 'booking/terverifikasi', 'BookingPaymentController::verifiedList');
-    $routes->match(['get', 'post'], 'hasil-akad/list', 'PencairanAkadController::getListGrouped');
-    $routes->match(['get', 'post'], 'hasil-akad/detail', 'PencairanAkadController::getListDetail');
+    $routes->match(['GET', 'POST'], 'booking/terverifikasi', 'BookingPaymentController::verifiedList');
+    $routes->match(['GET', 'POST'], 'hasil-akad/list', 'PencairanAkadController::getListGrouped');
+    $routes->match(['GET', 'POST'], 'hasil-akad/detail', 'PencairanAkadController::getListDetail');
     $routes->get('hasil-akad/export-template', 'PrintController::exportTemplateHasilAkad');
     $routes->post('hasil-akad/import', 'PencairanAkadController::import');
-    $routes->match(['get', 'post'], 'print/kuitansi', 'PrintController::kuitansi');
-    $routes->match(['get', 'post'], 'print/kuitansi/(:num)', 'PrintController::kuitansi/$1');
-    $routes->match(['get', 'post'], 'print/kuitansi-um', 'PrintController::kuitansiUm');
-    $routes->match(['get', 'post'], 'print/kuitansi-um/(:num)', 'PrintController::kuitansiUm/$1');
-    $routes->match(['get', 'post'], 'print/tagihan', 'PrintController::tagihan');
-    $routes->match(['get', 'post'], 'print/tagihan/(:num)', 'PrintController::tagihan/$1');
-    $routes->match(['get', 'post'], 'print/penagihan', 'PrintController::penagihan');
-    $routes->match(['get', 'post'], 'print/penagihan/(:any)', 'PrintController::penagihan/$1');
-    $routes->match(['get', 'post'], 'pencairan-akad/get', 'PencairanAkadController::get');
+    $routes->match(['GET', 'POST'], 'print/kuitansi', 'PrintController::kuitansi');
+    $routes->match(['GET', 'POST'], 'print/kuitansi/(:num)', 'PrintController::kuitansi/$1');
+    $routes->match(['GET', 'POST'], 'print/kuitansi-um', 'PrintController::kuitansiUm');
+    $routes->match(['GET', 'POST'], 'print/kuitansi-um/(:num)', 'PrintController::kuitansiUm/$1');
+    $routes->match(['GET', 'POST'], 'print/tagihan', 'PrintController::tagihan');
+    $routes->match(['GET', 'POST'], 'print/tagihan/(:num)', 'PrintController::tagihan/$1');
+    $routes->match(['GET', 'POST'], 'print/penagihan', 'PrintController::penagihan');
+    $routes->match(['GET', 'POST'], 'print/penagihan/(:any)', 'PrintController::penagihan/$1');
+    $routes->match(['GET', 'POST'], 'pencairan-akad/get', 'PencairanAkadController::get');
     $routes->post('pencairan-akad/plan/save-retensi', 'PencairanAkadController::saveRetensi');
     $routes->post('pencairan-akad/plan/save-tenor', 'PencairanAkadController::saveTenor');
     $routes->post('pencairan-akad/pengajuan/store', 'PencairanAkadController::storePengajuan');
     $routes->post('pencairan-akad/pencairan/store', 'PencairanAkadController::cairkan');
-    $routes->match(['get', 'post'], 'pencairan-akad/payment/list', 'PencairanAkadController::listPayment');
+    $routes->match(['GET', 'POST'], 'pencairan-akad/payment/list', 'PencairanAkadController::listPayment');
     $routes->post('pencairan-akad/payment/void', 'PencairanAkadController::voidPayment');
     $routes->post('pencairan-akad/void', 'PencairanAkadController::void');
     $routes->get('pencairan-akad/history/(:num)', 'PencairanAkadController::history/$1');
-    $routes->match(['get', 'post'], 'pencairan-akad/batch/list', 'PencairanAkadController::postBatchList');
-    $routes->match(['get', 'post'], 'pencairan-akad/batch/eligible-kavling', 'PencairanAkadController::postEligibleKavling');
+    $routes->match(['GET', 'POST'], 'pencairan-akad/batch/list', 'PencairanAkadController::postBatchList');
+    $routes->match(['GET', 'POST'], 'pencairan-akad/batch/eligible-kavling', 'PencairanAkadController::postEligibleKavling');
     $routes->post('pencairan-akad/batch/pengajuan/store', 'PencairanAkadController::postStoreBatchPengajuan');
-    $routes->match(['get', 'post'], 'pencairan-akad/batch/detail', 'PencairanAkadController::postBatchDetail');
+    $routes->match(['GET', 'POST'], 'pencairan-akad/batch/detail', 'PencairanAkadController::postBatchDetail');
     $routes->post('pencairan-akad/batch/pencairan/store', 'PencairanAkadController::postCairkanBatch');
     $routes->post('pencairan-akad/batch/void', 'PencairanAkadController::postVoidBatch');
     $routes->get('pencairan-akad/batch/history/(:num)', 'PencairanAkadController::getBatchHistory/$1');
@@ -722,13 +722,13 @@ $routes->group('api/keuangan', ['namespace' => 'App\Controllers\Api\Keuangan', '
     $routes->post('coa/import-commit', 'CoaController::importCommit');
     $routes->post('coa/item-default/save', 'CoaController::saveItemDefault');
     $routes->get('sumber-pembayaran/meta', 'SumberPembayaranController::meta');
-    $routes->match(['get', 'post'], 'sumber-pembayaran/list', 'SumberPembayaranController::list');
+    $routes->match(['GET', 'POST'], 'sumber-pembayaran/list', 'SumberPembayaranController::list');
     $routes->get('sumber-pembayaran/detail', 'SumberPembayaranController::detail');
     $routes->get('laporan-cashout/meta', 'CashoutReportController::meta');
-    $routes->match(['get', 'post'], 'laporan-cashout/per-coa', 'CashoutReportController::perCoa');
-    $routes->match(['get', 'post'], 'laporan-cashout/kavling-vs-umum', 'CashoutReportController::kavlingVsUmum');
-    $routes->match(['get', 'post'], 'laporan-cashout/belum-dicashout', 'CashoutReportController::belumDicashout');
-    $routes->match(['get', 'post'], 'laporan-cashout/transaksi', 'CashoutReportController::transaksi');
+    $routes->match(['GET', 'POST'], 'laporan-cashout/per-coa', 'CashoutReportController::perCoa');
+    $routes->match(['GET', 'POST'], 'laporan-cashout/kavling-vs-umum', 'CashoutReportController::kavlingVsUmum');
+    $routes->match(['GET', 'POST'], 'laporan-cashout/belum-dicashout', 'CashoutReportController::belumDicashout');
+    $routes->match(['GET', 'POST'], 'laporan-cashout/transaksi', 'CashoutReportController::transaksi');
 });
 
 // Pajak modular explicit routes
@@ -860,12 +860,12 @@ $routes->group('api/kavling', ['namespace' => 'App\Controllers\Api\Transaksi', '
 });
 
 $routes->group('subkon', ['namespace' => 'App\Controllers\Api\Produksi', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'list/ambil', 'SubkonController::getList');
-    $routes->match(['get', 'post'], 'list',       'SubkonController::getList');
+    $routes->match(['GET', 'POST'], 'list/ambil', 'SubkonController::getList');
+    $routes->match(['GET', 'POST'], 'list',       'SubkonController::getList');
 });
 
 $routes->group('api/subkon', ['namespace' => 'App\Controllers\Api\Produksi', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'list', 'SubkonController::getList');
+    $routes->match(['GET', 'POST'], 'list', 'SubkonController::getList');
 });
 
 //subkon & cashout kavling
@@ -953,37 +953,37 @@ $routes->group('api/mkdt', ['namespace' => 'App\Controllers\Api\Transaksi', 'fil
 });
 
 $routes->group('api/mkdt', ['namespace' => 'App\Controllers\Api\Mkdt', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'operations/meta', 'MkdtOperationController::meta');
-    $routes->match(['get', 'post'], 'stock/list', 'MkdtOperationController::getListStock');
-    $routes->match(['get', 'post'], 'si', 'MkdtOperationController::getSi');
+    $routes->match(['GET', 'POST'], 'operations/meta', 'MkdtOperationController::meta');
+    $routes->match(['GET', 'POST'], 'stock/list', 'MkdtOperationController::getListStock');
+    $routes->match(['GET', 'POST'], 'si', 'MkdtOperationController::getSi');
     $routes->post('si/save', 'MkdtOperationController::saveSi');
-    $routes->match(['get', 'post'], 'batal/detail', 'MkdtOperationController::getBatal');
+    $routes->match(['GET', 'POST'], 'batal/detail', 'MkdtOperationController::getBatal');
     $routes->post('batal/simpan', 'MkdtOperationController::simpanBatal');
 });
 
 // ── Modul MKDT Operasi (Legacy Zero-Downtime Routes) ──
 $routes->group('mkdt', ['namespace' => 'App\Controllers\Api\Mkdt', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'getListStock', 'MkdtOperationController::getListStock');
-    $routes->match(['get', 'post'], 'getliststock', 'MkdtOperationController::getListStock');
-    $routes->match(['get', 'post'], 'getsi', 'MkdtOperationController::getSi');
+    $routes->match(['GET', 'POST'], 'getListStock', 'MkdtOperationController::getListStock');
+    $routes->match(['GET', 'POST'], 'getliststock', 'MkdtOperationController::getListStock');
+    $routes->match(['GET', 'POST'], 'getsi', 'MkdtOperationController::getSi');
     $routes->post('saveSI', 'MkdtOperationController::saveSi');
     $routes->post('savesi', 'MkdtOperationController::saveSi');
-    $routes->match(['get', 'post'], 'batal_mkdt', 'MkdtOperationController::getBatal');
+    $routes->match(['GET', 'POST'], 'batal_mkdt', 'MkdtOperationController::getBatal');
     $routes->post('simpan_batal', 'MkdtOperationController::simpanBatal');
 });
 
 $routes->group('api/mkdt/promo', ['namespace' => 'App\Controllers\Api\Mkdt', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'meta', 'PromoController::meta');
-    $routes->match(['get', 'post'], 'datatable', 'PromoController::getDataTable');
-    $routes->match(['get', 'post'], 'getdatatable', 'PromoController::getDataTable');
-    $routes->match(['get', 'post'], 'getDataTable', 'PromoController::getDataTable');
-    $routes->match(['get', 'post'], 'all', 'PromoController::getAll');
-    $routes->match(['get', 'post'], 'getall', 'PromoController::getAll');
-    $routes->match(['get', 'post'], 'getAll', 'PromoController::getAll');
-    $routes->match(['get', 'post'], 'getone', 'PromoController::getOne');
-    $routes->match(['get', 'post'], 'getOne', 'PromoController::getOne');
-    $routes->match(['get', 'post'], 'getone/(:num)', 'PromoController::getOne/$1');
-    $routes->match(['get', 'post'], 'getOne/(:num)', 'PromoController::getOne/$1');
+    $routes->match(['GET', 'POST'], 'meta', 'PromoController::meta');
+    $routes->match(['GET', 'POST'], 'datatable', 'PromoController::getDataTable');
+    $routes->match(['GET', 'POST'], 'getdatatable', 'PromoController::getDataTable');
+    $routes->match(['GET', 'POST'], 'getDataTable', 'PromoController::getDataTable');
+    $routes->match(['GET', 'POST'], 'all', 'PromoController::getAll');
+    $routes->match(['GET', 'POST'], 'getall', 'PromoController::getAll');
+    $routes->match(['GET', 'POST'], 'getAll', 'PromoController::getAll');
+    $routes->match(['GET', 'POST'], 'getone', 'PromoController::getOne');
+    $routes->match(['GET', 'POST'], 'getOne', 'PromoController::getOne');
+    $routes->match(['GET', 'POST'], 'getone/(:num)', 'PromoController::getOne/$1');
+    $routes->match(['GET', 'POST'], 'getOne/(:num)', 'PromoController::getOne/$1');
     $routes->post('add', 'PromoController::add');
     $routes->post('edit', 'PromoController::edit');
     $routes->post('edit/(:num)', 'PromoController::edit/$1');
@@ -992,14 +992,14 @@ $routes->group('api/mkdt/promo', ['namespace' => 'App\Controllers\Api\Mkdt', 'fi
 });
 
 $routes->group('api/mkdt/posisi-konsumen', ['namespace' => 'App\Controllers\Api\Mkdt', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'meta', 'PosisiKonsumenController::meta');
-    $routes->match(['get', 'post'], 'datatable', 'PosisiKonsumenController::getDataTables');
-    $routes->match(['get', 'post'], 'datatable-akad', 'PosisiKonsumenController::getDataTablesAkad');
-    $routes->match(['get', 'post'], 'datatable-batal', 'PosisiKonsumenController::getDataTablesBatal');
-    $routes->match(['get', 'post'], 'datatable/(:segment)', 'PosisiKonsumenController::getDataTables/$1');
+    $routes->match(['GET', 'POST'], 'meta', 'PosisiKonsumenController::meta');
+    $routes->match(['GET', 'POST'], 'datatable', 'PosisiKonsumenController::getDataTables');
+    $routes->match(['GET', 'POST'], 'datatable-akad', 'PosisiKonsumenController::getDataTablesAkad');
+    $routes->match(['GET', 'POST'], 'datatable-batal', 'PosisiKonsumenController::getDataTablesBatal');
+    $routes->match(['GET', 'POST'], 'datatable/(:segment)', 'PosisiKonsumenController::getDataTables/$1');
     $routes->post('export/(:segment)/(:segment)', 'PosisiKonsumenController::exportPoskon/$1/$2');
     $routes->get('export/progress/(:segment)', 'PosisiKonsumenController::exportProgress/$1');
-    $routes->match(['get', 'post'], 'riwayat/(:segment)', 'PosisiKonsumenController::getRiwayatExport/$1');
+    $routes->match(['GET', 'POST'], 'riwayat/(:segment)', 'PosisiKonsumenController::getRiwayatExport/$1');
 });
 
 $routes->group('api/nup', ['namespace' => 'App\Controllers\Api\Mkdt', 'filter' => 'login'], function ($routes) {
@@ -1007,6 +1007,7 @@ $routes->group('api/nup', ['namespace' => 'App\Controllers\Api\Mkdt', 'filter' =
     $routes->post('detail', 'NupController::detail');
     $routes->post('save', 'NupController::save');
     $routes->post('pull', 'NupController::pull');
+    $routes->post('cancel', 'NupController::cancel');
     $routes->post('kavling-options', 'NupController::kavlingOptions');
     $routes->post('kavling-history', 'NupController::kavlingHistory');
 });
@@ -1023,7 +1024,7 @@ $routes->group('api/referral-qr', ['namespace' => 'App\Controllers\Api\MGM', 'fi
 });
 
 $routes->group('api/produksi', ['namespace' => 'App\Controllers\Api\Produksi', 'filter' => 'login'], function ($routes) {
-    $routes->match(['get', 'post'], 'meta',   'ProduksiController::meta');
+    $routes->match(['GET', 'POST'], 'meta',   'ProduksiController::meta');
     $routes->post('get_data_by_id',          'ProduksiController::get_data_by_id');
     $routes->post('getBayarProduksi',         'ProduksiController::getBayarProduksi');
     $routes->post('getBayarProduksiListItem', 'ProduksiController::getBayarProduksiListItem');
@@ -1066,7 +1067,7 @@ $routes->group('api/target', ['namespace' => 'App\Controllers\Api\Siteplan', 'fi
 
 $routes->group('api/target-kerja', ['namespace' => 'App\Controllers\Api\Siteplan', 'filter' => 'login'], function ($routes) {
     $routes->get('meta',                 'TargetKerjaController::meta');
-    $routes->match(['get', 'post'], 'list', 'TargetKerjaController::list');
+    $routes->match(['GET', 'POST'], 'list', 'TargetKerjaController::list');
     $routes->get('detail/(:num)',        'TargetKerjaController::detail/$1');
     $routes->post('save',                'TargetKerjaController::save');
     $routes->post('status',              'TargetKerjaController::status');

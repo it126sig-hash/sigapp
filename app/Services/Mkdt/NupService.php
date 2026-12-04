@@ -2,6 +2,7 @@
 
 namespace App\Services\Mkdt;
 
+use App\Enums\NotificationEvent;
 use App\Exceptions\ServiceException;
 use App\Models\KonsumenModel;
 use App\Models\MkdtModel;
@@ -9,6 +10,7 @@ use App\Repositories\Mkdt\NupRepository;
 use App\Services\BookingPaymentService;
 use App\Services\FileAccessService;
 use App\Services\MGM\ReferralService;
+use App\Services\Notifikasi\NotifikasiService;
 use App\Services\Sales\CalonKonsumenService;
 use App\Services\StorageService;
 use CodeIgniter\Database\BaseConnection;
@@ -26,19 +28,26 @@ class NupService
     private FileAccessService $fileAccessService;
     private BookingPaymentService $bookingPaymentService;
     private MkdtHistoryService $mkdtHistoryService;
+    private NotifikasiService $notifikasiService;
 
-    public function __construct(?BaseConnection $db = null)
-    {
+    public function __construct(
+        ?BaseConnection $db = null,
+        ?NupRepository $nupRepo = null,
+        ?FileAccessService $fileAccessService = null,
+        ?MkdtHistoryService $mkdtHistoryService = null,
+        ?NotifikasiService $notifikasiService = null
+    ) {
         $this->db                    = $db ?? \Config\Database::connect();
-        $this->nupRepo               = new NupRepository($this->db);
+        $this->nupRepo               = $nupRepo ?? new NupRepository($this->db);
         $this->mkdtModel             = new MkdtModel($this->db);
         $this->konsumenModel         = new KonsumenModel($this->db);
         $this->konsumenService       = new KonsumenService();
         $this->storageService        = new StorageService();
         $this->referralService       = new ReferralService();
-        $this->fileAccessService     = new FileAccessService();
+        $this->fileAccessService     = $fileAccessService ?? new FileAccessService();
         $this->bookingPaymentService = new BookingPaymentService($this->db);
-        $this->mkdtHistoryService    = new MkdtHistoryService();
+        $this->mkdtHistoryService    = $mkdtHistoryService ?? new MkdtHistoryService();
+        $this->notifikasiService     = $notifikasiService ?? new NotifikasiService();
     }
 
     public function getListByProyek(int $idProyek, ?string $search = null): array
@@ -493,6 +502,163 @@ class NupService
             }
             throw new ServiceException($e->getMessage(), 500, [], $e);
         }
+    }
+
+    /**
+     * Membatalkan transaksi NUP (status_mkdt = 'Batal', is_batal = 1),
+     * mengunggah surat batal opsional via FileAccessService, mencatat history, dan mengirim notifikasi.
+     *
+     * @param array<string, mixed>   $input
+     * @param array<int, int|string> $userGroupIds
+     * @return array<string, mixed>
+     */
+    public function cancelNup(array $input, ?UploadedFile $suratBatalFile, int $actorId, array $userGroupIds = []): array
+    {
+        $idMkdt          = (int) ($input['id_mkdt'] ?? 0);
+        $keteranganBatal = trim((string) ($input['keterangan_batal'] ?? ''));
+        $perluRefund     = (int) (($input['perlu_refund'] ?? 0) == 1);
+
+        if ($idMkdt <= 0) {
+            throw new ServiceException('ID transaksi NUP tidak valid.', 422, ['id_mkdt' => 'ID transaksi NUP wajib diisi.']);
+        }
+        if ($keteranganBatal === '') {
+            throw new ServiceException('Keterangan batal NUP wajib diisi.', 422, ['keterangan_batal' => 'Keterangan batal wajib diisi.']);
+        }
+
+        if ($suratBatalFile instanceof UploadedFile && $suratBatalFile->getError() !== UPLOAD_ERR_NO_FILE) {
+            if (! $suratBatalFile->isValid() || $suratBatalFile->hasMoved()) {
+                throw new ServiceException('File surat batal tidak valid atau gagal diunggah.', 422, ['surat_batal' => 'File surat batal tidak valid.']);
+            }
+
+            $ext = strtolower((string) $suratBatalFile->getClientExtension());
+            if ($ext !== '' && ! in_array($ext, ['pdf', 'jpg', 'jpeg', 'png'], true)) {
+                throw new ServiceException('Format file surat batal harus PDF, JPG, JPEG, atau PNG.', 422, ['surat_batal' => 'Format file harus PDF, JPG, JPEG, atau PNG.']);
+            }
+        }
+
+        $now        = date('Y-m-d H:i:s');
+        $isKeuangan = in_array(3, array_map('intval', $userGroupIds), true);
+
+        $this->db->transStart();
+
+        try {
+            $mkdt = $this->nupRepo->getNupDetail($idMkdt, true);
+            if (! $mkdt) {
+                throw new ServiceException('Data NUP tidak ditemukan.', 404);
+            }
+
+            $statusMkdt = strtolower(trim((string) ($mkdt['status_mkdt'] ?? '')));
+            if ((int) ($mkdt['is_batal'] ?? 0) === 1 || $statusMkdt === 'batal') {
+                throw new ServiceException('NUP ini sudah dibatalkan sebelumnya.', 422);
+            }
+            if ($statusMkdt !== 'nup') {
+                throw new ServiceException('Data ini tidak berstatus NUP sehingga tidak dapat dibatalkan melalui menu Batal NUP.', 422);
+            }
+            if (! empty($mkdt['id_kavling']) && (int) $mkdt['id_kavling'] > 0) {
+                throw new ServiceException('Transaksi sudah memiliki kavling aktif. Gunakan menu Batal Booking pada kavling terkait.', 422);
+            }
+
+            $storedPath = null;
+            if ($suratBatalFile instanceof UploadedFile && $suratBatalFile->isValid() && ! $suratBatalFile->hasMoved() && $suratBatalFile->getSize() > 0) {
+                $fileName   = $suratBatalFile->getRandomName();
+                $logicalDir = 'uploads/batal/' . date('Ymd') . '/';
+                $storedPath = $this->fileAccessService->storeAs($suratBatalFile, $logicalDir, $fileName);
+            }
+
+            $updateData = [
+                'status_mkdt'      => 'Batal',
+                'is_batal'         => 1,
+                'keterangan_batal' => $keteranganBatal,
+                'perlu_refund'     => $perluRefund,
+                'edit_by'          => $actorId > 0 ? $actorId : null,
+            ];
+
+            if ($isKeuangan) {
+                $updateData['keuangan_batal_oleh'] = $actorId > 0 ? $actorId : null;
+                $updateData['keuangan_batal_tgl']  = $now;
+            } else {
+                $updateData['mkdt_batal_oleh'] = $actorId > 0 ? $actorId : null;
+                $updateData['mkdt_batal_tgl']  = $now;
+            }
+
+            if ($storedPath !== null) {
+                $updateData['surat_batal'] = $storedPath;
+            }
+
+            if (! $this->nupRepo->updateBatalNup($idMkdt, $updateData)) {
+                throw new ServiceException('Gagal menyimpan pembatalan NUP.', 500);
+            }
+
+            $this->db->transComplete();
+
+            if ($this->db->transStatus() === false) {
+                throw new ServiceException('Transaksi database gagal saat membatalkan NUP.', 500);
+            }
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            if ($e instanceof ServiceException) {
+                throw $e;
+            }
+            throw new ServiceException($e->getMessage(), 500, [], $e);
+        }
+
+        $idProyek     = (int) ($mkdt['id_proyek'] ?? 0);
+        $idKonsumen   = (int) ($mkdt['id_konsumen'] ?? 0);
+        $noNup        = trim((string) ($mkdt['no_nup'] ?? ''));
+        $namaKonsumen = trim((string) ($mkdt['nama_konsumen'] ?? ''));
+        $refundText   = $perluRefund === 1 ? 'Perlu refund' : 'Tidak perlu refund';
+        $summary      = 'NUP ' . ($noNup !== '' ? $noNup . ' ' : '')
+            . ($namaKonsumen !== '' ? "({$namaKonsumen}) " : '')
+            . "dibatalkan. {$refundText}; Keterangan: {$keteranganBatal}";
+
+        // id_kavling bertipe int pada MkdtHistoryService::log(), gunakan 0 untuk transaksi NUP tanpa kavling
+        $this->mkdtHistoryService->log(
+            0,
+            $idMkdt,
+            MkdtHistoryService::ACTION_BATAL_BOOKING,
+            $summary,
+            $mkdt,
+            $updateData,
+            $actorId > 0 ? $actorId : null,
+            [
+                'id_proyek'   => $idProyek > 0 ? $idProyek : null,
+                'no_nup'      => $noNup,
+                'jenis_batal' => 'NUP',
+            ]
+        );
+
+        $notifLabel = $noNup !== '' ? "Membatalkan NUP {$noNup}" : 'Membatalkan NUP';
+        if ($namaKonsumen !== '') {
+            $notifLabel .= " ({$namaKonsumen})";
+        }
+
+        $this->notifikasiService->tambah_notif(
+            '3;4;9',
+            $notifLabel,
+            $actorId,
+            null,
+            $idKonsumen > 0 ? $idKonsumen : null,
+            NotificationEvent::BATAL_BOOKING,
+            $idProyek > 0 ? $idProyek : null,
+            'list-kavling/batal'
+        );
+
+        $suratBatalPath = $updateData['surat_batal'] ?? ($mkdt['surat_batal'] ?? null);
+
+        return [
+            'id_mkdt'                => $idMkdt,
+            'id_konsumen'            => $idKonsumen > 0 ? $idKonsumen : null,
+            'id_proyek'              => $idProyek > 0 ? $idProyek : null,
+            'no_nup'                 => $noNup,
+            'status_mkdt'            => 'Batal',
+            'is_batal'               => 1,
+            'perlu_refund'           => $perluRefund,
+            'keterangan_batal'       => $keteranganBatal,
+            'surat_batal'            => $suratBatalPath,
+            'surat_batal_access_url' => ! empty($suratBatalPath)
+                ? $this->fileAccessService->accessUrl('mkdt_surat_batal', $idMkdt)
+                : null,
+        ];
     }
 
     public function getKavlingOptions(

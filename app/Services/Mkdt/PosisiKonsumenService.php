@@ -139,6 +139,16 @@ class PosisiKonsumenService
                     ['value' => 'indent', 'label' => 'Tanggal Akad Indent'],
                     ['value' => 'akad', 'label' => 'Tanggal Akad'],
                 ],
+                'jenis_batal_options' => [
+                    ['value' => '', 'label' => 'Semua Status'],
+                    ['value' => 'NUP', 'label' => 'NUP'],
+                    ['value' => 'Kavling', 'label' => 'Kavling'],
+                ],
+                'status_refund_options' => [
+                    ['value' => '', 'label' => 'Semua'],
+                    ['value' => '1', 'label' => 'Perlu Refund'],
+                    ['value' => '0', 'label' => 'Tidak Perlu Refund'],
+                ],
             ],
         ];
     }
@@ -426,6 +436,39 @@ class PosisiKonsumenService
     }
 
     /**
+     * Hitung total tagihan, sudah bayar (termasuk total_booking/booking_fee untuk NUP),
+     * dan sisa tagihan untuk baris posisi konsumen batal.
+     *
+     * @return array{jenis_batal: string, total_booking: float, total_tagihan: float, sudah_bayar: float, sisa_tagihan: float}
+     */
+    public static function calculateBatalAmounts(object $row): array
+    {
+        $idKavling  = (int) ($row->id_kavling ?? 0);
+        $jenisBatal = trim((string) ($row->jenis_batal ?? ''));
+        if ($jenisBatal === '') {
+            $jenisBatal = $idKavling <= 0 ? 'NUP' : 'Kavling';
+        }
+
+        $isNup        = strcasecmp($jenisBatal, 'NUP') === 0;
+        $totalBooking = (float) ($row->total_booking ?? 0);
+        if ($totalBooking <= 0 && $isNup) {
+            $totalBooking = (float) ($row->booking_fee ?? 0);
+        }
+
+        $totalTagihan = max(0.0, (float) ($row->um_raw ?? $row->um ?? 0) + (float) ($row->adm ?? 0) + (float) ($row->bb ?? 0));
+        $sudahBayar   = (float) ($row->total_um ?? 0) + (float) ($row->total_adm ?? 0) + (float) ($row->total_bb ?? 0)
+            + ($isNup ? $totalBooking : 0.0);
+
+        return [
+            'jenis_batal'   => $jenisBatal,
+            'total_booking' => $totalBooking,
+            'total_tagihan' => $totalTagihan,
+            'sudah_bayar'   => $sudahBayar,
+            'sisa_tagihan'  => $totalTagihan - $sudahBayar,
+        ];
+    }
+
+    /**
      * Raw DataTables payload bebas HTML untuk ?format=raw (batal).
      *
      * @param array<string, mixed> $params
@@ -439,15 +482,17 @@ class PosisiKonsumenService
 
         $items = [];
         foreach ($repoResult['rows'] as $row) {
-            $isKpr        = (int) ($row->is_kpr ?? 0);
-            $perluRefund  = (int) ($row->perlu_refund ?? 0);
-            $totalTagihan = max(0.0, (float) ($row->um_raw ?? $row->um ?? 0) + (float) ($row->adm ?? 0) + (float) ($row->bb ?? 0));
-            $sudahBayar   = (float) ($row->total_um ?? 0) + (float) ($row->total_adm ?? 0) + (float) ($row->total_bb ?? 0);
+            $isKpr       = (int) ($row->is_kpr ?? 0);
+            $perluRefund = (int) ($row->perlu_refund ?? 0);
+            $amounts     = self::calculateBatalAmounts($row);
 
             $items[] = [
                 'no'                      => ++$rowNumber,
                 'id_kavling'              => (int) ($row->id_kavling ?? 0),
                 'id_mkdt'                 => (int) ($row->id_mkdt ?? 0),
+                'id_proyek'               => $row->id_proyek !== null ? (int) $row->id_proyek : null,
+                'jenis_batal'             => $amounts['jenis_batal'],
+                'no_nup'                  => (string) ($row->no_nup ?? ''),
                 'nama_proyek'             => (string) ($row->nama_proyek ?? ''),
                 'nama_jalan'              => (string) ($row->nama_jalan ?? ''),
                 'no_kavling'              => (string) ($row->no_kavling ?? ''),
@@ -464,9 +509,11 @@ class PosisiKonsumenService
                 'nama_pembatal'           => (string) ($row->nama_pembatal ?? '-'),
                 'perlu_refund'            => $perluRefund,
                 'perlu_refund_label'      => $perluRefund === 1 ? 'Perlu Refund' : 'Tidak Perlu Refund',
-                'total_tagihan'           => $totalTagihan,
-                'sudah_bayar'             => $sudahBayar,
-                'sisa_tagihan'            => $totalTagihan - $sudahBayar,
+                'booking_fee'             => (float) ($row->booking_fee ?? 0),
+                'total_booking'           => $amounts['total_booking'],
+                'total_tagihan'           => $amounts['total_tagihan'],
+                'sudah_bayar'             => $amounts['sudah_bayar'],
+                'sisa_tagihan'            => $amounts['sisa_tagihan'],
                 'uadd_by'                 => (string) ($row->uadd_by ?? ''),
                 'uedit_by'                => (string) ($row->uedit_by ?? ''),
                 'row_payload'             => $this->buildPoskonRowPayload($row),
@@ -883,39 +930,22 @@ class PosisiKonsumenService
     }
     function getDataTablesBatal($request)
     {
-        $status = "Batal";
         $builder = $this->posisiKonsumenRepo->getQueryBatal();
-        if ($request->getVar('id_proyek'))
-            $builder->where('proyek.id_proyek', $request->getVar('id_proyek'));
-        if ($request->getVar('id_cluster'))
-            $builder->where('cluster.id_cluster', $request->getVar('id_cluster'));
-        if ($request->getVar('id_jalan'))
-            $builder->where('jalan.id_jalan', $request->getVar('id_jalan'));
-
-        if ($request->getVar('periode_booking')) {
-            $dates = explode(' to ', $request->getVar('periode_booking'));
-            if (count($dates) == 2) {
-                $builder->where('mkdt.booking_tgl >=', $dates[0]);
-                $builder->where('mkdt.booking_tgl <=', $dates[1]);
-            } else if (count($dates) == 1 && $dates[0] != '') {
-                $builder->where('mkdt.booking_tgl', $dates[0]);
-            }
-        }
-
-        if ($request->getVar('periode_batal')) {
-            $dates = explode(' to ', $request->getVar('periode_batal'));
-            if (count($dates) == 2) {
-                $builder->where('mkdt.mkdt_batal_tgl >=', $dates[0]);
-                $builder->where('mkdt.mkdt_batal_tgl <=', $dates[1]);
-            } else if (count($dates) == 1 && $dates[0] != '') {
-                $builder->where('mkdt.mkdt_batal_tgl', $dates[0]);
-            }
-        }
+        $this->posisiKonsumenRepo->applyBatalFilters($builder, [
+            'id_proyek'       => $request->getVar('id_proyek'),
+            'id_cluster'      => $request->getVar('id_cluster'),
+            'id_jalan'        => $request->getVar('id_jalan'),
+            'jenis_batal'     => $request->getVar('jenis_batal'),
+            'status_refund'   => $request->getVar('status_refund'),
+            'periode_booking' => $request->getVar('periode_booking'),
+            'periode_batal'   => $request->getVar('periode_batal'),
+        ]);
 
         return DataTable::of($builder)
             ->setSearchableColumns([
                 'jalan.nama_jalan',
                 'kavling.no_kavling',
+                'mkdt.no_nup',
                 'tipe.tipe_rumah',
                 'mkdt.keterangan_batal',
                 'konsumen.nama_konsumen',
@@ -923,6 +953,29 @@ class PosisiKonsumenService
                 'mkdt.is_kpr',
             ])
             ->addNumbering('no')
+            ->edit('nama_jalan', function ($value) {
+                $isNup = strcasecmp((string) ($value->jenis_batal ?? ''), 'NUP') === 0
+                    || (int) ($value->id_kavling ?? 0) <= 0;
+                if ($isNup) {
+                    return '<span class="badge badge-info">NUP</span>';
+                }
+
+                return esc((string) ($value->nama_jalan ?? '-'));
+            })
+            ->edit('no_kavling', function ($value) {
+                $isNup = strcasecmp((string) ($value->jenis_batal ?? ''), 'NUP') === 0
+                    || (int) ($value->id_kavling ?? 0) <= 0;
+                if ($isNup) {
+                    $noNup = trim((string) ($value->no_nup ?? ''));
+                    return esc($noNup !== '' ? $noNup : '-');
+                }
+
+                return esc((string) ($value->no_kavling ?? '-'));
+            })
+            ->edit('tipe_rumah', function ($value) {
+                $tipe = trim((string) ($value->tipe_rumah ?? ''));
+                return esc($tipe !== '' ? $tipe : '-');
+            })
             ->edit('booking_tgl', function ($value) {
                 return $this->format_tgl($value->booking_tgl);
             })
@@ -944,16 +997,16 @@ class PosisiKonsumenService
                 return '<span class="badge badge-secondary">Tidak Perlu Refund</span>';
             })
             ->edit('total_tagihan', function ($v) {
-                $tot = max(0.0, (float) ($v->um_raw ?? $v->um ?? 0) + (float) ($v->adm ?? 0) + (float) ($v->bb ?? 0));
-                return number_format($tot);
+                $amounts = self::calculateBatalAmounts($v);
+                return number_format($amounts['total_tagihan']);
             })
             ->edit('sudah_bayar', function ($v) {
-                return number_format((float) ($v->total_um ?? 0) + (float) ($v->total_adm ?? 0) + (float) ($v->total_bb ?? 0));
+                $amounts = self::calculateBatalAmounts($v);
+                return number_format($amounts['sudah_bayar']);
             })
             ->edit('sisa_tagihan', function ($v) {
-                $tot = max(0.0, (float) ($v->um_raw ?? $v->um ?? 0) + (float) ($v->adm ?? 0) + (float) ($v->bb ?? 0));
-                $sb = (float) ($v->total_um ?? 0) + (float) ($v->total_adm ?? 0) + (float) ($v->total_bb ?? 0);
-                return number_format($tot - $sb);
+                $amounts = self::calculateBatalAmounts($v);
+                return number_format($amounts['sisa_tagihan']);
             })
             ->edit('action', function ($value) {
                 return $this->renderPoskonActionHtml($value);

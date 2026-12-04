@@ -1,10 +1,19 @@
 <?php
 
+use App\Controllers\Api\Mkdt\PosisiKonsumenController;
+use App\Enums\NotificationEvent;
+use App\Repositories\Mkdt\NupRepository;
 use App\Repositories\Mkdt\PosisiKonsumenRepository;
+use App\Services\FileAccessService;
+use App\Services\Mkdt\MkdtHistoryService;
+use App\Services\Mkdt\NupService;
 use App\Services\Mkdt\PosisiKonsumenService;
+use App\Services\Notifikasi\NotifikasiService;
 use App\Services\PrintService;
 use App\Services\Proyek\ActiveProyekService;
 use CodeIgniter\Config\Services;
+use CodeIgniter\Database\BaseConnection;
+use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\UserAgent;
 use CodeIgniter\Test\CIUnitTestCase;
@@ -59,6 +68,7 @@ final class PosisiKonsumenFilterTest extends CIUnitTestCase
         }
 
         $_POST = [];
+        $_REQUEST = [];
         Services::resetSingle('request');
         parent::tearDown();
     }
@@ -387,9 +397,16 @@ final class PosisiKonsumenFilterTest extends CIUnitTestCase
     public function testGetQueryBatalIncludesIdTipeAndExportBatalXlsxHandlesNullIdTipeSafely(): void
     {
         $prefix   = $this->repository->getQueryBatal()->db()->getPrefix();
-        $batalSql = $this->repository->getQueryBatal()->getCompiledSelect(false);
+        $batalBuilder = $this->repository->getQueryBatal();
+        $this->repository->applyBatalFilters($batalBuilder, [
+            'id_proyek'     => 1,
+            'periode_batal' => '2026-11-01 to 2026-11-30',
+        ]);
+        $batalSql = $batalBuilder->getCompiledSelect(false);
         $this->assertStringContainsString("`{$prefix}hargajual`.`id_tipe`", $batalSql);
         $this->assertStringContainsString('as um_raw,', $batalSql);
+        $this->assertStringNotContainsString("NULLIF(mkdt.mkdt_batal_tgl, '')", $batalSql);
+        $this->assertStringNotContainsString("NULLIF(mkdt.keuangan_batal_tgl, '')", $batalSql);
 
         $db = Database::connect('tests', true);
         $this->seedPoskonSqliteSchema($db);
@@ -404,6 +421,317 @@ final class PosisiKonsumenFilterTest extends CIUnitTestCase
         if (is_file($savedPath)) {
             $this->createdExportFiles[] = $savedPath;
         }
+    }
+
+    public function testGetQueryBatalIncludesCancelledNupAndSupportsJenisBatalAndStatusRefundFilters(): void
+    {
+        $db = Database::connect('tests', true);
+        $this->seedPoskonSqliteSchema($db);
+        $this->seedCancelledNupFixture($db);
+
+        $service = new PosisiKonsumenService(
+            new PosisiKonsumenRepository($db),
+            $this->createMock(ActiveProyekService::class)
+        );
+
+        // 1. Raw DataTables semua status batal untuk id_proyek = 1 (menghasilkan Kavling + NUP via COALESCE id_proyek)
+        $allRaw = $service->getRawDataTablesBatal([
+            'draw'      => 2,
+            'start'     => 0,
+            'length'    => 10,
+            'id_proyek' => 1,
+            'search'    => ['value' => ''],
+        ]);
+
+        $this->assertSame(2, $allRaw['recordsTotal']);
+        $this->assertSame(2, $allRaw['recordsFiltered']);
+        $byMkdt = [];
+        foreach ($allRaw['items'] as $item) {
+            $byMkdt[$item['id_mkdt']] = $item;
+        }
+
+        $this->assertArrayHasKey(2, $byMkdt);
+        $this->assertSame('Kavling', $byMkdt[2]['jenis_batal']);
+        $this->assertSame(500000.0, $byMkdt[2]['sudah_bayar']);
+
+        $this->assertArrayHasKey(3, $byMkdt);
+        $this->assertSame('NUP', $byMkdt[3]['jenis_batal']);
+        $this->assertSame('NUP-009', $byMkdt[3]['no_nup']);
+        $this->assertSame(0, $byMkdt[3]['id_kavling']);
+        $this->assertSame(1, $byMkdt[3]['id_proyek']);
+        $this->assertSame('keuangan_user', $byMkdt[3]['nama_pembatal']);
+        $this->assertSame(2000000.0, $byMkdt[3]['total_booking']);
+        $this->assertSame(2000000.0, $byMkdt[3]['sudah_bayar']);
+
+        // 2. Filter jenis_batal = NUP & search by no_nup
+        $nupOnly = $service->getRawDataTablesBatal([
+            'id_proyek'   => 1,
+            'jenis_batal' => 'NUP',
+            'search'      => ['value' => 'NUP-009'],
+        ]);
+        $this->assertSame(1, $nupOnly['recordsTotal']);
+        $this->assertSame(1, $nupOnly['recordsFiltered']);
+        $this->assertSame(3, $nupOnly['items'][0]['id_mkdt']);
+
+        // 3. Filter jenis_batal = Kavling
+        $kavlingOnly = $service->getRawDataTablesBatal([
+            'id_proyek'   => 1,
+            'jenis_batal' => 'Kavling',
+        ]);
+        $this->assertSame(1, $kavlingOnly['recordsFiltered']);
+        $this->assertSame(2, $kavlingOnly['items'][0]['id_mkdt']);
+
+        // 4. Filter status_refund = 0 (hanya NUP yang perlu_refund = 0) dan 1 (hanya Kavling yang perlu_refund = 1)
+        $noRefund = $service->getRawDataTablesBatal(['id_proyek' => 1, 'status_refund' => '0']);
+        $this->assertSame(1, $noRefund['recordsFiltered']);
+        $this->assertSame(3, $noRefund['items'][0]['id_mkdt']);
+
+        $needRefund = $service->getRawDataTablesBatal(['id_proyek' => 1, 'status_refund' => '1']);
+        $this->assertSame(1, $needRefund['recordsFiltered']);
+        $this->assertSame(2, $needRefund['items'][0]['id_mkdt']);
+
+        // 4b. Filter periode_batal (menguji ekspresi COALESCE tanggal batal MKDT/Keuangan)
+        $periodeBatal = $service->getRawDataTablesBatal([
+            'id_proyek'     => 1,
+            'periode_batal' => '2026-11-18 to 2026-11-25',
+        ]);
+        $this->assertSame(1, $periodeBatal['recordsFiltered']);
+        $this->assertSame(3, $periodeBatal['items'][0]['id_mkdt']);
+
+        // 5. Legacy DataTables endpoint tetap kompatibel dan menampilkan badge NUP + no_nup + sudah_bayar
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = [
+            'draw'        => 1,
+            'start'       => 0,
+            'length'      => 10,
+            'id_proyek'   => 1,
+            'jenis_batal' => 'NUP',
+            'search'      => ['value' => ''],
+            'columns'     => [],
+        ];
+        $_REQUEST = $_POST;
+        Services::resetSingle('request');
+        $nupDtResponse = $service->getDataTablesBatal(Services::request());
+        $nupDtPayload  = json_decode((string) $nupDtResponse->getBody(), true);
+        $this->assertSame(1, $nupDtPayload['recordsFiltered']);
+        $nupRow = $nupDtPayload['data'][0];
+        $this->assertStringContainsString('badge-info', (string) $nupRow[1]);
+        $this->assertStringContainsString('NUP', (string) $nupRow[1]);
+        $this->assertSame('NUP-009', $nupRow[2]);
+        $this->assertSame('-', $nupRow[3]);
+        $this->assertSame('Konsumen NUP Batal', $nupRow[7]);
+        $this->assertSame('2,000,000', $nupRow[11]);
+    }
+
+    public function testPoskonBatalPdfViewAndXlsxExportRenderCancelledNupRows(): void
+    {
+        $db = Database::connect('tests', true);
+        $this->seedPoskonSqliteSchema($db);
+        $this->seedCancelledNupFixture($db);
+
+        $builder = (new PosisiKonsumenRepository($db))->getQueryBatal();
+        (new PosisiKonsumenRepository($db))->applyBatalFilters($builder, [
+            'id_proyek'   => 1,
+            'jenis_batal' => 'NUP',
+        ]);
+        $rows = $builder->get()->getResult();
+
+        $html = view('pdf/poskon-batal', [
+            'poskon'      => $rows,
+            'status'      => 'Batal',
+            'nama_proyek' => 'Grand Harmoni',
+        ]);
+        $this->assertStringContainsString('Grand Harmoni', $html);
+        $this->assertStringContainsString('NUP', $html);
+        $this->assertStringContainsString('NUP-009', $html);
+        $this->assertStringContainsString('Konsumen NUP Batal', $html);
+        $this->assertStringContainsString('2000000', $html);
+
+        $emptyHtml = view('pdf/poskon-batal', [
+            'poskon'      => [],
+            'status'      => 'Batal',
+            'nama_proyek' => 'Grand Harmoni',
+        ]);
+        $this->assertStringContainsString('Tidak ada data sesuai filter', $emptyHtml);
+
+        $printService = new PrintService();
+        $result       = $printService->exportPoskonXlsx(1, null, null, 'batal', ['jenis_batal' => 'NUP']);
+        $this->assertTrue($result['status']);
+        $this->assertSame('xlsx', $result['tipe']);
+        $savedPath = rtrim(WRITEPATH, '/\\') . DIRECTORY_SEPARATOR . 'private_uploads' . DIRECTORY_SEPARATOR
+            . str_replace('/', DIRECTORY_SEPARATOR, rtrim($result['path'], '/')) . DIRECTORY_SEPARATOR . $result['randomName'];
+        if (is_file($savedPath)) {
+            $this->createdExportFiles[] = $savedPath;
+        }
+    }
+
+    public function testNupServiceCancelNupValidatesUpdatesDatabaseLogsHistoryAndNotifies(): void
+    {
+        $db         = $this->createMock(BaseConnection::class);
+        $nupRepo    = $this->createMock(NupRepository::class);
+        $fileAccess = $this->createMock(FileAccessService::class);
+        $history    = $this->createMock(MkdtHistoryService::class);
+        $notifikasi = $this->createMock(NotifikasiService::class);
+
+        $service = new NupService($db, $nupRepo, $fileAccess, $history, $notifikasi);
+
+        // 1. Validasi keterangan wajib diisi
+        try {
+            $service->cancelNup(['id_mkdt' => 15, 'keterangan_batal' => '   '], null, 7, [4]);
+            $this->fail('Expected ServiceException for empty keterangan_batal');
+        } catch (\App\Exceptions\ServiceException $e) {
+            $this->assertSame(422, $e->getStatusCode());
+        }
+
+        // 2. Happy path dengan upload surat batal & Keuangan actor (group 3)
+        $nupRow = [
+            'id_mkdt'       => 15,
+            'id_konsumen'   => 91,
+            'id_proyek'     => 3,
+            'id_kavling'    => null,
+            'no_nup'        => 'NUP-015',
+            'nama_konsumen' => 'Siti NUP',
+            'status_mkdt'   => 'NUP',
+            'is_batal'      => 0,
+        ];
+
+        $nupRepo->expects($this->once())
+            ->method('getNupDetail')
+            ->with(15, true)
+            ->willReturn($nupRow);
+
+        $uploadedFile = $this->createMock(UploadedFile::class);
+        $uploadedFile->method('getError')->willReturn(UPLOAD_ERR_OK);
+        $uploadedFile->method('isValid')->willReturn(true);
+        $uploadedFile->method('hasMoved')->willReturn(false);
+        $uploadedFile->method('getClientExtension')->willReturn('pdf');
+        $uploadedFile->method('getSize')->willReturn(2048);
+        $uploadedFile->method('getRandomName')->willReturn('surat_batal_nup.pdf');
+
+        $expectedPath = 'uploads/batal/' . date('Ymd') . '/surat_batal_nup.pdf';
+        $fileAccess->expects($this->once())
+            ->method('storeAs')
+            ->with($uploadedFile, 'uploads/batal/' . date('Ymd') . '/', 'surat_batal_nup.pdf')
+            ->willReturn($expectedPath);
+        $fileAccess->expects($this->once())
+            ->method('accessUrl')
+            ->with('mkdt_surat_batal', 15)
+            ->willReturn('https://example.test/files/mkdt_surat_batal/15');
+
+        $db->expects($this->once())->method('transStart');
+        $db->expects($this->once())->method('transComplete');
+        $db->expects($this->once())->method('transStatus')->willReturn(true);
+
+        $nupRepo->expects($this->once())
+            ->method('updateBatalNup')
+            ->with(
+                15,
+                $this->callback(function (array $data) use ($expectedPath): bool {
+                    return ($data['status_mkdt'] ?? null) === 'Batal'
+                        && ($data['is_batal'] ?? null) === 1
+                        && ($data['perlu_refund'] ?? null) === 1
+                        && ($data['keterangan_batal'] ?? null) === 'Mundur sebelum pilih unit'
+                        && ($data['surat_batal'] ?? null) === $expectedPath
+                        && ($data['keuangan_batal_oleh'] ?? null) === 7
+                        && !empty($data['keuangan_batal_tgl'])
+                        && !isset($data['mkdt_batal_oleh']);
+                })
+            )
+            ->willReturn(true);
+
+        $history->expects($this->once())
+            ->method('log')
+            ->with(
+                0,
+                15,
+                MkdtHistoryService::ACTION_BATAL_BOOKING,
+                $this->stringContains('NUP-015'),
+                $nupRow,
+                $this->arrayHasKey('surat_batal'),
+                7,
+                $this->callback(static fn (array $meta): bool => ($meta['jenis_batal'] ?? null) === 'NUP' && ($meta['no_nup'] ?? null) === 'NUP-015')
+            )
+            ->willReturn(true);
+
+        $notifikasi->expects($this->once())
+            ->method('tambah_notif')
+            ->with(
+                '3;4;9',
+                $this->stringContains('NUP-015'),
+                7,
+                null,
+                91,
+                NotificationEvent::BATAL_BOOKING,
+                3,
+                'list-kavling/batal'
+            )
+            ->willReturn(456);
+
+        $res = $service->cancelNup([
+            'id_mkdt'          => 15,
+            'keterangan_batal' => 'Mundur sebelum pilih unit',
+            'perlu_refund'     => 1,
+        ], $uploadedFile, 7, [3]);
+
+        $this->assertSame(15, $res['id_mkdt']);
+        $this->assertSame('Batal', $res['status_mkdt']);
+        $this->assertSame(1, $res['is_batal']);
+        $this->assertSame('NUP-015', $res['no_nup']);
+        $this->assertSame($expectedPath, $res['surat_batal']);
+        $this->assertSame('https://example.test/files/mkdt_surat_batal/15', $res['surat_batal_access_url']);
+    }
+
+    public function testControllerExportPoskonForwardsBatalFiltersToService(): void
+    {
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = [
+            'id_proyek'       => 1,
+            'id_cluster'      => 2,
+            'id_jalan'        => 3,
+            'periode_booking' => '2026-11-01 to 2026-11-30',
+            'periode_batal'   => '2026-12-01 to 2026-12-04',
+            'jenis_batal'     => 'NUP',
+            'status_refund'   => '1',
+            'search'          => 'NUP-009',
+            'export_token'    => 'tok_batal_1',
+        ];
+        $_REQUEST = $_POST;
+        Services::resetSingle('request');
+        $request  = Services::request();
+        $response = Services::response();
+
+        $service = $this->createMock(PosisiKonsumenService::class);
+        $service->expects($this->once())
+            ->method('exportPoskon')
+            ->with(
+                'xlsx',
+                'batal',
+                $this->callback(static function (array $filters): bool {
+                    return (int) ($filters['id_proyek'] ?? 0) === 1
+                        && ($filters['periode_booking'] ?? null) === '2026-11-01 to 2026-11-30'
+                        && ($filters['periode_batal'] ?? null) === '2026-12-01 to 2026-12-04'
+                        && ($filters['jenis_batal'] ?? null) === 'NUP'
+                        && ($filters['status_refund'] ?? null) === '1'
+                        && ($filters['search'] ?? null) === 'NUP-009'
+                        && ($filters['export_token'] ?? null) === 'tok_batal_1';
+                }),
+                $this->isType('int')
+            )
+            ->willReturn([
+                'status'     => true,
+                'message'    => 'File berhasil disimpan di server',
+                'tipe'       => 'xlsx',
+                'randomName' => 'test.xlsx',
+                'filename'   => 'Poskon.xlsx',
+                'path'       => 'upload/poskon/202612/',
+            ]);
+
+        $controller = new PosisiKonsumenController($service);
+        $controller->initController($request, $response, Services::logger());
+        $res = $controller->exportPoskon('xlsx', 'batal');
+
+        $payload = json_decode((string) $res->getBody(), true);
+        $this->assertTrue($payload['status']);
     }
 
     private function seedPoskonSqliteSchema(\CodeIgniter\Database\BaseConnection $db): void
@@ -421,14 +749,18 @@ final class PosisiKonsumenFilterTest extends CIUnitTestCase
             'mkdt' => 'CREATE TABLE IF NOT EXISTS ' . $db->prefixTable('mkdt') . ' (
                 id_mkdt INTEGER PRIMARY KEY,
                 id_kavling INTEGER,
+                id_proyek INTEGER,
+                no_nup TEXT,
                 id_hargajual INTEGER,
                 id_bank INTEGER,
                 id_konsumen INTEGER,
                 status_mkdt TEXT,
+                is_batal INTEGER DEFAULT 0,
                 akad INTEGER DEFAULT 0,
                 akad_indent INTEGER DEFAULT 0,
                 akad_tgl TEXT,
                 akad_indent_tgl TEXT,
+                booking_fee REAL DEFAULT 0,
                 booking_tgl TEXT,
                 wawancara_tgl TEXT,
                 is_kpr INTEGER DEFAULT 1,
@@ -453,6 +785,8 @@ final class PosisiKonsumenFilterTest extends CIUnitTestCase
                 perlu_refund INTEGER DEFAULT 0,
                 mkdt_batal_tgl TEXT,
                 mkdt_batal_oleh INTEGER,
+                keuangan_batal_tgl TEXT,
+                keuangan_batal_oleh INTEGER,
                 add_by INTEGER,
                 edit_by INTEGER
             )',
@@ -523,7 +857,8 @@ final class PosisiKonsumenFilterTest extends CIUnitTestCase
                 id_mkdt INTEGER PRIMARY KEY,
                 total_um REAL DEFAULT 0,
                 total_adm REAL DEFAULT 0,
-                total_bb REAL DEFAULT 0
+                total_bb REAL DEFAULT 0,
+                total_booking REAL DEFAULT 0
             )',
         ];
 
@@ -577,6 +912,35 @@ final class PosisiKonsumenFilterTest extends CIUnitTestCase
             'mkdt_batal_tgl'         => '2026-11-15',
         ]);
         $db->table('mkdt_payment_summary')->insert(['id_mkdt' => 2, 'total_um' => 0, 'total_adm' => 500000, 'total_bb' => 0]);
+    }
+
+    private function seedCancelledNupFixture(\CodeIgniter\Database\BaseConnection $db): void
+    {
+        $db->table('users')->insert(['id' => 5, 'username' => 'keuangan_user']);
+        $db->table('konsumen')->insert(['id_konsumen' => 3, 'nama_konsumen' => 'Konsumen NUP Batal', 'kode_referal' => 'REF03', 'sales' => 'Sales C']);
+        $db->table('mkdt')->insert([
+            'id_mkdt'             => 3,
+            'id_kavling'          => null,
+            'id_proyek'           => 1,
+            'no_nup'              => 'NUP-009',
+            'id_konsumen'         => 3,
+            'status_mkdt'         => 'Batal',
+            'is_batal'            => 1,
+            'booking_fee'         => 2000000,
+            'booking_tgl'         => '2026-11-05',
+            'is_kpr'              => 1,
+            'keterangan_batal'    => 'Batal NUP Test',
+            'perlu_refund'        => 0,
+            'keuangan_batal_tgl'  => '2026-11-20 10:15:00',
+            'keuangan_batal_oleh' => 5,
+        ]);
+        $db->table('mkdt_payment_summary')->insert([
+            'id_mkdt'       => 3,
+            'total_um'      => 0,
+            'total_adm'     => 0,
+            'total_bb'      => 0,
+            'total_booking' => 2000000,
+        ]);
     }
 
     private function compileStatusKavlingSql(string $statusKavling): string

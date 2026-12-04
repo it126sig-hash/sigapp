@@ -1,145 +1,69 @@
-<style>
-  .swal2-container {
-    z-index: 20050 !important;
-  }
-  .select2-results__option[aria-disabled="true"] .nup-kavling-opt-occupied,
-  .nup-kavling-opt-occupied {
-    color: #ea5455 !important;
-    font-weight: 600;
-  }
-  .select2-results__option[aria-disabled="true"] {
-    background-color: rgba(234, 84, 85, 0.06) !important;
-    cursor: not-allowed !important;
-  }
-  .nup-kavling-opt-available {
-    color: #2c3e50;
-    font-weight: 600;
-  }
-  .nup-badge-source {
-    font-size: 0.72rem;
-    padding: 0.25rem 0.55rem;
-    border-radius: 999px;
-  }
-  #modal-daftar-nup .table th,
-  #modal-daftar-nup .table td,
-  #nup_tables th,
-  #nup_tables td {
-    vertical-align: middle;
-  }
-  #btn-open-request-calon-konsumen #badge-request-calon-konsumen-pending {
-    font-size: .7rem;
-    font-weight: 700;
-    padding: .18rem .45rem;
-    border-radius: 999px;
-  }
-  #modal-request-calon-konsumen .modal-dialog {
-    max-width: min(1200px, calc(100vw - 32px));
-  }
-  #modal-request-calon-konsumen .modal-content {
-    border: 1px solid #e5e7eb;
-    border-radius: 10px;
-    overflow: hidden;
-  }
-  #modal-request-calon-konsumen .modal-header {
-    background: #fff;
-    border-bottom: 1px solid #e5e7eb;
-    padding: .9rem 1.25rem;
-    align-items: center;
-  }
-  #modal-request-calon-konsumen .rck-title-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    border-radius: .65rem;
-    background: #edf4ff;
-    color: #2057a3;
-    flex: 0 0 34px;
-  }
-  #modal-request-calon-konsumen .modal-body {
-    background: #f3f5f7;
-    padding: 1rem;
-  }
-  #modal-request-calon-konsumen .card {
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-    box-shadow: none;
-  }
-  #modal-request-calon-konsumen .modal-footer {
-    background: #fff;
-    border-top: 1px solid #e5e7eb;
-  }
-  #modal-request-calon-konsumen .table thead th {
-    background: #f8fafc;
-    color: #6b7280;
-    font-size: .74rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-  #modal-request-calon-konsumen .table tbody td {
-    vertical-align: top;
-    font-size: .84rem;
-    color: #111827;
-  }
-</style>
+<?php if (!defined('SIGAPP_SITEPLAN_NUP_CSS_LOADED')): define('SIGAPP_SITEPLAN_NUP_CSS_LOADED', true); ?>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-nup.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-nup.css') ?>">
+<?php endif; ?>
 
 <!-- Modal Daftar NUP (Quick Access dari Siteplan & Posisi Konsumen) -->
 <div class="modal fade text-left" id="modal-daftar-nup" tabindex="-1" role="dialog" aria-labelledby="modalDaftarNupLabel" aria-hidden="true">
-  <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable" role="document">
     <div class="modal-content">
-      <div class="modal-header bg-primary white">
-        <h4 class="modal-title text-white" id="modalDaftarNupLabel">
-          <i class="fas fa-list-ol mr-50"></i> Daftar Konsumen NUP (Nomor Urut Pemesanan)
-        </h4>
-        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+      <div class="modal-header">
+        <h5 class="modal-title d-flex align-items-center mb-0" id="modalDaftarNupLabel" style="gap:.65rem;">
+          <span class="nup-title-icon"><i class="fas fa-list-ol"></i></span>
+          <span>
+            <span class="d-block font-weight-bold text-dark">Daftar Konsumen NUP</span>
+            <small class="d-block text-muted font-weight-normal">Nomor Urut Pemesanan (konsumen booking belum memilih kavling)</small>
+          </span>
+        </h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
       <div class="modal-body">
-        <div class="d-flex flex-wrap justify-content-between align-items-center mb-1" style="gap: .75rem;">
-          <div class="input-group" style="max-width: 380px;">
-            <div class="input-group-prepend">
-              <span class="input-group-text"><i class="fa fa-search"></i></span>
+        <div class="card mb-0">
+          <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-1" style="gap: .75rem;">
+              <div class="input-group" style="max-width: 380px;">
+                <div class="input-group-prepend">
+                  <span class="input-group-text"><i class="fa fa-search"></i></span>
+                </div>
+                <input type="text" id="modal-nup-search" class="form-control" placeholder="Cari nama konsumen, NIK, HP, sales, catatan...">
+                <div class="input-group-append">
+                  <button type="button" class="btn btn-outline-primary" id="btn-refresh-modal-nup" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.reloadAll()" title="Refresh Data NUP">
+                    <i class="fa fa-sync-alt"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="d-flex align-items-center" style="gap: .5rem;">
+                <?php if (in_groups(['1', '3', '4', '8'])): ?>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.openFormModal()">
+                    <i class="fa fa-plus mr-25"></i> Input Konsumen NUP
+                  </button>
+                <?php endif; ?>
+              </div>
             </div>
-            <input type="text" id="modal-nup-search" class="form-control" placeholder="Cari nama konsumen, NIK, sales, catatan...">
-            <div class="input-group-append">
-              <button type="button" class="btn btn-outline-primary" id="btn-refresh-modal-nup" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.reloadAll()" title="Refresh Data NUP">
-                <i class="fa fa-sync-alt"></i>
-              </button>
-            </div>
-          </div>
-          <div class="d-flex align-items-center" style="gap: .5rem;">
-            <?php if (in_groups(['1', '3', '4', '8'])): ?>
-              <button type="button" class="btn btn-primary btn-sm" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.openFormModal()">
-                <i class="fa fa-plus mr-25"></i> Input Konsumen NUP
-              </button>
-            <?php endif; ?>
-          </div>
-        </div>
 
-        <div class="table-responsive">
-          <table class="table table-hover table-bordered compact mb-0" id="table-modal-daftar-nup">
-            <thead class="thead-light">
-              <tr>
-                <th style="width: 45px;">No</th>
-                <th style="width: 110px;">No NUP</th>
-                <th style="width: 150px;">Aksi</th>
-                <th>Tgl Booking</th>
-                <th>Nama Konsumen & NIK/NPWP</th>
-                <th>Kontak & Sales</th>
-                <th>Total Sudah Bayar</th>
-                <th>Catatan NUP</th>
-                <th>Berkas</th>
-              </tr>
-            </thead>
-            <tbody id="tbody-modal-daftar-nup">
-              <tr>
-                <td colspan="9" class="text-center text-muted py-2">Memuat data NUP...</td>
-              </tr>
-            </tbody>
-          </table>
+            <div class="table-responsive">
+              <table class="table table-hover table-bordered compact mb-0" id="table-modal-daftar-nup">
+                <thead>
+                  <tr>
+                    <th style="width: 44px;">No</th>
+                    <th style="width: 105px;">No NUP</th>
+                    <th style="width: 125px;">Aksi</th>
+                    <th>Tgl Booking &amp; Sales</th>
+                    <th>Konsumen</th>
+                    <th>Total Sudah Bayar</th>
+                    <th>Catatan NUP</th>
+                    <th>Berkas</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-modal-daftar-nup">
+                  <tr>
+                    <td colspan="8" class="text-center text-muted py-2">Memuat data NUP...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
       <div class="modal-footer">
@@ -151,13 +75,17 @@
 
 <!-- Modal Form Input / Edit NUP -->
 <div class="modal fade text-left" id="modal-form-nup" tabindex="-1" role="dialog" aria-labelledby="modalFormNupLabel" aria-hidden="true">
-  <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable" role="document">
     <div class="modal-content">
-      <div class="modal-header bg-gradient-primary white">
-        <h4 class="modal-title text-white" id="modalFormNupLabel">
-          <i class="fas fa-user-plus mr-50"></i> <span id="modal-form-nup-title">Input Konsumen NUP Baru</span>
-        </h4>
-        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+      <div class="modal-header">
+        <h5 class="modal-title d-flex align-items-center mb-0" id="modalFormNupLabel" style="gap:.65rem;">
+          <span class="nup-title-icon"><i class="fas fa-user-plus"></i></span>
+          <span>
+            <span class="d-block font-weight-bold text-dark" id="modal-form-nup-title">Input Konsumen NUP Baru</span>
+            <small class="d-block text-muted font-weight-normal">Pencatatan data booking fee dan identitas konsumen NUP</small>
+          </span>
+        </h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
@@ -236,7 +164,7 @@
 
                 <div class="col-md-6 mb-1">
                   <label class="font-weight-bold" for="nup-hp_konsumen">No. HP / WhatsApp</label>
-                  <input type="text" class="form-control" id="nup-hp_konsumen" name="hp_konsumen" placeholder="08xxxxxxxxxx">
+                  <input type="text" class="form-control" id="nup-hp_konsumen" name="hp_konsumen" placeholder="08xxxxxxxxxx atau 08xxx / 08xxx">
                 </div>
                 <div class="col-md-6 mb-1">
                   <label class="font-weight-bold" for="nup-email_konsumen">Email Konsumen</label>
@@ -420,71 +348,183 @@
   </div>
 </div>
 
-<!-- Modal Tarik Konsumen Aktif ke NUP -->
-<div class="modal fade text-left" id="modal-tarik-nup" tabindex="-1" role="dialog" aria-labelledby="modalTarikNupLabel" aria-hidden="true">
-  <div class="modal-dialog modal-lg" role="document">
+<!-- Modal Batal NUP -->
+<div class="modal fade text-left" id="modal-batal-nup" tabindex="-1" role="dialog" aria-labelledby="modalBatalNupLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" role="document">
     <div class="modal-content">
-      <div class="modal-header bg-warning white">
-        <h4 class="modal-title text-white" id="modalTarikNupLabel">
-          <i class="fas fa-undo-alt mr-50"></i> Penarikan Konsumen Aktif ke Daftar NUP
-        </h4>
-        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+      <div class="modal-header">
+        <h5 class="modal-title d-flex align-items-center mb-0" id="modalBatalNupLabel" style="gap:.65rem;">
+          <span class="nup-title-icon nup-title-icon-danger"><i class="fas fa-ban"></i></span>
+          <span>
+            <span class="d-block font-weight-bold text-dark">Batalkan Konsumen NUP</span>
+            <small class="d-block text-muted font-weight-normal">Catat alasan pembatalan NUP, status pengembalian dana, dan lampiran surat batal</small>
+          </span>
+        </h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
       <div class="modal-body">
-        <form id="form-tarik-nup" enctype="multipart/form-data" onsubmit="return false;">
-          <input type="hidden" name="id_mkdt" id="tarik-nup-id_mkdt" value="">
-          <input type="hidden" name="id_kavling" id="tarik-nup-id_kavling" value="">
+        <form id="form-batal-nup" enctype="multipart/form-data" onsubmit="return false;">
+          <input type="hidden" name="id_mkdt" id="batal-nup-id_mkdt" value="">
 
-          <div class="alert alert-warning p-1 mb-1">
-            <div class="font-weight-bold mb-25"><i class="fas fa-exclamation-triangle mr-50"></i> Konsekuensi Penarikan ke NUP:</div>
-            <ul class="mb-0 pl-1">
-              <li>Status konsumen dipindahkan ke <strong>Daftar NUP</strong> pada proyek ini.</li>
-              <li>Seluruh <strong>data konsumen, rincian harga, dan nominal yang sudah dibayar tetap tersimpan utuh</strong>.</li>
-              <li>Status kavling saat ini di Siteplan akan menjadi <strong>Kosong (Tanpa Konsumen)</strong> dan siap dipilih konsumen lain.</li>
-              <li>Riwayat kavling yang pernah dipilih konsumen ini akan tercatat otomatis.</li>
-            </ul>
-          </div>
-
-          <div class="card bg-light border mb-1">
+          <div class="card mb-1">
             <div class="card-body py-75 px-1">
               <div class="row">
-                <div class="col-md-4">
-                  <small class="text-muted d-block">Nama Konsumen</small>
-                  <strong id="tarik-nup-info-konsumen">-</strong>
+                <div class="col-md-4 mb-50 mb-md-0">
+                  <div class="info-row mb-0">
+                    <span class="info-label d-block">No NUP</span>
+                    <span class="info-value text-primary" id="batal-nup-info-no_nup">-</span>
+                  </div>
+                </div>
+                <div class="col-md-4 mb-50 mb-md-0">
+                  <div class="info-row mb-0">
+                    <span class="info-label d-block">Nama Konsumen</span>
+                    <span class="info-value" id="batal-nup-info-konsumen">-</span>
+                  </div>
                 </div>
                 <div class="col-md-4">
-                  <small class="text-muted d-block">Kavling Saat Ini</small>
-                  <strong id="tarik-nup-info-kavling" class="text-primary">-</strong>
-                </div>
-                <div class="col-md-4">
-                  <small class="text-muted d-block">Total Nominal Sudah Masuk</small>
-                  <strong id="tarik-nup-info-bayar" class="text-success">Rp 0</strong>
+                  <div class="info-row mb-0">
+                    <span class="info-label d-block">Total Sudah Bayar</span>
+                    <span class="info-value text-success" id="batal-nup-info-bayar">Rp 0</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <div class="form-group">
-            <label class="font-weight-bold" for="tarik-nup-no_nup">No NUP <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" id="tarik-nup-no_nup" name="no_nup" placeholder="Contoh: NUP-001, NUP-01" required>
-            <small class="text-muted">Diisi manual</small>
-          </div>
+          <div class="card mb-0">
+            <div class="card-body">
+              <div class="divider divider-left mt-0">
+                <div class="divider-text">Detail Pembatalan NUP</div>
+              </div>
 
-          <div class="form-group">
-            <label class="font-weight-bold" for="tarik-nup-catatan">Catatan / Alasan Penarikan ke NUP <span class="text-danger">*</span></label>
-            <textarea class="form-control" id="tarik-nup-catatan" name="catatan_nup" rows="3" placeholder="Jelaskan kendala teknis / alasan konsumen ditarik kembali ke NUP..." required></textarea>
-          </div>
+              <div class="form-group">
+                <label class="font-weight-bold" for="batal-nup-keterangan_batal">Keterangan / Alasan Batal <span class="text-danger">*</span></label>
+                <textarea class="form-control" id="batal-nup-keterangan_batal" name="keterangan_batal" rows="3" placeholder="Jelaskan alasan pembatalan NUP oleh konsumen atau internal..." required></textarea>
+              </div>
 
-          <div class="form-group mb-0">
-            <label class="font-weight-bold" for="tarik-nup-file">Lampiran Dokumen / Bukti Pendukung (Opsional)</label>
-            <div class="custom-file">
-              <input type="file" class="custom-file-input" id="tarik-nup-file" name="file_nup" accept=".pdf,.jpg,.jpeg,.png">
-              <label class="custom-file-label" for="tarik-nup-file">Pilih file pendukung...</label>
+              <div class="divider divider-left">
+                <div class="divider-text">Pengembalian Dana ke Konsumen</div>
+              </div>
+
+              <div class="form-group">
+                <label class="font-weight-bold d-block">Status Refund</label>
+                <div class="nup-refund-group">
+                  <div class="custom-control custom-radio">
+                    <input type="radio" class="custom-control-input" id="batal-nup-perlu_refund_0" name="perlu_refund" value="0" checked>
+                    <label class="custom-control-label font-weight-bold" for="batal-nup-perlu_refund_0">Tidak Perlu Refund</label>
+                  </div>
+                  <div class="custom-control custom-radio">
+                    <input type="radio" class="custom-control-input" id="batal-nup-perlu_refund_1" name="perlu_refund" value="1">
+                    <label class="custom-control-label font-weight-bold text-warning" for="batal-nup-perlu_refund_1">Perlu Refund</label>
+                  </div>
+                </div>
+                <small class="text-muted">Status ini akan ditampilkan pada daftar Posisi Konsumen Batal.</small>
+              </div>
+
+              <div class="divider divider-left">
+                <div class="divider-text">Lampiran Surat Batal (Opsional)</div>
+              </div>
+
+              <div class="form-group mb-0">
+                <div class="nup-dropzone" id="batal-nup-dropzone">
+                  <input type="file" class="nup-dropzone-input" id="batal-nup-surat_batal" name="surat_batal" accept=".pdf,.jpg,.jpeg,.png">
+                  <div class="nup-dropzone-content">
+                    <i class="fas fa-cloud-upload-alt nup-dropzone-icon"></i>
+                    <div class="font-weight-bold">Klik atau seret file surat batal ke sini</div>
+                    <small class="text-muted">Format: PDF, JPG, JPEG, PNG (Opsional)</small>
+                  </div>
+                </div>
+                <div id="batal-nup-surat-preview" class="mt-75"></div>
+              </div>
             </div>
           </div>
         </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Tutup</button>
+        <button type="button" class="btn btn-danger" id="btn-submit-batal-nup" onclick="window.SIGAPP_NUP && window.SIGAPP_NUP.submitCancelNup()">
+          <i class="fas fa-ban mr-50"></i> Batalkan NUP
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Tarik Konsumen Aktif ke NUP -->
+<div class="modal fade text-left" id="modal-tarik-nup" tabindex="-1" role="dialog" aria-labelledby="modalTarikNupLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title d-flex align-items-center mb-0" id="modalTarikNupLabel" style="gap:.65rem;">
+          <span class="nup-title-icon nup-title-icon-warning"><i class="fas fa-undo-alt"></i></span>
+          <span>
+            <span class="d-block font-weight-bold text-dark">Penarikan Konsumen Aktif ke Daftar NUP</span>
+            <small class="d-block text-muted font-weight-normal">Kavling dikosongkan dan data pembayaran konsumen tetap tersimpan</small>
+          </span>
+        </h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="card mb-0">
+          <div class="card-body">
+            <form id="form-tarik-nup" enctype="multipart/form-data" onsubmit="return false;">
+              <input type="hidden" name="id_mkdt" id="tarik-nup-id_mkdt" value="">
+              <input type="hidden" name="id_kavling" id="tarik-nup-id_kavling" value="">
+
+              <div class="alert alert-warning p-1 mb-1">
+                <div class="font-weight-bold mb-25"><i class="fas fa-exclamation-triangle mr-50"></i> Konsekuensi Penarikan ke NUP:</div>
+                <ul class="mb-0 pl-1">
+                  <li>Status konsumen dipindahkan ke <strong>Daftar NUP</strong> pada proyek ini.</li>
+                  <li>Seluruh <strong>data konsumen, rincian harga, dan nominal yang sudah dibayar tetap tersimpan utuh</strong>.</li>
+                  <li>Status kavling saat ini di Siteplan akan menjadi <strong>Kosong (Tanpa Konsumen)</strong> dan siap dipilih konsumen lain.</li>
+                  <li>Riwayat kavling yang pernah dipilih konsumen ini akan tercatat otomatis.</li>
+                </ul>
+              </div>
+
+              <div class="card bg-light border mb-1">
+                <div class="card-body py-75 px-1">
+                  <div class="row">
+                    <div class="col-md-4">
+                      <small class="text-muted d-block">Nama Konsumen</small>
+                      <strong id="tarik-nup-info-konsumen">-</strong>
+                    </div>
+                    <div class="col-md-4">
+                      <small class="text-muted d-block">Kavling Saat Ini</small>
+                      <strong id="tarik-nup-info-kavling" class="text-primary">-</strong>
+                    </div>
+                    <div class="col-md-4">
+                      <small class="text-muted d-block">Total Nominal Sudah Masuk</small>
+                      <strong id="tarik-nup-info-bayar" class="text-success">Rp 0</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="font-weight-bold" for="tarik-nup-no_nup">No NUP <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="tarik-nup-no_nup" name="no_nup" placeholder="Contoh: NUP-001, NUP-01" required>
+                <small class="text-muted">Diisi manual</small>
+              </div>
+
+              <div class="form-group">
+                <label class="font-weight-bold" for="tarik-nup-catatan">Catatan / Alasan Penarikan ke NUP <span class="text-danger">*</span></label>
+                <textarea class="form-control" id="tarik-nup-catatan" name="catatan_nup" rows="3" placeholder="Jelaskan kendala teknis / alasan konsumen ditarik kembali ke NUP..." required></textarea>
+              </div>
+
+              <div class="form-group mb-0">
+                <label class="font-weight-bold" for="tarik-nup-file">Lampiran Dokumen / Bukti Pendukung (Opsional)</label>
+                <div class="custom-file">
+                  <input type="file" class="custom-file-input" id="tarik-nup-file" name="file_nup" accept=".pdf,.jpg,.jpeg,.png">
+                  <label class="custom-file-label" for="tarik-nup-file">Pilih file pendukung...</label>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Batal</button>
@@ -498,79 +538,87 @@
 
 <!-- Modal Pilih Kavling Tujuan (Digunakan untuk Aktifkan NUP & Pindah Kavling) -->
 <div class="modal fade text-left" id="modal-pilih-kavling-nup" tabindex="-1" role="dialog" aria-labelledby="modalPilihKavlingNupLabel" aria-hidden="true">
-  <div class="modal-dialog modal-lg" role="document">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" role="document">
     <div class="modal-content">
-      <div class="modal-header bg-info white">
-        <h4 class="modal-title text-white" id="modalPilihKavlingNupLabel">
-          <i class="fas fa-exchange-alt mr-50"></i> <span id="pilih-kavling-modal-title">Pilih Kavling Tujuan</span>
-        </h4>
-        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+      <div class="modal-header">
+        <h5 class="modal-title d-flex align-items-center mb-0" id="modalPilihKavlingNupLabel" style="gap:.65rem;">
+          <span class="nup-title-icon"><i class="fas fa-exchange-alt"></i></span>
+          <span>
+            <span class="d-block font-weight-bold text-dark" id="pilih-kavling-modal-title">Pilih Kavling Tujuan</span>
+            <small class="d-block text-muted font-weight-normal">Pilih unit kavling kosong untuk aktivasi NUP atau pindah kavling</small>
+          </span>
+        </h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
       <div class="modal-body">
-        <input type="hidden" id="pilih-kavling-mode" value="AKTIFKAN_NUP">
-        <input type="hidden" id="pilih-kavling-id_mkdt" value="">
-        <input type="hidden" id="pilih-kavling-from_id_kavling" value="">
-        <input type="hidden" id="pilih-kavling-last_id_kavling" value="">
+        <div class="card mb-0">
+          <div class="card-body">
+            <input type="hidden" id="pilih-kavling-mode" value="AKTIFKAN_NUP">
+            <input type="hidden" id="pilih-kavling-id_mkdt" value="">
+            <input type="hidden" id="pilih-kavling-from_id_kavling" value="">
+            <input type="hidden" id="pilih-kavling-last_id_kavling" value="">
 
-        <div class="alert alert-info p-1 mb-1" id="pilih-kavling-alert-desc">
-          Pilih kavling tujuan yang masih kosong. Kavling yang sudah memiliki konsumen aktif ditampilkan <strong>berwarna merah dan tidak dapat dipilih</strong>. Setelah memilih kavling, form <strong>Isi Data Konsumen</strong> akan terbuka otomatis dengan seluruh data sebelumnya sudah terisi.
-        </div>
+            <div class="alert alert-info p-1 mb-1" id="pilih-kavling-alert-desc">
+              Pilih kavling tujuan yang masih kosong. Kavling yang sudah memiliki konsumen aktif ditampilkan <strong>berwarna merah dan tidak dapat dipilih</strong>. Setelah memilih kavling, form <strong>Isi Data Konsumen</strong> akan terbuka otomatis dengan seluruh data sebelumnya sudah terisi.
+            </div>
 
-        <div class="card bg-light border mb-1">
-          <div class="card-body py-75 px-1">
-            <div class="row">
-              <div class="col-md-4">
-                <small class="text-muted d-block">Nama Konsumen</small>
-                <strong id="pilih-kavling-info-konsumen">-</strong>
-              </div>
-              <div class="col-md-4">
-                <small class="text-muted d-block">Asal / Kavling Sebelumnya</small>
-                <strong id="pilih-kavling-info-asal">-</strong>
-              </div>
-              <div class="col-md-4">
-                <small class="text-muted d-block">Nominal Pembayaran Tersimpan</small>
-                <strong id="pilih-kavling-info-bayar" class="text-success">Rp 0</strong>
+            <div class="card bg-light border mb-1">
+              <div class="card-body py-75 px-1">
+                <div class="row">
+                  <div class="col-md-4">
+                    <small class="text-muted d-block">Nama Konsumen</small>
+                    <strong id="pilih-kavling-info-konsumen">-</strong>
+                  </div>
+                  <div class="col-md-4">
+                    <small class="text-muted d-block">Asal / Kavling Sebelumnya</small>
+                    <strong id="pilih-kavling-info-asal">-</strong>
+                  </div>
+                  <div class="col-md-4">
+                    <small class="text-muted d-block">Nominal Pembayaran Tersimpan</small>
+                    <strong id="pilih-kavling-info-bayar" class="text-success">Rp 0</strong>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
 
-        <div class="form-row">
-          <div class="form-group col-md-5">
-            <label class="font-weight-bold" for="filter-kavling-hargajual-nup">Filter Status Harga Jual</label>
-            <select id="filter-kavling-hargajual-nup" class="form-control">
-              <option value="sudah" selected>Sudah Diset Harga Jual (Siap Dipasarkan)</option>
-              <option value="semua">Semua Kavling (Sudah &amp; Belum Ada Harga)</option>
-              <option value="belum">Belum Diset Harga Jual</option>
-            </select>
-          </div>
-          <div class="form-group col-md-7">
-            <label class="font-weight-bold" for="select-target-kavling-nup">Pilih Kavling Tujuan (Nama Jalan &amp; No. Kavling) <span class="text-danger">*</span></label>
-            <select id="select-target-kavling-nup" class="form-control" style="width: 100%;"></select>
-          </div>
-        </div>
-        <div class="mb-1" style="margin-top: -0.5rem;">
-          <small class="text-muted d-block">
-            <span class="text-danger font-weight-bold"><i class="fa fa-circle"></i> Merah (Disabled):</span> Sudah ada konsumen aktif &nbsp;|&nbsp;
-            <span class="text-success font-weight-bold"><i class="fa fa-circle"></i> Tersedia:</span> Kosong &amp; dapat dipilih &nbsp;|&nbsp;
-            <span class="text-primary font-weight-bold"><i class="fa fa-tag"></i> Harga Jual:</span> Wajib diset untuk membuka Form Isi Data Konsumen
-          </small>
-        </div>
+            <div class="form-row">
+              <div class="form-group col-md-5">
+                <label class="font-weight-bold" for="filter-kavling-hargajual-nup">Filter Status Harga Jual</label>
+                <select id="filter-kavling-hargajual-nup" class="form-control">
+                  <option value="sudah" selected>Sudah Diset Harga Jual (Siap Dipasarkan)</option>
+                  <option value="semua">Semua Kavling (Sudah &amp; Belum Ada Harga)</option>
+                  <option value="belum">Belum Diset Harga Jual</option>
+                </select>
+              </div>
+              <div class="form-group col-md-7">
+                <label class="font-weight-bold" for="select-target-kavling-nup">Pilih Kavling Tujuan (Nama Jalan &amp; No. Kavling) <span class="text-danger">*</span></label>
+                <select id="select-target-kavling-nup" class="form-control" style="width: 100%;"></select>
+              </div>
+            </div>
+            <div class="mb-1" style="margin-top: -0.5rem;">
+              <small class="text-muted d-block">
+                <span class="text-danger font-weight-bold"><i class="fa fa-circle"></i> Merah (Disabled):</span> Sudah ada konsumen aktif &nbsp;|&nbsp;
+                <span class="text-success font-weight-bold"><i class="fa fa-circle"></i> Tersedia:</span> Kosong &amp; dapat dipilih &nbsp;|&nbsp;
+                <span class="text-primary font-weight-bold"><i class="fa fa-tag"></i> Harga Jual:</span> Wajib diset untuk membuka Form Isi Data Konsumen
+              </small>
+            </div>
 
-        <div class="form-group" id="group-pindah-kavling-surat">
-          <label class="font-weight-bold" for="pindah-kavling-file">Lampiran Surat Pindah Kavling / Dokumen Pendukung</label>
-          <div class="custom-file">
-            <input type="file" class="custom-file-input" id="pindah-kavling-file" accept=".pdf,.jpg,.jpeg,.png">
-            <label class="custom-file-label" for="pindah-kavling-file">Pilih file surat pindah...</label>
-          </div>
-          <small class="text-muted">File surat pindah akan otomatis disertakan saat Anda menyimpan Form Isi Data Konsumen.</small>
-        </div>
+            <div class="form-group" id="group-pindah-kavling-surat">
+              <label class="font-weight-bold" for="pindah-kavling-file">Lampiran Surat Pindah Kavling / Dokumen Pendukung</label>
+              <div class="custom-file">
+                <input type="file" class="custom-file-input" id="pindah-kavling-file" accept=".pdf,.jpg,.jpeg,.png">
+                <label class="custom-file-label" for="pindah-kavling-file">Pilih file surat pindah...</label>
+              </div>
+              <small class="text-muted">File surat pindah akan otomatis disertakan saat Anda menyimpan Form Isi Data Konsumen.</small>
+            </div>
 
-        <div class="form-group mb-0">
-          <label class="font-weight-bold" for="pindah-kavling-catatan">Catatan Pindah Kavling / Aktivasi NUP</label>
-          <textarea class="form-control" id="pindah-kavling-catatan" rows="2" placeholder="Masukkan catatan perpindahan atau aktivasi kavling..."></textarea>
+            <div class="form-group mb-0">
+              <label class="font-weight-bold" for="pindah-kavling-catatan">Catatan Pindah Kavling / Aktivasi NUP</label>
+              <textarea class="form-control" id="pindah-kavling-catatan" rows="2" placeholder="Masukkan catatan perpindahan atau aktivasi kavling..."></textarea>
+            </div>
+          </div>
         </div>
       </div>
       <div class="modal-footer">
@@ -585,7 +633,7 @@
 
 <!-- Modal Daftar Request Calon Konsumen (MKDT & Admin) -->
 <div class="modal fade text-left" id="modal-request-calon-konsumen" tabindex="-1" role="dialog" aria-labelledby="modalRequestCalonKonsumenLabel" aria-hidden="true">
-  <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable" role="document">
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title d-flex align-items-center mb-0" id="modalRequestCalonKonsumenLabel" style="gap:.65rem;">
@@ -630,21 +678,63 @@
                   <tr>
                     <th class="text-left" style="width: 44px;">No</th>
                     <th class="text-left">Konsumen</th>
-                    <th class="text-left">Kontak</th>
                     <th class="text-left">Sales &amp; Sumber</th>
-                    <th class="text-left">Target Tujuan</th>
-                    <th class="text-left">Minat Kavling</th>
+                    <th class="text-left">Minat Kavling &amp; Tujuan</th>
                     <th class="text-left">Catatan Request</th>
-                    <th class="text-left" style="min-width: 240px;">Aksi</th>
+                    <th class="text-left" style="min-width: 220px;">Aksi</th>
                   </tr>
                 </thead>
                 <tbody id="tbody-modal-request-calon-konsumen">
                   <tr>
-                    <td colspan="8" class="text-center text-muted py-2">Memuat daftar request calon konsumen...</td>
+                    <td colspan="6" class="text-center text-muted py-2">Memuat daftar request calon konsumen...</td>
                   </tr>
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Sub-Modal Riwayat Catatan Sales pada Request Calon Konsumen -->
+<div class="modal fade text-left" id="modal-rck-catatan-history" tabindex="-1" role="dialog" aria-labelledby="modalRckCatatanHistoryLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title d-flex align-items-center mb-0" id="modalRckCatatanHistoryLabel" style="gap:.65rem;">
+          <span class="rck-title-icon"><i class="fas fa-comments"></i></span>
+          <span>
+            <span class="d-block font-weight-bold text-dark">Riwayat Catatan Sales</span>
+            <small class="d-block text-muted font-weight-normal" id="rck-history-subtitle">Kronologi catatan follow up calon konsumen</small>
+          </span>
+        </h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="rck-history-summary">
+          <div>
+            <small class="text-muted d-block">Calon Konsumen</small>
+            <strong id="rck-history-konsumen" class="text-dark">-</strong>
+          </div>
+          <span class="badge badge-light-primary" id="rck-history-total">0 Catatan</span>
+        </div>
+
+        <div id="rck-history-list" class="rck-history-timeline">
+          <div class="text-center text-muted py-2">Memuat riwayat catatan sales...</div>
+        </div>
+
+        <div id="rck-history-pagination" class="d-none d-flex flex-wrap justify-content-between align-items-center mt-1 pt-1 border-top" style="gap:.5rem;">
+          <small class="text-muted" id="rck-history-page-info"></small>
+          <div class="btn-group btn-group-sm" role="group" aria-label="Paginasi riwayat catatan">
+            <button type="button" class="btn btn-outline-secondary" id="rck-history-prev">&laquo; Prev</button>
+            <button type="button" class="btn btn-outline-secondary" id="rck-history-next">Next &raquo;</button>
           </div>
         </div>
       </div>

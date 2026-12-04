@@ -898,15 +898,26 @@ class CalonKonsumenService
 
         $latestRequest = null;
         if (! empty($row['latest_request_id'])) {
+            $tujuanJalan   = trim((string) ($row['latest_request_nama_jalan'] ?? ''));
+            $tujuanKavling = trim((string) ($row['latest_request_no_kavling'] ?? ''));
+            $namaKavlingTujuan = (! empty($row['latest_request_kavling_tujuan']) && ($tujuanJalan !== '' || $tujuanKavling !== ''))
+                ? trim(($tujuanJalan !== '' ? $tujuanJalan : 'Kavling') . ' - ' . ($tujuanKavling !== '' ? $tujuanKavling : '-'))
+                : null;
+            $namaClusterTujuan = ! empty($row['latest_request_nama_cluster'])
+                ? (string) $row['latest_request_nama_cluster']
+                : null;
+
             $latestRequest = [
-                'id'                => (int) $row['latest_request_id'],
-                'status'            => (string) ($row['latest_request_status'] ?? 'pending'),
-                'target_tujuan'     => (string) ($row['latest_request_target'] ?? 'isi_data_konsumen'),
-                'id_kavling_tujuan' => ! empty($row['latest_request_kavling_tujuan']) ? (int) $row['latest_request_kavling_tujuan'] : null,
-                'catatan_request'   => $row['latest_request_catatan'] ?? null,
-                'catatan_respon'    => $row['latest_request_respon'] ?? null,
-                'created_at'        => $row['latest_request_created_at'] ?? null,
-                'responded_at'      => $row['latest_request_responded_at'] ?? null,
+                'id'                  => (int) $row['latest_request_id'],
+                'status'              => (string) ($row['latest_request_status'] ?? 'pending'),
+                'target_tujuan'       => (string) ($row['latest_request_target'] ?? 'isi_data_konsumen'),
+                'id_kavling_tujuan'   => ! empty($row['latest_request_kavling_tujuan']) ? (int) $row['latest_request_kavling_tujuan'] : null,
+                'nama_kavling_tujuan' => $namaKavlingTujuan,
+                'nama_cluster_tujuan' => $namaClusterTujuan,
+                'catatan_request'     => $row['latest_request_catatan'] ?? null,
+                'catatan_respon'      => $row['latest_request_respon'] ?? null,
+                'created_at'          => $row['latest_request_created_at'] ?? null,
+                'responded_at'        => $row['latest_request_responded_at'] ?? null,
             ];
         }
 

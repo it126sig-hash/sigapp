@@ -6,6 +6,7 @@ use App\Controllers\Api\BaseApiController;
 use App\Exceptions\ServiceException;
 use App\Services\ActiveProyekService;
 use App\Services\Mkdt\NupService;
+use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class NupController extends BaseApiController
@@ -152,6 +153,110 @@ class NupController extends BaseApiController
                 'status'   => false,
                 'success'  => false,
                 'messages' => 'Gagal menarik konsumen ke NUP: ' . $e->getMessage(),
+                'token'    => csrf_hash(),
+            ]);
+        }
+    }
+
+    public function cancel(): ResponseInterface
+    {
+        if (! in_groups(['1', '3', '4'])) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'status'   => false,
+                'success'  => false,
+                'messages' => 'Akses pembatalan NUP hanya untuk MKDT, Keuangan, atau Administrator.',
+                'token'    => csrf_hash(),
+            ]);
+        }
+
+        $input = $this->readRequestData();
+        if (isset($input['keterangan_batal']) && is_string($input['keterangan_batal'])) {
+            $input['keterangan_batal'] = trim($input['keterangan_batal']);
+        }
+
+        $rules = [
+            'id_mkdt'          => 'required|is_natural_no_zero',
+            'keterangan_batal' => 'required|string|min_length[1]',
+            'perlu_refund'     => 'permit_empty|in_list[0,1]',
+        ];
+
+        if (! $this->validateData($input, $rules)) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'status'   => false,
+                'success'  => false,
+                'messages' => 'Data pembatalan NUP tidak valid.',
+                'errors'   => $this->validator->getErrors(),
+                'token'    => csrf_hash(),
+            ]);
+        }
+
+        $suratBatalFile = $this->request->getFile('surat_batal');
+        if (! $suratBatalFile instanceof UploadedFile) {
+            $suratBatalFile = $this->request->getFile('file_surat_batal');
+        }
+
+        if ($suratBatalFile instanceof UploadedFile && $suratBatalFile->getError() !== UPLOAD_ERR_NO_FILE) {
+            if (! $suratBatalFile->isValid() || $suratBatalFile->hasMoved()) {
+                return $this->response->setStatusCode(422)->setJSON([
+                    'status'   => false,
+                    'success'  => false,
+                    'messages' => 'File surat batal tidak valid atau gagal diunggah.',
+                    'errors'   => ['surat_batal' => 'File surat batal tidak valid.'],
+                    'token'    => csrf_hash(),
+                ]);
+            }
+
+            $ext = strtolower((string) $suratBatalFile->getClientExtension());
+            if ($ext !== '' && ! in_array($ext, ['pdf', 'jpg', 'jpeg', 'png'], true)) {
+                return $this->response->setStatusCode(422)->setJSON([
+                    'status'   => false,
+                    'success'  => false,
+                    'messages' => 'Format file surat batal harus PDF, JPG, JPEG, atau PNG.',
+                    'errors'   => ['surat_batal' => 'Format file harus PDF, JPG, JPEG, atau PNG.'],
+                    'token'    => csrf_hash(),
+                ]);
+            }
+        }
+
+        if (! function_exists('user')) {
+            helper('auth');
+        }
+        $userGroupIds = (function_exists('user') && user())
+            ? array_map('intval', array_keys(user()->getRoles()))
+            : [];
+
+        try {
+            $result = $this->nupService->cancelNup(
+                $input,
+                $suratBatalFile instanceof UploadedFile ? $suratBatalFile : null,
+                (int) user_id(),
+                $userGroupIds
+            );
+
+            return $this->response->setJSON([
+                'status'   => true,
+                'success'  => true,
+                'messages' => 'Pembatalan NUP berhasil disimpan.',
+                'data'     => $result,
+                'token'    => csrf_hash(),
+            ]);
+        } catch (ServiceException $e) {
+            $payload = [
+                'status'   => false,
+                'success'  => false,
+                'messages' => $e->getMessage(),
+                'token'    => csrf_hash(),
+            ];
+            if ($e->getErrors() !== []) {
+                $payload['errors'] = $e->getErrors();
+            }
+
+            return $this->response->setStatusCode($e->getStatusCode())->setJSON($payload);
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'status'   => false,
+                'success'  => false,
+                'messages' => 'Gagal membatalkan NUP: ' . $e->getMessage(),
                 'token'    => csrf_hash(),
             ]);
         }

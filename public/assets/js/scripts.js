@@ -2177,6 +2177,9 @@ $("#pph_jenis_validasi, #dt-pph_jenis_validasi").change(function () {
   } else if (this.value === "Offline") {
     $(".select-pph-validasi-offline").show();
     $(".select-pph-validasi-online").hide();
+  } else {
+    $(".select-pph-validasi-offline").hide();
+    $(".select-pph-validasi-online").hide();
   }
 });
 

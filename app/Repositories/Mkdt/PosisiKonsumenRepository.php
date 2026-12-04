@@ -123,21 +123,21 @@ class PosisiKonsumenRepository
     public function getQueryBatal()
     {
         return $this->db->table('mkdt')
-            ->select('
+            ->select("
             jalan.nama_jalan,
             kavling.no_kavling,
             tipe.tipe_rumah,
             mkdt.keterangan_batal,
-            "" as tanggal_batal,
+            '' as tanggal_batal,
             mkdt.perlu_refund,
             konsumen.nama_konsumen,
             mkdt.booking_tgl,
             mkdt.is_kpr,
-            "" as total_tagihan,
-            "" as sudah_bayar,
-            "" as sisa_tagihan,
+            '' as total_tagihan,
+            '' as sudah_bayar,
+            '' as sisa_tagihan,
 
-            "" as action,
+            '' as action,
             kavling.id_kavling,
 
             GREATEST(COALESCE(mkdt.harga_uang_muka, 0) - COALESCE(mkdt.harga_diskon_uang_muka, 0) - COALESCE(mkdt.harga_sbum, 0), 0) as um,
@@ -153,9 +153,10 @@ class PosisiKonsumenRepository
             COALESCE(mps.total_adm, 0) as total_adm,
             COALESCE(mps.total_bb, 0) as total_bb,
 
-            mkdt.id_mkdt,
-            mkdt.mkdt_batal_tgl,
-
+            mkdt.id_mkdt
+            ")
+            ->select("COALESCE(CASE WHEN mkdt.mkdt_batal_tgl IS NOT NULL AND mkdt.mkdt_batal_tgl > '1970-01-01' THEN mkdt.mkdt_batal_tgl END, CASE WHEN mkdt.keuangan_batal_tgl IS NOT NULL AND mkdt.keuangan_batal_tgl > '1970-01-01' THEN mkdt.keuangan_batal_tgl END) as mkdt_batal_tgl", false)
+            ->select("
             tipe.no_tipe_rumah,
             kavling.id_produksi,
             kavling.id_legal,
@@ -168,24 +169,32 @@ class PosisiKonsumenRepository
 
             a.username as uadd_by,
             b.username as uedit_by,
-            user_batal.username as nama_pembatal,
+            COALESCE(user_batal.username, user_batal_keu.username) as nama_pembatal,
             produksi.lpa_tanggal,
-            proyek.nama_proyek
-            ')
-            ->join('kavling', "kavling.id_kavling = mkdt.id_kavling")
+            proyek.nama_proyek,
+            mkdt.no_nup
+            ")
+            ->select('COALESCE(NULLIF(mkdt.id_proyek, 0), cluster.id_proyek) as id_proyek', false)
+            ->select('COALESCE(mkdt.booking_fee, 0) as booking_fee', false)
+            ->select('COALESCE(mps.total_booking, 0) as total_booking', false)
+            ->select("CASE WHEN (mkdt.id_kavling IS NULL OR mkdt.id_kavling = 0) THEN 'NUP' ELSE 'Kavling' END as jenis_batal", false)
+            ->join('kavling', "kavling.id_kavling = mkdt.id_kavling", 'left')
             ->join('hargajual', "mkdt.id_hargajual = hargajual.id", 'left')
             ->join('produksi', "kavling.id_produksi = produksi.id_produksi", 'left')
             ->join('tipe', "tipe.id_tipe = kavling.id_tipe", 'left')
             ->join('konsumen', "konsumen.id_konsumen = mkdt.id_konsumen", 'left')
-
             ->join('jalan', "jalan.id_jalan = kavling.id_jalan", 'left')
             ->join('cluster', "jalan.id_cluster = cluster.id_cluster", 'left')
-            ->join('proyek', "proyek.id_proyek = cluster.id_proyek", 'left')
+            ->join('proyek', "proyek.id_proyek = COALESCE(NULLIF(mkdt.id_proyek, 0), cluster.id_proyek)", 'left')
             ->join('users a', "a.id = mkdt.add_by", 'left')
             ->join('users b', "b.id = mkdt.edit_by", 'left')
             ->join('users user_batal', "user_batal.id = mkdt.mkdt_batal_oleh", 'left')
+            ->join('users user_batal_keu', "user_batal_keu.id = mkdt.keuangan_batal_oleh", 'left')
             ->join('mkdt_payment_summary mps', "mps.id_mkdt = mkdt.id_mkdt", 'left')
-            ->where('mkdt.status_mkdt', "Batal");
+            ->groupStart()
+                ->where('mkdt.status_mkdt', 'Batal')
+                ->orWhere('COALESCE(mkdt.is_batal, 0) =', 1, false)
+            ->groupEnd();
     }
 
     function getRiwayatExport($id_proyek, $status)
@@ -581,16 +590,36 @@ class PosisiKonsumenRepository
     /**
      * @param array<string, mixed> $params
      */
-    private function applyBatalFilters(BaseBuilder $builder, array $params): void
+    public function applyBatalFilters(BaseBuilder $builder, array $params): void
     {
         if (!empty($params['id_proyek'])) {
-            $builder->where('proyek.id_proyek', $params['id_proyek']);
+            $builder->where('COALESCE(NULLIF(mkdt.id_proyek, 0), cluster.id_proyek) =', (int) $params['id_proyek'], false);
         }
         if (!empty($params['id_cluster'])) {
             $builder->where('cluster.id_cluster', $params['id_cluster']);
         }
         if (!empty($params['id_jalan'])) {
             $builder->where('jalan.id_jalan', $params['id_jalan']);
+        }
+
+        $jenisBatal = strtolower(trim((string) ($params['jenis_batal'] ?? '')));
+        if ($jenisBatal === 'nup') {
+            $builder->groupStart()
+                ->where('mkdt.id_kavling IS NULL', null, false)
+                ->orWhere('mkdt.id_kavling', 0)
+                ->groupEnd();
+        } elseif ($jenisBatal === 'kavling') {
+            $builder->where('mkdt.id_kavling IS NOT NULL', null, false)
+                ->where('mkdt.id_kavling >', 0);
+        }
+
+        if (isset($params['status_refund']) && $params['status_refund'] !== '' && $params['status_refund'] !== null) {
+            $refundVal = strtolower(trim((string) $params['status_refund']));
+            if ($refundVal === '1' || $refundVal === 'ya' || $refundVal === 'perlu') {
+                $builder->where('COALESCE(mkdt.perlu_refund, 0) =', 1, false);
+            } elseif ($refundVal === '0' || $refundVal === 'tidak') {
+                $builder->where('COALESCE(mkdt.perlu_refund, 0) =', 0, false);
+            }
         }
 
         if (!empty($params['periode_booking'])) {
@@ -604,17 +633,21 @@ class PosisiKonsumenRepository
         }
 
         if (!empty($params['periode_batal'])) {
+            $batalDateExpr = "COALESCE(CASE WHEN mkdt.mkdt_batal_tgl IS NOT NULL AND mkdt.mkdt_batal_tgl > '1970-01-01' THEN DATE(mkdt.mkdt_batal_tgl) END, CASE WHEN mkdt.keuangan_batal_tgl IS NOT NULL AND mkdt.keuangan_batal_tgl > '1970-01-01' THEN DATE(mkdt.keuangan_batal_tgl) END)";
             $dates = explode(' to ', (string) $params['periode_batal']);
             if (count($dates) === 2) {
-                $builder->where('mkdt.mkdt_batal_tgl >=', trim($dates[0]));
-                $builder->where('mkdt.mkdt_batal_tgl <=', trim($dates[1]));
+                $startDate = $this->db->escape(trim($dates[0]));
+                $endDate   = $this->db->escape(trim($dates[1]));
+                $builder->where("{$batalDateExpr} >= {$startDate}", null, false);
+                $builder->where("{$batalDateExpr} <= {$endDate}", null, false);
             } elseif (count($dates) === 1 && trim($dates[0]) !== '') {
-                $builder->where('mkdt.mkdt_batal_tgl', trim($dates[0]));
+                $singleDate = $this->db->escape(trim($dates[0]));
+                $builder->where("{$batalDateExpr} = {$singleDate}", null, false);
             }
         }
     }
 
-    private function applyBatalSearch(BaseBuilder $builder, string $search): void
+    public function applyBatalSearch(BaseBuilder $builder, string $search): void
     {
         if ($search === '') {
             return;
@@ -623,6 +656,7 @@ class PosisiKonsumenRepository
         $searchableColumns = [
             'jalan.nama_jalan',
             'kavling.no_kavling',
+            'mkdt.no_nup',
             'tipe.tipe_rumah',
             'mkdt.keterangan_batal',
             'konsumen.nama_konsumen',
