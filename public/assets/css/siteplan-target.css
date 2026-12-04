@@ -1345,6 +1345,41 @@
     min-width: 220px;
 }
 
+#modal-target-siteplan .target-table-tools {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem;
+}
+
+#modal-target-siteplan .target-check-all-pill {
+    align-items: center;
+    background: #ffffff;
+    border: 1px solid #d8dde3;
+    border-radius: 6px;
+    color: #374151;
+    cursor: pointer;
+    display: inline-flex;
+    font-size: .76rem;
+    font-weight: 600;
+    gap: .38rem;
+    height: calc(1.85rem + 2px);
+    padding: 0 .6rem;
+    transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+    user-select: none;
+}
+
+#modal-target-siteplan .target-check-all-pill:hover {
+    background: #edf4ff;
+    border-color: #2057a3;
+    color: #2057a3;
+}
+
+#modal-target-siteplan .target-expand-btn-group .btn {
+    font-size: .75rem;
+    font-weight: 600;
+}
+
 #modal-target-siteplan #target-kavling-table thead th {
     background: #f8fafc;
     border-bottom: 1px solid #d8dde3;
@@ -1362,6 +1397,154 @@
     font-size: .83rem;
     padding: .55rem .65rem;
     vertical-align: middle;
+}
+
+#modal-target-siteplan #target-kavling-table tbody tr.target-jalan-group-row {
+    cursor: pointer;
+    transition: background-color .15s ease;
+}
+
+#modal-target-siteplan #target-kavling-table tbody tr.target-jalan-group-row:hover {
+    background-color: #f8fafc;
+}
+
+#modal-target-siteplan #target-kavling-table tbody tr.target-jalan-group-row.is-expanded {
+    background-color: #edf4ff;
+}
+
+#modal-target-siteplan #target-kavling-table tbody tr.target-jalan-group-row.is-expanded > td:first-child {
+    box-shadow: inset 3px 0 0 #2057a3;
+}
+
+#modal-target-siteplan .target-jalan-expand-btn {
+    align-items: center;
+    background: #ffffff;
+    border: 1px solid #d8dde3;
+    border-radius: 6px;
+    color: #374151;
+    cursor: pointer;
+    display: inline-flex;
+    height: 28px;
+    justify-content: center;
+    padding: 0;
+    transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+    width: 28px;
+}
+
+#modal-target-siteplan .target-jalan-expand-btn:hover,
+#modal-target-siteplan .target-jalan-expand-btn:focus,
+#modal-target-siteplan .target-jalan-expand-btn.is-expanded {
+    background: #2057a3;
+    border-color: #2057a3;
+    color: #ffffff;
+    outline: none;
+}
+
+#modal-target-siteplan .target-jalan-chevron {
+    font-size: .75rem;
+    transition: transform .18s ease;
+}
+
+#modal-target-siteplan .target-jalan-expand-btn.is-expanded .target-jalan-chevron {
+    transform: rotate(90deg);
+}
+
+#modal-target-siteplan .target-jalan-name-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: .22rem;
+}
+
+#modal-target-siteplan .target-jalan-title {
+    color: #111827;
+    font-size: .88rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+#modal-target-siteplan .target-jalan-meta-row {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3rem;
+}
+
+#modal-target-siteplan .target-jalan-cluster-pill {
+    background: #f3f4f6;
+    border: 1px solid #d1d5db;
+    border-radius: 999px;
+    color: #374151;
+    font-size: .69rem;
+    font-weight: 700;
+    padding: .08rem .45rem;
+}
+
+#modal-target-siteplan .target-jalan-total-pill {
+    background: #f8fafc;
+    border: 1px solid #d8dde3;
+    border-radius: 999px;
+    color: #4b5563;
+    font-size: .7rem;
+    font-weight: 600;
+    padding: .08rem .48rem;
+}
+
+#modal-target-siteplan .target-jalan-total-pill i {
+    color: #2057a3;
+}
+
+#modal-target-siteplan .target-jalan-metric-pill {
+    font-size: .74rem;
+    padding: .2rem .58rem;
+}
+
+#modal-target-siteplan .target-jalan-metric-sub {
+    color: #6b7280;
+    font-size: .71rem;
+    font-weight: 600;
+    margin-top: .18rem;
+}
+
+#modal-target-siteplan .target-jalan-toggle-btn {
+    font-size: .74rem;
+    font-weight: 600;
+    padding: .24rem .55rem;
+    white-space: nowrap;
+}
+
+#modal-target-siteplan #target-kavling-table tbody tr.target-jalan-detail-row:hover {
+    background-color: transparent;
+}
+
+#modal-target-siteplan #target-kavling-table tbody td.target-jalan-detail-cell {
+    background: #f3f5f7;
+    border-bottom: 2px solid #d5e4fa;
+    padding: 0;
+}
+
+#modal-target-siteplan .target-jalan-detail-wrap {
+    border-left: 3px solid #2057a3;
+    padding: .6rem .75rem .75rem 1.15rem;
+}
+
+#modal-target-siteplan .target-jalan-subtable {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+#modal-target-siteplan #target-kavling-table .target-jalan-subtable thead th {
+    background: #f1f5f9;
+    border-bottom: 1px solid #d8dde3;
+    color: #374151;
+    font-size: .73rem;
+    padding: .45rem .6rem;
+}
+
+#modal-target-siteplan #target-kavling-table .target-jalan-subtable tbody td {
+    font-size: .81rem;
+    padding: .48rem .6rem;
 }
 
 #modal-target-siteplan .target-kavling-sub {
@@ -2371,9 +2554,18 @@
         white-space: nowrap;
     }
 
+    #modal-target-siteplan .target-table-tools {
+        width: 100%;
+    }
+
     #modal-target-siteplan .target-search-wrap {
+        flex: 1 1 100%;
         min-width: 0;
         width: 100%;
+    }
+
+    #modal-target-siteplan .target-jalan-detail-wrap {
+        padding: .45rem .5rem .55rem .6rem;
     }
 
     #modal-target-siteplan .target-diff-grid {
@@ -2616,6 +2808,65 @@
 .dark-layout #modal-target-siteplan #target-kavling-table thead th,
 .dark-layout #modal-target-siteplan .target-inline-editor,
 .dark-layout #modal-target-siteplan .target-diff-pane {
+    background: #1e2538;
+    border-color: rgba(255, 255, 255, .08);
+    color: #d0d2d6;
+}
+
+.dark-layout #modal-target-siteplan .target-check-all-pill,
+.dark-layout #modal-target-siteplan .target-jalan-expand-btn {
+    background: #161d31;
+    border-color: #3b4253;
+    color: #e5e7eb;
+}
+
+.dark-layout #modal-target-siteplan .target-check-all-pill:hover,
+.dark-layout #modal-target-siteplan .target-jalan-expand-btn:hover,
+.dark-layout #modal-target-siteplan .target-jalan-expand-btn:focus,
+.dark-layout #modal-target-siteplan .target-jalan-expand-btn.is-expanded {
+    background: #2057a3;
+    border-color: #4c86d4;
+    color: #ffffff;
+}
+
+.dark-layout #modal-target-siteplan #target-kavling-table tbody tr.target-jalan-group-row:hover {
+    background-color: rgba(255, 255, 255, .03);
+}
+
+.dark-layout #modal-target-siteplan #target-kavling-table tbody tr.target-jalan-group-row.is-expanded {
+    background-color: rgba(32, 87, 163, .22);
+}
+
+.dark-layout #modal-target-siteplan .target-jalan-title {
+    color: #f3f4f6;
+}
+
+.dark-layout #modal-target-siteplan .target-jalan-cluster-pill,
+.dark-layout #modal-target-siteplan .target-jalan-total-pill {
+    background: #1e2538;
+    border-color: #3b4253;
+    color: #d0d2d6;
+}
+
+.dark-layout #modal-target-siteplan .target-jalan-total-pill i {
+    color: #93c5fd;
+}
+
+.dark-layout #modal-target-siteplan .target-jalan-metric-sub {
+    color: #b4b7bd;
+}
+
+.dark-layout #modal-target-siteplan #target-kavling-table tbody td.target-jalan-detail-cell {
+    background: #161d31;
+    border-bottom-color: rgba(96, 165, 250, .3);
+}
+
+.dark-layout #modal-target-siteplan .target-jalan-subtable {
+    background: #283046;
+    border-color: rgba(255, 255, 255, .08);
+}
+
+.dark-layout #modal-target-siteplan #target-kavling-table .target-jalan-subtable thead th {
     background: #1e2538;
     border-color: rgba(255, 255, 255, .08);
     color: #d0d2d6;

@@ -449,16 +449,6 @@ class TiketMasalahService
         $groupId = session()->get('group_id');
         $isPic = ($tiket->pic_user_id == $userId) || ($groupId == 1);
 
-        if (!$isPic) {
-            // Cek apakah user assigned
-            $isAssigned = $this->tiketUserModel->where('id_tiket_masalah', $idTiket)
-                ->where('user_id', $userId)->countAllResults() > 0;
-
-            if (!$isAssigned) {
-                return ['success' => false, 'message' => 'Anda tidak memiliki akses ke tiket ini'];
-            }
-        }
-
         $this->db->transStart();
 
         $statusSebelum = $tiket->status;

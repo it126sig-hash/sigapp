@@ -145,6 +145,11 @@ _Jalankan `php spark module:deadcode TiketMasalah` untuk mengaudit dead code kan
   - Service (`app/Services/TiketMasalah/TiketMasalahService.php`, 675 baris) bersih dari query `$this->db->table()` langsung (seluruh 7 query dipindahkan ke `TiketMasalahRepository`; `$this->db` dipertahankan khusus untuk manajemen transaksi `transStart`/`transComplete`/`transStatus`).
 
 ## Change Log
+- **`2026-12-04` [`FEATURE`] — Pembukaan Akses Komentar / Progres Tiket Masalah untuk Semua User:**
+  - **Routes & Public Contracts:** Tidak ada perubahan rute atau kontrak endpoint `/api/tiket-masalah/*`.
+  - **Controller / Service / Repo / Model:** `app/Services/TiketMasalah/TiketMasalahService.php` (`addProgress`) menghapus pembatasan akses `assigned_users` sehingga seluruh user yang login dapat menambahkan komentar/progres pada tiket yang belum berstatus `selesai`/`batal` (perubahan status tiket tetap dibatasi hanya untuk PIC/Admin).
+  - **View / CSS / JS:** `public/assets/js/siteplan/tiket-masalah.js` menghapus blokir UI `Tidak Punya Akses` pada tombol/form tambah progres & aksi mobile sehingga semua user dapat berkomentar dan footer menampilkan `Akses Komentar / Progres Terbuka` untuk non-PIC; `app/Views/siteplan/partials/modal_tiket_masalah.php` menyesuaikan keterangan input `assigned_users`.
+  - **Deprecations:** Tidak ada.
 - **`2026-11-22` [`REFACTOR`] — Remediasi Temuan Minor Audit Migrasi Modular (BaseApiController & Isolasi Query Repository):**
   - **Routes & Public Contracts:** Tidak ada perubahan rute atau kontrak JSON endpoint `/api/tiket-masalah/*` (Zero-Downtime 100%).
   - **Controller / Service / Repo / Model:**

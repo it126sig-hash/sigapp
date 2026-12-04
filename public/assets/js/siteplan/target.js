@@ -30,6 +30,7 @@
         requestsStatusFilter: 'all',
         requestsYearFilter: '',
         searchQuery: '',
+        expandedJalanKeys: {},
         flashGroup: null,
         flashTimer: null
     };
@@ -982,6 +983,7 @@
 
     function applyTargetDetailData(data, fallbackYear) {
         const payload = data || {};
+        const prevYear = Number(targetState.activeYear || 0);
         targetState.target = payload.target || null;
         targetState.kavlings = Array.isArray(payload.kavlings) ? payload.kavlings : [];
         targetState.history = Array.isArray(payload.history) ? payload.history : [];
@@ -990,6 +992,10 @@
             targetState.activeYear = Number(targetState.target.tahun_target);
         } else if (fallbackYear) {
             targetState.activeYear = Number(fallbackYear);
+        }
+
+        if (prevYear !== Number(targetState.activeYear)) {
+            targetState.expandedJalanKeys = {};
         }
 
         if (targetState.target) {
@@ -1028,6 +1034,7 @@
 
         if (Number(targetState.activeYear) !== tahunTarget) {
             targetState.selectedTargetKavlingIds = [];
+            targetState.expandedJalanKeys = {};
         }
         targetState.activeYear = tahunTarget;
         syncAllYearControls();
@@ -1125,8 +1132,23 @@
         });
     }
 
+    function getVisibleTargetRowsFromDom() {
+        const visibleRows = [];
+        const byId = {};
+        (targetState.kavlings || []).forEach(function(r) {
+            byId[Number(r.id_target_kavling)] = r;
+        });
+        $('#target-kavling-tbody tr[data-id-target-kavling]').each(function() {
+            const rowId = Number($(this).data('idTargetKavling') || $(this).attr('data-id-target-kavling') || 0);
+            if (rowId > 0 && byId[rowId]) {
+                visibleRows.push(byId[rowId]);
+            }
+        });
+        return visibleRows;
+    }
+
     function syncTargetBatchToolbarAndCheckAll(visibleRows) {
-        const rows = Array.isArray(visibleRows) ? visibleRows : (targetState.kavlings || []);
+        const rows = Array.isArray(visibleRows) ? visibleRows : getVisibleTargetRowsFromDom();
         const selectedSet = new Set((targetState.selectedTargetKavlingIds || []).map(Number));
         const editableVisibleIds = rows
             .filter(canEditTargetRow)
@@ -1143,6 +1165,23 @@
             $checkAll.prop('checked', hasEditable && checkedVisibleCount === editableVisibleIds.length);
             $checkAll.prop('indeterminate', hasEditable && checkedVisibleCount > 0 && checkedVisibleCount < editableVisibleIds.length);
         }
+
+        $('#target-kavling-tbody .target-group-check-all').each(function() {
+            const $groupCheck = $(this);
+            const $detailRow = $groupCheck.closest('.target-jalan-detail-row');
+            const $rowChecks = $detailRow.find('.target-row-check:not(:disabled)');
+            const editableCount = $rowChecks.length;
+            let checkedCount = 0;
+            $rowChecks.each(function() {
+                const rowId = Number($(this).data('id') || $(this).val() || 0);
+                if (selectedSet.has(rowId)) {
+                    checkedCount += 1;
+                }
+            });
+            $groupCheck.prop('disabled', editableCount === 0);
+            $groupCheck.prop('checked', editableCount > 0 && checkedCount === editableCount);
+            $groupCheck.prop('indeterminate', editableCount > 0 && checkedCount > 0 && checkedCount < editableCount);
+        });
 
         const totalSelected = selectedSet.size;
         const $bar = $('#target-batch-action-bar');
@@ -1345,6 +1384,128 @@
         return '<div class="target-row-actions-wrap">' + buttons.join('') + '</div>';
     }
 
+    function resolveJalanGroupKey(row) {
+        const idJalan = Number(row && row.id_jalan ? row.id_jalan : 0);
+        if (idJalan > 0) {
+            return 'id_' + idJalan;
+        }
+        const namaJalan = String((row && (row.nama_jalan || row.cluster)) || 'tanpa_jalan').trim().toLowerCase();
+        return 'jalan_' + (namaJalan || 'tanpa_jalan');
+    }
+
+    function resolveRowBookedOrAkadFlags(row) {
+        if (!row) {
+            return { isAkad: false, isBooking: false, isBookedOrAkad: false };
+        }
+        if (typeof row.is_booked_or_akad === 'boolean' || row.is_booked_or_akad === 0 || row.is_booked_or_akad === 1) {
+            const isAkad = row.is_akad === true || row.is_akad === 1 || row.is_akad === '1';
+            const isBooking = !isAkad && (row.is_booking === true || row.is_booking === 1 || row.is_booking === '1');
+            const isBookedOrAkad = row.is_booked_or_akad === true || row.is_booked_or_akad === 1 || row.is_booked_or_akad === '1' || isAkad || isBooking;
+            return { isAkad: isAkad, isBooking: isBooking, isBookedOrAkad: isBookedOrAkad };
+        }
+        const hasActive = resolveRowHasActiveConsumer(row) || Number(row.is_selesai_backfill || 0) === 1;
+        const status = String(row.status_mkdt || '').trim().toLowerCase();
+        const isAkad = hasActive && (Number(row.is_selesai_backfill || 0) === 1 || status.indexOf('akad') !== -1);
+        const isBooking = hasActive && !isAkad;
+        return { isAkad: isAkad, isBooking: isBooking, isBookedOrAkad: isAkad || isBooking };
+    }
+
+    function ensureJalanExpandedForKavling(idTargetKavling) {
+        const numericId = Number(idTargetKavling || 0);
+        if (numericId <= 0) return null;
+        const row = (targetState.kavlings || []).find(function(k) {
+            return Number(k.id_target_kavling) === numericId;
+        });
+        if (!row) return null;
+        const key = resolveJalanGroupKey(row);
+        targetState.expandedJalanKeys[key] = true;
+        return key;
+    }
+
+    function buildTargetJalanGroups(filteredRows, allRows) {
+        const allCountByKey = {};
+        (Array.isArray(allRows) ? allRows : []).forEach(function(row) {
+            const key = resolveJalanGroupKey(row);
+            allCountByKey[key] = (allCountByKey[key] || 0) + 1;
+        });
+
+        const groups = [];
+        const groupMap = {};
+
+        (Array.isArray(filteredRows) ? filteredRows : []).forEach(function(row) {
+            const key = resolveJalanGroupKey(row);
+            let group = Object.prototype.hasOwnProperty.call(groupMap, key) ? groupMap[key] : null;
+            if (!group) {
+                const namaJalan = String(row.nama_jalan || row.cluster || 'Tanpa Nama Jalan').trim() || 'Tanpa Nama Jalan';
+                const namaCluster = String(row.nama_cluster || row.cluster || '').trim();
+                const totalJalanRaw = Number(row.total_kavling_jalan || 0);
+                group = {
+                    key: key,
+                    idJalan: Number(row.id_jalan || 0) || null,
+                    namaJalan: namaJalan,
+                    namaCluster: (namaCluster && namaCluster.toLowerCase() !== namaJalan.toLowerCase()) ? namaCluster : '',
+                    totalKavlingJalan: totalJalanRaw > 0 ? totalJalanRaw : (allCountByKey[key] || 0),
+                    totalTargetInAll: allCountByKey[key] || 0,
+                    items: [],
+                    bookedAkadCount: 0,
+                    bookingCount: 0,
+                    akadCount: 0
+                };
+                groupMap[key] = group;
+                groups.push(group);
+            }
+
+            group.items.push(row);
+            const flags = resolveRowBookedOrAkadFlags(row);
+            if (flags.isBookedOrAkad) {
+                group.bookedAkadCount += 1;
+                if (flags.isAkad) {
+                    group.akadCount += 1;
+                } else {
+                    group.bookingCount += 1;
+                }
+            }
+        });
+
+        return groups;
+    }
+
+    function renderTargetKavlingDetailRowHtml(row, idx, selectedSet) {
+        const rowId = Number(row.id_target_kavling);
+        const rowEditable = canEditTargetRow(row);
+        const isChecked = rowEditable && selectedSet.has(rowId);
+        const isMismatch = isTargetRowTipeMismatch(row);
+        const rowClasses = [];
+        if (Number(targetState.focusTargetKavlingId) === rowId) {
+            rowClasses.push('target-row-focused');
+        }
+        if (isMismatch) {
+            rowClasses.push('target-row-tipe-mismatch');
+        }
+        const classAttr = rowClasses.length ? (' class="' + rowClasses.join(' ') + '"') : '';
+        const disabledTitle = !canManageTarget()
+            ? 'Hanya MKDT atau Admin yang dapat memilih kavling'
+            : (!rowEditable ? 'Kavling memiliki konsumen aktif' : 'Pilih kavling');
+        const noKavDisplay = String(row.no_kavling || row.kavling || ('#' + (row.id_kavling || '-'))).trim();
+
+        return '<tr' + classAttr + ' data-id-target-kavling="' + rowId + '">'
+            + '<td class="text-center">'
+            + '<input type="checkbox" class="target-row-check" value="' + rowId + '" data-id="' + rowId + '"'
+            + (isChecked ? ' checked' : '')
+            + (!rowEditable ? ' disabled' : '')
+            + ' title="' + target_escape_html(disabledTitle) + '"'
+            + ' aria-label="Pilih kavling ' + target_escape_html(formatKavlingLocation(row)) + '">'
+            + '</td>'
+            + '<td class="text-center">' + (idx + 1) + '</td>'
+            + '<td><strong>No. ' + target_escape_html(noKavDisplay) + '</strong>'
+            + '<div class="target-kavling-sub">ID Kavling: #' + target_escape_html(row.id_kavling) + '</div></td>'
+            + '<td>' + renderCurrentKavlingTipeCell(row, isMismatch) + '</td>'
+            + '<td>' + renderTipeTargetCell(row) + '</td>'
+            + '<td>' + renderStatusBadge(row) + '</td>'
+            + '<td class="text-center">' + renderTargetRowActions(row) + '</td>'
+            + '</tr>';
+    }
+
     function renderTargetKavlingTable() {
         const $tbody = $('#target-kavling-tbody');
         if (!$tbody.length) return;
@@ -1353,10 +1514,19 @@
         const allRows = targetState.kavlings || [];
         pruneSelectedTargetKavlings();
 
+        if (targetState.focusTargetKavlingId) {
+            ensureJalanExpandedForKavling(targetState.focusTargetKavlingId);
+        }
+        if (targetState.requestingTargetKavlingId) {
+            ensureJalanExpandedForKavling(targetState.requestingTargetKavlingId);
+        }
+
         const q = String(targetState.searchQuery || '').trim().toLowerCase();
-        const rows = !q ? allRows : allRows.filter(function(row) {
+        const hasSearch = q.length > 0;
+        const rows = !hasSearch ? allRows : allRows.filter(function(row) {
             const haystack = [
                 row.nama_jalan,
+                row.nama_cluster,
                 row.cluster,
                 row.no_kavling,
                 row.kavling,
@@ -1371,16 +1541,18 @@
             return haystack.indexOf(q) !== -1;
         });
 
-        $('#target-kavling-summary').text(
-            'Menampilkan ' + rows.length + ' dari ' + allRows.length + ' kavling target penjualan tahun ' + targetState.activeYear
-        );
+        const groups = buildTargetJalanGroups(rows, allRows);
 
         if (allRows.length === 0) {
+            $('#target-kavling-summary').text(
+                '0 jalan · 0 kavling target penjualan tahun ' + targetState.activeYear
+            );
+            $('#target-btn-expand-all, #target-btn-collapse-all').prop('disabled', true);
             const emptyHint = manageAllowed
                 ? ' Klik <strong>Tambah dari Kanvas</strong> untuk memilih kavling langsung di siteplan.'
                 : '';
             $tbody.html(
-                '<tr><td colspan="7" class="text-center text-muted py-3">'
+                '<tr><td colspan="5" class="text-center text-muted py-3">'
                 + 'Belum ada kavling pada target penjualan tahun ' + target_escape_html(targetState.activeYear) + '.' + emptyHint
                 + '</td></tr>'
             );
@@ -1389,52 +1561,138 @@
         }
 
         if (rows.length === 0) {
+            $('#target-kavling-summary').text(
+                'Menampilkan 0 dari ' + allRows.length + ' kavling target penjualan tahun ' + targetState.activeYear
+            );
+            $('#target-btn-expand-all, #target-btn-collapse-all').prop('disabled', true);
             $tbody.html(
-                '<tr><td colspan="7" class="text-center text-muted py-2">Tidak ada kavling yang cocok dengan pencarian "' + target_escape_html(targetState.searchQuery) + '".</td></tr>'
+                '<tr><td colspan="5" class="text-center text-muted py-2">Tidak ada kavling yang cocok dengan pencarian "' + target_escape_html(targetState.searchQuery) + '".</td></tr>'
             );
             syncTargetBatchToolbarAndCheckAll([]);
             return;
         }
 
-        const selectedSet = new Set((targetState.selectedTargetKavlingIds || []).map(Number));
-        let html = '';
-        rows.forEach(function(row, idx) {
-            const rowId = Number(row.id_target_kavling);
-            const rowEditable = canEditTargetRow(row);
-            const isChecked = rowEditable && selectedSet.has(rowId);
-            const isMismatch = isTargetRowTipeMismatch(row);
-            const rowClasses = [];
-            if (Number(targetState.focusTargetKavlingId) === rowId) {
-                rowClasses.push('target-row-focused');
-            }
-            if (isMismatch) {
-                rowClasses.push('target-row-tipe-mismatch');
-            }
-            const classAttr = rowClasses.length ? (' class="' + rowClasses.join(' ') + '"') : '';
-            const disabledTitle = !canManageTarget()
-                ? 'Hanya MKDT atau Admin yang dapat memilih kavling'
-                : (!rowEditable ? 'Kavling memiliki konsumen aktif' : 'Pilih kavling');
+        const summaryPrefix = hasSearch
+            ? ('Menampilkan ' + groups.length + ' jalan (' + rows.length + ' dari ' + allRows.length + ' kavling)')
+            : (groups.length + ' jalan · ' + allRows.length + ' kavling');
+        $('#target-kavling-summary').text(summaryPrefix + ' · Target tahun ' + targetState.activeYear);
 
-            html += '<tr' + classAttr + ' data-id-target-kavling="' + rowId + '">'
+        const selectedSet = new Set((targetState.selectedTargetKavlingIds || []).map(Number));
+        let allExpanded = true;
+        let anyExpanded = false;
+        let html = '';
+
+        groups.forEach(function(group) {
+            const isExpanded = hasSearch || Boolean(targetState.expandedJalanKeys && targetState.expandedJalanKeys[group.key]);
+            if (isExpanded) {
+                anyExpanded = true;
+            } else {
+                allExpanded = false;
+            }
+
+            let groupSelectedCount = 0;
+            group.items.forEach(function(item) {
+                if (selectedSet.has(Number(item.id_target_kavling))) {
+                    groupSelectedCount += 1;
+                }
+            });
+
+            const clusterHtml = group.namaCluster
+                ? '<span class="target-jalan-cluster-pill">' + target_escape_html(group.namaCluster) + '</span>'
+                : '';
+            const totalJalanLabel = group.totalKavlingJalan + ' kavling di jalan';
+            const selectedBadgeHtml = groupSelectedCount > 0
+                ? '<span class="target-pill target-pill-primary">' + groupSelectedCount + ' dipilih</span>'
+                : '';
+
+            const targetCountSub = (hasSearch && group.items.length < group.totalTargetInAll)
+                ? '<div class="target-jalan-metric-sub">dari ' + group.totalTargetInAll + ' target</div>'
+                : '';
+
+            const bookedPillClass = group.bookedAkadCount > 0 ? 'target-pill-success' : 'target-pill-neutral';
+            const breakdownParts = [];
+            if (group.bookingCount > 0) breakdownParts.push('Booking: ' + group.bookingCount);
+            if (group.akadCount > 0) breakdownParts.push('Akad: ' + group.akadCount);
+            const breakdownHtml = breakdownParts.length > 0
+                ? '<div class="target-jalan-metric-sub">' + target_escape_html(breakdownParts.join(' · ')) + '</div>'
+                : '<div class="target-jalan-metric-sub">Belum ada booking/akad</div>';
+
+            const escapedKey = target_escape_html(group.key);
+            const toggleBtnClass = isExpanded ? 'btn-primary' : 'btn-outline-primary';
+            const toggleBtnText = isExpanded ? 'Tutup' : 'Detail Kavling';
+
+            html += '<tr class="target-jalan-group-row' + (isExpanded ? ' is-expanded' : '') + '" data-jalan-key="' + escapedKey + '">'
                 + '<td class="text-center">'
-                + '<input type="checkbox" class="target-row-check" value="' + rowId + '" data-id="' + rowId + '"'
-                + (isChecked ? ' checked' : '')
-                + (!rowEditable ? ' disabled' : '')
-                + ' title="' + target_escape_html(disabledTitle) + '"'
-                + ' aria-label="Pilih kavling ' + target_escape_html(formatKavlingLocation(row)) + '">'
+                + '<button type="button" class="target-jalan-expand-btn' + (isExpanded ? ' is-expanded' : '') + '"'
+                + ' data-jalan-key="' + escapedKey + '"'
+                + ' aria-expanded="' + (isExpanded ? 'true' : 'false') + '"'
+                + ' title="' + (isExpanded ? 'Tutup detail kavling' : 'Lihat detail kavling') + '">'
+                + '<i class="fas fa-chevron-right target-jalan-chevron"></i>'
+                + '</button>'
                 + '</td>'
-                + '<td class="text-center">' + (idx + 1) + '</td>'
-                + '<td><strong>' + target_escape_html(formatKavlingLocation(row)) + '</strong>'
-                + '<div class="target-kavling-sub">ID Kavling: #' + target_escape_html(row.id_kavling) + '</div></td>'
-                + '<td>' + renderCurrentKavlingTipeCell(row, isMismatch) + '</td>'
-                + '<td>' + renderTipeTargetCell(row) + '</td>'
-                + '<td>' + renderStatusBadge(row) + '</td>'
-                + '<td class="text-center">' + renderTargetRowActions(row) + '</td>'
+                + '<td>'
+                + '<div class="target-jalan-name-wrap">'
+                + '<span class="target-jalan-title">' + target_escape_html(group.namaJalan) + '</span>'
+                + '<div class="target-jalan-meta-row">'
+                + clusterHtml
+                + '<span class="target-jalan-total-pill"><i class="fas fa-map-marker-alt mr-25"></i>' + target_escape_html(totalJalanLabel) + '</span>'
+                + selectedBadgeHtml
+                + '</div>'
+                + '</div>'
+                + '</td>'
+                + '<td class="text-center">'
+                + '<span class="target-pill target-pill-primary target-jalan-metric-pill">' + group.items.length + ' kavling</span>'
+                + targetCountSub
+                + '</td>'
+                + '<td class="text-center">'
+                + '<span class="target-pill ' + bookedPillClass + ' target-jalan-metric-pill">' + group.bookedAkadCount + ' kavling</span>'
+                + breakdownHtml
+                + '</td>'
+                + '<td class="text-center">'
+                + '<button type="button" class="btn btn-sm target-jalan-toggle-btn ' + toggleBtnClass + '" data-jalan-key="' + escapedKey + '">'
+                + '<i class="fas ' + (isExpanded ? 'fa-chevron-up' : 'fa-list-ul') + ' mr-25"></i>' + toggleBtnText
+                + '</button>'
+                + '</td>'
                 + '</tr>';
+
+            if (isExpanded) {
+                const detailRowsHtml = group.items.map(function(row, idx) {
+                    return renderTargetKavlingDetailRowHtml(row, idx, selectedSet);
+                }).join('');
+
+                html += '<tr class="target-jalan-detail-row" data-jalan-key="' + escapedKey + '">'
+                    + '<td colspan="5" class="target-jalan-detail-cell">'
+                    + '<div class="target-jalan-detail-wrap">'
+                    + '<div class="table-responsive">'
+                    + '<table class="table table-hover table-sm mb-0 target-jalan-subtable">'
+                    + '<thead>'
+                    + '<tr>'
+                    + '<th class="text-center" style="width: 38px;">'
+                    + '<input type="checkbox" class="target-group-check-all" data-jalan-key="' + escapedKey + '"'
+                    + ' aria-label="Pilih semua kavling di ' + target_escape_html(group.namaJalan) + '">'
+                    + '</th>'
+                    + '<th class="text-center" style="width: 48px;">No</th>'
+                    + '<th>Kavling</th>'
+                    + '<th>Tipe Rumah Saat Ini</th>'
+                    + '<th style="min-width: 190px;">Tipe Target Penjualan</th>'
+                    + '<th>Status MKDT</th>'
+                    + '<th class="text-center" style="min-width: 175px;">Aksi</th>'
+                    + '</tr>'
+                    + '</thead>'
+                    + '<tbody>' + detailRowsHtml + '</tbody>'
+                    + '</table>'
+                    + '</div>'
+                    + '</div>'
+                    + '</td>'
+                    + '</tr>';
+            }
         });
 
+        $('#target-btn-expand-all').prop('disabled', hasSearch || allExpanded);
+        $('#target-btn-collapse-all').prop('disabled', hasSearch || !anyExpanded);
+
         $tbody.html(html);
-        syncTargetBatchToolbarAndCheckAll(rows);
+        syncTargetBatchToolbarAndCheckAll(getVisibleTargetRowsFromDom());
     }
 
     function parseHistorySnapshots(row) {
@@ -1846,7 +2104,14 @@
 
     function scrollTargetKavlingRowIntoView(idTargetKavling) {
         if (!idTargetKavling) return;
-        const $row = $('#target-kavling-tbody tr[data-id-target-kavling="' + Number(idTargetKavling) + '"]');
+        let $row = $('#target-kavling-tbody tr[data-id-target-kavling="' + Number(idTargetKavling) + '"]');
+        if (!$row.length) {
+            const expandedKey = ensureJalanExpandedForKavling(idTargetKavling);
+            if (expandedKey) {
+                renderTargetKavlingTable();
+                $row = $('#target-kavling-tbody tr[data-id-target-kavling="' + Number(idTargetKavling) + '"]');
+            }
+        }
         if ($row.length && $row[0] && typeof $row[0].scrollIntoView === 'function') {
             $row[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
@@ -1861,6 +2126,9 @@
         targetState.requestingTargetKavlingId = null;
         targetState.focusTargetKavlingId = null;
         targetState.selectedTargetKavlingIds = [];
+        targetState.expandedJalanKeys = {};
+        targetState.searchQuery = '';
+        $('#target-kavling-search').val('');
 
         let tabSelector = '#tab-target-kavling';
         if (initialTab === 'history') {
@@ -1944,6 +2212,9 @@
         targetState.requestingTargetKavlingId = null;
         targetState.focusTargetKavlingId = null;
         targetState.selectedTargetKavlingIds = [];
+        targetState.expandedJalanKeys = {};
+        targetState.searchQuery = '';
+        $('#target-kavling-search').val('');
         targetState.requestsStatusFilter = 'all';
         targetState.requestsYearFilter = '';
         $('#target-requests-status-filter').val('all');
@@ -1984,6 +2255,7 @@
 
                 const rowId = Number(matchedRow.id_target_kavling);
                 targetState.focusTargetKavlingId = rowId;
+                ensureJalanExpandedForKavling(rowId);
 
                 const pendingReq = findPendingRequestForRow(matchedRow);
                 if (pendingReq) {
@@ -3331,6 +3603,72 @@
             renderTargetKavlingTable();
         });
 
+        const toggleTargetJalanGroup = function(jalanKey) {
+            if (!jalanKey) return;
+            if (String(targetState.searchQuery || '').trim().length > 0) {
+                return;
+            }
+            const nextState = !Boolean(targetState.expandedJalanKeys && targetState.expandedJalanKeys[jalanKey]);
+            if (nextState) {
+                targetState.expandedJalanKeys[jalanKey] = true;
+            } else {
+                delete targetState.expandedJalanKeys[jalanKey];
+            }
+            renderTargetKavlingTable();
+        };
+
+        $(document).on('click', '.target-jalan-expand-btn, .target-jalan-toggle-btn', function(e) {
+            e.stopPropagation();
+            const jalanKey = String($(this).attr('data-jalan-key') || $(this).data('jalanKey') || '');
+            toggleTargetJalanGroup(jalanKey);
+        });
+
+        $(document).on('click', '.target-jalan-group-row', function(e) {
+            if ($(e.target).closest('button, a, input, label, select').length > 0) {
+                return;
+            }
+            const jalanKey = String($(this).attr('data-jalan-key') || $(this).data('jalanKey') || '');
+            toggleTargetJalanGroup(jalanKey);
+        });
+
+        $(document).on('click', '#target-btn-expand-all', function() {
+            if ($(this).prop('disabled')) return;
+            (targetState.kavlings || []).forEach(function(row) {
+                targetState.expandedJalanKeys[resolveJalanGroupKey(row)] = true;
+            });
+            renderTargetKavlingTable();
+        });
+
+        $(document).on('click', '#target-btn-collapse-all', function() {
+            if ($(this).prop('disabled')) return;
+            targetState.expandedJalanKeys = {};
+            renderTargetKavlingTable();
+        });
+
+        $(document).on('change', '.target-group-check-all', function() {
+            const checked = $(this).prop('checked') === true;
+            const $detailRow = $(this).closest('.target-jalan-detail-row');
+            const selectedSet = new Set((targetState.selectedTargetKavlingIds || []).map(Number));
+
+            $detailRow.find('.target-row-check:not(:disabled)').each(function() {
+                const rowId = Number($(this).data('id') || $(this).val() || 0);
+                if (rowId <= 0) return;
+                $(this).prop('checked', checked);
+                if (checked) {
+                    selectedSet.add(rowId);
+                } else {
+                    selectedSet.delete(rowId);
+                }
+            });
+
+            targetState.selectedTargetKavlingIds = Array.from(selectedSet);
+            if (!targetState.requestingTargetKavlingId) {
+                renderTargetKavlingTable();
+            } else {
+                syncTargetBatchToolbarAndCheckAll(getVisibleTargetRowsFromDom());
+            }
+        });
+
         $(document).on('click', '.target-btn-preview-tipe', function() {
             const tipeId = Number($(this).data('idTipe') || $(this).attr('data-id-tipe') || 0);
             const focusKey = $(this).data('focus') || '';
@@ -3338,18 +3676,6 @@
                 openTargetTipeSpecModal(tipeId, focusKey);
             }
         });
-
-        const getVisibleTargetRowsFromDom = function() {
-            const visibleRows = [];
-            $('#target-kavling-tbody tr[data-id-target-kavling]').each(function() {
-                const rowId = Number($(this).data('idTargetKavling') || $(this).attr('data-id-target-kavling') || 0);
-                const match = (targetState.kavlings || []).find(function(r) {
-                    return Number(r.id_target_kavling) === rowId;
-                });
-                if (match) visibleRows.push(match);
-            });
-            return visibleRows;
-        };
 
         $(document).on('change', '#target-check-all', function() {
             const checked = $(this).prop('checked') === true;
@@ -3367,7 +3693,11 @@
             });
 
             targetState.selectedTargetKavlingIds = Array.from(selectedSet);
-            syncTargetBatchToolbarAndCheckAll(getVisibleTargetRowsFromDom());
+            if (!targetState.requestingTargetKavlingId) {
+                renderTargetKavlingTable();
+            } else {
+                syncTargetBatchToolbarAndCheckAll(getVisibleTargetRowsFromDom());
+            }
         });
 
         $(document).on('change', '.target-row-check', function() {
@@ -3380,7 +3710,11 @@
                 selectedSet.delete(rowId);
             }
             targetState.selectedTargetKavlingIds = Array.from(selectedSet);
-            syncTargetBatchToolbarAndCheckAll(getVisibleTargetRowsFromDom());
+            if (!targetState.requestingTargetKavlingId) {
+                renderTargetKavlingTable();
+            } else {
+                syncTargetBatchToolbarAndCheckAll(getVisibleTargetRowsFromDom());
+            }
         });
 
         $(document).on('click', '#target-btn-batch-clear', function() {
@@ -3538,8 +3872,10 @@
 
         $(document).on('click', '.target-btn-request-change', function() {
             if ($(this).prop('disabled')) return;
+            const rowId = Number($(this).data('id'));
             targetState.editingTargetKavlingId = null;
-            targetState.requestingTargetKavlingId = Number($(this).data('id'));
+            targetState.requestingTargetKavlingId = rowId;
+            ensureJalanExpandedForKavling(rowId);
             if (targetState.activeTipes.length === 0) {
                 loadActiveTipes(false, function() {
                     renderTargetKavlingTable();

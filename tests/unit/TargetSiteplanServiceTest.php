@@ -1334,6 +1334,211 @@ final class TargetSiteplanServiceTest extends CIUnitTestCase
         $this->assertCount(2, $latest->diff_summary['removed']);
     }
 
+    public function testGetKavlingsEnrichesJalanClusterTotalsAndBookingAkadFlags(): void
+    {
+        // Tambah cluster 2 & jalan 2 (nama_jalan sama di cluster berbeda) + jalan 3
+        $this->conn->table('cluster')->insert([
+            'id_cluster'   => 2,
+            'id_proyek'    => 1,
+            'nama_cluster' => 'Cluster B',
+        ]);
+        $this->conn->table('jalan')->insertBatch([
+            [
+                'id_jalan'   => 2,
+                'id_cluster' => 2,
+                'nama_jalan' => 'Jl. Mawar',
+            ],
+            [
+                'id_jalan'   => 3,
+                'id_cluster' => 1,
+                'nama_jalan' => 'Jl. Melati',
+            ],
+        ]);
+
+        // Tambah variasi status MKDT untuk menguji seluruh cabang klasifikasi
+        $mkdtDefaults = [
+            'status_mkdt'     => null,
+            'is_batal'        => 0,
+            'akad'            => 0,
+            'akad_tgl'        => null,
+            'akad_indent'     => 0,
+            'akad_indent_tgl' => null,
+            'booking_tgl'     => null,
+            'sp3k'            => 0,
+            'sp3k_tgl'        => null,
+            'wawancara'       => 0,
+            'wawancara_tgl'   => null,
+        ];
+        $this->conn->table('mkdt')->insertBatch([
+            array_merge($mkdtDefaults, [
+                'id_mkdt'     => 204,
+                'status_mkdt' => 'Wawancara',
+                'wawancara'   => 1,
+            ]),
+            array_merge($mkdtDefaults, [
+                'id_mkdt'     => 205,
+                'status_mkdt' => 'SP3K',
+                'sp3k'        => 1,
+                'sp3k_tgl'    => '2026-06-15',
+            ]),
+            array_merge($mkdtDefaults, [
+                'id_mkdt'     => 206,
+                'status_mkdt' => 'Akad',
+                'akad'        => 1,
+                'akad_tgl'    => '2026-07-01',
+            ]),
+            array_merge($mkdtDefaults, [
+                'id_mkdt'         => 207,
+                'status_mkdt'     => 'Akad',
+                'akad_indent'     => 1,
+                'akad_indent_tgl' => '2026-07-10',
+            ]),
+            array_merge($mkdtDefaults, [
+                'id_mkdt'     => 208,
+                'status_mkdt' => 'Batal',
+                'akad'        => 1,
+                'booking_tgl' => '2026-05-01',
+            ]),
+            array_merge($mkdtDefaults, [
+                'id_mkdt'     => 209,
+                'status_mkdt' => '',
+                'booking_tgl' => '1970-01-01',
+            ]),
+            array_merge($mkdtDefaults, [
+                'id_mkdt'     => 210,
+                'status_mkdt' => 'Proses Bank',
+            ]),
+        ]);
+
+        // Jalan 1 sudah punya 4 kavling (101..104); tambah 1 kavling non-target agar total_kavling_jalan = 5
+        // Jalan 2 punya 2 kavling; Jalan 3 punya 2 kavling
+        $this->conn->table('kavling')->insertBatch([
+            [
+                'id_kavling'          => 105,
+                'id_jalan'            => 1,
+                'id_tipe'             => 10,
+                'id_mkdt'             => null,
+                'is_selesai_backfill' => 0,
+                'no_kavling'          => 'A5', // tidak masuk target
+            ],
+            [
+                'id_kavling'          => 106,
+                'id_jalan'            => 2,
+                'id_tipe'             => 10,
+                'id_mkdt'             => 204, // Wawancara
+                'is_selesai_backfill' => 0,
+                'no_kavling'          => 'B1',
+            ],
+            [
+                'id_kavling'          => 107,
+                'id_jalan'            => 2,
+                'id_tipe'             => 10,
+                'id_mkdt'             => 205, // SP3K
+                'is_selesai_backfill' => 0,
+                'no_kavling'          => 'B2',
+            ],
+            [
+                'id_kavling'          => 108,
+                'id_jalan'            => 3,
+                'id_tipe'             => 10,
+                'id_mkdt'             => 206, // Akad AJB
+                'is_selesai_backfill' => 0,
+                'no_kavling'          => 'C1',
+            ],
+            [
+                'id_kavling'          => 109,
+                'id_jalan'            => 3,
+                'id_tipe'             => 10,
+                'id_mkdt'             => 207, // Akad Indent
+                'is_selesai_backfill' => 0,
+                'no_kavling'          => 'C2',
+            ],
+            [
+                'id_kavling'          => 110,
+                'id_jalan'            => 3,
+                'id_tipe'             => 10,
+                'id_mkdt'             => null,
+                'is_selesai_backfill' => 1, // Backfill
+                'no_kavling'          => 'C3',
+            ],
+            [
+                'id_kavling'          => 111,
+                'id_jalan'            => 3,
+                'id_tipe'             => 10,
+                'id_mkdt'             => 208, // status_mkdt = Batal
+                'is_selesai_backfill' => 0,
+                'no_kavling'          => 'C4',
+            ],
+            [
+                'id_kavling'          => 112,
+                'id_jalan'            => 3,
+                'id_tipe'             => 10,
+                'id_mkdt'             => 209, // booking_tgl = 1970-01-01 (invalid)
+                'is_selesai_backfill' => 0,
+                'no_kavling'          => 'C5',
+            ],
+            [
+                'id_kavling'          => 113,
+                'id_jalan'            => 3,
+                'id_tipe'             => 10,
+                'id_mkdt'             => 210, // status aktif lain
+                'is_selesai_backfill' => 0,
+                'no_kavling'          => 'C6',
+            ],
+        ]);
+
+        // Gunakan ignore_active_consumer = true agar kavling berstatus konsumen aktif bisa dimasukkan ke target uji
+        $res = $this->service->addKavlingToYear([
+            'id_proyek'              => 1,
+            'tahun_target'           => 2026,
+            'id_kavlings'            => [101, 102, 103, 104, 106, 107, 108, 109, 110, 111, 112, 113],
+            'id_tipe'                => 10,
+            'ignore_active_consumer' => true,
+        ], 1);
+
+        $byKavling = [];
+        foreach ($res['kavlings'] as $row) {
+            $byKavling[$row->id_kavling] = $row;
+        }
+
+        // Verifikasi grouping key jalan & cluster + total_kavling_jalan (termasuk kavling 105 non-target)
+        $this->assertSame(1, $byKavling[101]->id_jalan);
+        $this->assertSame('Jl. Mawar', $byKavling[101]->nama_jalan);
+        $this->assertSame('Cluster A', $byKavling[101]->nama_cluster);
+        $this->assertSame(5, $byKavling[101]->total_kavling_jalan);
+
+        $this->assertSame(2, $byKavling[106]->id_jalan);
+        $this->assertSame('Jl. Mawar', $byKavling[106]->nama_jalan);
+        $this->assertSame('Cluster B', $byKavling[106]->nama_cluster);
+        $this->assertSame(2, $byKavling[106]->total_kavling_jalan);
+
+        $this->assertSame(3, $byKavling[108]->id_jalan);
+        $this->assertSame('Jl. Melati', $byKavling[108]->nama_jalan);
+        $this->assertSame('Cluster A', $byKavling[108]->nama_cluster);
+        $this->assertSame(6, $byKavling[108]->total_kavling_jalan);
+
+        // Belum ada konsumen (101), NUP (102), is_batal=1 (104), status Batal (111), tanggal 1970-01-01 (112)
+        foreach ([101, 102, 104, 111, 112] as $openId) {
+            $this->assertFalse($byKavling[$openId]->is_akad, "Kavling {$openId} seharusnya is_akad=false");
+            $this->assertFalse($byKavling[$openId]->is_booking, "Kavling {$openId} seharusnya is_booking=false");
+            $this->assertFalse($byKavling[$openId]->is_booked_or_akad, "Kavling {$openId} seharusnya is_booked_or_akad=false");
+        }
+
+        // Booking (103), Wawancara (106), SP3K (107), Status MKDT aktif lain (113)
+        foreach ([103, 106, 107, 113] as $bookingId) {
+            $this->assertFalse($byKavling[$bookingId]->is_akad, "Kavling {$bookingId} seharusnya is_akad=false");
+            $this->assertTrue($byKavling[$bookingId]->is_booking, "Kavling {$bookingId} seharusnya is_booking=true");
+            $this->assertTrue($byKavling[$bookingId]->is_booked_or_akad, "Kavling {$bookingId} seharusnya is_booked_or_akad=true");
+        }
+
+        // Akad AJB (108), Akad Indent (109), Backfill (110)
+        foreach ([108, 109, 110] as $akadId) {
+            $this->assertTrue($byKavling[$akadId]->is_akad, "Kavling {$akadId} seharusnya is_akad=true");
+            $this->assertFalse($byKavling[$akadId]->is_booking, "Kavling {$akadId} seharusnya is_booking=false");
+            $this->assertTrue($byKavling[$akadId]->is_booked_or_akad, "Kavling {$akadId} seharusnya is_booked_or_akad=true");
+        }
+    }
+
     private function resetSchema(): void
     {
         foreach ([
@@ -1383,7 +1588,16 @@ final class TargetSiteplanServiceTest extends CIUnitTestCase
         $this->conn->query('CREATE TABLE db_mkdt (
             id_mkdt INTEGER PRIMARY KEY,
             status_mkdt TEXT NULL,
-            is_batal INTEGER DEFAULT 0
+            is_batal INTEGER DEFAULT 0,
+            akad INTEGER DEFAULT 0,
+            akad_tgl TEXT NULL,
+            akad_indent INTEGER DEFAULT 0,
+            akad_indent_tgl TEXT NULL,
+            booking_tgl TEXT NULL,
+            sp3k INTEGER DEFAULT 0,
+            sp3k_tgl TEXT NULL,
+            wawancara INTEGER DEFAULT 0,
+            wawancara_tgl TEXT NULL
         )');
 
         $this->conn->query('CREATE TABLE db_kavling (

@@ -188,8 +188,22 @@
                             <div class="card-header target-table-card-header">
                                 <div class="d-flex flex-wrap align-items-center justify-content-between w-100" style="gap: .5rem;">
                                     <div class="target-table-meta" id="target-kavling-summary">Memuat data kavling target penjualan...</div>
-                                    <div class="target-search-wrap">
-                                        <input type="search" id="target-kavling-search" class="form-control form-control-sm" placeholder="Cari blok, no kavling, atau tipe...">
+                                    <div class="target-table-tools">
+                                        <label class="target-check-all-pill mb-0" for="target-check-all" title="Pilih semua kavling editable pada group jalan yang sedang dibuka">
+                                            <input type="checkbox" id="target-check-all" aria-label="Pilih semua kavling target penjualan terbuka">
+                                            <span>Pilih Terbuka</span>
+                                        </label>
+                                        <div class="btn-group btn-group-sm target-expand-btn-group" role="group" aria-label="Kontrol expand group jalan">
+                                            <button type="button" id="target-btn-expand-all" class="btn btn-outline-primary btn-sm" title="Buka semua group jalan">
+                                                <i class="fas fa-angle-double-down mr-25"></i>Expand Semua
+                                            </button>
+                                            <button type="button" id="target-btn-collapse-all" class="btn btn-outline-secondary btn-sm" title="Tutup semua group jalan">
+                                                <i class="fas fa-angle-double-up mr-25"></i>Collapse Semua
+                                            </button>
+                                        </div>
+                                        <div class="target-search-wrap">
+                                            <input type="search" id="target-kavling-search" class="form-control form-control-sm" placeholder="Cari jalan, blok, no kavling, atau tipe...">
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -217,20 +231,18 @@
                                 <table class="table table-hover table-sm mb-0" id="target-kavling-table">
                                     <thead>
                                         <tr>
-                                            <th class="text-center" style="width: 38px;">
-                                                <input type="checkbox" id="target-check-all" aria-label="Pilih semua kavling target penjualan">
+                                            <th class="text-center" style="width: 44px;">
+                                                <span class="sr-only">Expand</span>
                                             </th>
-                                            <th class="text-center" style="width: 48px;">No</th>
-                                            <th>Cluster / Jalan &amp; Kavling</th>
-                                            <th>Tipe Rumah Saat Ini</th>
-                                            <th style="min-width: 190px;">Tipe Target Penjualan</th>
-                                            <th>Status MKDT</th>
-                                            <th class="text-center" style="min-width: 175px;">Aksi</th>
+                                            <th>Nama Jalan</th>
+                                            <th class="text-center" style="width: 170px;">Total Kavling Target</th>
+                                            <th class="text-center" style="width: 210px;">Total Terbooking &amp; Akad</th>
+                                            <th class="text-center" style="width: 150px;">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="target-kavling-tbody">
                                         <tr>
-                                            <td colspan="7" class="text-center text-muted py-2">Memuat daftar kavling target penjualan...</td>
+                                            <td colspan="5" class="text-center text-muted py-2">Memuat daftar kavling target penjualan...</td>
                                         </tr>
                                     </tbody>
                                 </table>

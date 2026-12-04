@@ -109,18 +109,31 @@ class TargetSiteplanRepository
                 target_tipe.tipe_rumah as target_tipe_rumah,
                 target_tipe.is_active as target_tipe_is_active,
                 k.no_kavling,
+                k.id_jalan,
                 k.id_tipe as kavling_id_tipe,
                 k.id_mkdt,
+                k.is_selesai_backfill,
                 j.nama_jalan,
+                c.nama_cluster,
                 t.no_tipe_rumah,
                 t.tipe_rumah,
                 t.no_tipe_rumah as kavling_no_tipe_rumah,
                 t.tipe_rumah as kavling_tipe_rumah,
                 m.status_mkdt,
-                m.is_batal
+                m.is_batal,
+                m.akad,
+                m.akad_tgl,
+                m.akad_indent,
+                m.akad_indent_tgl,
+                m.booking_tgl,
+                m.sp3k,
+                m.sp3k_tgl,
+                m.wawancara,
+                m.wawancara_tgl
             ')
             ->join('kavling k', 'k.id_kavling = tk.id_kavling')
             ->join('jalan j', 'j.id_jalan = k.id_jalan')
+            ->join('cluster c', 'c.id_cluster = j.id_cluster', 'left')
             ->join('tipe t', 't.id_tipe = k.id_tipe', 'left')
             ->join('tipe target_tipe', 'target_tipe.id_tipe = tk.id_tipe', 'left')
             ->join('mkdt m', 'm.id_mkdt = k.id_mkdt', 'left')
@@ -133,16 +146,25 @@ class TargetSiteplanRepository
         $planningRequests = $this->getLatestPlanningChangeRequests(
             array_map(static fn (object $row): int => (int) $row->id_kavling, $rows)
         );
+        $totalKavlingByJalan = $this->getTotalKavlingByJalanIds(
+            array_map(static fn (object $row): int => (int) ($row->id_jalan ?? 0), $rows)
+        );
 
         foreach ($rows as $row) {
             $idTipe = isset($row->id_tipe) && (int) $row->id_tipe > 0 ? (int) $row->id_tipe : null;
             $tipeManual = isset($row->tipe_manual) && trim((string) $row->tipe_manual) !== ''
                 ? trim((string) $row->tipe_manual)
                 : null;
+            $idJalan = isset($row->id_jalan) && (int) $row->id_jalan > 0 ? (int) $row->id_jalan : null;
 
             $row->id_target_kavling = (int) $row->id_target_kavling;
             $row->id_target = (int) $row->id_target;
             $row->id_kavling = (int) $row->id_kavling;
+            $row->id_jalan = $idJalan;
+            $row->nama_cluster = isset($row->nama_cluster) && trim((string) $row->nama_cluster) !== ''
+                ? trim((string) $row->nama_cluster)
+                : null;
+            $row->total_kavling_jalan = $idJalan !== null ? (int) ($totalKavlingByJalan[$idJalan] ?? 0) : 0;
             $row->id_tipe = $idTipe;
             $row->tipe_manual = $tipeManual;
             $row->target_tipe_is_active = isset($row->target_tipe_is_active) && $row->target_tipe_is_active !== null && $row->target_tipe_is_active !== ''
@@ -154,6 +176,9 @@ class TargetSiteplanRepository
             $row->id_mkdt = isset($row->id_mkdt) && (int) $row->id_mkdt > 0
                 ? (int) $row->id_mkdt
                 : null;
+            $row->is_selesai_backfill = isset($row->is_selesai_backfill) && $row->is_selesai_backfill !== null && $row->is_selesai_backfill !== ''
+                ? (int) $row->is_selesai_backfill
+                : 0;
             $row->is_batal = isset($row->is_batal) && $row->is_batal !== null && $row->is_batal !== ''
                 ? (int) $row->is_batal
                 : 0;
@@ -162,6 +187,11 @@ class TargetSiteplanRepository
                 $row->target_no_tipe_rumah ?? null,
                 $row->target_tipe_rumah ?? null
             );
+
+            $flags = $this->resolveKavlingBookingAkadFlags($row);
+            $row->is_akad = $flags['is_akad'];
+            $row->is_booking = $flags['is_booking'];
+            $row->is_booked_or_akad = $flags['is_booked_or_akad'];
 
             $planningMeta = $planningRequests[$row->id_kavling] ?? null;
             $row->pending_planning_request_id = $planningMeta['pending_planning_request_id'] ?? null;
@@ -935,5 +965,102 @@ class TargetSiteplanRepository
         }
 
         return null;
+    }
+
+    /**
+     * Hitung jumlah kavling master per jalan dalam 1 query agregasi (bebas N+1).
+     *
+     * @param int[] $idJalans
+     * @return array<int, int>
+     */
+    private function getTotalKavlingByJalanIds(array $idJalans): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $idJalans),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $rows = $this->db->table('kavling')
+            ->select('id_jalan, COUNT(*) as total')
+            ->whereIn('id_jalan', $ids)
+            ->groupBy('id_jalan')
+            ->get()
+            ->getResult();
+
+        $totals = [];
+        foreach ($rows as $row) {
+            $idJalan = (int) ($row->id_jalan ?? 0);
+            if ($idJalan > 0) {
+                $totals[$idJalan] = (int) ($row->total ?? 0);
+            }
+        }
+
+        return $totals;
+    }
+
+    /**
+     * Klasifikasi status booking/akad per baris kavling target,
+     * konsisten dengan master.js::resolveTargetCanvasHit & SiteplanVisualStatusService::mkdtRow.
+     *
+     * @return array{is_akad: bool, is_booking: bool, is_booked_or_akad: bool}
+     */
+    private function resolveKavlingBookingAkadFlags(object $row): array
+    {
+        $statusLower = strtolower(trim((string) ($row->status_mkdt ?? '')));
+        $isBatal = $this->isTruthyFlag($row->is_batal ?? 0) || $statusLower === 'batal';
+
+        $isAkad = ! $isBatal && (
+            $this->isTruthyFlag($row->is_selesai_backfill ?? 0)
+            || $this->isTruthyFlag($row->akad ?? 0)
+            || $this->hasValidDate($row->akad_tgl ?? null)
+            || $this->isTruthyFlag($row->akad_indent ?? 0)
+            || $this->hasValidDate($row->akad_indent_tgl ?? null)
+            || $statusLower === 'akad'
+        );
+
+        $idMkdt = isset($row->id_mkdt) ? (int) $row->id_mkdt : 0;
+        $isBooking = ! $isBatal && ! $isAkad && (
+            in_array($statusLower, ['booking', 'wawancara', 'sp3k'], true)
+            || $this->isTruthyFlag($row->sp3k ?? 0)
+            || $this->hasValidDate($row->sp3k_tgl ?? null)
+            || $this->isTruthyFlag($row->wawancara ?? 0)
+            || $this->hasValidDate($row->wawancara_tgl ?? null)
+            || $this->hasValidDate($row->booking_tgl ?? null)
+            || ($idMkdt > 0 && ! in_array($statusLower, ['', 'batal', 'nup'], true))
+        );
+
+        return [
+            'is_akad'           => $isAkad,
+            'is_booking'        => $isBooking,
+            'is_booked_or_akad' => $isAkad || $isBooking,
+        ];
+    }
+
+    private function isTruthyFlag($value): bool
+    {
+        return $value === true || $value === 1 || $value === '1';
+    }
+
+    private function hasValidDate($value): bool
+    {
+        if (! is_string($value)) {
+            return false;
+        }
+
+        $trimmed = trim($value);
+        if ($trimmed === '' || str_starts_with($trimmed, '0000-00-00')) {
+            return false;
+        }
+
+        $datePart = substr($trimmed, 0, 10);
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $datePart);
+
+        return $date !== false
+            && $date->format('Y-m-d') === $datePart
+            && $datePart > '1970-01-01';
     }
 }

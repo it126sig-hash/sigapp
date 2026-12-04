@@ -1142,7 +1142,7 @@ $(document).ready(function() {
         let isCreator = (window.current_user_id == data.pic_user_id);
         let isSupervisor = (typeof window.is_supervisor_manager !== 'undefined' && window.is_supervisor_manager);
         let isAssigned = data.assigned_users && data.assigned_users.some(u => u.id == window.current_user_id);
-        let hasAccess = isCreator || isSupervisor || isAssigned;
+        let isTeamMember = isCreator || isSupervisor || isAssigned;
 
         let isClosed = data.status === 'batal' || data.status === 'selesai';
         let actionBtnHtml = '';
@@ -1150,12 +1150,6 @@ $(document).ready(function() {
             actionBtnHtml = `
                 <span class="badge badge-light text-muted border px-3 py-2 text-xs">
                     <i class="fas fa-lock mr-1"></i> Terkunci
-                </span>
-            `;
-        } else if (!hasAccess) {
-            actionBtnHtml = `
-                <span class="badge badge-light-warning border border-warning text-xs px-3 py-2" title="Hanya pihak yang dilibatkan yang dapat menambah progres">
-                    <i class="fas fa-ban mr-1"></i> Tidak Punya Akses
                 </span>
             `;
         } else {
@@ -1392,18 +1386,18 @@ $(document).ready(function() {
                     <span>Tiket ${data.status.toUpperCase()} (Terkunci)</span>
                 </div>
             `;
-        } else if (!hasAccess) {
-            auditStatusHtml = `
-                <div class="tm-pill-warning">
-                    <i class="fas fa-ban"></i>
-                    <span>Tidak Punya Akses Edit / Progress</span>
-                </div>
-            `;
-        } else {
+        } else if (isTeamMember) {
             auditStatusHtml = `
                 <div class="tm-pill-warning" style="background: #ecfdf5; color: #047857; border-color: #a7f3d0;">
                     <i class="fas fa-shield-alt"></i>
                     <span>Akses Diberikan (PIC / Tim Konstruksi)</span>
+                </div>
+            `;
+        } else {
+            auditStatusHtml = `
+                <div class="tm-pill-warning" style="background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe;">
+                    <i class="fas fa-comments"></i>
+                    <span>Akses Komentar / Progres Terbuka</span>
                 </div>
             `;
         }
@@ -1495,10 +1489,6 @@ $(document).ready(function() {
         $('#btn_mobile_quick_camera, #btn_mobile_mulai_perbaikan').off('click').on('click', function() {
             if (isClosed) {
                 toastr.warning('Tiket telah selesai/ditutup dan tidak dapat ditambah progres.');
-                return;
-            }
-            if (!hasAccess) {
-                toastr.warning('Anda tidak memiliki akses untuk menambah progres pada tiket ini.');
                 return;
             }
             let $container = $('#tm_form_progress_container');

@@ -211,7 +211,7 @@
                                             <select name="assigned_users[]" id="tm_assigned_users" class="select2 form-control" multiple="multiple" style="width:100%">
                                                 <!-- User options loaded via ajax -->
                                             </select>
-                                            <small class="text-muted d-block mt-1">User yang dipilih akan mendapat notifikasi dan dapat menambah progres perbaikan.</small>
+                                            <small class="text-muted d-block mt-1">User yang dipilih akan mendapat notifikasi terkait tiket ini.</small>
                                         </div>
 
                                         <div class="d-flex flex-column flex-sm-row justify-content-end align-items-center pt-3 border-top mt-4 gap-2">
