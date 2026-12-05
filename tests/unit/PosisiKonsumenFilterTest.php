@@ -15,6 +15,7 @@ use CodeIgniter\Config\Services;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\HTTP\IncomingRequest;
+use CodeIgniter\HTTP\URI;
 use CodeIgniter\HTTP\UserAgent;
 use CodeIgniter\Test\CIUnitTestCase;
 use Config\App;
@@ -67,6 +68,7 @@ final class PosisiKonsumenFilterTest extends CIUnitTestCase
             $this->originalDbPrefix = null;
         }
 
+        $_GET = [];
         $_POST = [];
         $_REQUEST = [];
         Services::resetSingle('request');
@@ -732,6 +734,176 @@ final class PosisiKonsumenFilterTest extends CIUnitTestCase
 
         $payload = json_decode((string) $res->getBody(), true);
         $this->assertTrue($payload['status']);
+    }
+
+    public function testControllerJsonPostWithFormatRawQueryReturnsRawEnvelopeAcrossEndpoints(): void
+    {
+        $db = Database::connect('tests', true);
+        $this->seedPoskonSqliteSchema($db);
+        $this->seedCancelledNupFixture($db);
+
+        $service = new PosisiKonsumenService(
+            new PosisiKonsumenRepository($db),
+            $this->createMock(ActiveProyekService::class)
+        );
+
+        // 1. POST JSON + ?format=raw pada datatable
+        $request = $this->makeJsonPostRequest('api/mkdt/posisi-konsumen/datatable?format=raw', [
+            'page'           => 1,
+            'per_page'       => 25,
+            'search'         => '',
+            'id_proyek'      => 1,
+            'status_kavling' => 'aktif',
+        ]);
+        $controller = new PosisiKonsumenController($service);
+        $controller->initController($request, Services::response(), Services::logger());
+        $res     = $controller->getDataTables();
+        $payload = json_decode((string) $res->getBody(), true);
+
+        $this->assertSame(200, $res->getStatusCode());
+        $this->assertTrue($payload['success']);
+        $this->assertSame(1, $payload['data']['recordsTotal']);
+        $this->assertSame(1, $payload['data']['meta']['page']);
+        $this->assertSame(25, $payload['data']['meta']['per_page']);
+        $this->assertSame('Konsumen Aktif', $payload['data']['items'][0]['nama_konsumen']);
+
+        // 2. POST JSON + ?format=raw pada datatable-akad
+        $akadRequest = $this->makeJsonPostRequest('api/mkdt/posisi-konsumen/datatable-akad?format=raw', [
+            'page'      => 1,
+            'per_page'  => 25,
+            'search'    => '',
+            'id_proyek' => 1,
+        ]);
+        $akadController = new PosisiKonsumenController($service);
+        $akadController->initController($akadRequest, Services::response(), Services::logger());
+        $akadRes     = $akadController->getDataTablesAkad();
+        $akadPayload = json_decode((string) $akadRes->getBody(), true);
+
+        $this->assertSame(200, $akadRes->getStatusCode());
+        $this->assertTrue($akadPayload['success']);
+        $this->assertSame(0, $akadPayload['data']['recordsTotal']);
+        $this->assertSame([], $akadPayload['data']['items']);
+
+        // 3. POST JSON + ?format=raw pada datatable-batal (juga uji fallback X-Project-Id)
+        $batalRequest = $this->makeJsonPostRequest(
+            'api/mkdt/posisi-konsumen/datatable-batal?format=raw',
+            ['page' => 1, 'per_page' => 25, 'search' => 'NUP-009'],
+            ['X-Project-Id' => '1']
+        );
+        $batalController = new PosisiKonsumenController($service);
+        $batalController->initController($batalRequest, Services::response(), Services::logger());
+        $batalRes     = $batalController->getDataTablesBatal();
+        $batalPayload = json_decode((string) $batalRes->getBody(), true);
+
+        $this->assertSame(200, $batalRes->getStatusCode());
+        $this->assertTrue($batalPayload['success']);
+        $this->assertSame(1, $batalPayload['data']['recordsFiltered']);
+        $this->assertSame('NUP-009', $batalPayload['data']['items'][0]['no_nup']);
+
+        // 4. POST JSON dengan format=raw di JSON body (tanpa query string) tetap diterima
+        $bodyRawRequest = $this->makeJsonPostRequest('api/mkdt/posisi-konsumen/datatable', [
+            'format'         => 'raw',
+            'page'           => 1,
+            'per_page'       => 10,
+            'id_proyek'      => 1,
+            'status_kavling' => 'aktif',
+        ]);
+        $bodyRawController = new PosisiKonsumenController($service);
+        $bodyRawController->initController($bodyRawRequest, Services::response(), Services::logger());
+        $bodyRawPayload = json_decode((string) $bodyRawController->getDataTables()->getBody(), true);
+        $this->assertTrue($bodyRawPayload['success']);
+        $this->assertCount(1, $bodyRawPayload['data']['items']);
+
+        // 5. POST JSON + ?format=raw pada exportPoskon dan getRiwayatExport
+        $mockService = $this->createMock(PosisiKonsumenService::class);
+        $mockService->expects($this->once())
+            ->method('exportPoskon')
+            ->with(
+                'xlsx',
+                'aktif',
+                $this->callback(static fn (array $filters): bool => (int) ($filters['id_proyek'] ?? 0) === 1
+                    && ($filters['search'] ?? null) === 'Budi'
+                    && ($filters['export_token'] ?? null) === 'tok_raw_1'),
+                $this->isType('int')
+            )
+            ->willReturn([
+                'status'     => true,
+                'message'    => 'File berhasil disimpan di server',
+                'tipe'       => 'xlsx',
+                'randomName' => 'raw.xlsx',
+                'filename'   => 'Poskon.xlsx',
+                'path'       => 'upload/poskon/202612/',
+            ]);
+        $mockService->expects($this->once())
+            ->method('getRiwayatExport')
+            ->with(1, 'Aktif')
+            ->willReturn([]);
+
+        $exportReq = $this->makeJsonPostRequest('api/mkdt/posisi-konsumen/export/xlsx/aktif?format=raw', [
+            'id_proyek'    => 1,
+            'search'       => 'Budi',
+            'export_token' => 'tok_raw_1',
+        ]);
+        $exportCtrl = new PosisiKonsumenController($mockService);
+        $exportCtrl->initController($exportReq, Services::response(), Services::logger());
+        $exportRes     = $exportCtrl->exportPoskon('xlsx', 'aktif');
+        $exportPayload = json_decode((string) $exportRes->getBody(), true);
+        $this->assertSame(200, $exportRes->getStatusCode());
+        $this->assertTrue($exportPayload['success']);
+        $this->assertSame('raw.xlsx', $exportPayload['data']['randomName']);
+
+        $riwayatReq  = $this->makeJsonPostRequest('api/mkdt/posisi-konsumen/riwayat/Aktif?format=raw', ['id_proyek' => 1]);
+        $riwayatCtrl = new PosisiKonsumenController($mockService);
+        $riwayatCtrl->initController($riwayatReq, Services::response(), Services::logger());
+        $riwayatRes     = $riwayatCtrl->getRiwayatExport('Aktif');
+        $riwayatPayload = json_decode((string) $riwayatRes->getBody(), true);
+        $this->assertSame(200, $riwayatRes->getStatusCode());
+        $this->assertTrue($riwayatPayload['success']);
+        $this->assertSame([], $riwayatPayload['data']);
+
+        // 6. Legacy DataTables POST form (tanpa ?format=raw) tetap mengembalikan format DataTables klasik
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_GET = [];
+        $_POST = [
+            'draw'           => 1,
+            'start'          => 0,
+            'length'         => 10,
+            'id_proyek'      => 1,
+            'status_kavling' => 'aktif',
+            'search'         => ['value' => ''],
+            'columns'        => [],
+        ];
+        $_REQUEST = $_POST;
+        Services::resetSingle('request');
+        $legacyCtrl = new PosisiKonsumenController($service);
+        $legacyCtrl->initController(Services::request(), Services::response(), Services::logger());
+        $legacyRes     = $legacyCtrl->getDataTables();
+        $legacyPayload = json_decode((string) $legacyRes->getBody(), true);
+        $this->assertArrayHasKey('recordsTotal', $legacyPayload);
+        $this->assertArrayNotHasKey('success', $legacyPayload);
+        $this->assertSame(1, $legacyPayload['recordsTotal']);
+    }
+
+    /**
+     * @param array<string, mixed>  $payload
+     * @param array<string, string> $headers
+     */
+    private function makeJsonPostRequest(string $path, array $payload = [], array $headers = []): IncomingRequest
+    {
+        $uri     = new URI('http://example.com/' . ltrim($path, '/'));
+        $body    = json_encode($payload, JSON_THROW_ON_ERROR);
+        $request = new IncomingRequest(config('App'), $uri, $body, new UserAgent());
+        $request->setMethod('POST');
+        $request->setHeader('Content-Type', 'application/json');
+
+        foreach ($headers as $name => $value) {
+            $request->setHeader($name, $value);
+        }
+
+        parse_str((string) $uri->getQuery(), $queryParams);
+        $request->setGlobal('get', $queryParams);
+
+        return $request;
     }
 
     private function seedPoskonSqliteSchema(\CodeIgniter\Database\BaseConnection $db): void

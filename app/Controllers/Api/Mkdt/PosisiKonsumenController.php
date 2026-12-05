@@ -200,6 +200,12 @@ class PosisiKonsumenController extends BaseApiController
     protected function isRawRequest(): bool
     {
         // TODO(full-json): switch default to raw JSON once legacy DataTables views migrate
-        return $this->request->getVar('format') === 'raw';
+        if ($this->isRawFormat() || $this->request->getVar('format') === 'raw') {
+            return true;
+        }
+
+        $payload = $this->readRequestData();
+
+        return ($payload['format'] ?? null) === 'raw';
     }
 }
