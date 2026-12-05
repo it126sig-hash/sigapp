@@ -2260,6 +2260,9 @@ Date.prototype.toDateInputValue = (function() {
             && typeof window.cancelProduksiSegmentPick === 'function') {
             window.cancelProduksiSegmentPick(true);
         }
+        if (typeof window.cancelTiketMasalahCanvasPick === 'function') {
+            window.cancelTiketMasalahCanvasPick();
+        }
         if (typeof window.cancelProduksiOthersMove === 'function') {
             window.cancelProduksiOthersMove(true);
         }
@@ -4684,6 +4687,12 @@ Date.prototype.toDateInputValue = (function() {
             }
             return;
         }
+        if (typeof window.isTiketMasalahCanvasPickActive === 'function' && window.isTiketMasalahCanvasPickActive()) {
+            if (typeof window.handleTiketMasalahCanvasClick === 'function') {
+                window.handleTiketMasalahCanvasClick(sh, id_kavling);
+            }
+            return;
+        }
 
         if (!isManualSelectionActive()) {
             const evt = e && e.evt ? e.evt : {};
@@ -6292,6 +6301,9 @@ Date.prototype.toDateInputValue = (function() {
         if (typeof window.isTargetKerjaCanvasPickActive === 'function' && window.isTargetKerjaCanvasPickActive()) {
             return;
         }
+        if (typeof window.isTiketMasalahCanvasPickActive === 'function' && window.isTiketMasalahCanvasPickActive()) {
+            return;
+        }
         if (typeof window.isPlanningArahPickActive === 'function' && window.isPlanningArahPickActive()) {
             return;
         }
@@ -6921,6 +6933,36 @@ Date.prototype.toDateInputValue = (function() {
 
     window.findSiteplanLocationNode = findSiteplanLocationNode;
     window.focusSiteplanLocation = focusSiteplanLocation;
+    window.selectSiteplanLocation = function(refType, refId, opts) {
+        const options = opts || {};
+        const node = findSiteplanLocationNode(refType, refId);
+        const sh = node && node.attrs ? node.attrs : null;
+        if (!node || !sh) {
+            return null;
+        }
+        if (!sh.points && typeof getSiteplanKavlingPoints === 'function') {
+            const pts = getSiteplanKavlingPoints(node);
+            if (Array.isArray(pts) && pts.length > 0) {
+                sh.points = pts;
+            }
+        }
+        if (typeof hapus_seleksi === 'function') {
+            hapus_seleksi();
+        }
+        editdtt.push(sh);
+        if (typeof drawBorderEdit === 'function' && Array.isArray(sh.points) && sh.points.length >= 4) {
+            drawBorderEdit(sh);
+        }
+        if (options.focus !== false) {
+            focusSiteplanLocation(node);
+        }
+        return node;
+    };
+    window.clearSiteplanSelection = function() {
+        if (typeof hapus_seleksi === 'function') {
+            hapus_seleksi();
+        }
+    };
     window.reloadSiteplanCanvas = function(refresh) {
         if (typeof load_kavling === 'function') {
             load_kavling(Boolean(refresh));

@@ -145,6 +145,8 @@ _Jalankan `php spark module:deadcode TiketMasalah` untuk mengaudit dead code kan
   - Service (`app/Services/TiketMasalah/TiketMasalahService.php`, 675 baris) bersih dari query `$this->db->table()` langsung (seluruh 7 query dipindahkan ke `TiketMasalahRepository`; `$this->db` dipertahankan khusus untuk manajemen transaksi `transStart`/`transComplete`/`transStatus`).
 
 ## Change Log
+- **`2026-12-05` [`FEATURE`] — Opsi Pilih Kavling/Others Langsung di Kanvas & Sinkronisasi Seleksi Select2 (Side Panel Siteplan):**
+  - **View / CSS / JS:** `app/Views/siteplan/partials/panel_tiket_masalah.php` (tambah tombol `#tm-pick-btn-canvas` & banner `#tm-pick-canvas-banner`), `public/assets/js/siteplan/tiket-masalah-panel.js` (`startCanvasPickMode`, `stopCanvasPickMode`, `handleTiketMasalahCanvasClick`, sinkronisasi `selectSiteplanLocation` saat memilih/clear via Select2 `#tm-pick-item-select`), `public/assets/js/siteplan/master.js` (`window.selectSiteplanLocation`, `window.clearSiteplanSelection`, guard `isTiketMasalahCanvasPickActive`).
 - `2026-12-04` [`SYNC`] — Sinkronisasi status, inventori metode, & pemulihan daftar 15 rute eksplisit (`GET|POST`) pasca `php spark module:sync TiketMasalah` + API Bridge SPA (`e5090d7a`, `676604a0`).
 - **`2026-12-04` [`FEATURE`] — API Bridge SPA (`sigapp-vue` Wave 1) & Filter Cluster/Kavling (`e5090d7a`, `676604a0`):**
   - **Routes & Public Contracts:** Menambah rute `GET|POST /api/tiket-masalah/meta` serta dukungan metode `GET|POST` untuk `list`, `detail`, `progress`, `ref-info`, & `datatable`; menambah mode `?format=raw` pada `datatable` & `progress` secara *backward-compatible* (Zero-Downtime DataTables legacy tetap utuh).

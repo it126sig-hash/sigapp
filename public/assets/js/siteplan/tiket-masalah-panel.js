@@ -70,7 +70,9 @@
         kavlingMap: new Map(),
         othersMap: new Map(),
         pickRefType: 'kavling',
-        pickOthersTipe: ''
+        pickOthersTipe: '',
+        isCanvasPickActive: false,
+        isProgrammaticPickSync: false
     };
 
     const $el = {
@@ -100,6 +102,8 @@
         othersTipeSelect: $('#tm-pick-others-tipe'),
         pickItemLabel: $('#tm-pick-item-label'),
         pickItemSelect: $('#tm-pick-item-select'),
+        pickBtnCanvas: $('#tm-pick-btn-canvas'),
+        pickCanvasBanner: $('#tm-pick-canvas-banner'),
         pickPreviewBox: $('#tm-pick-preview-box'),
         pickBtnConfirm: $('#tm-pick-btn-confirm'),
         pickBtnManual: $('#tm-pick-btn-manual'),
@@ -295,6 +299,8 @@
             loadMeta(false).always(function () {
                 populatePickItemOptions();
             });
+        } else {
+            stopCanvasPickMode();
         }
     }
 
@@ -725,6 +731,167 @@
         $el.pickBtnConfirm.prop('disabled', false);
     }
 
+    function setActivePickRefTypeUi(refType) {
+        const nextType = refType === 'others' ? 'others' : 'kavling';
+        state.pickRefType = nextType;
+        $el.refTypeBtns.each(function () {
+            const $btn = $(this);
+            const isMatch = String($btn.data('ref-type') || 'kavling') === nextType;
+            $btn.toggleClass('is-active', isMatch).attr('aria-pressed', isMatch ? 'true' : 'false');
+        });
+    }
+
+    function startCanvasPickMode() {
+        if (!state.isOpen || state.activeView !== 'pick') {
+            return;
+        }
+        if (typeof window.isTargetSetModeActive === 'function' && window.isTargetSetModeActive()
+            && typeof window.exitTargetSetMode === 'function') {
+            window.exitTargetSetMode();
+        }
+        if (typeof window.isRequestKavlingCanvasPickActive === 'function' && window.isRequestKavlingCanvasPickActive()
+            && typeof window.cancelRequestKavlingCanvasPick === 'function') {
+            window.cancelRequestKavlingCanvasPick();
+        }
+        if (typeof window.isTargetKerjaCanvasPickActive === 'function' && window.isTargetKerjaCanvasPickActive()
+            && typeof window.cancelTargetKerjaCanvasPick === 'function') {
+            window.cancelTargetKerjaCanvasPick();
+        }
+
+        state.isCanvasPickActive = true;
+        $el.pickBtnCanvas
+            .removeClass('btn-outline-primary')
+            .addClass('btn-primary is-active')
+            .attr('aria-pressed', 'true')
+            .find('span').text('Selesai Pilih di Kanvas');
+        $el.pickCanvasBanner.prop('hidden', false);
+
+        if (isMobileViewport()) {
+            closeMobileFilterSheetIfActive();
+            showToast('info', 'Klik langsung Kavling atau Others di kanvas.');
+        }
+    }
+
+    function stopCanvasPickMode() {
+        state.isCanvasPickActive = false;
+        if ($el.pickBtnCanvas.length) {
+            $el.pickBtnCanvas
+                .removeClass('btn-primary is-active')
+                .addClass('btn-outline-primary')
+                .attr('aria-pressed', 'false')
+                .find('span').text('Pilih Langsung di Kanvas');
+        }
+        if ($el.pickCanvasBanner.length) {
+            $el.pickCanvasBanner.prop('hidden', true);
+        }
+    }
+
+    function ensureCanvasPickedItemInSelect(refType, cleanId, shapeData) {
+        const data = shapeData || {};
+        if (refType === 'others') {
+            let item = state.othersMap.get(cleanId);
+            if (!item) {
+                item = {
+                    id: cleanId,
+                    nama: data.nama || ('Area #' + cleanId),
+                    tipe: String(data.tipe || 'fasum').toLowerCase(),
+                    nama_jalan: data.nama_jalan || '',
+                    nama_cluster: data.nama_cluster || ''
+                };
+                state.othersMap.set(cleanId, item);
+            }
+            if (!$el.pickItemSelect.find('option[value="' + cleanId + '"]').length) {
+                $el.pickItemSelect.append(
+                    '<option value="' + escHtml(cleanId) + '">' + escHtml(formatOthersOptionLabel(item)) + '</option>'
+                );
+            }
+            return item;
+        }
+
+        let kav = state.kavlingMap.get(cleanId);
+        if (!kav) {
+            kav = {
+                id_kavling: cleanId,
+                no_kavling: data.no_kavling || ('#' + cleanId),
+                nama_jalan: data.nama_jalan || '',
+                nama_cluster: data.nama_cluster || '',
+                tipe_rumah: data.tipe_rumah || ''
+            };
+            state.kavlingMap.set(cleanId, kav);
+        }
+        if (!$el.pickItemSelect.find('option[value="' + cleanId + '"]').length) {
+            $el.pickItemSelect.append(
+                '<option value="' + escHtml(cleanId) + '">' + escHtml(formatKavlingOptionLabel(kav)) + '</option>'
+            );
+        }
+        return kav;
+    }
+
+    function selectAndFocusLocationOnCanvas(refType, refId, shouldFocus) {
+        const cleanId = String(refId || '').trim();
+        if (!cleanId) {
+            return null;
+        }
+        if (typeof window.selectSiteplanLocation === 'function') {
+            return window.selectSiteplanLocation(refType, cleanId, { focus: Boolean(shouldFocus) });
+        }
+        const node = getLocationNode(refType, cleanId);
+        if (shouldFocus && node && typeof window.focusSiteplanLocation === 'function') {
+            window.focusSiteplanLocation(node);
+        }
+        return node;
+    }
+
+    window.isTiketMasalahCanvasPickActive = function () {
+        return Boolean(state.isOpen && state.activeView === 'pick' && state.isCanvasPickActive);
+    };
+
+    window.cancelTiketMasalahCanvasPick = function () {
+        stopCanvasPickMode();
+    };
+
+    window.handleTiketMasalahCanvasClick = function (sh, id) {
+        if (!window.isTiketMasalahCanvasPickActive()) {
+            return;
+        }
+        const rawShapeId = sh && sh.id ? String(sh.id) : '';
+        const shapeData = sh && sh.data ? sh.data : {};
+        const isOthers = rawShapeId.indexOf('others') === 0 || (shapeData.tipe && shapeData.tipe !== 'kavling');
+        const refType = isOthers ? 'others' : 'kavling';
+        const cleanId = isOthers
+            ? String(shapeData.id || rawShapeId.replace(/^others/, '')).trim()
+            : String(id || rawShapeId.replace(/^kav/, '')).trim();
+
+        if (!cleanId || !/^\d+$/.test(cleanId)) {
+            showToast('warning', 'Shape yang dipilih tidak memiliki ID lokasi yang valid.');
+            return;
+        }
+
+        state.isProgrammaticPickSync = true;
+        try {
+            if (isOthers) {
+                state.pickOthersTipe = '';
+                $el.othersTipeSelect.val('');
+            }
+            if (state.pickRefType !== refType) {
+                setActivePickRefTypeUi(refType);
+                populatePickItemOptions();
+            }
+            ensureCanvasPickedItemInSelect(refType, cleanId, shapeData);
+            $el.pickItemSelect.val(cleanId).trigger('change');
+        } finally {
+            state.isProgrammaticPickSync = false;
+        }
+
+        updatePickSelectionPreview(cleanId);
+        selectAndFocusLocationOnCanvas(refType, cleanId, false);
+
+        if (isMobileViewport()) {
+            stopCanvasPickMode();
+            ensureMobileFilterSheetOpen();
+        }
+    };
+
     function openPanel() {
         const proyekId = getProyekId();
         if (!proyekId) {
@@ -754,6 +921,7 @@
     }
 
     function closePanel() {
+        stopCanvasPickMode();
         state.isOpen = false;
         hidePanelDrawer(function () {
             switchView('list');
@@ -921,10 +1089,16 @@
             if (nextType === state.pickRefType) {
                 return;
             }
-            state.pickRefType = nextType;
-            $el.refTypeBtns.removeClass('is-active').attr('aria-pressed', 'false');
-            $btn.addClass('is-active').attr('aria-pressed', 'true');
+            setActivePickRefTypeUi(nextType);
             populatePickItemOptions();
+        });
+
+        $el.pickBtnCanvas.on('click', function () {
+            if (state.isCanvasPickActive) {
+                stopCanvasPickMode();
+            } else {
+                startCanvasPickMode();
+            }
         });
 
         $el.othersTipeSelect.on('change', function () {
@@ -933,13 +1107,15 @@
         });
 
         $el.pickItemSelect.on('change', function () {
+            if (state.isProgrammaticPickSync) {
+                return;
+            }
             const selectedId = String($(this).val() || '').trim();
             updatePickSelectionPreview(selectedId);
             if (selectedId) {
-                const node = getLocationNode(state.pickRefType, selectedId);
-                if (node && typeof window.focusSiteplanLocation === 'function') {
-                    window.focusSiteplanLocation(node);
-                }
+                selectAndFocusLocationOnCanvas(state.pickRefType, selectedId, true);
+            } else if (typeof window.clearSiteplanSelection === 'function') {
+                window.clearSiteplanSelection();
             }
         });
 
@@ -950,6 +1126,7 @@
                 return;
             }
             const chosenType = state.pickRefType === 'others' ? 'others' : 'kavling';
+            stopCanvasPickMode();
             switchView('list');
             if (isMobileViewport()) {
                 closeMobileFilterSheetIfActive();
@@ -960,6 +1137,7 @@
         });
 
         $el.pickBtnManual.on('click', function () {
+            stopCanvasPickMode();
             switchView('list');
             if (isMobileViewport()) {
                 closeMobileFilterSheetIfActive();

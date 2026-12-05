@@ -103,6 +103,15 @@
             </div>
 
             <div class="tm-panel-section-card">
+                <button type="button" id="tm-pick-btn-canvas" class="btn btn-outline-primary btn-sm btn-block mb-75" aria-pressed="false">
+                    <i class="fas fa-mouse-pointer mr-50" aria-hidden="true"></i>
+                    <span>Pilih Langsung di Kanvas</span>
+                </button>
+                <div id="tm-pick-canvas-banner" class="tm-panel-pick-preview mb-75" hidden>
+                    <i class="fas fa-crosshairs mr-25" aria-hidden="true"></i>
+                    Mode pilih kanvas aktif &mdash; klik langsung shape <strong>Kavling</strong> atau <strong>Others</strong> di peta siteplan.
+                </div>
+
                 <div class="tm-panel-ref-type-group" role="group" aria-label="Pilih jenis target lokasi">
                     <button type="button" class="tm-panel-ref-type-btn is-active" data-ref-type="kavling" aria-pressed="true">
                         <i class="fas fa-home mr-25" aria-hidden="true"></i>
