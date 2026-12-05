@@ -35,8 +35,14 @@ class SiteplanVisualStatusService
         if ($backfillStatus !== null) {
             return [
                 $this->row('mkdt', 'MKDT', [$this->segment($backfillStatus, 1)]),
-                $this->row('produksi', 'Produksi', [$this->segment($backfillStatus, 1)]),
-                $this->row('keuangan', 'Keuangan', [$this->segment($backfillStatus, 1)]),
+                $this->rowWithFinalMarketColors(
+                    $this->row('produksi', 'Produksi', [$this->segment('Bangunan 100%', 1)]),
+                    $backfillStatus
+                ),
+                $this->rowWithFinalMarketColors(
+                    $this->row('keuangan', 'Keuangan', [$this->segment('Pencairan Hasil Akad 100%', 1)]),
+                    $backfillStatus
+                ),
             ];
         }
 

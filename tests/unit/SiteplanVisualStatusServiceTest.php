@@ -781,13 +781,23 @@ final class SiteplanVisualStatusServiceTest extends CIUnitTestCase
             [
                 'key' => 'produksi',
                 'label' => 'Produksi',
-                'segments' => [['config_name' => 'Akad Subsidi', 'ratio' => 1.0]],
+                'segments' => [[
+                    'config_name' => 'Bangunan 100%',
+                    'ratio' => 1.0,
+                    'color_config_name' => 'Akad Subsidi',
+                    'legend_color_config_names' => ['Akad Subsidi', 'Akad Komersil'],
+                ]],
                 'markers' => [],
             ],
             [
                 'key' => 'keuangan',
                 'label' => 'Keuangan',
-                'segments' => [['config_name' => 'Akad Subsidi', 'ratio' => 1.0]],
+                'segments' => [[
+                    'config_name' => 'Pencairan Hasil Akad 100%',
+                    'ratio' => 1.0,
+                    'color_config_name' => 'Akad Subsidi',
+                    'legend_color_config_names' => ['Akad Subsidi', 'Akad Komersil'],
+                ]],
                 'markers' => [],
             ],
         ], $rows);
@@ -812,9 +822,13 @@ final class SiteplanVisualStatusServiceTest extends CIUnitTestCase
 
         $this->assertSame([
             ['Akad Komersil'],
-            ['Akad Komersil'],
-            ['Akad Komersil'],
+            ['Bangunan 100%'],
+            ['Pencairan Hasil Akad 100%'],
         ], array_map(static fn (array $visualRow): array => array_column($visualRow['segments'], 'config_name'), $rows));
+        $this->assertSame('Akad Komersil', $rows[1]['segments'][0]['color_config_name']);
+        $this->assertSame('Akad Komersil', $rows[2]['segments'][0]['color_config_name']);
+        $this->assertSame(['Akad Subsidi', 'Akad Komersil'], $rows[1]['segments'][0]['legend_color_config_names']);
+        $this->assertSame(['Akad Subsidi', 'Akad Komersil'], $rows[2]['segments'][0]['legend_color_config_names']);
         $this->assertSame([[], [], []], array_column($rows, 'markers'));
         $this->assertSame([
             'config_name' => 'Akad Komersil',
@@ -835,9 +849,11 @@ final class SiteplanVisualStatusServiceTest extends CIUnitTestCase
         $bookingRows = $this->service->buildRows($bookingRow);
         $this->assertSame([
             ['Akad Subsidi'],
-            ['Akad Subsidi'],
-            ['Akad Subsidi'],
+            ['Bangunan 100%'],
+            ['Pencairan Hasil Akad 100%'],
         ], array_map(static fn (array $visualRow): array => array_column($visualRow['segments'], 'config_name'), $bookingRows));
+        $this->assertSame('Akad Subsidi', $bookingRows[1]['segments'][0]['color_config_name']);
+        $this->assertSame('Akad Subsidi', $bookingRows[2]['segments'][0]['color_config_name']);
         $this->assertSame([[], [], []], array_column($bookingRows, 'markers'));
         $this->assertSame([
             'config_name' => 'Akad Subsidi',
@@ -857,9 +873,11 @@ final class SiteplanVisualStatusServiceTest extends CIUnitTestCase
         $akadRows = $this->service->buildRows($akadRow);
         $this->assertSame([
             ['Akad Komersil'],
-            ['Akad Komersil'],
-            ['Akad Komersil'],
+            ['Bangunan 100%'],
+            ['Pencairan Hasil Akad 100%'],
         ], array_map(static fn (array $visualRow): array => array_column($visualRow['segments'], 'config_name'), $akadRows));
+        $this->assertSame('Akad Komersil', $akadRows[1]['segments'][0]['color_config_name']);
+        $this->assertSame('Akad Komersil', $akadRows[2]['segments'][0]['color_config_name']);
         $this->assertSame([[], [], []], array_column($akadRows, 'markers'));
         $this->assertSame([
             'config_name' => 'Akad Komersil',

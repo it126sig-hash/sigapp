@@ -139,7 +139,7 @@ class SiteplanRepository
     public function getJalansByProyek(int $idProyek): array
     {
         return $this->jalanModel
-            ->select('id_jalan, nama_jalan, nama_cluster')
+            ->select('id_jalan, jalan.id_cluster, nama_jalan, nama_cluster')
             ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
             ->where('cluster.id_proyek', $idProyek)
             ->findAll();
