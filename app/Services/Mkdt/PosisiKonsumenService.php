@@ -59,7 +59,7 @@ class PosisiKonsumenService
      * @param array<int|string, mixed> $userGroups
      * @return array<string, mixed>
      */
-    public function getIndexData(?string $status, int $userId, array $userGroups): array
+    public function getIndexData(?string $status, int $userId, array $userGroups, ?int $idProyek = null): array
     {
         $normalizedStatus = ($status !== null && trim($status) !== '') ? trim($status) : null;
 
@@ -70,10 +70,29 @@ class PosisiKonsumenService
             $viewContent = 'kavling/list-kavling-batal';
         }
 
-        $proyek = $this->getActiveProyekService()->resolveAndGet();
+        $roleId = $this->resolveRoleIdFromGroups($userGroups);
+        if ($roleId <= 0) {
+            $roleId = $this->resolveCurrentRoleId();
+        }
+        $isAdmin = $this->hasAnyGroup($userGroups, ['1']) || $roleId === 1;
+
+        $proyek = null;
+        if ($idProyek !== null && $idProyek > 0) {
+            if ($isAdmin || $userId <= 0 || $this->getActiveProyekService()->userCanAccess($idProyek, $userId)) {
+                $proyek = $this->posisiKonsumenRepo->getProyekById($idProyek);
+            }
+        }
+        if (!$proyek) {
+            $proyek = $this->getActiveProyekService()->resolveAndGet();
+        }
         if (!$proyek) {
             $proyek = $this->posisiKonsumenRepo->getFirstProyek();
         }
+
+        $activeProyekId = $proyek ? (int) ($proyek->id_proyek ?? 0) : null;
+        $clusters       = $activeProyekId ? $this->posisiKonsumenRepo->getClustersByProyek($activeProyekId) : [];
+        $jalans         = $activeProyekId ? $this->posisiKonsumenRepo->getJalansByProyek($activeProyekId) : [];
+        $actionItems    = $this->siteplanMenuService->getActionItemsForList($roleId);
 
         $pph   = $this->posisiKonsumenRepo->getPphList();
         $ppn   = $this->posisiKonsumenRepo->getPpnList();
@@ -111,12 +130,26 @@ class PosisiKonsumenService
 
         $viewData['has_akses'] = $hasAkses;
 
+        $permissions = [
+            'role_id'            => $roleId,
+            'is_admin'           => $isAdmin,
+            'can_tambah'         => count($actionItems) > 0 || $isAdmin,
+            'can_nup'            => $this->hasAnyGroup($userGroups, ['1', '3', '4', '8']),
+            'can_export'         => true,
+            'can_pindah_kavling' => $this->hasAnyGroup($userGroups, ['1', '4']),
+            'can_tarik_nup'      => $this->hasAnyGroup($userGroups, ['1', '4']),
+        ];
+
         return [
             'content' => $viewContent,
             'data'    => $viewData,
             'meta'    => [
                 'proyek'              => $proyek,
-                'active_proyek_id'    => $proyek ? (int) ($proyek->id_proyek ?? 0) : null,
+                'active_proyek_id'    => $activeProyekId,
+                'clusters'            => $clusters,
+                'jalans'              => $jalans,
+                'action_items'        => $actionItems,
+                'permissions'         => $permissions,
                 'pph'                 => $pph,
                 'ppn'                 => $ppn,
                 'li_keu'              => $liKeu,
@@ -184,6 +217,25 @@ class PosisiKonsumenService
         return false;
     }
 
+    /**
+     * @param array<int|string, mixed> $userGroups
+     */
+    private function resolveRoleIdFromGroups(array $userGroups): int
+    {
+        $isList = array_is_list($userGroups);
+
+        foreach ($userGroups as $key => $value) {
+            if (is_numeric($value) && (int) $value > 0) {
+                return (int) $value;
+            }
+            if (!$isList && is_int($key) && $key > 0) {
+                return $key;
+            }
+        }
+
+        return 0;
+    }
+
     private function resolveCurrentRoleId(): int
     {
         if (!function_exists('user') || !user()) {
@@ -207,24 +259,68 @@ class PosisiKonsumenService
         return $this->actionMenuItems;
     }
 
+    private function normalizeNullableId(mixed $value): ?int
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        $id = (int) $value;
+
+        return $id > 0 ? $id : null;
+    }
+
+    private function normalizeTipeManual(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $trimmed = trim((string) $value);
+
+        return $trimmed !== '' ? $trimmed : null;
+    }
+
+    private function resolveRowStatusKavling(object $row, bool $isBatal = false): string
+    {
+        if (
+            $isBatal
+            || strtolower(trim((string) ($row->status_mkdt ?? ''))) === 'batal'
+            || (int) ($row->is_batal ?? 0) === 1
+        ) {
+            return 'batal';
+        }
+        if ((int) ($row->akad ?? 0) === 1) {
+            return 'akad';
+        }
+        if ((int) ($row->akad_indent ?? 0) === 1) {
+            return 'indent';
+        }
+
+        return 'aktif';
+    }
+
     private function buildPoskonRowPayload(object $row): array
     {
         return [
-            'id_kavling'   => $row->id_kavling ?? null,
-            'id_mkdt'      => $row->id_mkdt ?? null,
-            'id_keuangan'  => $row->id_keuangan ?? null,
-            'id_legal'     => $row->id_legal ?? null,
-            'id_produksi'  => $row->id_produksi ?? null,
-            'id_hargajual' => $row->id_hargajual ?? null,
-            'nama_jalan'   => $row->nama_jalan ?? '',
-            'no_kavling'   => $row->no_kavling ?? '',
-            'no_tipe_rumah'=> $row->no_tipe_rumah ?? '',
-            'tipe_rumah'   => $row->tipe_rumah ?? '',
-            'harga_akhir'  => $row->harga_akhir ?? null,
-            'kode_referal' => $row->kode_referal ?? '',
-            'id_proyek'    => $row->id_proyek ?? null,
-            'nama_proyek'  => $row->nama_proyek ?? '',
-            'uadd_by'      => $row->uadd_by ?? '',
+            'id_kavling'    => $this->normalizeNullableId($row->id_kavling ?? null),
+            'id_mkdt'       => $this->normalizeNullableId($row->id_mkdt ?? null),
+            'id_keuangan'   => $this->normalizeNullableId($row->id_keuangan ?? null),
+            'id_legal'      => $this->normalizeNullableId($row->id_legal ?? null),
+            'id_produksi'   => $this->normalizeNullableId($row->id_produksi ?? null),
+            'id_hargajual'  => $this->normalizeNullableId($row->id_hargajual ?? null),
+            'status_mkdt'   => (string) ($row->status_mkdt ?? ''),
+            'nama_cluster'  => (string) ($row->nama_cluster ?? ''),
+            'nama_jalan'    => $row->nama_jalan ?? '',
+            'no_kavling'    => $row->no_kavling ?? '',
+            'no_tipe_rumah' => $row->no_tipe_rumah ?? '',
+            'tipe_rumah'    => $row->tipe_rumah ?? '',
+            'tipe_manual'   => $this->normalizeTipeManual($row->tipe_manual ?? null),
+            'harga_akhir'   => $row->harga_akhir ?? null,
+            'kode_referal'  => $row->kode_referal ?? '',
+            'id_proyek'     => $this->normalizeNullableId($row->id_proyek ?? null),
+            'nama_proyek'   => $row->nama_proyek ?? '',
+            'uadd_by'       => $row->uadd_by ?? '',
         ];
     }
 
@@ -330,8 +426,8 @@ class PosisiKonsumenService
     public function getRawDataTables(array $params, ?string $status = null): array
     {
         $draw       = (int) ($params['draw'] ?? 1);
-        $rowNumber  = max(0, (int) ($params['start'] ?? 0));
         $repoResult = $this->posisiKonsumenRepo->getRawDataTables($params, $status);
+        $rowNumber  = max(0, (int) ($repoResult['start'] ?? $params['start'] ?? 0));
 
         $items = [];
         foreach ($repoResult['rows'] as $row) {
@@ -360,20 +456,24 @@ class PosisiKonsumenService
             $items[] = [
                 'no'                       => ++$rowNumber,
                 'id_kavling'               => (int) ($row->id_kavling ?? 0),
-                'id_mkdt'                  => (int) ($row->id_mkdt ?? 0),
-                'id_keuangan'              => $row->id_keuangan !== null ? (int) $row->id_keuangan : null,
-                'id_legal'                 => $row->id_legal !== null ? (int) $row->id_legal : null,
-                'id_produksi'              => $row->id_produksi !== null ? (int) $row->id_produksi : null,
-                'id_hargajual'             => $row->id_hargajual !== null ? (int) $row->id_hargajual : null,
-                'id_proyek'                => $row->id_proyek !== null ? (int) $row->id_proyek : null,
+                'id_mkdt'                  => $this->normalizeNullableId($row->id_mkdt ?? null),
+                'id_keuangan'              => $this->normalizeNullableId($row->id_keuangan ?? null),
+                'id_legal'                 => $this->normalizeNullableId($row->id_legal ?? null),
+                'id_produksi'              => $this->normalizeNullableId($row->id_produksi ?? null),
+                'id_hargajual'             => $this->normalizeNullableId($row->id_hargajual ?? null),
+                'id_proyek'                => $this->normalizeNullableId($row->id_proyek ?? null),
                 'nama_proyek'              => (string) ($row->nama_proyek ?? ''),
-                'id_cluster'               => $row->id_cluster !== null ? (int) $row->id_cluster : null,
-                'id_jalan'                 => $row->id_jalan !== null ? (int) $row->id_jalan : null,
+                'id_cluster'               => $this->normalizeNullableId($row->id_cluster ?? null),
+                'nama_cluster'             => (string) ($row->nama_cluster ?? ''),
+                'id_jalan'                 => $this->normalizeNullableId($row->id_jalan ?? null),
                 'nama_jalan'               => (string) ($row->nama_jalan ?? ''),
                 'no_kavling'               => (string) ($row->no_kavling ?? ''),
                 'id_tipe'                  => $row->id_tipe ?? null,
                 'tipe_rumah'               => (string) ($row->tipe_rumah ?? ''),
                 'no_tipe_rumah'            => (string) ($row->no_tipe_rumah ?? ''),
+                'tipe_manual'              => $this->normalizeTipeManual($row->tipe_manual ?? null),
+                'status_mkdt'              => (string) ($row->status_mkdt ?? ''),
+                'status_kavling'           => $this->resolveRowStatusKavling($row),
                 'lb'                       => $row->lb !== null ? (float) $row->lb : null,
                 'lt'                       => $row->lt !== null ? (float) $row->lt : null,
                 'harga_akhir'              => $row->harga_akhir !== null ? (float) $row->harga_akhir : null,
@@ -432,6 +532,7 @@ class PosisiKonsumenService
             'recordsFiltered' => $repoResult['recordsFiltered'],
             'items'           => $items,
             'data'            => $items,
+            'meta'            => $this->buildPaginationMeta($repoResult, $params),
         ];
     }
 
@@ -477,8 +578,8 @@ class PosisiKonsumenService
     public function getRawDataTablesBatal(array $params): array
     {
         $draw       = (int) ($params['draw'] ?? 1);
-        $rowNumber  = max(0, (int) ($params['start'] ?? 0));
         $repoResult = $this->posisiKonsumenRepo->getRawDataTablesBatal($params);
+        $rowNumber  = max(0, (int) ($repoResult['start'] ?? $params['start'] ?? 0));
 
         $items = [];
         foreach ($repoResult['rows'] as $row) {
@@ -489,15 +590,22 @@ class PosisiKonsumenService
             $items[] = [
                 'no'                      => ++$rowNumber,
                 'id_kavling'              => (int) ($row->id_kavling ?? 0),
-                'id_mkdt'                 => (int) ($row->id_mkdt ?? 0),
-                'id_proyek'               => $row->id_proyek !== null ? (int) $row->id_proyek : null,
+                'id_mkdt'                 => $this->normalizeNullableId($row->id_mkdt ?? null),
+                'id_proyek'               => $this->normalizeNullableId($row->id_proyek ?? null),
+                'id_cluster'              => $this->normalizeNullableId($row->id_cluster ?? null),
+                'nama_cluster'            => (string) ($row->nama_cluster ?? ''),
+                'id_jalan'                => $this->normalizeNullableId($row->id_jalan ?? null),
                 'jenis_batal'             => $amounts['jenis_batal'],
                 'no_nup'                  => (string) ($row->no_nup ?? ''),
                 'nama_proyek'             => (string) ($row->nama_proyek ?? ''),
                 'nama_jalan'              => (string) ($row->nama_jalan ?? ''),
                 'no_kavling'              => (string) ($row->no_kavling ?? ''),
+                'id_tipe'                 => $row->id_tipe ?? null,
                 'tipe_rumah'              => (string) ($row->tipe_rumah ?? ''),
                 'no_tipe_rumah'           => (string) ($row->no_tipe_rumah ?? ''),
+                'tipe_manual'             => $this->normalizeTipeManual($row->tipe_manual ?? null),
+                'status_mkdt'             => (string) ($row->status_mkdt ?? 'Batal'),
+                'status_kavling'          => $this->resolveRowStatusKavling($row, true),
                 'nama_konsumen'           => (string) ($row->nama_konsumen ?? ''),
                 'booking_tgl'             => $row->booking_tgl ?? null,
                 'booking_tgl_formatted'   => $this->format_tgl($row->booking_tgl ?? null),
@@ -526,6 +634,31 @@ class PosisiKonsumenService
             'recordsFiltered' => $repoResult['recordsFiltered'],
             'items'           => $items,
             'data'            => $items,
+            'meta'            => $this->buildPaginationMeta($repoResult, $params),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $repoResult
+     * @param array<string, mixed> $params
+     * @return array{page: int, per_page: int, total: int, last_page: int}
+     */
+    private function buildPaginationMeta(array $repoResult, array $params): array
+    {
+        $total   = max(0, (int) ($repoResult['recordsFiltered'] ?? 0));
+        $perPage = (int) ($repoResult['per_page'] ?? ($params['per_page'] ?? $params['length'] ?? 10));
+        if ($perPage <= 0) {
+            $perPage = $total > 0 ? $total : 10;
+        }
+
+        $page     = max(1, (int) ($repoResult['page'] ?? ($params['page'] ?? 1)));
+        $lastPage = max(1, (int) ceil($total / $perPage));
+
+        return [
+            'page'      => $page,
+            'per_page'  => $perPage,
+            'total'     => $total,
+            'last_page' => $lastPage,
         ];
     }
 

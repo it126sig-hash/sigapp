@@ -25,6 +25,9 @@ class PosisiKonsumenRepository
     }
     public function getBaseQuery($status = "Booking")
     {
+        $hasTipeManual  = $this->db->tableExists('kavling') && $this->db->fieldExists('tipe_manual', 'kavling');
+        $hasNamaCluster = $this->db->tableExists('cluster') && $this->db->fieldExists('nama_cluster', 'cluster');
+
         //pembagian um, adm, bb itu masih per field table, seharusnya di ubah ke dinamis agar sesuai dengan summary table
         //per tnalggal 29 des 2025, untuk sementara sbum di jadikan diskon uang muka(perlu konfirmasi ke mkdt/keuangan)
         //st jalan adalah status listrik
@@ -91,8 +94,11 @@ class PosisiKonsumenRepository
             b.username as uedit_by,
             produksi.lpa_tanggal,
             proyek.id_proyek,
-            proyek.nama_proyek
+            proyek.nama_proyek,
+            mkdt.status_mkdt
             ')
+            ->select($hasTipeManual ? 'kavling.tipe_manual' : 'NULL as tipe_manual', false)
+            ->select($hasNamaCluster ? 'cluster.nama_cluster' : "'' as nama_cluster", false)
             ->join('kavling', "kavling.id_mkdt = mkdt.id_mkdt")
             ->join('hargajual', "mkdt.id_hargajual = hargajual.id")
             ->join('list_bank', 'list_bank.id = mkdt.id_bank', 'left')
@@ -122,6 +128,9 @@ class PosisiKonsumenRepository
     }
     public function getQueryBatal()
     {
+        $hasTipeManual  = $this->db->tableExists('kavling') && $this->db->fieldExists('tipe_manual', 'kavling');
+        $hasNamaCluster = $this->db->tableExists('cluster') && $this->db->fieldExists('nama_cluster', 'cluster');
+
         return $this->db->table('mkdt')
             ->select("
             jalan.nama_jalan,
@@ -178,6 +187,9 @@ class PosisiKonsumenRepository
             ->select('COALESCE(mkdt.booking_fee, 0) as booking_fee', false)
             ->select('COALESCE(mps.total_booking, 0) as total_booking', false)
             ->select("CASE WHEN (mkdt.id_kavling IS NULL OR mkdt.id_kavling = 0) THEN 'NUP' ELSE 'Kavling' END as jenis_batal", false)
+            ->select('mkdt.status_mkdt')
+            ->select($hasTipeManual ? 'kavling.tipe_manual' : 'NULL as tipe_manual', false)
+            ->select($hasNamaCluster ? 'cluster.nama_cluster' : "'' as nama_cluster", false)
             ->join('kavling', "kavling.id_kavling = mkdt.id_kavling", 'left')
             ->join('hargajual', "mkdt.id_hargajual = hargajual.id", 'left')
             ->join('produksi', "kavling.id_produksi = produksi.id_produksi", 'left')
@@ -236,6 +248,57 @@ class PosisiKonsumenRepository
             ->getRow();
 
         return $row ?: null;
+    }
+
+    public function getProyekById(int $idProyek): ?object
+    {
+        if ($idProyek <= 0) {
+            return null;
+        }
+
+        $row = $this->db->table('proyek')
+            ->where('id_proyek', $idProyek)
+            ->get()
+            ->getRow();
+
+        return $row ?: null;
+    }
+
+    /**
+     * @return array<int, object>
+     */
+    public function getClustersByProyek(int $idProyek): array
+    {
+        if ($idProyek <= 0 || !$this->db->tableExists('cluster')) {
+            return [];
+        }
+
+        return $this->db->table('cluster')
+            ->select('id_cluster, id_proyek, nama_cluster')
+            ->where('id_proyek', $idProyek)
+            ->orderBy('nama_cluster', 'ASC')
+            ->orderBy('id_cluster', 'ASC')
+            ->get()
+            ->getResult();
+    }
+
+    /**
+     * @return array<int, object>
+     */
+    public function getJalansByProyek(int $idProyek): array
+    {
+        if ($idProyek <= 0 || !$this->db->tableExists('jalan') || !$this->db->tableExists('cluster')) {
+            return [];
+        }
+
+        return $this->db->table('jalan')
+            ->select('jalan.id_jalan, jalan.id_cluster, jalan.nama_jalan, cluster.nama_cluster')
+            ->join('cluster', 'cluster.id_cluster = jalan.id_cluster')
+            ->where('cluster.id_proyek', $idProyek)
+            ->orderBy('jalan.nama_jalan', 'ASC')
+            ->orderBy('jalan.id_jalan', 'ASC')
+            ->get()
+            ->getResult();
     }
 
     /**
@@ -367,7 +430,7 @@ class PosisiKonsumenRepository
      * Raw DataTables query untuk posisi konsumen aktif/akad (?format=raw).
      *
      * @param array<string, mixed> $params
-     * @return array{recordsTotal: int, recordsFiltered: int, rows: array<int, object>}
+     * @return array{recordsTotal: int, recordsFiltered: int, rows: array<int, object>, start: int, page: int, per_page: int}
      */
     public function getRawDataTables(array $params, ?string $status = null): array
     {
@@ -383,8 +446,9 @@ class PosisiKonsumenRepository
         $useStatusKavlingFilter = $hasExplicitStatusKavling || (!$isLegacyAkadRoute && !$hasLegacyAkadParams);
         $baseStatus             = $useStatusKavlingFilter ? null : $this->resolveBaseStatus($status);
         $search                 = $this->extractSearchValue($params);
-        $start                  = max(0, (int) ($params['start'] ?? 0));
-        $length                 = isset($params['length']) ? (int) $params['length'] : 10;
+        $pagination             = $this->resolvePagination($params);
+        $start                  = $pagination['start'];
+        $length                 = $pagination['length'];
 
         $totalBuilder = $this->getBaseQuery($baseStatus);
         $this->applyBaseFilters($totalBuilder, $params, $useStatusKavlingFilter);
@@ -409,6 +473,11 @@ class PosisiKonsumenRepository
             'recordsTotal'    => $recordsTotal,
             'recordsFiltered' => $recordsFiltered,
             'rows'            => $dataBuilder->get()->getResult(),
+            'start'           => $start,
+            'page'            => $pagination['page'],
+            'per_page'        => $pagination['per_page'] > 0
+                ? $pagination['per_page']
+                : ($recordsFiltered > 0 ? $recordsFiltered : 10),
         ];
     }
 
@@ -416,13 +485,14 @@ class PosisiKonsumenRepository
      * Raw DataTables query untuk posisi konsumen batal (?format=raw).
      *
      * @param array<string, mixed> $params
-     * @return array{recordsTotal: int, recordsFiltered: int, rows: array<int, object>}
+     * @return array{recordsTotal: int, recordsFiltered: int, rows: array<int, object>, start: int, page: int, per_page: int}
      */
     public function getRawDataTablesBatal(array $params): array
     {
-        $search = $this->extractSearchValue($params);
-        $start  = max(0, (int) ($params['start'] ?? 0));
-        $length = isset($params['length']) ? (int) $params['length'] : 10;
+        $search     = $this->extractSearchValue($params);
+        $pagination = $this->resolvePagination($params);
+        $start      = $pagination['start'];
+        $length     = $pagination['length'];
 
         $totalBuilder = $this->getQueryBatal();
         $this->applyBatalFilters($totalBuilder, $params);
@@ -447,6 +517,58 @@ class PosisiKonsumenRepository
             'recordsTotal'    => $recordsTotal,
             'recordsFiltered' => $recordsFiltered,
             'rows'            => $dataBuilder->get()->getResult(),
+            'start'           => $start,
+            'page'            => $pagination['page'],
+            'per_page'        => $pagination['per_page'] > 0
+                ? $pagination['per_page']
+                : ($recordsFiltered > 0 ? $recordsFiltered : 10),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     * @return array{start: int, length: int, page: int, per_page: int}
+     */
+    private function resolvePagination(array $params): array
+    {
+        $hasPage    = isset($params['page']) && $params['page'] !== '' && is_numeric($params['page']);
+        $hasPerPage = isset($params['per_page']) && $params['per_page'] !== '' && is_numeric($params['per_page']);
+
+        if ($hasPerPage) {
+            $perPage = max(1, min(200, (int) $params['per_page']));
+        } elseif (isset($params['length']) && $params['length'] !== '' && is_numeric($params['length'])) {
+            $perPage = (int) $params['length'];
+        } else {
+            $perPage = 10;
+        }
+
+        if ($hasPage) {
+            $page  = max(1, (int) $params['page']);
+            $limit = $perPage > 0 ? $perPage : 10;
+
+            return [
+                'start'    => ($page - 1) * $limit,
+                'length'   => $limit,
+                'page'     => $page,
+                'per_page' => $limit,
+            ];
+        }
+
+        $start = max(0, (int) ($params['start'] ?? 0));
+        if ($perPage > 0) {
+            return [
+                'start'    => $start,
+                'length'   => $perPage,
+                'page'     => (int) floor($start / $perPage) + 1,
+                'per_page' => $perPage,
+            ];
+        }
+
+        return [
+            'start'    => $start,
+            'length'   => $perPage,
+            'page'     => 1,
+            'per_page' => 0,
         ];
     }
 
@@ -554,6 +676,7 @@ class PosisiKonsumenRepository
             'jalan.nama_jalan',
             'kavling.no_kavling',
             'hargajual.id_tipe',
+            'tipe.tipe_rumah',
             'konsumen.nama_konsumen',
             'konsumen.kode_referal',
             'konsumen.sales',
@@ -575,6 +698,13 @@ class PosisiKonsumenRepository
             'legal.pbb_pecah_nop',
             'mkdt.keterangan_status',
         ];
+
+        if ($this->db->tableExists('kavling') && $this->db->fieldExists('tipe_manual', 'kavling')) {
+            $searchableColumns[] = 'kavling.tipe_manual';
+        }
+        if ($this->db->tableExists('cluster') && $this->db->fieldExists('nama_cluster', 'cluster')) {
+            $searchableColumns[] = 'cluster.nama_cluster';
+        }
 
         $builder->groupStart();
         foreach ($searchableColumns as $index => $column) {
@@ -663,6 +793,13 @@ class PosisiKonsumenRepository
             'mkdt.booking_tgl',
             'mkdt.is_kpr',
         ];
+
+        if ($this->db->tableExists('kavling') && $this->db->fieldExists('tipe_manual', 'kavling')) {
+            $searchableColumns[] = 'kavling.tipe_manual';
+        }
+        if ($this->db->tableExists('cluster') && $this->db->fieldExists('nama_cluster', 'cluster')) {
+            $searchableColumns[] = 'cluster.nama_cluster';
+        }
 
         $builder->groupStart();
         foreach ($searchableColumns as $index => $column) {

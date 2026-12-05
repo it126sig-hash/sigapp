@@ -27,11 +27,25 @@ class PosisiKonsumenController extends BaseApiController
             $userGroups = array_map('strval', array_keys(user()->getRoles()));
         }
 
-        $status    = $this->request->getVar('status');
+        $payload     = $this->readRequestData();
+        $status      = $payload['status'] ?? $this->request->getVar('status');
+        $rawIdProyek = $payload['id_proyek'] ?? $this->request->getVar('id_proyek');
+
+        $idProyek = null;
+        if ($rawIdProyek !== null && $rawIdProyek !== '') {
+            if (!is_numeric($rawIdProyek) || (int) $rawIdProyek <= 0) {
+                return $this->error('Parameter id_proyek tidak valid.', 422, [
+                    'id_proyek' => 'Parameter id_proyek harus berupa angka positif.',
+                ]);
+            }
+            $idProyek = (int) $rawIdProyek;
+        }
+
         $indexData = $this->posisiKonsumenService->getIndexData(
             $status !== null ? (string) $status : null,
             $userId,
-            $userGroups
+            $userGroups,
+            $idProyek
         );
 
         return $this->success($indexData['meta'], 'Metadata posisi konsumen berhasil diambil');
@@ -45,6 +59,12 @@ class PosisiKonsumenController extends BaseApiController
             $params = $this->readRequestData();
             if (!isset($params['search'])) {
                 $params['search'] = ['value' => '', 'regex' => false];
+            }
+            if (empty($params['id_proyek'])) {
+                $headerProyekId = $this->request->header('X-Project-Id')?->getValue();
+                if ($headerProyekId !== null && is_numeric($headerProyekId) && (int) $headerProyekId > 0) {
+                    $params['id_proyek'] = (int) $headerProyekId;
+                }
             }
 
             $result = $this->posisiKonsumenService->getRawDataTables(
@@ -71,6 +91,12 @@ class PosisiKonsumenController extends BaseApiController
             $params = $this->readRequestData();
             if (!isset($params['search'])) {
                 $params['search'] = ['value' => '', 'regex' => false];
+            }
+            if (empty($params['id_proyek'])) {
+                $headerProyekId = $this->request->header('X-Project-Id')?->getValue();
+                if ($headerProyekId !== null && is_numeric($headerProyekId) && (int) $headerProyekId > 0) {
+                    $params['id_proyek'] = (int) $headerProyekId;
+                }
             }
 
             $result = $this->posisiKonsumenService->getRawDataTablesBatal($params);
