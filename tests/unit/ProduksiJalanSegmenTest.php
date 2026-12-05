@@ -354,6 +354,62 @@ final class ProduksiJalanSegmenTest extends CIUnitTestCase
         $this->assertSame(0, (int) $otherAfterDeleteAll->progres);
     }
 
+    public function testGetJalanSegmentsSupportsHistoryLimitUpTo200AndIdSegmenFilter(): void
+    {
+        $seg1 = $this->service->saveJalanSegment([
+            'id_others'   => 50,
+            'nama_segmen' => 'Segmen Satu',
+            'titik_awal'  => 0,
+            'titik_akhir' => 30,
+            'progres'     => 40,
+        ], [], 7);
+        $seg2 = $this->service->saveJalanSegment([
+            'id_others'   => 50,
+            'nama_segmen' => 'Segmen Dua',
+            'titik_awal'  => 30,
+            'titik_akhir' => 70,
+            'progres'     => 60,
+        ], [], 7);
+
+        $seg1Id = (int) $seg1['segment']->id;
+        $seg2Id = (int) $seg2['segment']->id;
+
+        $batch = [];
+        for ($i = 1; $i <= 205; $i++) {
+            $batch[] = [
+                'id_others'       => 50,
+                'id_segmen'       => ($i % 2 === 0) ? $seg2Id : $seg1Id,
+                'titik_awal'      => 0,
+                'titik_akhir'     => 30,
+                'jenis_pekerjaan' => 'Basecourse',
+                'progres'         => 50,
+                'keterangan'      => 'Log #' . $i,
+                'add_by'          => 7,
+                'created_at'      => '2026-12-05 10:00:00',
+            ];
+        }
+        $this->testDb->table('produksi_jalan_progress_history')->insertBatch($batch);
+
+        // Default limit = 50
+        $defaultRes = $this->service->getJalanSegments(50);
+        $this->assertCount(50, $defaultRes['history']);
+
+        // Limit 200 diizinkan (sebelumnya terpotong 100 di repository)
+        $limit200Res = $this->service->getJalanSegments(50, 7, 200);
+        $this->assertCount(200, $limit200Res['history']);
+
+        // Limit > 200 di-clamp maksimal 200
+        $clampedRes = $this->service->getJalanSegments(50, 7, 350);
+        $this->assertCount(200, $clampedRes['history']);
+
+        // Filter id_segmen hanya mengembalikan history milik segmen target
+        $filteredRes = $this->service->getJalanSegments(50, 7, 200, $seg1Id);
+        $this->assertNotEmpty($filteredRes['history']);
+        foreach ($filteredRes['history'] as $row) {
+            $this->assertSame($seg1Id, (int) $row->id_segmen);
+        }
+    }
+
     public function testGetJalanSegmentsRejectsNonJalanOrMissingOtherWith404(): void
     {
         try {

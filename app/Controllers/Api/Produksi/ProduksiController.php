@@ -369,6 +369,11 @@ class ProduksiController extends BaseApiController
                 return $this->error('Proyek aktif belum dipilih', 422, ['id_proyek' => 'ID proyek wajib dipilih']);
             }
 
+            $userId = (int) (user_id() ?? 0);
+            if ($userId <= 0 || ! $this->activeProyekService->userCanAccess($idProyek, $userId)) {
+                return $this->error('Anda tidak memiliki akses ke proyek ini', 403);
+            }
+
             $items = $this->produksiService->getJalanListForProduksi($idProyek);
 
             return $this->success([
@@ -391,7 +396,21 @@ class ProduksiController extends BaseApiController
         }
 
         try {
-            $result = $this->produksiService->getJalanSegments($idOthers);
+            $data         = $this->readRequestData();
+            $userId       = (int) (user_id() ?? 0);
+            $rawLimit     = $data['history_limit'] ?? $this->request->getVar('history_limit') ?? null;
+            $historyLimit = ($rawLimit !== null && $rawLimit !== '') ? (int) $rawLimit : 50;
+            $rawIdSegmen  = $data['id_segmen'] ?? $this->request->getVar('id_segmen') ?? null;
+            $idSegmen     = ($rawIdSegmen !== null && $rawIdSegmen !== '' && (int) $rawIdSegmen > 0)
+                ? (int) $rawIdSegmen
+                : null;
+
+            $result = $this->produksiService->getJalanSegments(
+                $idOthers,
+                $userId > 0 ? $userId : null,
+                $historyLimit,
+                $idSegmen
+            );
 
             return $this->success($result, 'Data segmen jalan berhasil dimuat');
         } catch (ServiceException $e) {

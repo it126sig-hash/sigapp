@@ -581,7 +581,7 @@ class ProduksiRepository
             return [];
         }
 
-        $limit  = max(1, min(100, $limit));
+        $limit  = max(1, min(200, $limit));
         $offset = max(0, $offset);
 
         $builder = $this->db->table('produksi_jalan_progress_history h')

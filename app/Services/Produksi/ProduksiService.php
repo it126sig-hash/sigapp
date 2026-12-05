@@ -503,14 +503,21 @@ class ProduksiService
         return $rows;
     }
 
-    public function getJalanSegments(int $idOthers, ?int $userId = null): array
-    {
+    public function getJalanSegments(
+        int $idOthers,
+        ?int $userId = null,
+        int $historyLimit = 50,
+        ?int $idSegmen = null
+    ): array {
         $jalan = $this->assertJalanOther($idOthers);
         $segments = $this->repo->getJalanSegmentsByOthersId($idOthers);
         $jalan->segments = $segments;
 
+        $limit         = max(1, min(200, $historyLimit));
+        $segmentFilter = ($idSegmen !== null && $idSegmen > 0) ? $idSegmen : null;
+
         $history = $this->enrichJalanHistoryFotos(
-            $this->repo->getJalanProgressHistory($idOthers, null, 50, 0),
+            $this->repo->getJalanProgressHistory($idOthers, $segmentFilter, $limit, 0),
             ($userId !== null && $userId > 0) ? $userId : null
         );
 
