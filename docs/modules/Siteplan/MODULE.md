@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-05 08:14:22` @ `b8fe511`  
+**Last Synced:** `2026-12-05 09:08:05` @ `4fb5225`  
 
 ## Purpose
 Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial visual.
@@ -192,7 +192,7 @@ Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial
 - `app/Services/Siteplan/SiteplanDetailService.php` (1320 baris, 2 public methods)
 - `app/Services/Siteplan/SiteplanDataService.php` (153 baris, 3 public methods)
 - `app/Services/Siteplan/SiteplanUrgentService.php` (410 baris, 7 public methods)
-- `app/Services/Siteplan/SiteplanVisualStatusService.php` (443 baris, 3 public methods)
+- `app/Services/Siteplan/SiteplanVisualStatusService.php` (449 baris, 3 public methods)
 - `app/Services/Siteplan/TargetSiteplanService.php` (1385 baris, 16 public methods)
 - `app/Services/Siteplan/TargetKerjaService.php` (664 baris, 7 public methods)
 - `app/Services/Siteplan/KalendarService.php` (283 baris, 5 public methods)
