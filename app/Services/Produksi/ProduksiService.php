@@ -503,14 +503,15 @@ class ProduksiService
         return $rows;
     }
 
-    public function getJalanSegments(int $idOthers): array
+    public function getJalanSegments(int $idOthers, ?int $userId = null): array
     {
         $jalan = $this->assertJalanOther($idOthers);
         $segments = $this->repo->getJalanSegmentsByOthersId($idOthers);
         $jalan->segments = $segments;
 
         $history = $this->enrichJalanHistoryFotos(
-            $this->repo->getJalanProgressHistory($idOthers, null, 50, 0)
+            $this->repo->getJalanProgressHistory($idOthers, null, 50, 0),
+            ($userId !== null && $userId > 0) ? $userId : null
         );
 
         return [
@@ -689,7 +690,8 @@ class ProduksiService
         $savedSegment = $this->repo->getJalanSegmentById($savedSegmentId);
         $updatedJalan->segments = $segments;
         $history = $this->enrichJalanHistoryFotos(
-            $this->repo->getJalanProgressHistory($idOthers, null, 50, 0)
+            $this->repo->getJalanProgressHistory($idOthers, null, 50, 0),
+            $userId > 0 ? $userId : null
         );
 
         return [
@@ -886,12 +888,14 @@ class ProduksiService
         return null;
     }
 
-    private function enrichJalanHistoryFotos(array $history): array
+    private function enrichJalanHistoryFotos(array $history, ?int $userId = null): array
     {
         foreach ($history as $item) {
             $item->foto_urls = $this->fileAccessService->pathUrlsFromDelimitedString(
                 $item->foto ?? '',
-                'produksi_jalan_progress'
+                'produksi_jalan_progress',
+                true,
+                $userId
             );
         }
 

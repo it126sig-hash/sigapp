@@ -101,10 +101,16 @@ class SiteplanDataService
         $total = $this->othersRepository->countProgressHistory($id);
         $history = $this->othersRepository->getProgressHistory($id, $limit, $offset);
 
+        $signedUserId = isset($params['user_id']) && (int) $params['user_id'] > 0
+            ? (int) $params['user_id']
+            : null;
+
         foreach ($history as $item) {
             $item->foto_urls = $this->fileAccessService->pathUrlsFromDelimitedString(
                 $item->foto ?? '',
-                'produksi_jalan_progress'
+                'produksi_jalan_progress',
+                true,
+                $signedUserId
             );
         }
 

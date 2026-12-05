@@ -438,8 +438,14 @@ class FileAccessService
         return $rows;
     }
 
-    public function pathUrlsFromDelimitedString(?string $paths, string $source): array
-    {
+    public function pathUrlsFromDelimitedString(
+        ?string $paths,
+        string $source,
+        bool $signed = false,
+        ?int $userId = null,
+        int $expiresIn = 3600
+    ): array {
+        $resolvedUid = $signed ? $this->resolveSigningUserId($userId) : 0;
         $urls = [];
         foreach (explode(';', (string) $paths) as $path) {
             $path = trim($path);
@@ -448,13 +454,46 @@ class FileAccessService
             }
 
             try {
-                $urls[] = $this->pathUrl($source, $path);
+                $urls[] = ($signed && $resolvedUid > 0)
+                    ? $this->signedPathUrl($source, $path, $expiresIn, false, false, $resolvedUid)
+                    : $this->pathUrl($source, $path);
             } catch (RuntimeException) {
                 continue;
             }
         }
 
         return $urls;
+    }
+
+    private function resolveSigningUserId(?int $userId = null): int
+    {
+        if ($userId !== null && $userId > 0) {
+            return $userId;
+        }
+
+        if (function_exists('user_id')) {
+            try {
+                $uid = (int) (user_id() ?? 0);
+                if ($uid > 0) {
+                    return $uid;
+                }
+            } catch (\Throwable) {
+                // Fallback to session in isolated contexts
+            }
+        }
+
+        if (function_exists('session')) {
+            try {
+                $uid = (int) (session()->get('logged_in') ?? 0);
+                if ($uid > 0) {
+                    return $uid;
+                }
+            } catch (\Throwable) {
+                // Ignore in CLI / isolated contexts without session
+            }
+        }
+
+        return 0;
     }
 
     private function resolveMetadata(string $source, int $id, bool $thumbnail, ?int $signedUserId = null): array
