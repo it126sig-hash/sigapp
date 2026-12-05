@@ -33,6 +33,7 @@ Penamaan: tanggal lokal mulai + slug kebab-case (`a-z0-9-`). Pekerjaan lanjutan 
 # YYYY-MM-DD — Log Progres & Debugging: [Nama Pekerjaan]
 
 - **Tanggal Mulai:** YYYY-MM-DD
+- **Base Commit:** `<short-hash>` *(diisi dari `git rev-parse --short HEAD` saat inisialisasi)*
 - **Modul Terkait:** `[NamaModul]`
 - **Mode Tugas:** `[FEATURE | BUGFIX | REFACTOR | UI_REPORT]`
 - **Status Keseluruhan:** `IN_PROGRESS`
@@ -50,10 +51,10 @@ Penamaan: tanggal lokal mulai + slug kebab-case (`a-z0-9-`). Pekerjaan lanjutan 
 ### [YYYY-MM-DD HH:mm] Fase A — [Judul] (`[Agen]`)
 - **File:** [daftar ringkas]
 - **Temuan/Debug:** [hanya jika ada, termasuk RCA singkat]
-- **Verifikasi:** [hasil `php -l`, tes, dll]
+- **Verifikasi:** [hasil `php -l`, tes, dll] | **Commit:** `<short-hash>`
 
 ## 4. Ringkasan File Final
-- *(diisi `sigapp-docs` di Fase 4, sinkron dengan `git status --short`)*
+- *(diisi `sigapp-docs` di Fase 4, sinkron dengan `git diff --name-only <Base Commit>..HEAD` + `git status --short`)*
 ```
 
 Aturan isi log per fase: **2–4 baris**. Jangan menyalin output agen; cukup file, temuan, dan hasil verifikasi.
@@ -75,7 +76,7 @@ Aturan isi log per fase: **2–4 baris**. Jangan menyalin output agen; cukup fil
 
 ## 4. Format Laporan Akhir
 
-**LITE (≤10 baris):** hasil, file diubah, verifikasi QA (PASS + skenario), entri `MODULE.md`.
+**LITE (≤10 baris):** hasil, file diubah, verifikasi QA (PASS + skenario), entri `MODULE.md`, commit hash.
 
 **FULL:**
 ```markdown
@@ -85,4 +86,5 @@ Aturan isi log per fase: **2–4 baris**. Jangan menyalin output agen; cukup fil
 - QA: PASS — [skenario, departemen, console error 0, callers bersih, spark routes/status jika relevan]
 - Bug diperbaiki di Fase 3B: [ringkas / tidak ada]
 - Docs: work doc `docs/...md` COMPLETED; `MODULE.md` diperbarui; [MIGRATION_PROGRESS / modul-notifikasi: diperbarui / N/A]
+- Commits: [daftar short hash checkpoint per fase & docs]
 ```

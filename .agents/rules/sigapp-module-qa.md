@@ -34,11 +34,13 @@ Jika `sigapp-qa` menerbitkan sertifikat `FAIL`:
    - Bug Backend ──► dieksekusi oleh **`sigapp-engineer`**.
    - Bug Frontend/UI ──► dieksekusi oleh **`sigapp-frontend`**.
 4. **Re-Verification Loop:** `sigapp-qa` menguji ulang seluruh Gerbang 2 hingga berstatus **`PASS`**.
+   - Jika percobaan perbaikan memicu regresi/error baru, gunakan `git diff` terhadap commit checkpoint terakhir dan pulihkan file bermasalah dengan `git restore <file>`.
+   - Setelah `sigapp-qa` menerbitkan **`PASS`** atas perbaikan Fase 3B, `Master Orchestrator` wajib langsung men-commit perbaikan tersebut sebelum masuk Gerbang 4.
 
 ## 4. GERBANG 4: Perekaman Perubahan & Sinkronisasi Dokumentasi Modul (Oleh `sigapp-docs` — Fase 4)
 Dijalankan oleh `sigapp-docs` **HANYA SETELAH** sertifikat QA berstatus `PASS`:
 1. **`docs/modules/<Modul>/MODULE.md` (WAJIB SEMUA MODE):** Jalankan `php spark module:sync <Modul>` dan rekam status modul terkini beserta perubahan yang baru dilakukan, mencakup: **Routes, Controller, Service, Repository, Model, View/CSS/JS, Contract Public untuk diakses, Fungsi-Fungsi Penting (`Key Functions`), Fungsi/Route/Shim Deprecated (`Deprecated & Legacy Shims`), serta Riwayat Perubahan (`Change Log`)**.
-2. **`docs/YYYY-MM-DD-<slug-nama-pekerjaan>.md` (WAJIB SEMUA MODE):** Audit & finalisasi dokumen kerja (`Status Keseluruhan: COMPLETED`, semua fase `DONE`, entri log Fase 4, serta `Ringkasan File Final` sinkron dengan `git status --short`).
+2. **`docs/YYYY-MM-DD-<slug-nama-pekerjaan>.md` (WAJIB SEMUA MODE):** Audit & finalisasi dokumen kerja (`Status Keseluruhan: COMPLETED`, semua fase `DONE`, entri log Fase 4, serta `Ringkasan File Final` sinkron dengan gabungan commit checkpoint tugas + `git status --short`).
 3. **`docs/MIGRATION_PROGRESS.md`:** Ubah menjadi `COMPLETED` **HANYA** untuk mode `REFACTOR` modul penuh (jangan ubah untuk `FEATURE`, `BUGFIX`, atau `UI_REPORT`).
 4. **`docs/modul-notifikasi.md`:** Perbarui jika ada penambahan/perubahan notifikasi.
-5. **Git Status:** Pastikan hanya file target tugas dan dokumen relevan yang berubah.
+5. **Git Status & Commit Akhir:** Pastikan hanya file target tugas dan dokumen relevan yang berubah, lalu **Master Orchestrator** men-commit perubahan dokumen Fase 4 sehingga `git status --short` bersih.

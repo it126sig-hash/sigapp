@@ -129,15 +129,16 @@ Setiap tugas (`FEATURE`, `BUGFIX`, `REFACTOR`, maupun `UI_REPORT`) wajib terekam
 2. Pastikan **`Status Keseluruhan`** diubah menjadi `COMPLETED` (`DONE — Lulus QA Independen & Sinkronisasi Docs`).
 3. Pastikan seluruh baris pada **`## 2. Pelacak Progres per Fase`** berstatus `DONE` (termasuk fase QA `sigapp-qa` dan Docs `sigapp-docs`).
 4. Tambahkan entri log Fase 4 ber-timestamp di **`## 3. Log Progres & Debugging`** (`### [YYYY-MM-DD HH:mm] Fase 4 / ... — Sinkronisasi Dokumentasi & Katalog Modul (sigapp-docs) — DONE`) yang merangkum hasil `module:sync`, pembaruan `MODULE.md`, `MIGRATION_PROGRESS.md` (jika `REFACTOR`), dan `modul-notifikasi.md` (jika relevan).
-5. Periksa & sinkronkan **`## 4. Ringkasan File Final`** agar cocok 100% dengan output `git status --short` (atau daftar file final aktual pekerjaan).
+5. Periksa & sinkronkan **`## 4. Ringkasan File Final`** agar cocok 100% dengan gabungan seluruh file yang diubah sejak `<Base Commit>` tugas (`git diff --name-only <Base Commit>..HEAD`) ditambah perubahan kerja saat ini (`git status --short`).
 
 ---
 
-## 5. Pemeriksaan Git & Komitmen Terisolasi
+## 5. Pemeriksaan Git & Komitmen Checkpoint
 
 1. Periksa file yang termodifikasi:
    ```bash
-   git status
+   git status --short
    ```
-2. Pastikan file yang berubah **hanya** milik inventori tugas target dan dokumen terkait yang relevan.
+2. Pastikan file yang berubah **hanya** milik inventori tugas target dan dokumen terkait yang relevan (tanpa `.env`, `writable/`, atau file luar cakupan).
 3. Dilarang mencampuradukkan perubahan kode tugas/modul lain dalam satu commit yang sama.
+4. Commit checkpoint bertahap (per fase Fase 2, pasca-QA `PASS` di Fase 3B, dan commit docs akhir Fase 4) dilakukan oleh **Master Orchestrator** menggunakan `git add <file>...` selektif agar setiap unit kerja terverifikasi memiliki titik debug & restore yang bersih.

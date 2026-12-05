@@ -95,7 +95,8 @@ Ikuti [references/bugfix-playbook.md](references/bugfix-playbook.md):
 3. **Surgical Fix Sesuai Domain:**
    - **Bug Backend** (PHP error, Service/Repo/Controller/Routes): dieksekusi oleh **`sigapp-engineer`**.
    - **Bug Frontend/UI** (View, CSS, JS, Modal, ketidaksesuaian `sigapp-ui-acuan`): dieksekusi oleh **`sigapp-frontend`**.
-4. **Verifikasi Ulang oleh `sigapp-qa`:** Panggil kembali `sigapp-qa` untuk menjalankan Gerbang 2 dari awal hingga menerbitkan sertifikat **`PASS`**.
+   - Jika percobaan perbaikan memicu regresi/error baru, gunakan `git diff` terhadap commit checkpoint terakhir dan pulihkan file bermasalah dengan `git restore <file>`.
+4. **Verifikasi Ulang oleh `sigapp-qa`:** Panggil kembali `sigapp-qa` untuk menjalankan Gerbang 2 dari awal hingga menerbitkan sertifikat **`PASS`**, lalu `Master Orchestrator` wajib langsung meng-commit perbaikan tersebut sebelum masuk Gerbang 4.
 
 ---
 
@@ -111,10 +112,10 @@ Ikuti [references/docs-sync-guide.md](references/docs-sync-guide.md):
      - **Key Functions (Fungsi-Fungsi Penting):** Penjelasan method/fungsi inti per layer (validasi finansial `cleanNumeric()`, alur status, transaksi DB).
      - **Deprecated & Legacy Shims:** Daftar fungsi/endpoint/shim yang sudah deprecated (jika ada) beserta acuan fungsi/endpoint baru penggantinya.
      - **Change Log:** Catatan riwayat perubahan terbaru atas tugas yang baru diselesaikan.
-2. **Audit & Finalisasi Work Doc (`docs/YYYY-MM-DD-<slug-nama-pekerjaan>.md`) [WAJIB SEMUA MODE]:** Pastikan status akhir `COMPLETED`, seluruh baris tabel fase berstatus `DONE`, entri log Fase 4 ber-timestamp tercatat, dan `## 4. Ringkasan File Final` sinkron dengan `git status --short` (buat dari template standar jika belum ada).
+2. **Audit & Finalisasi Work Doc (`docs/YYYY-MM-DD-<slug-nama-pekerjaan>.md`) [WAJIB SEMUA MODE]:** Pastikan status akhir `COMPLETED`, seluruh baris tabel fase berstatus `DONE`, entri log Fase 4 ber-timestamp tercatat, dan `## 4. Ringkasan File Final` sinkron dengan gabungan commit checkpoint tugas (`<Base Commit>..HEAD`) + `git status --short` (buat dari template standar jika belum ada).
 3. **Update Global Ledger (`docs/MIGRATION_PROGRESS.md`) [Khusus Mode `REFACTOR`]:** Ubah status modul menjadi `COMPLETED` beserta commit/sesi dan tanggal verifikasi. *(Dilarang diubah untuk mode `FEATURE`, `BUGFIX`, atau `UI_REPORT`).*
 4. **Update `docs/modul-notifikasi.md` [Kondisional]:** Wajib diperbarui jika ada perubahan notifikasi.
-5. **Cek Isolasi Git:** Jalankan `git status --short` untuk memastikan hanya file target tugas dan dokumen relevan yang berubah.
+5. **Cek Isolasi Git & Commit Akhir:** Jalankan `git status --short` untuk memastikan hanya file target tugas dan dokumen relevan yang berubah, lalu **Master Orchestrator** melakukan commit penutup Fase 4 sehingga working tree bersih.
 
 ---
 

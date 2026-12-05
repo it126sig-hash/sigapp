@@ -97,9 +97,10 @@ Terapkan perbaikan kode sesuai rencana:
 
 ---
 
-## Langkah 5: Loop Verifikasi Hingga Hijau
+## Langkah 5: Loop Verifikasi Hingga Hijau & Checkpoint Commit
 
 1. Jalankan langkah reproduksi di Langkah 1. Pastikan error sudah tidak muncul.
 2. Jalankan kembali seluruh pengujian Playwright E2E.
 3. Jalankan `php spark module:status` untuk memastikan skor modul tetap optimal.
-4. Jika muncul bug baru, kembali ke Langkah 1 dan ulangi siklus. Jangan pernah menghentikan proses sebelum semua indikator hijau.
+4. Jika muncul bug baru atau regresi akibat perbaikan, gunakan `git diff` terhadap commit checkpoint terakhir dan kembalikan file bermasalah dengan `git restore <file>` sebelum mencoba perbaikan ulang. Jangan pernah menghentikan proses sebelum semua indikator hijau.
+5. Setelah `sigapp-qa` menerbitkan sertifikat `PASS`, Master Orchestrator segera membuat `git commit` checkpoint untuk perbaikan yang sudah terverifikasi tersebut.

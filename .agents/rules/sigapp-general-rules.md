@@ -31,3 +31,9 @@ Dalam setiap penyelesaian masalah atau penambahan fitur, selalu utamakan hal-hal
 
 ## 4. Aturan Notifikasi
 Jika perubahan menyentuh notifikasi, `sigapp-engineer` WAJIB mengikuti skill `sigapp-notifikasi`, dan `sigapp-docs` WAJIB memperbarui `docs/modul-notifikasi.md` pada Fase 4.
+
+## 5. Aturan Checkpoint Git Commit (Debugging & Restore)
+- **Komit setiap pekerjaan yang sudah oke:** Segera buat `git commit` terisolasi setelah setiap unit pekerjaan/fase lolos verifikasi (`php -l`, `node --check`, `git diff --check`, serta QA `PASS` pada tahap QA/perbaikan dan sinkronisasi docs).
+- **Stage selektif:** Periksa `git status --short` dan stage hanya file target tugas (`git add <file>...`); dilarang mengikutkan file tidak terkait, `.env`, `writable/`, atau kode yang masih error.
+- **Debugging & restore:** Gunakan `git diff` terhadap commit checkpoint terakhir saat melacak regresi, dan gunakan `git restore <file>` (bukan `git reset --hard` membabi buta) untuk memulihkan ke titik stabil bila terjadi error.
+- Dalam alur multi-agen, **Master Orchestrator** yang melakukan commit tiap gerbang terverifikasi agar histori bersih dan bebas bentrok.
