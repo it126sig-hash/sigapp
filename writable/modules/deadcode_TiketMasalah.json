@@ -1,0 +1,17 @@
+[
+    {
+        "layer": "Controller",
+        "file": "TiketMasalahController.php",
+        "name": "meta"
+    },
+    {
+        "layer": "Controller",
+        "file": "TiketMasalahController.php",
+        "name": "refInfo"
+    },
+    {
+        "layer": "Controller",
+        "file": "TiketMasalahController.php",
+        "name": "datatable"
+    }
+]

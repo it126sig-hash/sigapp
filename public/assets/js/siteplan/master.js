@@ -2263,6 +2263,14 @@ Date.prototype.toDateInputValue = (function() {
         if (typeof window.cancelProduksiOthersMove === 'function') {
             window.cancelProduksiOthersMove(true);
         }
+        if ($('#tm_container_manual_seleksi').length || $('#tm_tambah_jalan').prop('checked')) {
+            $('#tm_tambah_jalan').prop('checked', false);
+            $('#tm_container_manual_seleksi').remove();
+            $('#menu_here').css('display', '');
+            if (typeof window.syncSiteplanMainHeight === 'function') {
+                window.syncSiteplanMainHeight();
+            }
+        }
         if (typeof hapus_seleksi === 'function') {
             hapus_seleksi();
         }
@@ -6910,6 +6918,14 @@ Date.prototype.toDateInputValue = (function() {
 
         return true;
     }
+
+    window.findSiteplanLocationNode = findSiteplanLocationNode;
+    window.focusSiteplanLocation = focusSiteplanLocation;
+    window.reloadSiteplanCanvas = function(refresh) {
+        if (typeof load_kavling === 'function') {
+            load_kavling(Boolean(refresh));
+        }
+    };
 
     function findFirstJalanGapMidpointPercent(segments) {
         if (!Array.isArray(segments) || segments.length === 0) {

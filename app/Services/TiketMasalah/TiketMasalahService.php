@@ -73,6 +73,7 @@ class TiketMasalahService
             'active_project_id' => $effectiveProyekId,
             'clusters'          => $effectiveProyekId !== null ? $this->repository->getClustersByProyek($effectiveProyekId) : [],
             'kavlings'          => $effectiveProyekId !== null ? $this->repository->getKavlingsByProyek($effectiveProyekId) : [],
+            'others'            => $effectiveProyekId !== null ? $this->repository->getOthersByProyek($effectiveProyekId) : [],
             'divisions'         => $this->repository->getDivisions(),
             'creators'          => $this->repository->getCreators(),
             'users'             => $this->repository->getActiveUsers(),
@@ -197,9 +198,10 @@ class TiketMasalahService
         $items = $this->repository->getDatatables($queryParams);
         $this->hydrateRowPhotoUrls($items, $uid);
 
-        $total      = $this->repository->countDatatables($queryParams);
-        $totalAll   = $this->repository->countAll();
-        $totalPages = $total > 0 ? (int) ceil($total / $perPage) : 0;
+        $total        = $this->repository->countDatatables($queryParams);
+        $totalAll     = $this->repository->countAll();
+        $totalPages   = $total > 0 ? (int) ceil($total / $perPage) : 0;
+        $statusCounts = $this->repository->countDatatableStatusSummary($queryParams);
 
         return [
             'items' => $items,
@@ -208,10 +210,12 @@ class TiketMasalahService
                 'per_page'    => $perPage,
                 'total'       => $total,
                 'total_pages' => $totalPages,
+                'has_more'    => $page < $totalPages,
             ],
             'summary' => [
-                'total'     => $total,
-                'total_all' => $totalAll,
+                'total'         => $total,
+                'total_all'     => $totalAll,
+                'status_counts' => $statusCounts,
             ],
         ];
     }

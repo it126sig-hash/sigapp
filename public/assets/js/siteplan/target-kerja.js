@@ -2143,16 +2143,78 @@
        PANEL LIFECYCLE & DEEP-LINK
        ========================================================================= */
 
+    let closeTransitionTimer = null;
+
+    function cancelPendingDrawerClose() {
+        if (closeTransitionTimer) {
+            clearTimeout(closeTransitionTimer);
+            closeTransitionTimer = null;
+        }
+        $panel.off('transitionend.tkDrawer');
+    }
+
+    function prefersReducedMotion() {
+        return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function showPanelDrawer() {
+        cancelPendingDrawerClose();
+        $filterSide.addClass('is-tk-panel-open');
+        $filterSide.scrollTop(0);
+        $panel.prop('hidden', false);
+
+        if (prefersReducedMotion()) {
+            $panel.addClass('is-tk-visible');
+            return;
+        }
+
+        // Force reflow so browser paints initial translateX(100%) before sliding in
+        void $panel[0].offsetWidth;
+        $panel.addClass('is-tk-visible');
+    }
+
+    function hidePanelDrawer(onHidden) {
+        cancelPendingDrawerClose();
+        const finalizeClose = function () {
+            cancelPendingDrawerClose();
+            if (state.isOpen) {
+                return;
+            }
+            $panel.prop('hidden', true);
+            $filterSide.removeClass('is-tk-panel-open');
+            if (typeof onHidden === 'function') {
+                onHidden();
+            }
+        };
+
+        if (prefersReducedMotion() || $panel.prop('hidden')) {
+            $panel.removeClass('is-tk-visible');
+            finalizeClose();
+            return;
+        }
+
+        $panel.on('transitionend.tkDrawer', function (e) {
+            if (e.target === $panel[0] && e.originalEvent && e.originalEvent.propertyName === 'transform') {
+                finalizeClose();
+            }
+        });
+        closeTransitionTimer = setTimeout(finalizeClose, 320);
+        $panel.removeClass('is-tk-visible');
+    }
+
     function openPanel(skipListSwitch) {
         const proyekId = getProyekId();
         if (!proyekId) {
             showToast('warning', 'Pilih proyek aktif terlebih dahulu.');
             return false;
         }
+        if (window.SIGAPP_TIKET_MASALAH_PANEL && window.SIGAPP_TIKET_MASALAH_PANEL.state && window.SIGAPP_TIKET_MASALAH_PANEL.state.isOpen) {
+            if (window.SIGAPP_TIKET_MASALAH_PANEL.actions && typeof window.SIGAPP_TIKET_MASALAH_PANEL.actions.closePanel === 'function') {
+                window.SIGAPP_TIKET_MASALAH_PANEL.actions.closePanel();
+            }
+        }
         state.isOpen = true;
-        $filterSide.addClass('is-tk-panel-open');
-        $filterSide.scrollTop(0);
-        $panel.prop('hidden', false);
+        showPanelDrawer();
         ensureAllSelect2Initialized();
         updateCanvasPill();
         loadMeta(false);
@@ -2168,12 +2230,12 @@
             stopCanvasPickMode();
             clearCommentReply();
             state.isOpen = false;
-            switchView('list', 'Target Kerja');
-            $panel.prop('hidden', true);
-            $filterSide.removeClass('is-tk-panel-open');
-            if (typeof hooks.onPanelClosed === 'function') {
-                hooks.onPanelClosed();
-            }
+            hidePanelDrawer(function () {
+                switchView('list', 'Target Kerja');
+                if (typeof hooks.onPanelClosed === 'function') {
+                    hooks.onPanelClosed();
+                }
+            });
         });
     }
 
@@ -2211,10 +2273,14 @@
         }
         state.deepLinkHandledId = id;
 
+        if (window.SIGAPP_TIKET_MASALAH_PANEL && window.SIGAPP_TIKET_MASALAH_PANEL.state && window.SIGAPP_TIKET_MASALAH_PANEL.state.isOpen) {
+            if (window.SIGAPP_TIKET_MASALAH_PANEL.actions && typeof window.SIGAPP_TIKET_MASALAH_PANEL.actions.closePanel === 'function') {
+                window.SIGAPP_TIKET_MASALAH_PANEL.actions.closePanel();
+            }
+        }
+
         state.isOpen = true;
-        $filterSide.addClass('is-tk-panel-open');
-        $filterSide.scrollTop(0);
-        $panel.prop('hidden', false);
+        showPanelDrawer();
         ensureAllSelect2Initialized();
         updateCanvasPill();
 

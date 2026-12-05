@@ -134,7 +134,24 @@ class TiketMasalahRepository
         ];
 
         $builder = $this->db->table('tiket_masalah tm')
-            ->select(implode(",\n", $selectParts), false)
+            ->select(implode(",\n", $selectParts), false);
+
+        $this->applyDatatablesBaseJoins($builder);
+        $this->applyKavlingTipeJoins($builder, $cfg, 'k', 'm', 'hj', 'tk', 'thj');
+        $this->applyDatatablesFilters($builder, $params, true);
+
+        if (!empty($params['order_by']) && !empty($params['order_dir'])) {
+            $builder->orderBy($params['order_by'], $params['order_dir']);
+        } else {
+            $builder->orderBy('tm.created_at', 'DESC');
+        }
+
+        return $builder;
+    }
+
+    private function applyDatatablesBaseJoins(BaseBuilder $builder): void
+    {
+        $builder
             ->join('users u', 'u.id = tm.pic_user_id', 'left')
             ->join('kavling k', "k.id_kavling = tm.ref_id AND tm.ref_type = 'kavling'", 'left')
             ->join('jalan jk', 'jk.id_jalan = k.id_jalan', 'left')
@@ -142,9 +159,10 @@ class TiketMasalahRepository
             ->join('others o', "o.id = tm.ref_id AND tm.ref_type = 'others'", 'left')
             ->join('jalan jo', 'jo.id_jalan = o.id_jalan', 'left')
             ->join('cluster clo', 'clo.id_cluster = jo.id_cluster', 'left');
+    }
 
-        $this->applyKavlingTipeJoins($builder, $cfg, 'k', 'm', 'hj', 'tk', 'thj');
-
+    private function applyDatatablesFilters(BaseBuilder $builder, array $params, bool $includeStatusFilter = true): void
+    {
         if (!empty($params['search'])) {
             $search = $params['search'];
             $builder->groupStart()
@@ -160,7 +178,7 @@ class TiketMasalahRepository
                 ->groupEnd();
         }
 
-        if (!empty($params['filter_status'])) {
+        if ($includeStatusFilter && !empty($params['filter_status'])) {
             if ($params['filter_status'] === 'active') {
                 $builder->whereNotIn('tm.status', ['selesai', 'batal']);
             } else {
@@ -195,26 +213,18 @@ class TiketMasalahRepository
 
         if (!empty($params['filter_divisi'])) {
             $builder->join('auth_groups_users agu', 'agu.user_id = tm.pic_user_id', 'left')
-                    ->where('agu.group_id', $params['filter_divisi']);
+                ->where('agu.group_id', $params['filter_divisi']);
         }
 
         if (!empty($params['filter_periode'])) {
             $dates = explode(' to ', $params['filter_periode']);
             if (count($dates) == 2) {
                 $builder->where('DATE(tm.tanggal_masalah) >=', trim($dates[0]))
-                        ->where('DATE(tm.tanggal_masalah) <=', trim($dates[1]));
+                    ->where('DATE(tm.tanggal_masalah) <=', trim($dates[1]));
             } else {
                 $builder->where('DATE(tm.tanggal_masalah)', trim($dates[0]));
             }
         }
-
-        if (!empty($params['order_by']) && !empty($params['order_dir'])) {
-            $builder->orderBy($params['order_by'], $params['order_dir']);
-        } else {
-            $builder->orderBy('tm.created_at', 'DESC');
-        }
-
-        return $builder;
     }
 
     public function getDatatables(array $params): array
@@ -235,6 +245,47 @@ class TiketMasalahRepository
     public function countDatatables(array $params): int
     {
         return $this->buildDatatablesQuery($params)->countAllResults(false);
+    }
+
+    /**
+     * Hitung jumlah tiket per kelompok status mengikuti seluruh filter non-status.
+     *
+     * @return array{aktif: int, selesai: int, batal: int, semua: int}
+     */
+    public function countDatatableStatusSummary(array $params): array
+    {
+        $builder = $this->db->table('tiket_masalah tm')
+            ->select('tm.status, COUNT(*) as total', false);
+
+        $this->applyDatatablesBaseJoins($builder);
+        $this->applyDatatablesFilters($builder, $params, false);
+
+        $rows = $builder
+            ->groupBy('tm.status')
+            ->get()
+            ->getResult();
+
+        $summary = [
+            'aktif'   => 0,
+            'selesai' => 0,
+            'batal'   => 0,
+            'semua'   => 0,
+        ];
+
+        foreach ($rows as $row) {
+            $count = (int) ($row->total ?? 0);
+            $summary['semua'] += $count;
+
+            if ($row->status === 'selesai') {
+                $summary['selesai'] += $count;
+            } elseif ($row->status === 'batal') {
+                $summary['batal'] += $count;
+            } elseif ($row->status !== null) {
+                $summary['aktif'] += $count;
+            }
+        }
+
+        return $summary;
     }
 
     public function countAll(): int
@@ -425,6 +476,94 @@ class TiketMasalahRepository
         }
 
         return $rows;
+    }
+
+    /**
+     * Ambil daftar area `others` proyek aktif (join jalan -> cluster + fallback tiket_masalah.id_proyek).
+     */
+    public function getOthersByProyek(?int $idProyek): array
+    {
+        if ($idProyek === null || $idProyek <= 0 || ! $this->db->tableExists('others')) {
+            return [];
+        }
+
+        $hasScope        = $this->db->fieldExists('scope', 'others');
+        $hasJalan        = $this->db->tableExists('jalan');
+        $hasCluster      = $hasJalan && $this->db->tableExists('cluster');
+        $hasTiketMasalah = $this->db->tableExists('tiket_masalah');
+
+        if (! $hasCluster && ! $hasTiketMasalah) {
+            return [];
+        }
+
+        $hasOthersDeletedAt  = $this->db->fieldExists('deleted_at', 'others');
+        $hasJalanDeletedAt   = $hasJalan && $this->db->fieldExists('deleted_at', 'jalan');
+        $hasClusterDeletedAt = $hasCluster && $this->db->fieldExists('deleted_at', 'cluster');
+
+        $selectParts = [
+            'o.id',
+            'o.nama',
+            'o.tipe',
+            $hasScope ? 'o.scope' : 'NULL as scope',
+            'o.id_jalan',
+            $hasJalan ? 'j.nama_jalan' : 'NULL as nama_jalan',
+            $hasCluster ? 'cl.id_cluster' : 'NULL as id_cluster',
+            $hasCluster ? 'cl.nama_cluster' : 'NULL as nama_cluster',
+        ];
+
+        $builder = $this->db->table('others o')
+            ->select(implode(",\n", $selectParts), false);
+
+        if ($hasJalan) {
+            $builder->join('jalan j', 'j.id_jalan = o.id_jalan', 'left');
+        }
+        if ($hasCluster) {
+            $builder->join('cluster cl', 'cl.id_cluster = j.id_cluster', 'left');
+        }
+
+        if ($hasOthersDeletedAt) {
+            $builder->where('o.deleted_at', null);
+        }
+
+        $safeProyekId = (int) $idProyek;
+        $tmTbl        = $this->db->prefixTable('tiket_masalah');
+
+        $builder->groupStart();
+        if ($hasCluster) {
+            $builder->groupStart()
+                ->where('cl.id_proyek', $safeProyekId);
+            if ($hasJalanDeletedAt) {
+                $builder->where('j.deleted_at', null);
+            }
+            if ($hasClusterDeletedAt) {
+                $builder->where('cl.deleted_at', null);
+            }
+            $builder->groupEnd();
+        }
+
+        if ($hasTiketMasalah) {
+            $existsSql = "EXISTS (SELECT 1 FROM {$tmTbl} tm WHERE tm.ref_type = 'others' AND tm.ref_id = o.id AND tm.id_proyek = {$safeProyekId})";
+            if ($hasCluster) {
+                $builder->orWhere($existsSql, null, false);
+            } else {
+                $builder->where($existsSql, null, false);
+            }
+        }
+        $builder->groupEnd();
+
+        if ($hasCluster) {
+            $builder->orderBy('cl.nama_cluster', 'ASC');
+        }
+        if ($hasJalan) {
+            $builder->orderBy('j.nama_jalan', 'ASC');
+        }
+
+        return $builder
+            ->orderBy('o.tipe', 'ASC')
+            ->orderBy('o.nama', 'ASC')
+            ->orderBy('o.id', 'ASC')
+            ->get()
+            ->getResult();
     }
 
     public function getActiveUsers(): array

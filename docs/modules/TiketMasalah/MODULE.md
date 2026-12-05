@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-04 21:42:18` @ `676604a`  
+**Last Synced:** `2026-12-05 09:59:57` @ `45e23f3`  
 
 ## Purpose
 Pelaporan kendala lintas divisi, delegasi PIC perbaikan lapangan, foto bukti, dan tracking progres penyelesaian.
@@ -31,19 +31,13 @@ Pelaporan kendala lintas divisi, delegasi PIC perbaikan lapangan, foto bukti, da
 | Method | URI / Pattern | Tipe | Handler | Status Migrasi | Target API / Catatan |
 |---|---|---|---|---|---|
 | `GET` | `/tiket-masalah` | `Explicit` | `\App\Controllers\Web\TiketMasalah\TiketMasalahController::index` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `GET\|POST` | `/api/tiket-masalah/meta` | `Explicit` | `TiketMasalahController::meta` | 🟢 MIGRATED | Metadata opsi filter/form (`clusters`, `kavlings`, `divisions`, `creators`, `users`, `permissions`, `status_options`, `prioritas_options`) |
-| `GET\|POST` | `/api/tiket-masalah/list` | `Explicit` | `TiketMasalahController::list` | 🟢 MIGRATED | Daftar tiket per `ref_type` + `ref_id` JSON murni |
-| `GET\|POST` | `/api/tiket-masalah/detail` | `Explicit` | `TiketMasalahController::detail` | 🟢 MIGRATED | Detail tiket, foto Signed URL, & `permissions` (`can_edit`, `can_change_status`, `can_comment`, `can_pin`) |
-| `GET\|POST` | `/api/tiket-masalah/progress` | `Explicit` | `TiketMasalahController::progress` | 🟢 MIGRATED | Mendukung `?format=raw` (`items`, `total`, `has_more`, `next_offset`) & legacy `html` |
 | `POST` | `/api/tiket-masalah/store` | `Explicit` | `TiketMasalahController::store` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/tiket-masalah/update` | `Explicit` | `TiketMasalahController::update` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `POST` | `/api/tiket-masalah/add-progress` | `Explicit` | `TiketMasalahController::addProgress` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web (komentar terbuka untuk semua user login pada tiket aktif) |
-| `GET\|POST` | `/api/tiket-masalah/ref-info` | `Explicit` | `TiketMasalahController::refInfo` | 🟢 MIGRATED | Info referensi `kavling` / `others` beserta proyeksi Pakem 5.1/5.2 |
+| `POST` | `/api/tiket-masalah/add-progress` | `Explicit` | `TiketMasalahController::addProgress` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/tiket-masalah/users` | `Explicit` | `TiketMasalahController::users` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/tiket-masalah/divisions` | `Explicit` | `TiketMasalahController::divisions` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `GET` | `/api/tiket-masalah/creators` | `Explicit` | `TiketMasalahController::creators` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 | `POST` | `/api/tiket-masalah/create-others-area` | `Explicit` | `TiketMasalahController::createOthersArea` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
-| `GET\|POST` | `/api/tiket-masalah/datatable` | `Explicit` | `TiketMasalahController::datatable` | 🟢 MIGRATED | Mendukung `?format=raw` (`rows`, `pagination`, `summary`), `filter_cluster`, `filter_kavling`, & mode DataTables legacy |
 | `POST` | `/api/tiket-masalah/toggle-pin` | `Explicit` | `TiketMasalahController::togglePin` | 🟢 MIGRATED | Endpoint terstruktur di Api/Web |
 
 ### B. Public PHP Services (Backend Contract Antar-Modul)
@@ -70,10 +64,10 @@ Pelaporan kendala lintas divisi, delegasi PIC perbaikan lapangan, foto bukti, da
 - `app/Controllers/Api/TiketMasalah/TiketMasalahController.php` (450 baris, 15 public methods: `initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)`, `meta()`, `list()`, `detail()`, `progress()`, `store()`, `update($id = null)`, `addProgress()`, `togglePin()`, `refInfo()`, `users()`, `creators()`, `divisions()`, `datatable()`, `createOthersArea()`)
 
 ### Services (1)
-- `app/Services/TiketMasalah/TiketMasalahService.php` (1017 baris, 15 public methods)
+- `app/Services/TiketMasalah/TiketMasalahService.php` (1021 baris, 15 public methods)
 
 ### Repositories (1)
-- `app/Repositories/TiketMasalah/TiketMasalahRepository.php` (639 baris, 15 public methods: `getListWithSummary(string $refType, int $refId)`, `getDetailFull(int $idTiket)`, `getProgressPaginated(int $idTiket, int $limit, int $offset)`, `countProgress(int $idTiket)`, `getDatatables(array $params)`, `countDatatables(array $params)`, `countAll()`, `insertOthersArea(array $fields)`, `getUserPrimaryGroupId(int $userId)`, `getRefInfo(string $refType, int $refId)`, `getClustersByProyek(?int $idProyek)`, `getKavlingsByProyek(?int $idProyek)`, `getActiveUsers()`, `getCreators()`, `getDivisions()`)
+- `app/Repositories/TiketMasalah/TiketMasalahRepository.php` (778 baris, 17 public methods: `getListWithSummary(string $refType, int $refId)`, `getDetailFull(int $idTiket)`, `getProgressPaginated(int $idTiket, int $limit, int $offset)`, `countProgress(int $idTiket)`, `getDatatables(array $params)`, `countDatatables(array $params)`, `countDatatableStatusSummary(array $params)`, `countAll()`, `insertOthersArea(array $fields)`, `getUserPrimaryGroupId(int $userId)`, `getRefInfo(string $refType, int $refId)`, `getClustersByProyek(?int $idProyek)`, `getKavlingsByProyek(?int $idProyek)`, `getOthersByProyek(?int $idProyek)`, `getActiveUsers()`, `getCreators()`, `getDivisions()`)
 
 ### Models (4)
 - `app/Models/TiketMasalahModel.php`
@@ -86,7 +80,7 @@ Pelaporan kendala lintas divisi, delegasi PIC perbaikan lapangan, foto bukti, da
 
 ### JavaScript (2 file)
 - `public/assets/js/tiket_masalah/index.js` (313 baris)
-- `public/assets/js/siteplan/tiket-masalah.js` (1943 baris)
+- `public/assets/js/siteplan/tiket-masalah.js` (2005 baris)
 
 ### Zero-Downtime Shims (4 file)
 - `app/Controllers/Web/TiketMasalahController.php`

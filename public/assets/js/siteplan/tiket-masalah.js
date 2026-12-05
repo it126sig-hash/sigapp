@@ -10,6 +10,70 @@ $(document).ready(function() {
     let selectedFiles = []; // Antrean file gambar untuk form buat tiket
     let progressSelectedFiles = []; // Antrean file gambar untuk form add progress
 
+    function notifyTiketMasalahMutated(options) {
+        const opts = options || {};
+        if (window.SIGAPP_TIKET_MASALAH_PANEL && window.SIGAPP_TIKET_MASALAH_PANEL.actions && typeof window.SIGAPP_TIKET_MASALAH_PANEL.actions.refresh === 'function') {
+            window.SIGAPP_TIKET_MASALAH_PANEL.actions.refresh({ invalidateMeta: Boolean(opts.invalidateMeta) });
+        }
+        if (typeof window.scheduleTargetCanvasRefresh === 'function') {
+            window.scheduleTargetCanvasRefresh(200);
+        } else if (typeof window.reloadSiteplanCanvas === 'function') {
+            window.reloadSiteplanCanvas(false);
+        }
+        if (typeof window.tableTiketGlobal !== 'undefined') {
+            window.tableTiketGlobal.ajax.reload(null, false);
+        }
+    }
+
+    // --- MANUAL SELECTION ---
+    window.startTiketMasalahManualSelection = function() {
+        if (typeof toastr !== 'undefined') {
+            toastr.info("Pilih area yang akan dibuat laporan", "", { closeButton: true, tapToDismiss: false });
+        } else {
+            Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'Pilih area yang akan dibuat laporan', showConfirmButton: false, timer: 3000 });
+        }
+
+        // Sembunyikan menu bawaan
+        $('#menu_here').hide();
+        document.documentElement.style.setProperty('--siteplan-bottom-dock-height', '0px');
+        if (typeof window.syncSiteplanMainHeight === 'function') {
+            window.syncSiteplanMainHeight();
+        }
+
+        // Inject tombol manual seleksi khusus TM jika belum ada (langsung ke body agar tidak terpengaruh CSS lain)
+        if ($('#tm_container_manual_seleksi').length === 0) {
+            let html = `
+                <div id="tm_container_manual_seleksi" style="position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1060; background: white; padding: 10px 20px; border-radius: 50px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); display: flex; gap: 10px; align-items: center; border: 1px solid #ff4d4f;">
+                    <button type="button" class="btn btn-success btn-round btn-sm" id="tm_btn_selesai_seleksi_manual">
+                        <i class="fas fa-check mr-1"></i>
+                    </button>
+                    <button type="button" class="btn btn-danger btn-round btn-sm" id="tm_btn_batal_seleksi_manual">
+                        <i class="fas fa-times"></i>
+                    </button>
+
+                    <div class="border-left mx-1" style="height: 24px;"></div>
+
+                    <div class="custom-control custom-switch m-0">
+                        <input type="checkbox" value="1" class="custom-control-input" id="tm_tambah_jalan" name="tm_tambah_jalan" onchange="if($('#tambah_jalan').length === 0){ $('body').append('<input type=\\'checkbox\\' class=\\'d-none\\' id=\\'tambah_jalan\\' name=\\'tambah_jalan\\' />'); } $('#tambah_jalan').prop('checked', this.checked).trigger('change'); if(typeof hapus_seleksi === 'function') hapus_seleksi();" />
+                        <label class="custom-control-label font-weight-bold" for="tm_tambah_jalan" style="cursor: pointer; padding-top: 2px;">Manual Seleksi</label>
+                    </div>
+
+                    <div class="border-left mx-1" style="height: 24px;"></div>
+
+                    <button type="button" class="btn btn-warning btn-round btn-sm" id="tm_btn_undo_seleksi_manual" onclick="if(typeof undo_manual_selection === 'function') undo_manual_selection();">
+                        <i class="fas fa-undo"></i>
+                    </button>
+                </div>
+            `;
+            $('body').append(html);
+        } else {
+            $('#tm_container_manual_seleksi').show();
+        }
+
+        // Otomatis aktifkan mode manual seleksi
+        $('#tm_tambah_jalan').prop('checked', true).trigger('change');
+    };
+
     // --- BUKA MODAL ---
     window.openTiketMasalahAction = function() {
         if (typeof editdtt !== 'undefined' && editdtt.length > 0) {
@@ -18,52 +82,10 @@ $(document).ready(function() {
             let tipe = sh.data && sh.data.tipe ? sh.data.tipe : 'kavling';
             let refType = (tipe === 'kavling') ? 'kavling' : 'others';
             window.openTiketMasalah(refType, id);
+        } else if (window.SIGAPP_TIKET_MASALAH_PANEL && window.SIGAPP_TIKET_MASALAH_PANEL.actions && typeof window.SIGAPP_TIKET_MASALAH_PANEL.actions.openPanel === 'function') {
+            window.SIGAPP_TIKET_MASALAH_PANEL.actions.openPanel();
         } else {
-            if (typeof toastr !== 'undefined') {
-                toastr.info("Pilih area yang akan dibuat laporan", "", { closeButton: true, tapToDismiss: false });
-            } else {
-                Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'Pilih area yang akan dibuat laporan', showConfirmButton: false, timer: 3000 });
-            }
-
-            // Sembunyikan menu bawaan
-            $('#menu_here').hide();
-            document.documentElement.style.setProperty('--siteplan-bottom-dock-height', '0px');
-            if (typeof window.syncSiteplanMainHeight === 'function') {
-                window.syncSiteplanMainHeight();
-            }
-
-            // Inject tombol manual seleksi khusus TM jika belum ada (langsung ke body agar tidak terpengaruh CSS lain)
-            if ($('#tm_container_manual_seleksi').length === 0) {
-                let html = `
-                    <div id="tm_container_manual_seleksi" style="position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1060; background: white; padding: 10px 20px; border-radius: 50px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); display: flex; gap: 10px; align-items: center; border: 1px solid #ff4d4f;">
-                        <button type="button" class="btn btn-success btn-round btn-sm" id="tm_btn_selesai_seleksi_manual">
-                            <i class="fas fa-check mr-1"></i>
-                        </button>
-                        <button type="button" class="btn btn-danger btn-round btn-sm" id="tm_btn_batal_seleksi_manual">
-                            <i class="fas fa-times"></i> 
-                        </button>
-                        
-                        <div class="border-left mx-1" style="height: 24px;"></div>
-                        
-                        <div class="custom-control custom-switch m-0" >
-                            <input type="checkbox" value="1" class="custom-control-input" id="tm_tambah_jalan" name="tm_tambah_jalan" onchange="if($('#tambah_jalan').length === 0){ $('body').append('<input type=\\'checkbox\\' class=\\'d-none\\' id=\\'tambah_jalan\\' name=\\'tambah_jalan\\' />'); } $('#tambah_jalan').prop('checked', this.checked).trigger('change'); if(typeof hapus_seleksi === 'function') hapus_seleksi();" />
-                            <label class="custom-control-label font-weight-bold" for="tm_tambah_jalan" style="cursor: pointer; padding-top: 2px;">Manual Seleksi</label>
-                        </div>
-                        
-                        <div class="border-left mx-1" style="height: 24px;"></div>
-                        
-                        <button type="button" class="btn btn-warning btn-round btn-sm" id="tm_btn_undo_seleksi_manual" onclick="if(typeof undo_manual_selection === 'function') undo_manual_selection();">
-                            <i class="fas fa-undo"></i>
-                        </button>
-                    </div>
-                `;
-                $('body').append(html);
-            } else {
-                $('#tm_container_manual_seleksi').show();
-            }
-
-            // Otomatis aktifkan mode manual seleksi
-            $('#tm_tambah_jalan').prop('checked', true).trigger('change');
+            window.startTiketMasalahManualSelection();
         }
     };
 
@@ -102,7 +124,11 @@ $(document).ready(function() {
 
         // Set global points to be used on submit
         window.tmNewPoints = pointsStr;
-        
+
+        // Matikan mode tambah jalan namun tetap pertahankan titik di window.tmNewPoints
+        $('#tm_tambah_jalan').prop('checked', false);
+        $('#tambah_jalan').prop('checked', false).trigger('change');
+
         // Langsung buka form buat tiket dengan state 'new_others'
         window.openTiketMasalah('new_others', null);
 
@@ -183,11 +209,74 @@ $(document).ready(function() {
         `;
     }
 
-    window.openTiketMasalah = function(refType, refId) {
+    function openCreateTiketFormView() {
+        $('#tm_subheader_nav, #tm_audit_footer').addClass('d-none');
+        $('#view_list_tiket, #view_detail_tiket').addClass('d-none');
+        $('#form_buat_tiket').removeClass('d-none');
+
+        // Update header form untuk Buat Baru
+        window.currentEditTiketId = null;
+        $('#tm_form_subtitle_label').text('FORM LAPORAN KENDALA');
+        $('#tm_form_title_heading').text('Buat Laporan Baru');
+        $('#tm_form_status_pill').text('Formulir Lapangan')
+            .attr('class', 'badge badge-light-primary border border-primary px-3 py-1 font-weight-bold text-xs d-none d-sm-inline-block');
+        $('#btn_simpan_tiket').html('<i class="fas fa-paper-plane mr-1"></i> Simpan Tiket');
+        $('#tm_mobile_form_hero_container').html(getMobileHeroCardHtml('Formulir pelaporan kendala unit baru'));
+
+        // Reset form & file queue
+        $('#form_buat_tiket_form')[0].reset();
+        selectedFiles = [];
+        renderFilePreviews();
+
+        window.existingPhotos = [];
+        window.deletedFotoIds = [];
+        $('#tm_existing_preview_container').empty();
+        $('#btn_simpan_draft').show();
+
+        // Reset Select2
+        if ($('#tm_assigned_users').hasClass('select2-hidden-accessible')) {
+            $('#tm_assigned_users').val(null).trigger('change');
+        }
+
+        // Aktifkan initModalListener saat mengedit/mengisi form
+        if (typeof initModalListener === 'function') {
+            initModalListener('#modal_tiket_masalah');
+        }
+
+        // Initialize flatpickr on date input if available
+        if (typeof $.fn.flatpickr === 'function') {
+            $('.flatpickr').each(function() {
+                if (this._flatpickr) {
+                    this._flatpickr.clear();
+                } else {
+                    $(this).flatpickr({ dateFormat: 'Y-m-d' });
+                }
+            });
+        }
+
+        // Load & Initialize Select2 for assigned users
+        initAssignedUsersSelect2();
+
+        // Init RichText
+        if (typeof $.fn.richText === 'function') {
+            if ($('#keterangan_masalah').siblings('.richText-editor').length === 0) {
+                $('#keterangan_masalah').richText();
+            }
+            $('#keterangan_masalah').val('');
+            $('#keterangan_masalah').prev('.richText-editor').trigger('setContent', '');
+        }
+    }
+
+    window.openTiketMasalah = function(refType, refId, options) {
+        const opts = (options && typeof options === 'object') ? options : {};
+        const autoCreate = Boolean(opts.autoCreate);
+
         currentRefType = refType;
         currentRefId = refId;
+        currentRefData = null;
         selectedFiles = [];
         progressSelectedFiles = [];
+        window.currentEditTiketId = null;
 
         // Reset view & navigation
         $('#list_tiket_masalah').html('<div class="text-center p-4"><span class="spinner-border text-primary"></span></div>');
@@ -213,9 +302,20 @@ $(document).ready(function() {
             $('#tm_new_others_fields').removeClass('d-none');
             $('#tm_id_jenis, #tm_nama_others').prop('required', true);
 
-            // Reset form
+            // Reset form & header untuk Buat Baru
+            $('#tm_form_subtitle_label').text('FORM LAPORAN KENDALA');
+            $('#tm_form_title_heading').text('Buat Laporan Baru');
+            $('#tm_form_status_pill').text('Formulir Lapangan')
+                .attr('class', 'badge badge-light-primary border border-primary px-3 py-1 font-weight-bold text-xs d-none d-sm-inline-block');
+            $('#btn_simpan_tiket').html('<i class="fas fa-paper-plane mr-1"></i> Simpan Tiket');
+            $('#btn_simpan_draft').show();
+            $('#tm_mobile_form_hero_container').html(getMobileHeroCardHtml('Formulir pelaporan area baru'));
+
             $('#form_buat_tiket_form')[0].reset();
             selectedFiles = [];
+            window.existingPhotos = [];
+            window.deletedFotoIds = [];
+            $('#tm_existing_preview_container').empty();
             if (typeof renderFilePreviews === 'function') renderFilePreviews();
             
             if ($('#tm_assigned_users').hasClass('select2-hidden-accessible')) {
@@ -323,9 +423,13 @@ $(document).ready(function() {
         // Jika bukan new_others, sembunyikan fields area baru
         $('#tm_new_others_fields').addClass('d-none');
         $('#tm_id_jenis, #tm_nama_others').prop('required', false);
-        
-        $('#view_list_tiket').removeClass('d-none');
-        $('#view_detail_tiket, #form_buat_tiket').addClass('d-none');
+
+        if (autoCreate) {
+            openCreateTiketFormView();
+        } else {
+            $('#view_list_tiket').removeClass('d-none');
+            $('#view_detail_tiket, #form_buat_tiket').addClass('d-none');
+        }
 
         // Load info header
         $.ajax({
@@ -372,11 +476,16 @@ $(document).ready(function() {
                     $('#tm_hero_progress_text').text(progress + '%');
                     $('#tm_hero_progress_bar').css('width', progress + '%');
                     $('#tm_mobile_list_hero_container').html(getMobileHeroCardHtml('Daftar laporan kendala fisik unit'));
+                    if (autoCreate) {
+                        $('#tm_mobile_form_hero_container').html(getMobileHeroCardHtml('Formulir pelaporan kendala unit baru'));
+                    }
                 }
             }
         });
 
-        loadTiketList();
+        if (!autoCreate) {
+            loadTiketList();
+        }
     };
 
     window.tm_open_detail = function(idTiket, refType, refId) {
@@ -624,61 +733,7 @@ $(document).ready(function() {
     }
 
     $('#btn_show_buat_tiket').click(function() {
-        $('#tm_subheader_nav, #tm_audit_footer').addClass('d-none');
-        $('#view_list_tiket, #view_detail_tiket').addClass('d-none');
-        $('#form_buat_tiket').removeClass('d-none');
-
-        // Update header form untuk Buat Baru
-        window.currentEditTiketId = null;
-        $('#tm_form_subtitle_label').text('FORM LAPORAN KENDALA');
-        $('#tm_form_title_heading').text('Buat Laporan Baru');
-        $('#tm_form_status_pill').text('Formulir Lapangan')
-            .attr('class', 'badge badge-light-primary border border-primary px-3 py-1 font-weight-bold text-xs d-none d-sm-inline-block');
-        $('#btn_simpan_tiket').html('<i class="fas fa-paper-plane mr-1"></i> Simpan Tiket');
-        $('#tm_mobile_form_hero_container').html(getMobileHeroCardHtml('Formulir pelaporan kendala unit baru'));
-
-        // Reset form & file queue
-        $('#form_buat_tiket_form')[0].reset();
-        selectedFiles = [];
-        renderFilePreviews();
-        
-        window.existingPhotos = [];
-        window.deletedFotoIds = [];
-        $('#tm_existing_preview_container').empty();
-        $('#btn_simpan_draft').show();
-
-        // Reset Select2
-        if ($('#tm_assigned_users').hasClass('select2-hidden-accessible')) {
-            $('#tm_assigned_users').val(null).trigger('change');
-        }
-
-        // Aktifkan initModalListener saat mengedit/mengisi form
-        if (typeof initModalListener === 'function') {
-            initModalListener('#modal_tiket_masalah');
-        }
-
-        // Initialize flatpickr on date input if available
-        if (typeof $.fn.flatpickr === 'function') {
-            $('.flatpickr').each(function() {
-                if (this._flatpickr) {
-                    this._flatpickr.clear();
-                } else {
-                    $(this).flatpickr({ dateFormat: 'Y-m-d' });
-                }
-            });
-        }
-
-        // Load & Initialize Select2 for assigned users
-        initAssignedUsersSelect2();
-        
-        // Init RichText
-        if (typeof $.fn.richText === 'function') {
-            if ($('#keterangan_masalah').siblings('.richText-editor').length === 0) {
-                $('#keterangan_masalah').richText();
-            }
-            $('#keterangan_masalah').val('');
-            $('#keterangan_masalah').prev('.richText-editor').trigger('setContent', '');
-        }
+        openCreateTiketFormView();
     });
 
     $('#btn_batal_buat_tiket, #btn_batal_buat_tiket_top').click(function() {
@@ -701,6 +756,12 @@ $(document).ready(function() {
                     let prevId = window.currentEditTiketId;
                     window.currentEditTiketId = null;
                     window.loadTiketDetail(prevId);
+                } else if (currentRefType === 'new_others' || !currentRefId) {
+                    window.tmNewPoints = null;
+                    if (typeof hapus_seleksi === 'function') hapus_seleksi();
+                    $('#tm_tambah_jalan').prop('checked', false);
+                    $('#tambah_jalan').prop('checked', false).trigger('change');
+                    modalMasalah.modal('hide');
                 } else {
                     $('#view_list_tiket').removeClass('d-none');
                     loadTiketList();
@@ -986,10 +1047,15 @@ $(document).ready(function() {
                                     }
                                 }
 
+                                const createdNewOthers = Boolean(window.tmNewPoints);
+                                window.currentEditTiketId = null;
+                                window.tmNewPoints = null;
+
                                 Swal.fire('Berhasil', res.message, 'success');
                                 $('#form_buat_tiket').addClass('d-none');
                                 $('#view_list_tiket').removeClass('d-none');
                                 loadTiketList();
+                                notifyTiketMasalahMutated({ invalidateMeta: createdNewOthers });
                             },
                             error: function(xhr) {
                                 let msg = xhr.responseJSON?.message || 'Gagal membuat tiket';
@@ -1697,11 +1763,7 @@ $(document).ready(function() {
                                 if(res.success) {
                                     Swal.fire('Berhasil', 'Progress berhasil ditambahkan', 'success');
                                     loadTiketDetail(tiket.id);
-                                    
-                                    // Reload tabel global jika ada (berada di halaman global tiket masalah)
-                                    if (typeof window.tableTiketGlobal !== 'undefined') {
-                                        window.tableTiketGlobal.ajax.reload(null, false);
-                                    }
+                                    notifyTiketMasalahMutated();
                                 } else {
                                     Swal.fire('Error', res.message, 'error');
                                     submitBtn.prop('disabled', false).html('Simpan Progress');

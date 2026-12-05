@@ -66,6 +66,8 @@ final class TiketMasalahApiBridgeTest extends CIUnitTestCase
         $this->assertCount(2, $body['data']['clusters']);
         $this->assertCount(2, $body['data']['kavlings']);
         $this->assertSame('Tipe 45 HJ', $body['data']['kavlings'][0]['tipe_unit']);
+        $this->assertArrayHasKey('others', $body['data']);
+        $this->assertSame([], $body['data']['others']);
         $this->assertNotEmpty($body['data']['divisions']);
         $this->assertNotEmpty($body['data']['creators']);
         $this->assertNotEmpty($body['data']['users']);
@@ -107,6 +109,11 @@ final class TiketMasalahApiBridgeTest extends CIUnitTestCase
         $this->assertSame(1, $rawBody['data']['meta']['per_page']);
         $this->assertSame(2, $rawBody['data']['meta']['total']);
         $this->assertSame(2, $rawBody['data']['meta']['total_pages']);
+        $this->assertTrue($rawBody['data']['meta']['has_more']);
+        $this->assertSame(
+            ['aktif' => 2, 'selesai' => 0, 'batal' => 0, 'semua' => 2],
+            $rawBody['data']['summary']['status_counts']
+        );
         $this->assertCount(1, $rawBody['data']['items']);
 
         $firstItem = $rawBody['data']['items'][0];
@@ -361,6 +368,106 @@ final class TiketMasalahApiBridgeTest extends CIUnitTestCase
         $this->assertSame('Merpati', $refInfoBody['data']['nama_jalan']);
         $this->assertSame('A1', $refInfoBody['data']['no_kavling']);
         $this->assertSame('Tipe 45 HJ', $refInfoBody['data']['tipe_rumah']);
+    }
+
+    public function testMetaOthersAndRawDatatableStatusCountsWithHasMore(): void
+    {
+        $_SESSION['logged_in'] = 14;
+
+        $this->memoryDb->query("INSERT INTO others (id, id_jalan, tipe, nama, scope, points, progres) VALUES (201, 100, 'fasum', 'Taman Melati', 'siteplan', '0,0,1,0,1,1', 25)");
+        $this->memoryDb->query("INSERT INTO others (id, id_jalan, tipe, nama, scope, points, progres) VALUES (202, NULL, 'jalan', 'Jalan Manual Tanpa Jalan', 'masalah', '0,0,2,0,2,2', 0)");
+        $this->memoryDb->query("INSERT INTO others (id, id_jalan, tipe, nama, scope, points, progres) VALUES (203, NULL, 'fasos', 'Fasos Proyek Lain', 'masalah', '0,0,3,0,3,3', 0)");
+
+        $this->memoryDb->query("INSERT INTO tiket_masalah (id, ref_type, ref_id, id_proyek, tanggal_masalah, keterangan, prioritas, status, pic_user_id, created_at, updated_at) VALUES (4, 'others', 202, 3, '2026-12-04', 'Aspal retak area manual', 'normal', 'selesai', 14, '2026-12-04 09:00:00', '2026-12-04 09:00:00')");
+        $this->memoryDb->query("INSERT INTO tiket_masalah (id, ref_type, ref_id, id_proyek, tanggal_masalah, keterangan, prioritas, status, pic_user_id, created_at, updated_at) VALUES (5, 'kavling', 101, 3, '2026-12-04', 'Tiket batal test', 'low', 'batal', 14, '2026-12-04 10:00:00', '2026-12-04 10:00:00')");
+        $this->memoryDb->query("INSERT INTO tiket_masalah (id, ref_type, ref_id, id_proyek, tanggal_masalah, keterangan, prioritas, status, pic_user_id, created_at, updated_at) VALUES (6, 'others', 203, 99, '2026-12-04', 'Tiket proyek lain', 'normal', 'dibuat', 14, '2026-12-04 11:00:00', '2026-12-04 11:00:00')");
+
+        $activeProyek = $this->createMock(ActiveProyekService::class);
+        $activeProyek->method('getActiveId')->willReturn(3);
+        $service = $this->buildService($activeProyek, 14);
+
+        // 1. meta.others includes both jalan->cluster others AND manual others linked via tiket_masalah.id_proyek
+        $metaResp = $this->buildController($service, $activeProyek, $this->request('api/tiket-masalah/meta', [], 'GET'))->meta();
+        $metaBody = $this->decodeJson($metaResp);
+
+        $this->assertSame(200, $metaResp->getStatusCode());
+        $this->assertCount(2, $metaBody['data']['others']);
+
+        $othersById = [];
+        foreach ($metaBody['data']['others'] as $other) {
+            $othersById[(int) $other['id']] = $other;
+        }
+
+        $this->assertArrayHasKey(201, $othersById);
+        $this->assertArrayHasKey(202, $othersById);
+        $this->assertArrayNotHasKey(203, $othersById);
+        $this->assertSame('Taman Melati', $othersById[201]['nama']);
+        $this->assertSame('fasum', $othersById[201]['tipe']);
+        $this->assertSame('siteplan', $othersById[201]['scope']);
+        $this->assertSame('Merpati', $othersById[201]['nama_jalan']);
+        $this->assertSame(10, (int) $othersById[201]['id_cluster']);
+        $this->assertSame('Cluster Aster', $othersById[201]['nama_cluster']);
+        $this->assertNull($othersById[202]['id_jalan']);
+        $this->assertNull($othersById[202]['nama_cluster']);
+        $this->assertSame('masalah', $othersById[202]['scope']);
+
+        // 2. datatable?format=raw page 1 (per_page=2, filter_status=active): has_more=true & full status_counts
+        $page1Resp = $this->buildController(
+            $service,
+            $activeProyek,
+            $this->jsonRequest('api/tiket-masalah/datatable?format=raw', [
+                'page'          => 1,
+                'per_page'      => 2,
+                'filter_status' => 'active',
+            ], ['X-Project-Id' => '3'])
+        )->datatable();
+        $page1Body = $this->decodeJson($page1Resp);
+
+        $this->assertSame(200, $page1Resp->getStatusCode());
+        $this->assertSame(3, $page1Body['data']['meta']['total']);
+        $this->assertSame(2, $page1Body['data']['meta']['total_pages']);
+        $this->assertTrue($page1Body['data']['meta']['has_more']);
+        $this->assertSame(
+            ['aktif' => 3, 'selesai' => 1, 'batal' => 1, 'semua' => 5],
+            $page1Body['data']['summary']['status_counts']
+        );
+
+        // 3. page 2 has has_more=false
+        $page2Resp = $this->buildController(
+            $service,
+            $activeProyek,
+            $this->jsonRequest('api/tiket-masalah/datatable?format=raw', [
+                'page'          => 2,
+                'per_page'      => 2,
+                'filter_status' => 'active',
+            ], ['X-Project-Id' => '3'])
+        )->datatable();
+        $page2Body = $this->decodeJson($page2Resp);
+
+        $this->assertSame(200, $page2Resp->getStatusCode());
+        $this->assertFalse($page2Body['data']['meta']['has_more']);
+        $this->assertCount(1, $page2Body['data']['items']);
+
+        // 4. status_counts respects non-status filters (filter_prioritas='normal') while ignoring filter_status
+        $filteredResp = $this->buildController(
+            $service,
+            $activeProyek,
+            $this->jsonRequest('api/tiket-masalah/datatable?format=raw', [
+                'page'             => 1,
+                'per_page'         => 15,
+                'filter_status'    => 'selesai',
+                'filter_prioritas' => 'normal',
+            ], ['X-Project-Id' => '3'])
+        )->datatable();
+        $filteredBody = $this->decodeJson($filteredResp);
+
+        $this->assertSame(200, $filteredResp->getStatusCode());
+        $this->assertCount(1, $filteredBody['data']['items']);
+        $this->assertFalse($filteredBody['data']['meta']['has_more']);
+        $this->assertSame(
+            ['aktif' => 1, 'selesai' => 1, 'batal' => 0, 'semua' => 2],
+            $filteredBody['data']['summary']['status_counts']
+        );
     }
 
     private function buildService(

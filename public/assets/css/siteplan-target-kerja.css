@@ -55,12 +55,38 @@
     --tk-muted: #6b7280;
     --tk-bg: #f8fafc;
     --tk-surface: #ffffff;
+    --tk-drawer-open-dur: 340ms;
+    --tk-drawer-close-dur: 260ms;
+    --tk-drawer-ease: cubic-bezier(0.22, 1, 0.36, 1);
     background: var(--tk-bg);
+    box-shadow: -8px 0 24px rgba(15, 23, 42, .12);
     display: flex;
     flex-direction: column;
     inset: 0;
+    opacity: 0;
+    pointer-events: none;
     position: absolute;
+    transform: translateX(100%);
+    transition:
+        transform var(--tk-drawer-close-dur) var(--tk-drawer-ease),
+        opacity var(--tk-drawer-close-dur) var(--tk-drawer-ease);
+    will-change: transform, opacity;
     z-index: 25;
+}
+
+#target-kerja-panel.is-tk-visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(0);
+    transition:
+        transform var(--tk-drawer-open-dur) var(--tk-drawer-ease),
+        opacity var(--tk-drawer-open-dur) var(--tk-drawer-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #target-kerja-panel {
+        transition: none !important;
+    }
 }
 
 /* Header Sticky */

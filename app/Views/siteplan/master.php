@@ -896,6 +896,7 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-target.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-target.css') ?>">
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-export.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-export.css') ?>">
 <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-target-kerja.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-target-kerja.css') ?>">
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-tiket-masalah-panel.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-tiket-masalah-panel.css') ?>">
 <?php if ($canAccessRequestKavling): ?>
     <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-request-kavling.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-request-kavling.css') ?>">
 <?php endif; ?>
@@ -1003,6 +1004,7 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
                             <?php endif; ?>
                             </div>
                             <?= view('siteplan/target_kerja') ?>
+                            <?= view('siteplan/partials/panel_tiket_masalah') ?>
                             <form id="form-filter-kategori">
 
                                 <div class="row mt-1 mb-1">
@@ -1945,7 +1947,8 @@ $canBackfillSelesai       = !empty(array_intersect($userRoleIds, [1, 4]));
 
 <?php echo view('siteplan/partials/modal_tiket_masalah'); ?>
 <script src="<?= base_url() ?>assets/js/vendor/browser-image-compression.js"></script>
-<script src="<?= base_url() ?>assets/js/siteplan/tiket-masalah.js?v=<?= time() ?>"></script>
+<script src="<?= base_url() ?>assets/js/siteplan/tiket-masalah.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/tiket-masalah.js') ?>"></script>
+<script src="<?= base_url('assets/js/siteplan/tiket-masalah-panel.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/siteplan/tiket-masalah-panel.js') ?>"></script>
 <?php if ($canAccessRequestKavling): ?>
     <script src="<?= base_url() ?>assets/js/siteplan/request-kavling.js?v=<?= filemtime(FCPATH . 'assets/js/siteplan/request-kavling.js') ?>"></script>
 <?php endif; ?>
