@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-04 10:18:07` @ `7460900`  
+**Last Synced:** `2026-12-05 18:52:04` @ `0897a22`  
 
 ## Purpose
 Manajemen Konsumen dan Transaksi (MKDT): tata kelola siklus transaksi konsumen mulai dari NUP, booking unit, verifikasi data konsumen, posisi kavling, wawancara perbankan, persetujuan SP3K, akad indent (PPJB), akad AJB, mutasi/pergantian konsumen, hingga pembatalan unit (`mkdt`, `konsumen`, `mkdt_kavling_history`).
@@ -120,7 +120,7 @@ Termasuk di dalamnya subfitur pelaporan performa penjualan dan konversi transaks
 - `audit(?int $idMkdt = null)`
 - `apply(array $manifest, ?int $actorId = null)`
 #### `PosisiKonsumenService.php`
-- `getIndexData(?string $status, int $userId, array $userGroups)`
+- `getIndexData(?string $status, int $userId, array $userGroups, ?int $idProyek = null)`
 - `userHasProjectAccess(?object $proyek, int $userId)`
 - `getRawDataTables(array $params, ?string $status = null)`
 - `calculateBatalAmounts(object $row)`
@@ -184,7 +184,7 @@ Termasuk di dalamnya subfitur pelaporan performa penjualan dan konversi transaks
 ## File Inventory
 ### Controllers (9)
 - `app/Controllers/Web/Mkdt/PosisiKonsumenController.php` (38 baris, 1 public methods: `index($status = null)`)
-- `app/Controllers/Api/Mkdt/PosisiKonsumenController.php` (180 baris, 7 public methods: `meta()`, `getDataTables($status = null)`, `getDataTablesAkad()`, `getDataTablesBatal()`, `exportPoskon($tipe = 'xlsx', $status = 'aktif')`, `exportProgress(string $token = '')`, `getRiwayatExport($status = 'Aktif')`)
+- `app/Controllers/Api/Mkdt/PosisiKonsumenController.php` (212 baris, 7 public methods: `meta()`, `getDataTables($status = null)`, `getDataTablesAkad()`, `getDataTablesBatal()`, `exportPoskon($tipe = 'xlsx', $status = 'aktif')`, `exportProgress(string $token = '')`, `getRiwayatExport($status = 'Aktif')`)
 - `app/Controllers/Api/Mkdt/NupController.php` (310 baris, 7 public methods: `list()`, `detail()`, `save()`, `pull()`, `cancel()`, `kavlingOptions()`, `kavlingHistory()`)
 - `app/Controllers/Web/Mkdt/PromoController.php` (33 baris, 1 public methods: `index()`)
 - `app/Controllers/Api/Mkdt/PromoController.php` (206 baris, 7 public methods: `meta()`, `getDataTable()`, `getAll()`, `getOne($id = null)`, `add()`, `edit($id = null)`, `remove($id = null)`)
@@ -199,7 +199,7 @@ Termasuk di dalamnya subfitur pelaporan performa penjualan dan konversi transaks
 - `app/Services/Mkdt/MkdtPricingService.php` (33 baris, 1 public methods)
 - `app/Services/Mkdt/MkdtFinancialBreakdownService.php` (348 baris, 8 public methods)
 - `app/Services/Mkdt/MkdtFinancialReconciliationService.php` (275 baris, 2 public methods)
-- `app/Services/Mkdt/PosisiKonsumenService.php` (1065 baris, 15 public methods)
+- `app/Services/Mkdt/PosisiKonsumenService.php` (1198 baris, 15 public methods)
 - `app/Services/Mkdt/KonsumenService.php` (62 baris, 3 public methods)
 - `app/Services/Mkdt/NupService.php` (714 baris, 7 public methods)
 - `app/Services/Mkdt/PromoService.php` (492 baris, 10 public methods)
@@ -210,7 +210,7 @@ Termasuk di dalamnya subfitur pelaporan performa penjualan dan konversi transaks
 
 ### Repositories (9)
 - `app/Repositories/Mkdt/MkdtHistoryRepository.php` (55 baris, 4 public methods: `hasTable()`, `insert(array $fields)`, `countByKavling(int $idKavling)`, `getByKavling(int $idKavling, int $limit, int $offset)`)
-- `app/Repositories/Mkdt/PosisiKonsumenRepository.php` (678 baris, 19 public methods: `updateHargaNetAjb(int $idMkdt, float $hargaNetAjb)`, `getBaseQuery($status = "Booking")`, `getQueryBatal()`, `getRiwayatExport($id_proyek, $status)`, `insertRiwayatExport($data)`, `getFirstProyek()`, `getPphList()`, `getPpnList()`, `getLiKeu()`, `getConfigShapeMap()`, `getHakAksesByUser(int $userId, ?string $namaHak = null)`, `normalizeStatusKavling(?string $statusKavling)`, `applyStatusKavlingFilter(BaseBuilder $builder, string $statusKavling)`, `getRawDataTables(array $params, ?string $status = null)`, `getRawDataTablesBatal(array $params)`, `applyBaseFilters(BaseBuilder $builder, array $params, bool $applyDefaultStatusKavling = true)`, `applyBaseSearch(BaseBuilder $builder, string $search)`, `applyBatalFilters(BaseBuilder $builder, array $params)`, `applyBatalSearch(BaseBuilder $builder, string $search)`)
+- `app/Repositories/Mkdt/PosisiKonsumenRepository.php` (815 baris, 22 public methods: `updateHargaNetAjb(int $idMkdt, float $hargaNetAjb)`, `getBaseQuery($status = "Booking")`, `getQueryBatal()`, `getRiwayatExport($id_proyek, $status)`, `insertRiwayatExport($data)`, `getFirstProyek()`, `getProyekById(int $idProyek)`, `getClustersByProyek(int $idProyek)`, `getJalansByProyek(int $idProyek)`, `getPphList()`, `getPpnList()`, `getLiKeu()`, `getConfigShapeMap()`, `getHakAksesByUser(int $userId, ?string $namaHak = null)`, `normalizeStatusKavling(?string $statusKavling)`, `applyStatusKavlingFilter(BaseBuilder $builder, string $statusKavling)`, `getRawDataTables(array $params, ?string $status = null)`, `getRawDataTablesBatal(array $params)`, `applyBaseFilters(BaseBuilder $builder, array $params, bool $applyDefaultStatusKavling = true)`, `applyBaseSearch(BaseBuilder $builder, string $search)`, `applyBatalFilters(BaseBuilder $builder, array $params)`, `applyBatalSearch(BaseBuilder $builder, string $search)`)
 - `app/Repositories/Mkdt/KonsumenRepository.php` (60 baris, 1 public methods: `getKonsumenTransaksi(int $idMkdt, $select = [])`)
 - `app/Repositories/Mkdt/NupRepository.php` (456 baris, 11 public methods: `getNupListByProyek(int $idProyek, ?string $search = null)`, `getNupDetail(int $idMkdt, bool $lock = false)`, `getKavlingRow(int $idKavling, bool $lock = false)`, `getKavlingLabel(?int $idKavling)`, `getProyekIdByKavling(?int $idKavling)`, `getKavlingOptionsForTransfer(int $idProyek, ?string $search = null, ?int $currentIdKavling = null, ?int $lastIdKavling = null, ?string $filterHargaJual = null)`, `insertKavlingHistory(array $data)`, `getKavlingHistory(int $idMkdt = 0, int $idKavling = 0)`, `isNoNupExists(string $noNup, int $idProyek, int $excludeIdMkdt = 0)`, `updateBatalNup(int $idMkdt, array $data)`, `generateNextNupNumber(int $idProyek)`)
 - `app/Repositories/Mkdt/PromoRepository.php` (201 baris, 7 public methods: `getProyekList()`, `getDataTables(array $params)`, `getAll(?int $idProyek = null, string $search = '')`, `getById(int $id)`, `insert(array $fields)`, `updateById(int $id, array $fields)`, `deactivate(int $id, int $actorId, string $timestamp)`)
@@ -230,7 +230,7 @@ Termasuk di dalamnya subfitur pelaporan performa penjualan dan konversi transaks
 - `app/Views/laporan` (4 file: `booking-akad.php`, `cash-in-out-kavling.php`, `cash-in.php`, `hasil-akad.php`)
 
 ### JavaScript (2 file)
-- `public/assets/js/siteplan/mkdt.js` (3696 baris)
+- `public/assets/js/siteplan/mkdt.js` (3667 baris)
 - `public/assets/js/laporan-booking-akad.js` (714 baris)
 
 ### Zero-Downtime Shims (19 file)
@@ -594,6 +594,17 @@ _Jalankan `php spark module:deadcode MKDT` untuk mengaudit dead code kandidat._
   - Catatan bersih: `MkdtPricingService` (mendelegasikan ke `PosisiKonsumenRepository`), `StandingInstructionService` (L32, L129, L160) dan `BatalBookingService` (L37, L218, L220) hanya memakai `Database::connect()` untuk manajemen transaksi (`transStart`/`transComplete`), dan `MkdtSettlementService` (L14–15) hanya meneruskan koneksi ke `BookingPaymentRepository`.
 
 ## Change Log
+- **`2026-12-05` [`API-BRIDGE & BUGFIX`] — Pembaruan API Bridge Posisi Konsumen SPA (`/meta`, `datatable*` Pagination/Field Projection, & `isRawRequest()` JSON+Query) (`5c60cf8a`, `0897a223`):**
+  - **Routes & Public Contracts:**
+    - `GET|POST /api/mkdt/posisi-konsumen/meta`: kini menerima `id_proyek` opsional (divalidasi via `ActiveProyekService::userCanAccess()` kecuali admin) dan menambahkan field `clusters`, `jalans`, `action_items` (`SiteplanMenuService::getActionItemsForList($roleId)`), serta `permissions` (`role_id`, `is_admin`, `can_tambah`, `can_nup`, `can_export`, `can_pindah_kavling`, `can_tarik_nup`) pada payload `data`.
+    - `GET|POST /api/mkdt/posisi-konsumen/{datatable,datatable/(:segment),datatable-akad,datatable-batal}` (`?format=raw`): mendukung pagination server-side `page` & `per_page` (`meta: { page, per_page, total, last_page }`) di samping `draw`/`recordsTotal`/`recordsFiltered`, fallback `X-Project-Id`, serta proyeksi field `nama_cluster`, `tipe_manual`, `status_mkdt`, `status_kavling`, dan `id_mkdt` (`?int`).
+  - **Controller / Service / Repo / Model:**
+    - `app/Controllers/Api/Mkdt/PosisiKonsumenController.php`: validasi `id_proyek` (`422`) di `meta()`, injeksi fallback header `X-Project-Id` di `getDataTables()`/`getDataTablesBatal()`, dan perbaikan `isRawRequest()` agar mengecek `isRawFormat()` (`getGet('format') === 'raw'`) + `readRequestData()['format']` (mengatasi `POST` JSON + query `?format=raw`).
+    - `app/Services/Mkdt/PosisiKonsumenService.php`: pembaruan `getIndexData()` (terima `?$idProyek`), `getRawDataTables()`, `getRawDataTablesBatal()`, & `buildPaginationMeta()`.
+    - `app/Repositories/Mkdt/PosisiKonsumenRepository.php`: penambahan `getProyekById()`, `getClustersByProyek()`, `getJalansByProyek()`, dukungan `page`/`per_page` pada `getRawDataTables()`/`getRawDataTablesBatal()`, serta seleksi `nama_cluster` & `tipe_manual`.
+  - **View / CSS / JS:** Tidak ada perubahan view legacy `sigapp.dev`.
+  - **Testing & Verification:** `php -l` bersih; PHPUnit `tests/unit/PosisiKonsumenFilterTest.php` (`16/16` tests, `171` assertions) `PASS`; `php spark module:sync MKDT` `[SYNCED]`.
+  - **Deprecations:** Tidak ada.
 - **`2026-12-04` [`UI_REPORT`] — Penyesuaian Modal Ubah Status Konsumen MKDT (`#modal_divisi4`):**
   - **Routes & Public Contracts:** Tidak ada perubahan rute atau kontrak API.
   - **View / CSS / JS:** `app/Views/siteplan/mkdt.php`, `public/assets/js/siteplan/mkdt.js`, `public/assets/css/siteplan-catatan.css`:
