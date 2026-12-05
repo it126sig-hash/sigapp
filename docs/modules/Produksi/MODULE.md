@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-03 20:09:14` @ `3634aa2`  
+**Last Synced:** `2026-12-05 13:51:27` @ `f887c52`  
 
 ## Purpose
 Manajemen konstruksi lapangan perumahan, monitoring tahapan serah terima fisik (ST 0%, 25%, 50%, 75%, 100%), pelaporan komplain paska serah terima, pengawasan sub-kontraktor (subkon), pengelolaan gambar kerja & SLF, serta sistem checklist inspeksi lapangan berbasis hierarki grup, item, dan sub-item.
@@ -68,7 +68,7 @@ Manajemen konstruksi lapangan perumahan, monitoring tahapan serah terima fisik (
 - `getHistory(int $idKavling, int $limit = 10, int $offset = 0)`
 - `deleteFoto(int $id, int $userId)`
 - `getJalanListForProduksi(int $idProyek)`
-- `getJalanSegments(int $idOthers)`
+- `getJalanSegments(int $idOthers, ?int $userId = null, int $historyLimit = 50, ?int $idSegmen = null)`
 - `saveJalanSegment(array $postVars, array $uploadedFiles, int $userId)`
 - `deleteJalanSegment(int $idSegmen, int $userId)`
 - `addJalan(array $postVars, int $userId)`
@@ -85,11 +85,11 @@ Manajemen konstruksi lapangan perumahan, monitoring tahapan serah terima fisik (
 ## File Inventory
 ### Controllers (3)
 - `app/Controllers/Web/Produksi/ProduksiController.php` (101 baris, 4 public methods: `index()`, `produksiMobile()`, `getSLFPDF($id)`, `direksi()`)
-- `app/Controllers/Api/Produksi/ProduksiController.php` (514 baris, 22 public methods: `meta()`, `get_data_by_id()`, `history()`, `getBayarProduksiListItem()`, `getBayarProduksi()`, `saveBayarProduksi()`, `deleteBayarProduksi()`, `save()`, `uploadMobile()`, `saveSLf()`, `getSlf()`, `hapusSLF()`, `getSLFPDF($id)`, `getKavling()`, `hapus_foto()`, `get_gambarkerja()`, `jalanList()`, `jalanSegments(int $idOthers = 0)`, `saveJalanSegment()`, `deleteJalanSegment()`, `add_jalan()`, `edit_others()`)
+- `app/Controllers/Api/Produksi/ProduksiController.php` (533 baris, 22 public methods: `meta()`, `get_data_by_id()`, `history()`, `getBayarProduksiListItem()`, `getBayarProduksi()`, `saveBayarProduksi()`, `deleteBayarProduksi()`, `save()`, `uploadMobile()`, `saveSLf()`, `getSlf()`, `hapusSLF()`, `getSLFPDF($id)`, `getKavling()`, `hapus_foto()`, `get_gambarkerja()`, `jalanList()`, `jalanSegments(int $idOthers = 0)`, `saveJalanSegment()`, `deleteJalanSegment()`, `add_jalan()`, `edit_others()`)
 - `app/Controllers/Api/Produksi/SubkonController.php` (37 baris, 1 public methods: `getList()`)
 
 ### Services (3)
-- `app/Services/Produksi/ProduksiService.php` (1100 baris, 17 public methods)
+- `app/Services/Produksi/ProduksiService.php` (1111 baris, 17 public methods)
 - `app/Services/Produksi/ProduksiFileService.php` (238 baris, 2 public methods)
 - `app/Services/Produksi/PhotoGpsMetadataService.php` (191 baris, 2 public methods)
 
@@ -171,6 +171,12 @@ _Jalankan `php spark module:deadcode Produksi` untuk mengaudit dead code kandida
   4. `app/Services/Produksi/ProduksiFileService.php:36` memanggil `\Config\Database::connect()->getFieldNames('file_produksi')` langsung di `__construct()`.
 
 ## Change Log
+- **`2026-12-05` [`API_BRIDGE`] — Signed URL `foto_urls`, `history_limit` 200, Filter `id_segmen`, & ACL `jalanList` (`4581a3f5`, `f887c52c`):**
+  - **Routes & Public Contracts:** Tidak ada perubahan URI route (100% *Zero-Downtime* & *backward-compatible*):
+    - `GET /api/produksi/jalan/list` (`ProduksiController::jalanList()`) kini memeriksa `user_id()` & `$this->activeProyekService->userCanAccess($idProyek, $userId)` (`403` lintas proyek).
+    - `GET /api/produksi/jalan/(:num)/segments` (`ProduksiController::jalanSegments()`) kini menerima parameter opsional `history_limit` (maks `200`, default `50`) & `id_segmen`, serta mengembalikan `foto_urls` ber-Signed URL via `FileAccessService::pathUrlsFromDelimitedString()`.
+  - **Controller / Service / Repo / Test:** `app/Controllers/Api/Produksi/ProduksiController.php`, `app/Services/Produksi/ProduksiService.php` (`getJalanSegments(int $idOthers, ?int $userId = null, int $historyLimit = 50, ?int $idSegmen = null)`), `app/Repositories/Produksi/ProduksiRepository.php` (`getJalanProgressHistory()` cap `min(200, $limit)`), `app/Services/FileAccessService.php` (`resolveSigningUserId()`), & `tests/unit/ProduksiJalanSegmenTest.php`.
+  - **Deprecations & Verification:** Rute legacy `/api/produksi/add_jalan` (`410 Gone`) & menu `produksi_tambah_jalan*` tetap deprecated. PHPUnit `ProduksiJalanSegmenTest` + `SiteplanDataServiceTest` (`20 tests, 228 assertions`) & `php spark module:sync Produksi` `PASS`.
 - **`2026-12-02` [`FEATURE`] — Segmen Progress Jalan & Arah Points pada Modul Produksi & Siteplan:**
   - **Routes & Public Contracts:**
     - `GET /api/produksi/jalan/list` (`ProduksiController::jalanList`): Mengambil daftar jalan.

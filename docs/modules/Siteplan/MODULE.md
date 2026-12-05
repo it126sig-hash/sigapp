@@ -2,7 +2,7 @@
 
 **Status:** `REFACTORED`  
 **Readiness Score:** `100/100`  
-**Last Synced:** `2026-12-05 09:08:05` @ `4fb5225`  
+**Last Synced:** `2026-12-05 13:51:26` @ `f887c52`  
 
 ## Purpose
 Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial visual.
@@ -190,7 +190,7 @@ Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial
 ### Services (8)
 - `app/Services/Siteplan/SiteplanService.php` (1249 baris, 17 public methods)
 - `app/Services/Siteplan/SiteplanDetailService.php` (1320 baris, 2 public methods)
-- `app/Services/Siteplan/SiteplanDataService.php` (153 baris, 3 public methods)
+- `app/Services/Siteplan/SiteplanDataService.php` (159 baris, 3 public methods)
 - `app/Services/Siteplan/SiteplanUrgentService.php` (410 baris, 7 public methods)
 - `app/Services/Siteplan/SiteplanVisualStatusService.php` (449 baris, 3 public methods)
 - `app/Services/Siteplan/TargetSiteplanService.php` (1385 baris, 16 public methods)
@@ -221,14 +221,14 @@ Visualisasi peta interaktif kavling, filter multi-departemen, dan status spasial
 - `app/Views/misc` (1 file: `kalender.php`)
 
 ### JavaScript (11 file)
-- `public/assets/js/siteplan/master.js` (7646 baris)
+- `public/assets/js/siteplan/master.js` (7662 baris)
 - `public/assets/js/siteplan/composite-shape.js` (440 baris)
 - `public/assets/js/siteplan/interaction-highlight.js` (143 baris)
 - `public/assets/js/siteplan/shape-filter.js` (65 baris)
 - `public/assets/js/siteplan/polygon-clip.js` (312 baris)
 - `public/assets/js/siteplan-detail-modal.js` (3534 baris)
 - `public/assets/js/siteplan/target.js` (3964 baris)
-- `public/assets/js/siteplan/target-kerja.js` (2573 baris)
+- `public/assets/js/siteplan/target-kerja.js` (2584 baris)
 - `public/assets/js/siteplan/tiket-overlay.js` (462 baris)
 - `public/assets/js/siteplan/target-overlay.js` (1122 baris)
 - `public/assets/js/siteplan/untyped-overlay.js` (374 baris)
@@ -446,6 +446,10 @@ _Jalankan `php spark module:deadcode Siteplan` untuk mengaudit dead code kandida
   - `app/Services/Siteplan/TargetSiteplanService.php` (`__construct()`, L31-33): masih menginstansiasi `TargetSiteplanModel`, `TargetSiteplanKavlingModel`, dan `TargetSiteplanHistoryModel` ke properti yang tidak terpakai.
 
 ## Change Log
+- **`2026-12-05` [`API_BRIDGE`] — Signed URL `foto_urls` untuk Detail Area Others/Jalan (`4581a3f5`):**
+  - **Routes & Public Contracts:** Tidak ada perubahan URI route (100% *Zero-Downtime* & *backward-compatible*); `SiteplanDataService::getOtherDetail()` mendukung key opsional `user_id` untuk menghasilkan Signed URL pada `foto_urls` riwayat progres jalan via `FileAccessService::pathUrlsFromDelimitedString(..., true, $signedUserId)`.
+  - **Controller / Service / Repo / Test:** `app/Services/Siteplan/SiteplanDataService.php` & `app/Services/FileAccessService.php` (`resolveSigningUserId()`).
+  - **Deprecations & Verification:** Tidak ada deprecations. `php -l` bersih, PHPUnit `SiteplanDataServiceTest` + `ProduksiJalanSegmenTest` (`19 tests, 120 assertions`) & `php spark module:sync Siteplan` `PASS`.
 - **`2026-12-05` [`API_BRIDGE`] — Pagination Opsional Target/Target Kerja & Guard/ExtendedProps Kalendar (`b8fe5119`):**
   - **Routes & Public Contracts:** Tidak ada perubahan URI route (100% *Zero-Downtime* & *backward-compatible*):
     - `GET|POST /api/target-kerja/list`, `POST /api/target/requests`, dan `POST /api/target/history` kini menerima parameter opsional `page` & `per_page` (`1..100`) untuk mengembalikan `items` + `meta` (`{ page, per_page, total, total_pages, last_page }`); saat `page`/`per_page` tidak dikirim, format respons lama tetap utuh.
