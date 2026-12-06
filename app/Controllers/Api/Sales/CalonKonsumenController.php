@@ -54,18 +54,18 @@ class CalonKonsumenController extends BaseApiController
         }
 
         $params = $this->readRequestData();
+        $isRaw  = $this->isRawFormat();
+        if ($isRaw) {
+            $params['raw_format'] = true;
+        }
 
         try {
             $result = $this->service->getList($userId, $params);
 
-            if ($this->isRawFormat()) {
+            if ($isRaw) {
                 return $this->success([
                     'items' => $result['data'],
-                    'meta'  => [
-                        'draw'            => $result['draw'],
-                        'recordsTotal'    => $result['recordsTotal'],
-                        'recordsFiltered' => $result['recordsFiltered'],
-                    ],
+                    'meta'  => $result['meta'],
                 ], 'Daftar calon konsumen berhasil dimuat.');
             }
 

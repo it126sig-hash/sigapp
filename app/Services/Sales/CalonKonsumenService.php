@@ -167,20 +167,54 @@ class CalonKonsumenService
         $scopeParam = strtolower(trim((string) ($params['scope'] ?? '')));
         $scope      = in_array($scopeParam, ['mine', 'all'], true) ? $scopeParam : $ctx['default_scope'];
 
+        $hasPage    = isset($params['page']) && $params['page'] !== '' && $params['page'] !== null;
+        $hasPerPage = isset($params['per_page']) && $params['per_page'] !== '' && $params['per_page'] !== null;
+        $isRaw      = ! empty($params['raw_format']);
+        $draw       = max(1, (int) ($params['draw'] ?? 1));
+
+        if ($hasPage || $hasPerPage || $isRaw) {
+            if ($hasPage || $hasPerPage || ! isset($params['start'])) {
+                $page    = max(1, (int) ($params['page'] ?? 1));
+                $perPage = max(1, min(100, (int) ($params['per_page'] ?? ($params['length'] ?? 25))));
+                $start   = ($page - 1) * $perPage;
+                $length  = $perPage;
+            } else {
+                $rawLength = (int) ($params['length'] ?? 25);
+                $perPage   = $rawLength > 0 ? max(1, min(100, $rawLength)) : 25;
+                $start     = max(0, (int) $params['start']);
+                $length    = $perPage;
+                $page      = (int) floor($start / $perPage) + 1;
+            }
+        } else {
+            $start   = max(0, (int) ($params['start'] ?? 0));
+            $length  = (int) ($params['length'] ?? 25);
+            $perPage = $length > 0 ? max(1, min(100, $length)) : 25;
+            $page    = $perPage > 0 ? ((int) floor($start / $perPage) + 1) : 1;
+        }
+
         $rawProyek = ! empty($params['id_proyek']) ? (int) $params['id_proyek'] : null;
         if ($rawProyek !== null && ! $ctx['is_admin'] && ! in_array($rawProyek, $ctx['accessible_project_ids'], true)) {
             return [
-                'draw'            => max(1, (int) ($params['draw'] ?? 1)),
+                'draw'            => $draw,
                 'recordsTotal'    => 0,
                 'recordsFiltered' => 0,
                 'data'            => [],
+                'meta'            => [
+                    'page'            => $page,
+                    'per_page'        => $perPage,
+                    'total'           => 0,
+                    'last_page'       => 1,
+                    'draw'            => $draw,
+                    'recordsTotal'    => 0,
+                    'recordsFiltered' => 0,
+                ],
             ];
         }
 
         $result = $this->repo->getDatatableList([
-            'draw'                   => (int) ($params['draw'] ?? 1),
-            'start'                  => (int) ($params['start'] ?? 0),
-            'length'                 => (int) ($params['length'] ?? 25),
+            'draw'                   => $draw,
+            'start'                  => $start,
+            'length'                 => $length,
             'id_proyek'              => $rawProyek,
             'status'                 => trim((string) ($params['status'] ?? 'all')),
             'sumber_sales'           => trim((string) ($params['sumber_sales'] ?? 'all')),
@@ -192,13 +226,25 @@ class CalonKonsumenService
             'accessible_project_ids' => $ctx['accessible_project_ids'],
         ]);
 
-        $items = array_map(fn (array $row): array => $this->formatListRow($row, $ctx), $result['rows']);
+        $items           = array_map(fn (array $row): array => $this->formatListRow($row, $ctx), $result['rows']);
+        $recordsTotal    = (int) $result['recordsTotal'];
+        $recordsFiltered = (int) $result['recordsFiltered'];
+        $lastPage        = max(1, (int) ceil($recordsFiltered / $perPage));
 
         return [
             'draw'            => $result['draw'],
-            'recordsTotal'    => $result['recordsTotal'],
-            'recordsFiltered' => $result['recordsFiltered'],
+            'recordsTotal'    => $recordsTotal,
+            'recordsFiltered' => $recordsFiltered,
             'data'            => $items,
+            'meta'            => [
+                'page'            => $page,
+                'per_page'        => $perPage,
+                'total'           => $recordsFiltered,
+                'last_page'       => $lastPage,
+                'draw'            => $result['draw'],
+                'recordsTotal'    => $recordsTotal,
+                'recordsFiltered' => $recordsFiltered,
+            ],
         ];
     }
 
@@ -912,6 +958,8 @@ class CalonKonsumenService
                 'status'              => (string) ($row['latest_request_status'] ?? 'pending'),
                 'target_tujuan'       => (string) ($row['latest_request_target'] ?? 'isi_data_konsumen'),
                 'id_kavling_tujuan'   => ! empty($row['latest_request_kavling_tujuan']) ? (int) $row['latest_request_kavling_tujuan'] : null,
+                'tujuan_nama_jalan'   => (! empty($row['latest_request_kavling_tujuan']) && $tujuanJalan !== '') ? $tujuanJalan : null,
+                'tujuan_no_kavling'   => (! empty($row['latest_request_kavling_tujuan']) && $tujuanKavling !== '') ? $tujuanKavling : null,
                 'nama_kavling_tujuan' => $namaKavlingTujuan,
                 'nama_cluster_tujuan' => $namaClusterTujuan,
                 'catatan_request'     => $row['latest_request_catatan'] ?? null,
@@ -932,6 +980,8 @@ class CalonKonsumenService
             'alamat'             => $row['alamat'] ?? null,
             'kontak'             => $row['kontak'] ?? null,
             'id_kavling'         => ! empty($row['id_kavling']) ? (int) $row['id_kavling'] : null,
+            'nama_jalan'         => (! empty($row['id_kavling']) && $namaJalan !== '') ? $namaJalan : null,
+            'no_kavling'         => (! empty($row['id_kavling']) && $noKavling !== '') ? $noKavling : null,
             'nama_kavling'       => $namaKavling,
             'nama_cluster'       => ! empty($row['nama_cluster']) ? (string) $row['nama_cluster'] : null,
             'id_sales'           => ! empty($row['id_sales']) ? (int) $row['id_sales'] : null,
@@ -978,6 +1028,8 @@ class CalonKonsumenService
             'id_calon_konsumen' => (int) ($row['id_calon_konsumen'] ?? 0),
             'id_proyek'         => (int) ($row['id_proyek'] ?? 0),
             'id_kavling'        => ! empty($row['id_kavling']) ? (int) $row['id_kavling'] : null,
+            'nama_jalan'        => (! empty($row['id_kavling']) && $jalan !== '') ? $jalan : null,
+            'no_kavling'        => (! empty($row['id_kavling']) && $no !== '') ? $no : null,
             'nama_kavling'      => (! empty($row['id_kavling']) && ($jalan !== '' || $no !== '')) ? trim($jalan . ' - ' . $no) : null,
             'sumber_sales'      => (string) ($row['sumber_sales'] ?? 'internal'),
             'catatan'           => (string) ($row['catatan'] ?? ''),
@@ -1002,6 +1054,8 @@ class CalonKonsumenService
             'id_proyek'            => (int) ($row['id_proyek'] ?? 0),
             'target_tujuan'        => (string) ($row['target_tujuan'] ?? 'isi_data_konsumen'),
             'id_kavling_tujuan'    => ! empty($row['id_kavling_tujuan']) ? (int) $row['id_kavling_tujuan'] : null,
+            'tujuan_nama_jalan'    => (! empty($row['id_kavling_tujuan']) && $jalan !== '') ? $jalan : null,
+            'tujuan_no_kavling'    => (! empty($row['id_kavling_tujuan']) && $no !== '') ? $no : null,
             'nama_kavling_tujuan'  => (! empty($row['id_kavling_tujuan']) && ($jalan !== '' || $no !== '')) ? trim($jalan . ' - ' . $no) : null,
             'catatan_request'      => $row['catatan_request'] ?? null,
             'status'               => (string) ($row['status'] ?? 'pending'),
