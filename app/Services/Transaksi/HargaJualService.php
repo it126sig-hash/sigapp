@@ -70,20 +70,48 @@ class HargaJualService
 
     public function getDataTable(array $var, ?int $idProyek, bool $rawFormat = false): array
     {
+        $page    = 1;
+        $perPage = 10;
+
+        if ($rawFormat) {
+            $hasPerPage = isset($var['per_page']) && $var['per_page'] !== '';
+            $hasLength  = isset($var['length']) && $var['length'] !== '';
+            $perPage    = $hasPerPage
+                ? (int) $var['per_page']
+                : ($hasLength ? (int) $var['length'] : 10);
+            $perPage    = max(1, min(100, $perPage));
+
+            if (isset($var['page']) && $var['page'] !== '') {
+                $page  = max(1, (int) $var['page']);
+                $start = ($page - 1) * $perPage;
+            } else {
+                $start = max(0, (int) ($var['start'] ?? 0));
+                $page  = (int) floor($start / $perPage) + 1;
+            }
+
+            $var['start']  = $start;
+            $var['length'] = $perPage;
+        }
+
         $rows            = $this->hargaJualRepo->getDataTableRows($var, $idProyek);
         $recordsFiltered = $this->hargaJualRepo->getDataTableFilteredCount($var, $idProyek);
         $recordsTotal    = $this->hargaJualRepo->getDataTableTotalCount($idProyek);
 
         $dataRows = [];
-        $no       = (int) ($var['start'] ?? 0);
+        $no       = max(0, (int) ($var['start'] ?? 0));
 
         foreach ($rows as $key => $value) {
             $no++;
-            $accessUrl = !empty($value->id_filehj)
-                ? $this->fileAccessService->accessUrl('file_hargajual', (int) $value->id_filehj)
+            $fileId    = !empty($value->id_filehj) ? (int) $value->id_filehj : 0;
+            $accessUrl = $fileId > 0
+                ? $this->fileAccessService->accessUrl('file_hargajual', $fileId)
                 : null;
 
             if ($rawFormat) {
+                $signedUrl = $fileId > 0
+                    ? $this->fileAccessService->signedUrl('file_hargajual', $fileId)
+                    : null;
+
                 $dataRows[$key] = [
                     'no'                   => $no,
                     'id'                   => (int) $value->id,
@@ -108,11 +136,13 @@ class HargaJualService
                     'keterangan'           => $value->keterangan ?? null,
                     'is_active'            => (int) ($value->is_active ?? 0),
                     'active_label'         => ((int) ($value->is_active ?? 0) === 1) ? 'Aktif' : 'Tidak Aktif',
-                    'id_filehj'            => !empty($value->id_filehj) ? (int) $value->id_filehj : null,
+                    'id_filehj'            => $fileId > 0 ? $fileId : null,
                     'lokasi'               => $value->lokasi ?? null,
                     'file_name'            => $value->file_name ?? null,
                     'default_filename'     => $value->default_filename ?? null,
                     'access_url'           => $accessUrl,
+                    'berkas_url'           => $accessUrl,
+                    'signed_url'           => $signedUrl,
                     'uadd_by'              => $value->uadd_by ?? null,
                     'created_at'           => $value->created_at ?? null,
                     'created_at_formatted' => $this->formatTgl($value->created_at ?? null),
@@ -170,22 +200,37 @@ class HargaJualService
             ];
         }
 
-        return [
+        $response = [
             'token'           => csrf_hash(),
             'draw'            => $var['draw'] ?? 1,
             'recordsTotal'    => $recordsTotal,
             'recordsFiltered' => $recordsFiltered,
             'data'            => $dataRows,
         ];
+
+        if ($rawFormat) {
+            $response['draw'] = (int) ($var['draw'] ?? 1);
+            $response['meta'] = [
+                'page'      => $page,
+                'per_page'  => $perPage,
+                'total'     => $recordsFiltered,
+                'last_page' => max(1, (int) ceil($recordsFiltered / $perPage)),
+                'filtered'  => $recordsFiltered,
+            ];
+        }
+
+        return $response;
     }
 
     public function getAll(?int $idProyek, string $search = ''): array
     {
         $rows = $this->hargaJualRepo->getActiveByProyek($idProyek, $search);
         foreach ($rows as $row) {
-            if (!empty($row->id_filehj)) {
-                $row->access_url = $this->fileAccessService->accessUrl('file_hargajual', (int) $row->id_filehj);
-            }
+            $fileId          = !empty($row->id_filehj) ? (int) $row->id_filehj : 0;
+            $accessUrl       = $fileId > 0 ? $this->fileAccessService->accessUrl('file_hargajual', $fileId) : null;
+            $row->access_url = $accessUrl;
+            $row->berkas_url = $accessUrl;
+            $row->signed_url = $fileId > 0 ? $this->fileAccessService->signedUrl('file_hargajual', $fileId) : null;
         }
 
         return $rows;
@@ -198,11 +243,13 @@ class HargaJualService
             return null;
         }
 
-        $data = (array) $row;
-        $data['token'] = csrf_hash();
-        if (!empty($row->id_filehj)) {
-            $data['access_url'] = $this->fileAccessService->accessUrl('file_hargajual', (int) $row->id_filehj);
-        }
+        $data               = (array) $row;
+        $data['token']      = csrf_hash();
+        $fileId             = !empty($row->id_filehj) ? (int) $row->id_filehj : 0;
+        $accessUrl          = $fileId > 0 ? $this->fileAccessService->accessUrl('file_hargajual', $fileId) : null;
+        $data['access_url'] = $accessUrl;
+        $data['berkas_url'] = $accessUrl;
+        $data['signed_url'] = $fileId > 0 ? $this->fileAccessService->signedUrl('file_hargajual', $fileId) : null;
 
         return $data;
     }
@@ -421,17 +468,21 @@ class HargaJualService
         }
 
         if ($this->hargaJualRepo->updateHargaJual($id, $fields)) {
+            $actionLabel = $newIsActive === 1 ? 'diaktifkan' : 'dinonaktifkan';
+
             return [
                 'token'    => csrf_hash(),
                 'success'  => true,
-                'messages' => 'Pricelist berhasil dinonaktifkan',
+                'messages' => 'Pricelist berhasil ' . $actionLabel,
             ];
         }
+
+        $failAction = $newIsActive === 1 ? 'mengaktifkan' : 'menonaktifkan';
 
         return [
             'token'    => csrf_hash(),
             'success'  => false,
-            'messages' => 'Opps!! Terjadi kesalahan saat menonaktifkan pricelist',
+            'messages' => 'Opps!! Terjadi kesalahan saat ' . $failAction . ' pricelist',
         ];
     }
 

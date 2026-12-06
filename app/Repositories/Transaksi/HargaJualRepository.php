@@ -127,16 +127,8 @@ class HargaJualRepository
 
     public function getDataTableRows(array $var, ?int $idProyek): array
     {
-        $columns   = ['hargajual.hargajual', 'hargajual.kpr', 'hargajual.id_tipe'];
-        $condition = [];
-
-        if (isset($var['is_active']) && $var['is_active'] !== '' && $var['is_active'] !== 'all') {
-            $condition['hargajual.is_active'] = $var['is_active'];
-        }
-
-        if ($idProyek) {
-            $condition['hargajual.id_proyek'] = $idProyek;
-        }
+        $columns   = $this->getDataTableSearchColumns();
+        $condition = $this->buildDataTableCondition($var, $idProyek);
 
         $query = $this->db->table('hargajual')
             ->select('
@@ -155,7 +147,7 @@ class HargaJualRepository
 
         $query = $this->applyDataTableWhere($var, $columns, $condition, $query);
 
-        $start  = isset($var['start']) ? (int) $var['start'] : 0;
+        $start  = isset($var['start']) ? max(0, (int) $var['start']) : 0;
         $length = isset($var['length']) ? (int) $var['length'] : 10;
 
         $query->orderBy('tgl_harga', 'desc');
@@ -168,19 +160,10 @@ class HargaJualRepository
 
     public function getDataTableFilteredCount(array $var, ?int $idProyek): int
     {
-        $columns   = ['hargajual.hargajual', 'hargajual.kpr', 'hargajual.id_tipe'];
-        $condition = [];
-
-        if (isset($var['is_active']) && $var['is_active'] !== '' && $var['is_active'] !== 'all') {
-            $condition['hargajual.is_active'] = $var['is_active'];
-        }
-
-        if ($idProyek) {
-            $condition['hargajual.id_proyek'] = $idProyek;
-        }
+        $columns   = $this->getDataTableSearchColumns();
+        $condition = $this->buildDataTableCondition($var, $idProyek);
 
         $query = $this->db->table('hargajual')
-            ->select('hargajual.*')
             ->join('proyek', 'proyek.id_proyek = hargajual.id_proyek')
             ->join('file_hargajual', 'file_hargajual.id_filehj = hargajual.id_filehj', 'left')
             ->join('users', 'users.id = hargajual.add_by', 'left')
@@ -188,22 +171,19 @@ class HargaJualRepository
 
         $query = $this->applyDataTableWhere($var, $columns, $condition, $query);
 
-        return count($query->get()->getResult());
+        return (int) $query->countAllResults();
     }
 
     public function getDataTableTotalCount(?int $idProyek): int
     {
-        $condition = [];
-        $countTotal = $this->db->table('hargajual')
-            ->select('count(hargajual.id) as count')
-            ->join('proyek', 'proyek.id_proyek = hargajual.id_proyek')
-            ->join('users', 'users.id = hargajual.add_by', 'left')
-            ->join('users as c', 'c.id = hargajual.edit_by', 'left')
-            ->where($condition);
+        $query = $this->db->table('hargajual')
+            ->join('proyek', 'proyek.id_proyek = hargajual.id_proyek');
 
-        $row = $countTotal->get()->getRow();
+        if ($idProyek) {
+            $query->where('hargajual.id_proyek', $idProyek);
+        }
 
-        return (int) ($row->count ?? 0);
+        return (int) $query->countAllResults();
     }
 
     public function insertFileHargajual(array $data): int
@@ -242,26 +222,61 @@ class HargaJualRepository
             ->getRow();
     }
 
+    protected function getDataTableSearchColumns(): array
+    {
+        return [
+            'hargajual.hargajual',
+            'hargajual.kpr',
+            'hargajual.id_tipe',
+            'hargajual.row',
+            'proyek.nama_proyek',
+        ];
+    }
+
+    protected function buildDataTableCondition(array $var, ?int $idProyek): array
+    {
+        $condition = [];
+
+        if (isset($var['is_active']) && $var['is_active'] !== '' && $var['is_active'] !== 'all') {
+            $condition['hargajual.is_active'] = (int) $var['is_active'];
+        }
+
+        if (isset($var['is_subsidi']) && $var['is_subsidi'] !== '' && $var['is_subsidi'] !== 'all') {
+            $condition['hargajual.is_subsidi'] = (int) $var['is_subsidi'];
+        }
+
+        if ($idProyek) {
+            $condition['hargajual.id_proyek'] = $idProyek;
+        }
+
+        return $condition;
+    }
+
     protected function applyDataTableWhere(array $var, array $columns, array $condition, BaseBuilder $query): BaseBuilder
     {
         $searchValue = '';
         if (isset($var['search']) && is_array($var['search'])) {
-            $searchValue = (string) ($var['search']['value'] ?? '');
+            $searchValue = trim((string) ($var['search']['value'] ?? ''));
         } elseif (isset($var['search']) && is_object($var['search'])) {
-            $searchValue = (string) ($var['search']->value ?? '');
+            $searchValue = trim((string) ($var['search']->value ?? ''));
+        } elseif (isset($var['search']) && is_string($var['search'])) {
+            $searchValue = trim($var['search']);
         }
 
-        $x = 0;
-        foreach ($columns as $col) {
-            if ($x === 0) {
-                $query->like($col, $searchValue);
-            } else {
-                $query->orLike($col, $searchValue);
+        if (!empty($condition)) {
+            $query->where($condition);
+        }
+
+        if ($searchValue !== '' && !empty($columns)) {
+            $query->groupStart();
+            foreach ($columns as $index => $col) {
+                if ($index === 0) {
+                    $query->like($col, $searchValue);
+                } else {
+                    $query->orLike($col, $searchValue);
+                }
             }
-            if (!empty($condition)) {
-                $query->where($condition);
-            }
-            $x++;
+            $query->groupEnd();
         }
 
         return $query;
