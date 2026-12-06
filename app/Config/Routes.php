@@ -27,8 +27,8 @@ $routes->group('api/auth/devices', ['namespace' => 'App\Controllers\Api\Auth', '
 
 $routes->group('api/admin/users/(:num)/devices', ['namespace' => 'App\Controllers\Api\Auth', 'filter' => 'login'], static function ($routes): void {
     $routes->get('', 'AdminAuthDeviceController::index/$1');
-    $routes->post('(:num)/revoke', 'AdminAuthDeviceController::revoke/$1/$2', ['filter' => 'csrf']);
-    $routes->post('revoke-all', 'AdminAuthDeviceController::revokeAll/$1', ['filter' => 'csrf']);
+    $routes->post('(:num)/revoke', 'AdminAuthDeviceController::revoke/$1/$2');
+    $routes->post('revoke-all', 'AdminAuthDeviceController::revokeAll/$1');
 });
 
 // ── Modul Legal (Public Web Routes) ──
@@ -373,10 +373,11 @@ $routes->group('', ['namespace' => 'App\Controllers\Web\UserManagement', 'filter
 
 // ── Modul UserManagement (API Routes Modern) ──
 $routes->group('api/pengguna', ['namespace' => 'App\Controllers\Api\UserManagement', 'filter' => 'login'], function ($routes) {
-    $routes->post('getall', 'PenggunaController::getAll');
-    $routes->post('getAll', 'PenggunaController::getAll');
-    $routes->post('getone', 'PenggunaController::getOne');
-    $routes->post('getOne', 'PenggunaController::getOne');
+    $routes->get('meta', 'PenggunaController::meta');
+    $routes->match(['GET', 'POST'], 'getall', 'PenggunaController::getAll');
+    $routes->match(['GET', 'POST'], 'getAll', 'PenggunaController::getAll');
+    $routes->match(['GET', 'POST'], 'getone', 'PenggunaController::getOne');
+    $routes->match(['GET', 'POST'], 'getOne', 'PenggunaController::getOne');
     $routes->post('add', 'PenggunaController::add');
     $routes->post('edit', 'PenggunaController::edit');
     $routes->post('edit_user', 'PenggunaController::edit_user');
@@ -384,10 +385,11 @@ $routes->group('api/pengguna', ['namespace' => 'App\Controllers\Api\UserManageme
 });
 
 $routes->group('api/karyawan', ['namespace' => 'App\Controllers\Api\UserManagement', 'filter' => 'login'], function ($routes) {
-    $routes->post('getall', 'KaryawanController::getAll');
-    $routes->post('getAll', 'KaryawanController::getAll');
-    $routes->post('getone', 'KaryawanController::getOne');
-    $routes->post('getOne', 'KaryawanController::getOne');
+    $routes->get('meta', 'KaryawanController::meta');
+    $routes->match(['GET', 'POST'], 'getall', 'KaryawanController::getAll');
+    $routes->match(['GET', 'POST'], 'getAll', 'KaryawanController::getAll');
+    $routes->match(['GET', 'POST'], 'getone', 'KaryawanController::getOne');
+    $routes->match(['GET', 'POST'], 'getOne', 'KaryawanController::getOne');
     $routes->post('add', 'KaryawanController::add');
     $routes->post('edit', 'KaryawanController::edit');
     $routes->post('remove', 'KaryawanController::remove');
