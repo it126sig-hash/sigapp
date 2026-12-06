@@ -74,18 +74,19 @@ class KaryawanRepository
      */
     public function getPaginatedRaw(array $filters, int $page, int $perPage): array
     {
-        $page    = max(1, $page);
-        $perPage = max(1, min(100, $perPage));
-        $offset  = ($page - 1) * $perPage;
+        $page          = max(1, $page);
+        $perPage       = max(1, min(100, $perPage));
+        $offset        = ($page - 1) * $perPage;
+        $karyawanTable = $this->db->prefixTable('karyawan');
 
         $summaryBuilder = $this->db->table('karyawan');
         $this->applyRawFilters($summaryBuilder, $filters);
 
         $summaryRow = $summaryBuilder
             ->select('COUNT(*) AS total', false)
-            ->select('COALESCE(SUM(CASE WHEN karyawan.status = 1 THEN 1 ELSE 0 END), 0) AS aktif', false)
-            ->select('COALESCE(SUM(CASE WHEN karyawan.status = 0 THEN 1 ELSE 0 END), 0) AS nonaktif', false)
-            ->select("COALESCE(SUM(CASE WHEN karyawan.id_user IS NOT NULL AND TRIM(CAST(karyawan.id_user AS CHAR)) NOT IN ('', '0') THEN 1 ELSE 0 END), 0) AS linked_user", false)
+            ->select("COALESCE(SUM(CASE WHEN {$karyawanTable}.status = 1 THEN 1 ELSE 0 END), 0) AS aktif", false)
+            ->select("COALESCE(SUM(CASE WHEN {$karyawanTable}.status = 0 THEN 1 ELSE 0 END), 0) AS nonaktif", false)
+            ->select("COALESCE(SUM(CASE WHEN {$karyawanTable}.id_user IS NOT NULL AND TRIM(CAST({$karyawanTable}.id_user AS CHAR)) NOT IN ('', '0') THEN 1 ELSE 0 END), 0) AS linked_user", false)
             ->get()
             ->getRowArray() ?? [];
 

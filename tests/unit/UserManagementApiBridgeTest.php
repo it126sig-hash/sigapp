@@ -74,6 +74,42 @@ final class UserManagementApiBridgeTest extends CIUnitTestCase
         $this->assertNotEmpty($metaBody['data']['level_options']);
         $this->assertTrue($metaBody['data']['permissions']['can_manage']);
 
+        // Raw paginated list with filters, summary & search
+        $rawResp = $this->karyawanController(
+            $this->jsonRequest('api/karyawan/getall?format=raw', [
+                'page'      => 1,
+                'per_page'  => 2,
+                'id_divisi' => 7,
+                'status'    => 1,
+            ])
+        )->getAll();
+        $rawBody = $this->decodeJson($rawResp);
+
+        $this->assertSame(200, $rawResp->getStatusCode());
+        $this->assertTrue($rawBody['success']);
+        $this->assertSame(1, $rawBody['data']['meta']['page']);
+        $this->assertSame(2, $rawBody['data']['meta']['per_page']);
+        $this->assertSame(2, $rawBody['data']['meta']['total']);
+        $this->assertSame(2, $rawBody['data']['summary']['aktif']);
+        $this->assertSame(1, $rawBody['data']['summary']['linked_user']);
+        $this->assertCount(2, $rawBody['data']['items']);
+
+        $searchResp = $this->karyawanController(
+            $this->request('api/karyawan/getall?format=raw', [
+                'search'    => 'Dewi',
+                'id_level'  => 3,
+                'status'    => 0,
+                'page'      => 1,
+                'per_page'  => 10,
+            ], 'GET')
+        )->getAll();
+        $searchBody = $this->decodeJson($searchResp);
+        $this->assertSame(200, $searchResp->getStatusCode());
+        $this->assertSame(1, $searchBody['data']['meta']['total']);
+        $this->assertSame('K004', $searchBody['data']['items'][0]['nik']);
+        $this->assertSame(0, $searchBody['data']['summary']['aktif']);
+        $this->assertSame(1, $searchBody['data']['summary']['nonaktif']);
+
         // Legacy DataTables without ?format=raw remains intact
         $legacyResp = $this->karyawanController(
             $this->request('api/karyawan/getall', [], 'POST')
@@ -116,6 +152,31 @@ final class UserManagementApiBridgeTest extends CIUnitTestCase
         $this->assertTrue($addBody['success']);
         $this->assertSame('K099', $addBody['data']['nik']);
 
+        // Invalid add (empty nama_karyawan & invalid id_divisi) -> 422 errors map
+        $invalidAddResp = $this->karyawanController(
+            $this->jsonRequest('api/karyawan/add?format=raw', [
+                'nik'           => 'K100',
+                'nama_karyawan' => '',
+                'id_divisi'     => 'abc',
+            ])
+        )->add();
+        $invalidAddBody = $this->decodeJson($invalidAddResp);
+        $this->assertSame(422, $invalidAddResp->getStatusCode());
+        $this->assertArrayHasKey('nama_karyawan', $invalidAddBody['errors']);
+        $this->assertArrayHasKey('id_divisi', $invalidAddBody['errors']);
+
+        // getOne?format=raw -> 200 & 404
+        $oneResp = $this->karyawanController(
+            $this->request('api/karyawan/getone?format=raw', ['nik' => 'K099'], 'GET')
+        )->getOne();
+        $this->assertSame(200, $oneResp->getStatusCode());
+        $this->assertSame('Siti Baru', $this->decodeJson($oneResp)['data']['nama_karyawan']);
+
+        $notFoundOne = $this->karyawanController(
+            $this->request('api/karyawan/getone?format=raw', ['nik' => 'NOPE'], 'GET')
+        )->getOne();
+        $this->assertSame(404, $notFoundOne->getStatusCode());
+
         // Edit K002 (linked to user 20, currently has permission 2) -> change to divisi 3 & level 3
         $editResp = $this->karyawanController(
             $this->jsonRequest('api/karyawan/edit?format=raw', [
@@ -127,6 +188,40 @@ final class UserManagementApiBridgeTest extends CIUnitTestCase
             ])
         )->edit();
         $this->assertSame(200, $editResp->getStatusCode());
+
+        // Edit validation 422 & 404
+        $invalidEditResp = $this->karyawanController(
+            $this->jsonRequest('api/karyawan/edit?format=raw', [
+                'nik'           => 'K099',
+                'nama_karyawan' => '',
+            ])
+        )->edit();
+        $this->assertSame(422, $invalidEditResp->getStatusCode());
+        $this->assertArrayHasKey('nama_karyawan', $this->decodeJson($invalidEditResp)['errors']);
+
+        $notFoundEdit = $this->karyawanController(
+            $this->jsonRequest('api/karyawan/edit?format=raw', [
+                'nik'           => 'NOPE',
+                'nama_karyawan' => 'Ghost',
+            ])
+        )->edit();
+        $this->assertSame(404, $notFoundEdit->getStatusCode());
+
+        // Toggle status via remove?format=raw -> 200 & 404
+        $removeResp = $this->karyawanController(
+            $this->jsonRequest('api/karyawan/remove?format=raw', [
+                'nik'    => 'K099',
+                'status' => 1,
+            ])
+        )->remove();
+        $removeBody = $this->decodeJson($removeResp);
+        $this->assertSame(200, $removeResp->getStatusCode());
+        $this->assertSame(0, $removeBody['data']['status']);
+
+        $notFoundRemove = $this->karyawanController(
+            $this->jsonRequest('api/karyawan/remove?format=raw', ['nik' => 'NOPE'])
+        )->remove();
+        $this->assertSame(404, $notFoundRemove->getStatusCode());
 
         // Verify old permission (2) was removed and only new permission (3) exists
         $userPerms = $this->conn->table('auth_users_permissions')
