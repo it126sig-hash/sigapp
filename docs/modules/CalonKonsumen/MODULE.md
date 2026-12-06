@@ -2,7 +2,7 @@
 
 **Status:** `MAPPED`  
 **Readiness Score:** `90/100`  
-**Last Synced:** `2026-12-03 21:35:00`  
+**Last Synced:** `2026-12-06` @ `92cd7bcc` *(catatan: belum terdaftar di `ModuleCatalog.php`)*  
 
 ## Purpose
 Modul pengelolaan data prospek / calon konsumen oleh Sales Internal (`auth_groups.id = 8`), Sales External (`auth_groups.id = 12`), MKDT (`4`), dan Administrator (`1`), mencakup pencatatan log follow-up *append-only*, pengelolaan status prospek (`follow_up`, `confirm`, `batal`), serta pengajuan dan penarikan data calon konsumen ke NUP atau Form Isi Data Konsumen (`mkdt`).
@@ -40,7 +40,7 @@ Modul pengelolaan data prospek / calon konsumen oleh Sales Internal (`auth_group
 |---|---|---|---|---|---|
 | `GET` | `/calon-konsumen` | `Explicit` | `\App\Controllers\Web\Sales\CalonKonsumenController::index` | 🟢 MIGRATED | Web view (`sales/calon_konsumen`) |
 | `GET` | `/api/calon-konsumen/meta` | `Explicit` | `\App\Controllers\Api\Sales\CalonKonsumenController::meta` | 🟢 MIGRATED | Metadata proyek (termasuk `logo_thumbnail_url`), permissions, options |
-| `POST` | `/api/calon-konsumen/list` | `Explicit` | `\App\Controllers\Api\Sales\CalonKonsumenController::list` | 🟢 MIGRATED | DataTables / JSON list (`?format=raw` didukung), menyertakan `proyek_logo_url` |
+| `POST` | `/api/calon-konsumen/list` | `Explicit` | `\App\Controllers\Api\Sales\CalonKonsumenController::list` | 🟢 MIGRATED | DataTables legacy / JSON raw (`?format=raw` mendukung `page`/`per_page` + `meta: { page, per_page, total, last_page, draw, recordsTotal, recordsFiltered }`), `proyek_logo_url`, & field kavling terpisah (`nama_jalan`/`no_kavling`, `tujuan_nama_jalan`/`tujuan_no_kavling`) |
 | `GET` | `/api/calon-konsumen/detail/(:num)` | `Explicit` | `\App\Controllers\Api\Sales\CalonKonsumenController::detail/$1` | 🟢 MIGRATED | Detail calon konsumen + `catatan_logs` + `latest_request` |
 | `POST` | `/api/calon-konsumen/save` | `Explicit` | `\App\Controllers\Api\Sales\CalonKonsumenController::save` | 🟢 MIGRATED | Create (`201`) / Update (`200`) calon konsumen |
 | `POST` | `/api/calon-konsumen/status/(:num)` | `Explicit` | `\App\Controllers\Api\Sales\CalonKonsumenController::updateStatus/$1` | 🟢 MIGRATED | Update cepat status (`follow_up` / `confirm` / `batal`) |
@@ -101,8 +101,10 @@ Modul pengelolaan data prospek / calon konsumen oleh Sales Internal (`auth_group
 - **Web Controller (`App\Controllers\Web\Sales\CalonKonsumenController`):**
   - `index()`: Guard RBAC group `[1, 4, 8, 12]`, memuat metadata awal dari `CalonKonsumenService::getMeta()`, dan merender `sales/calon_konsumen`.
 - **API Controller (`App\Controllers\Api\Sales\CalonKonsumenController` — `extends BaseApiController`):**
-  - `meta()`, `list()`, `detail()`, `save()`, `updateStatus()`, `getCatatan()`, `addCatatan()`, `requestTarik()`, `requestRespond()`, `kavlingOptions()`: Endpoint Full JSON yang meneruskan seluruh validasi, otorisasi, dan transaksi ke `CalonKonsumenService`. `list()` mendukung dual envelope (`?format=raw` maupun format DataTables standar + token CSRF).
+  - `meta()`, `list()`, `detail()`, `save()`, `updateStatus()`, `getCatatan()`, `addCatatan()`, `requestTarik()`, `requestRespond()`, `kavlingOptions()`: Endpoint Full JSON yang meneruskan seluruh validasi, otorisasi, dan transaksi ke `CalonKonsumenService`. `list()` mendukung dual envelope: pada `?format=raw` mengirim flag `raw_format = true` dan mengembalikan `{ items, meta }` dengan `meta` pagination SPA (`page`, `per_page`, `total`, `last_page`, `draw`, `recordsTotal`, `recordsFiltered`), sedangkan tanpa `?format=raw` tetap mempertahankan format DataTables + token CSRF untuk view legacy.
 - **Service (`App\Services\Sales\CalonKonsumenService`):**
+  - `getList(int $userId, array $params)`: Mendukung parameter `page` dan `per_page` (clamp `1..100`, default `25`, fallback kompatibel `start`/`length` DataTables) pada mode `?format=raw`, serta mengembalikan blok `meta` pagination terstruktur.
+  - `formatListRow()`, `formatCatatanRow()`, & `formatRequestRow()` *(private)*: Selain `nama_kavling` / `nama_kavling_tujuan`, menyertakan field kavling terpisah `nama_jalan` & `no_kavling` (serta `tujuan_nama_jalan` & `tujuan_no_kavling` pada request tarik) untuk format label standar di SPA Vue tanpa memutus consumer legacy.
   - `resolveUserContext(int $userId)` & `getMeta(int $userId)`: Menentukan izin per role (`is_sales_external`, `default_scope`, `can_tarik`, `can_request_tarik`, `can_manage_all`), proyek berizin, serta menyisipkan `logo_thumbnail_url` untuk setiap proyek melalui `buildProyekLogoThumbnailUrl()`.
   - `buildProyekLogoThumbnailUrl(int $idProyek, ?string $logoPath)` *(private)*: Menghasilkan URL thumbnail `files/proyek_logo/{id}/thumbnail?w=64&h=64&v={hash12}` dari `FileAccessService::thumbnailUrl()` ketika proyek memiliki `logo`, serta digunakan pada `getMeta()` dan `formatListRow()` (`proyek_logo_url`).
   - `save(array $payload, int $userId)`: Validasi & transaksi DB atomik untuk membuat/memperbarui prospek calon konsumen, memetakan `id_sales`/`nama_sales`, mencatat log awal atau perubahan minat kavling ke `calon_konsumen_catatan_log`.
@@ -133,6 +135,10 @@ Modul pengelolaan data prospek / calon konsumen oleh Sales Internal (`auth_group
   - `public/assets/js/permohonan.js` mengonsumsi `/api/calon-konsumen/request-respond/{id}` untuk respon permintaan tarik data dari Pusat Permohonan.
 
 ## Change Log
+- **`2026-12-06` [`API_BRIDGE`] — Pagination `page`/`per_page` & Field Kavling Terpisah pada Mode `?format=raw` (`92cd7bcc`):**
+  - **Routes & Public Contracts:** Tidak ada rute baru; `POST /api/calon-konsumen/list?format=raw` kini menerima parameter `page` & `per_page` (clamp `1..100`) dan mengembalikan `meta: { page, per_page, total, last_page, draw, recordsTotal, recordsFiltered }`, serta menyertakan field kavling terpisah `nama_jalan`/`no_kavling` & `tujuan_nama_jalan`/`tujuan_no_kavling` pada payload list, detail, catatan, dan request tarik secara *Zero-Downtime* bagi DataTables legacy.
+  - **Controller / Service:** `App\Controllers\Api\Sales\CalonKonsumenController::list()` & `App\Services\Sales\CalonKonsumenService::{getList,formatListRow,formatCatatanRow,formatRequestRow}()`.
+  - **Deprecations:** Tidak ada.
 - **`2026-12-03` [`FEATURE`] — Thumbnail Logo Proyek, Cache Immutable, Perataan Tabel, Modal Close Guard, & Integrasi Panel Request di Siteplan:**
   - **Routes & Public Contracts:** Tidak ada rute baru; `GET /api/calon-konsumen/meta` dan `POST /api/calon-konsumen/list` kini mengembalikan `logo_thumbnail_url` & `proyek_logo_url`, serta `FileController::streamThumbnail()` mengaktifkan header `Cache-Control: private, max-age=2592000, immutable` ketika query `?v=` tersedia.
   - **Controller / Service / Repo / Model:** `App\Controllers\FileController` (`streamThumbnail()`), `App\Repositories\Sales\CalonKonsumenRepository` (`getAccessibleProjects()`, `findDetailById()`, `getDatatableList()` memilih kolom `logo`), dan `App\Services\Sales\CalonKonsumenService` (`buildProyekLogoThumbnailUrl()`).
