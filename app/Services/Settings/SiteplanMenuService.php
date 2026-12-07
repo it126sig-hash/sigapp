@@ -8,22 +8,28 @@ class SiteplanMenuService
         0  => 'Others',
         3  => 'Keuangan',
         4  => 'MKDT',
+        5  => 'Legal',
         6  => 'Planning',
         7  => 'Produksi',
-        8  => 'Sales',
+        8  => 'Sales & Promotion',
         9  => 'Direksi',
-        11 => 'Target',
+        10 => 'Pajak',
+        11 => 'Target Penjualan',
+        12 => 'Sales External',
     ];
 
     private const GROUP_CONTAINER_IDS = [
         0  => 'others_menu',
         3  => 'keuangan_menu',
         4  => 'mkdt_menu',
+        5  => 'legal_menu',
         6  => 'planning_menu',
         7  => 'produksi_menu',
         8  => 'sales_menu',
         9  => 'direksi_menu',
+        10 => 'pajak_menu',
         11 => 'target_menu',
+        12 => 'sales_external_menu',
     ];
 
     private const LIST_EXCLUDED_ITEM_KEYS = [
@@ -41,10 +47,12 @@ class SiteplanMenuService
         'produksi_tambah_jalan_undo',
         'produksi_tambah_jalan_batal',
         'produksi_tambah_jalan_hint',
+        'produksi_progress_jalan',
         'keuangan_hapus_seleksi',
         'mkdt_hapus_seleksi',
         'produksi_hapus_seleksi',
         'sales_hapus_seleksi',
+        'sales_external_hapus_seleksi',
         'direksi_hapus_seleksi',
         'target_hapus_seleksi',
         'others_hapus_seleksi',
@@ -53,6 +61,7 @@ class SiteplanMenuService
         'mkdt_lihat_detail',
         'produksi_lihat_detail',
         'sales_lihat_detail',
+        'sales_external_lihat_detail',
         'direksi_lihat_detail',
         'target_lihat_detail',
         'others_lihat_detail',
@@ -215,6 +224,86 @@ class SiteplanMenuService
     public function groupLabel(int $groupId): string
     {
         return self::GROUP_LABELS[$groupId] ?? 'Departemen ' . $groupId;
+    }
+
+    /**
+     * Struktur menu floating & context actions Siteplan dalam format JSON murni untuk SPA.
+     */
+    public function getMenusForSpa(int $roleId): array
+    {
+        if (!$this->tablesReady()) {
+            return [
+                'role_id'          => $roleId,
+                'default_group_id' => 0,
+                'groups'           => [],
+                'context_items'    => [],
+            ];
+        }
+
+        $groups = [];
+
+        if ($roleId === 1) {
+            $items = $this->getFlatItems(true);
+            $byGroup = [];
+            foreach ($items as $item) {
+                $byGroup[(int) ($item->id_group ?? 0)][] = $this->formatSpaMenuItem($item);
+            }
+
+            foreach (array_keys(self::GROUP_CONTAINER_IDS) as $groupId) {
+                $groups[] = [
+                    'group_id'    => $groupId,
+                    'group_label' => $this->groupLabel($groupId),
+                    'items'       => $byGroup[$groupId] ?? [],
+                ];
+            }
+
+            $defaultGroupId = 0;
+        } else {
+            $targetGroup = array_key_exists($roleId, self::GROUP_CONTAINER_IDS) ? $roleId : 0;
+            $items = $this->getItemsForAccessGroup($roleId);
+            if (!$items && $roleId !== 0) {
+                $items = $this->getItemsForAccessGroup(0);
+                $targetGroup = 0;
+            }
+
+            $groups[] = [
+                'group_id'    => $targetGroup,
+                'group_label' => $this->groupLabel($targetGroup),
+                'items'       => array_map(fn ($item) => $this->formatSpaMenuItem($item), $items),
+            ];
+
+            $defaultGroupId = $targetGroup;
+        }
+
+        return [
+            'role_id'          => $roleId,
+            'default_group_id' => $defaultGroupId,
+            'groups'           => $groups,
+            'context_items'    => $this->getActionItemsForList($roleId),
+        ];
+    }
+
+    private function formatSpaMenuItem($item): array
+    {
+        $itemKey = (string) ($item->item_key ?? '');
+        $idGroup = (int) ($item->id_group ?? 0);
+        $rawGroupLabel = trim((string) ($item->group_label ?? ''));
+        $rawBtnClass = trim((string) ($item->btn_class ?? ''));
+
+        return [
+            'id'                => (int) $item->id,
+            'id_group'          => $idGroup,
+            'group_label'       => $rawGroupLabel !== '' ? $rawGroupLabel : $this->groupLabel($idGroup),
+            'item_key'          => $itemKey,
+            'label'             => (string) ($item->label ?? ''),
+            'icon'              => (string) ($item->icon ?? ''),
+            'btn_class'         => $rawBtnClass !== '' ? $rawBtnClass : 'btn-primary',
+            'extra_id'          => (string) ($item->extra_id ?? ''),
+            'extra_class'       => (string) ($item->extra_class ?? ''),
+            'onclick'           => (string) ($item->onclick ?? ''),
+            'sort_order'        => (int) ($item->sort_order ?? 0),
+            'is_context_action' => !in_array($itemKey, self::LIST_EXCLUDED_ITEM_KEYS, true),
+        ];
     }
 
     public function getActionItemsForList(int $roleId): array

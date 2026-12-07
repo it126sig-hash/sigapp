@@ -1,8 +1,26 @@
     let pmSelectedKavling = null;
+    const pmSelectedKavlingsMap = new Map();
     let pmHistoryOffset = 0;
+    let pmCatatanPage = 1;
+    let pmCatatanHistorySeq = 0;
 
     function pmEscape(value) {
         return $("<div>").text(value == null || value === "" ? "-" : value).html();
+    }
+
+    function pmEscapeText(value) {
+        if (value === null || value === undefined) return "";
+        return $("<div>").text(String(value)).html();
+    }
+
+    function pmUpdateCsrf(token) {
+        if (!token) return;
+        if (typeof csrfHash !== "undefined") {
+            csrfHash = token;
+        }
+        if (typeof csrfName !== "undefined" && csrfName) {
+            $('input[name="' + csrfName + '"]').val(token);
+        }
     }
 
     function pmFormatDate(value) {
@@ -40,9 +58,72 @@
         window.produksiUploadFileStore = {};
     }
 
-    function pmShowWorkspace(show) {
-        $("#pm-empty-state").toggleClass("d-none", show);
-        $("#pm-workspace").toggleClass("d-none", !show);
+    function pmSyncWorkspaceMode() {
+        const selected = Array.from(pmSelectedKavlingsMap.values());
+        if (selected.length === 0) {
+            pmSelectedKavling = null;
+            $("#pm-empty-state").removeClass("d-none");
+            $("#pm-workspace").addClass("d-none");
+            $("#pm-batch-workspace").addClass("d-none");
+            return;
+        }
+
+        if (selected.length === 1) {
+            pmSelectedKavling = selected[0];
+            $("#pm-empty-state").addClass("d-none");
+            $("#pm-batch-workspace").addClass("d-none");
+            $("#pm-workspace").removeClass("d-none");
+            pmLoadProduksi();
+            return;
+        }
+
+        pmSelectedKavling = null;
+        $("#pm-empty-state").addClass("d-none");
+        $("#pm-workspace").addClass("d-none");
+        $("#pm-batch-workspace").removeClass("d-none");
+        pmRenderBatchSelection(selected);
+    }
+
+    function pmRenderBatchSelection(selected) {
+        const list = Array.isArray(selected) ? selected : [];
+        $("#pm-batch-count").text(list.length + " Kavling Dipilih");
+        const chipsHtml = list.map(function(item) {
+            return `<span class="pm-batch-chip">${pmEscapeText(pmKavlingText(item))}</span>`;
+        }).join("");
+        $("#pm-batch-chips").html(chipsHtml);
+    }
+
+    function pmRenderLatestNote(latestNote, fallbackText) {
+        const $box = $("#pm-latest-note-box");
+        if (!$box.length) return;
+
+        if (latestNote && typeof latestNote === "object" && String(latestNote.catatan || "").trim() !== "") {
+            const timeText = latestNote.created_at_formatted || pmFormatDate(latestNote.created_at);
+            const authorText = latestNote.author_name || latestNote.author_username || "-";
+            const batchBadge = latestNote.batch_uuid
+                ? '<span class="scn-batch-badge mr-25"><i class="fas fa-layer-group"></i> Batch</span>'
+                : "";
+            $box.removeClass("is-empty").html(`
+                <div class="d-flex flex-wrap align-items-center justify-content-between mb-25" style="gap:.25rem;">
+                    <span class="font-weight-bold text-primary small">Catatan Terakhir Produksi</span>
+                    <div>${batchBadge}<span class="text-muted small">${pmEscapeText(timeText)}</span></div>
+                </div>
+                <div class="pm-latest-note-text">${pmEscapeText(latestNote.catatan)}</div>
+                <div class="pm-latest-note-meta">Oleh: <strong>${pmEscapeText(authorText)}</strong></div>
+            `);
+            return;
+        }
+
+        const fb = String(fallbackText || "").trim();
+        if (fb) {
+            $box.removeClass("is-empty").html(`
+                <div class="font-weight-bold text-primary small mb-25">Catatan Terakhir Produksi</div>
+                <div class="pm-latest-note-text">${pmEscapeText(fb)}</div>
+            `);
+            return;
+        }
+
+        $box.addClass("is-empty").text("Belum ada catatan produksi.");
     }
 
     function pmPopulateProgress(data) {
@@ -53,6 +134,10 @@
         $("#pm-progres-bangunan").val(progress);
         $("#pm-progres-label, #pm-summary-progress").text(progress);
         $("#pm-keterangan").val(r.keterangan || "");
+        $("#pm-catatan-baru").val("");
+        if ($("#pm-latest-note-box").data("catatan-loaded") !== true) {
+            pmRenderLatestNote(null, r.keterangan || "");
+        }
 
         pmSetFlatpickrValue("#pm-tanggal-pembangunan", r.tanggal_pembangunan || "");
         pmSetFlatpickrValue("#pm-tanggal-rencana", r.tanggal_rencana_selesai_pembangunan || "");
@@ -144,7 +229,7 @@
                 history_offset: append ? pmHistoryOffset : 0
             },
             success: function(response) {
-                csrfHash = response.token;
+                pmUpdateCsrf(response.token);
                 pmRenderHistory(response.history || [], append, response);
             },
             error: function() {
@@ -153,10 +238,83 @@
         });
     }
 
+    function pmRenderCatatanHistory(data, append) {
+        const $list = $("#pm-catatan-history-list");
+        const items = Array.isArray(data && data.items) ? data.items : [];
+        const meta = (data && data.meta) ? data.meta : {};
+        const page = Number(meta.page || 1);
+        const totalPages = Number(meta.total_pages || 0);
+
+        if (!append) {
+            $list.empty();
+        }
+
+        if (items.length === 0 && !append) {
+            $list.html('<div class="text-muted">Belum ada catatan produksi.</div>');
+        } else {
+            const html = items.map(function(item) {
+                const timeText = item.created_at_formatted || pmFormatDate(item.created_at);
+                const authorText = item.author_name || item.author_username || "-";
+                const batchBadge = item.batch_uuid
+                    ? '<span class="scn-batch-badge mr-25"><i class="fas fa-layer-group"></i> Batch</span>'
+                    : "";
+                return `
+                    <div class="pm-catatan-history-item">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between mb-25" style="gap:.25rem;">
+                            <div>${batchBadge}</div>
+                            <span class="text-muted small">${pmEscapeText(timeText)}</span>
+                        </div>
+                        <div class="pm-catatan-history-text">${pmEscapeText(item.catatan || "")}</div>
+                        <div class="produksi-mobile-history-meta">Oleh: <strong>${pmEscapeText(authorText)}</strong></div>
+                    </div>
+                `;
+            }).join("");
+            $list.append(html);
+        }
+
+        pmCatatanPage = page;
+        $("#pm-catatan-history-more").toggleClass("d-none", !(totalPages > 0 && page < totalPages));
+    }
+
+    function pmLoadCatatanHistory(append) {
+        if (!pmSelectedKavling) return;
+        const targetId = Number(pmSelectedKavling.id_kavling || 0);
+        if (!targetId) return;
+
+        const nextPage = append ? (pmCatatanPage + 1) : 1;
+        const seq = ++pmCatatanHistorySeq;
+        if (!append) {
+            $("#pm-catatan-history-list").html('<div class="text-muted"><i class="fa fa-spinner fa-spin mr-25"></i>Memuat riwayat catatan...</div>');
+            $("#pm-catatan-history-more").addClass("d-none");
+        }
+
+        $.ajax({
+            url: base_url + "api/catatan-kavling/" + encodeURIComponent(targetId) + "?departemen=produksi&page=" + encodeURIComponent(nextPage) + "&per_page=8",
+            type: "GET",
+            dataType: "json",
+            success: function(response) {
+                if (seq !== pmCatatanHistorySeq || !pmSelectedKavling || Number(pmSelectedKavling.id_kavling) !== targetId) {
+                    return;
+                }
+                if (response && response.token) pmUpdateCsrf(response.token);
+                const data = (response && response.data) ? response.data : {};
+                $("#pm-latest-note-box").data("catatan-loaded", true);
+                const latestMap = data.latest_notes && typeof data.latest_notes === "object" ? data.latest_notes : {};
+                pmRenderLatestNote(latestMap.produksi || null, $("#pm-keterangan").val() || "");
+                pmRenderCatatanHistory(data, append);
+            },
+            error: function() {
+                if (!append) {
+                    $("#pm-catatan-history-list").html('<div class="text-danger">Gagal memuat riwayat catatan.</div>');
+                }
+            }
+        });
+    }
+
     function pmLoadProduksi() {
         if (!pmSelectedKavling) return;
-        pmShowWorkspace(true);
         pmResetUploads();
+        $("#pm-latest-note-box").data("catatan-loaded", false).addClass("is-empty").text("Memuat catatan terakhir...");
         $("#pm-summary-title").text(pmKavlingText(pmSelectedKavling));
         $("#pm-summary-meta").text([pmSelectedKavling.no_tipe_rumah, pmSelectedKavling.tipe_rumah].filter(Boolean).join(" - ") || "-");
         $("#pm-summary-konsumen").text(pmSelectedKavling.nama_konsumen || "-");
@@ -175,9 +333,10 @@
             },
             success: function(response) {
                 loading(false);
-                csrfHash = response.token;
+                pmUpdateCsrf(response.token);
                 pmPopulateProgress(response);
                 pmRenderFiles(response.files || []);
+                pmLoadCatatanHistory(false);
                 pmLoadHistory(false);
             },
             error: function() {
@@ -199,13 +358,15 @@
                 id_kavling: idKavling
             },
             success: function(response) {
-                csrfHash = response.token;
+                pmUpdateCsrf(response.token);
                 const item = response.data && response.data[0] ? response.data[0] : null;
                 if (!item) return;
-                const option = new Option(pmKavlingText(item), item.id_kavling, true, true);
-                $("#pm-id-kavling").append(option).trigger("change");
-                pmSelectedKavling = item;
-                pmLoadProduksi();
+                const key = String(item.id_kavling);
+                pmSelectedKavlingsMap.clear();
+                pmSelectedKavlingsMap.set(Number(item.id_kavling), item);
+                const option = new Option(pmKavlingText(item), key, true, true);
+                $("#pm-id-kavling").empty().append(option).trigger("change.select2");
+                pmSyncWorkspaceMode();
             }
         });
     }
@@ -217,6 +378,10 @@
         }
 
         const formData = new FormData(document.getElementById("pm-progress-form"));
+        const newCatatan = $.trim($("#pm-catatan-baru").val() || "");
+        if (newCatatan !== "") {
+            formData.set("produksi_keterangan", newCatatan);
+        }
         formData.append(csrfName, csrfHash);
 
         $.ajax({
@@ -230,7 +395,7 @@
                 simpanBtn("#pm-save-progress", true);
             },
             success: function(response) {
-                csrfHash = response.token;
+                pmUpdateCsrf(response.token);
                 simpanBtn("#pm-save-progress", false);
                 if (response.success === true) {
                     Swal.fire("Berhasil", response.messages || "Data produksi tersimpan", "success");
@@ -242,6 +407,109 @@
             error: function() {
                 simpanBtn("#pm-save-progress", false);
                 Swal.fire("Error", "Gagal menyimpan data produksi", "error");
+            }
+        });
+    }
+
+    function pmAppendSingleCatatan() {
+        if (!pmSelectedKavling) {
+            Swal.fire("Error", "Pilih kavling terlebih dahulu", "error");
+            return;
+        }
+        const catatan = $.trim($("#pm-catatan-baru").val() || "");
+        if (!catatan) {
+            $("#pm-catatan-baru").focus();
+            Swal.fire("Peringatan", "Tulis catatan baru terlebih dahulu.", "warning");
+            return;
+        }
+
+        const $btn = $("#pm-btn-append-catatan");
+        $btn.prop("disabled", true).html('<i class="fa fa-spinner fa-spin mr-25"></i>Menyimpan...');
+
+        const payload = {
+            departemen: "produksi",
+            id_kavling: [Number(pmSelectedKavling.id_kavling)],
+            catatan: catatan,
+            konteks: "progress"
+        };
+        if (typeof csrfName !== "undefined" && csrfName && typeof csrfHash !== "undefined") {
+            payload[csrfName] = csrfHash;
+        }
+
+        $.ajax({
+            url: base_url + "api/catatan-kavling",
+            type: "POST",
+            contentType: "application/json; charset=utf-8",
+            headers: typeof csrfHash !== "undefined" && csrfHash ? { "X-CSRF-TOKEN": csrfHash } : {},
+            data: JSON.stringify(payload),
+            dataType: "json",
+            success: function(response) {
+                if (response && response.token) pmUpdateCsrf(response.token);
+                $("#pm-catatan-baru").val("");
+                $("#pm-keterangan").val(catatan);
+                pmLoadCatatanHistory(false);
+                pmLoadHistory(false);
+                Swal.fire("Berhasil", (response && response.messages) || "Catatan produksi ditambahkan", "success");
+            },
+            error: function(xhr) {
+                const resp = (xhr && xhr.responseJSON) ? xhr.responseJSON : {};
+                if (resp.token) pmUpdateCsrf(resp.token);
+                Swal.fire("Error", resp.messages || "Gagal menyimpan catatan produksi", "error");
+            },
+            complete: function() {
+                $btn.prop("disabled", false).html('<i class="fas fa-plus mr-25"></i>Tambah Catatan');
+            }
+        });
+    }
+
+    function pmSaveBatchCatatan() {
+        const selected = Array.from(pmSelectedKavlingsMap.values());
+        const ids = selected.map(function(item) { return Number(item.id_kavling); }).filter(Boolean);
+        const catatan = $.trim($("#pm-batch-catatan").val() || "");
+
+        if (ids.length === 0) {
+            Swal.fire("Peringatan", "Pilih minimal 1 kavling terlebih dahulu.", "warning");
+            return;
+        }
+        if (!catatan) {
+            $("#pm-batch-catatan").focus();
+            Swal.fire("Peringatan", "Tulis catatan produksi terlebih dahulu.", "warning");
+            return;
+        }
+
+        const $btn = $("#pm-batch-save-catatan");
+        $btn.prop("disabled", true).html('<i class="fa fa-spinner fa-spin mr-50"></i>Menyimpan...');
+
+        const payload = {
+            departemen: "produksi",
+            id_kavling: ids,
+            catatan: catatan,
+            konteks: "progress"
+        };
+        if (typeof csrfName !== "undefined" && csrfName && typeof csrfHash !== "undefined") {
+            payload[csrfName] = csrfHash;
+        }
+
+        $.ajax({
+            url: base_url + "api/catatan-kavling",
+            type: "POST",
+            contentType: "application/json; charset=utf-8",
+            headers: typeof csrfHash !== "undefined" && csrfHash ? { "X-CSRF-TOKEN": csrfHash } : {},
+            data: JSON.stringify(payload),
+            dataType: "json",
+            success: function(response) {
+                if (response && response.token) pmUpdateCsrf(response.token);
+                const count = (response && response.data && response.data.count) ? response.data.count : ids.length;
+                $("#pm-batch-catatan").val("");
+                Swal.fire("Berhasil", `Catatan berhasil dicatat untuk ${count} kavling.`, "success");
+            },
+            error: function(xhr) {
+                const resp = (xhr && xhr.responseJSON) ? xhr.responseJSON : {};
+                if (resp.token) pmUpdateCsrf(resp.token);
+                Swal.fire("Error", resp.messages || "Gagal menyimpan catatan multi-kavling", "error");
+            },
+            complete: function() {
+                $btn.prop("disabled", false).html('<i class="fas fa-save mr-50"></i>Simpan Catatan ke Semua Kavling');
             }
         });
     }
@@ -275,7 +543,7 @@
                 $(form).find(".pm-upload-btn").prop("disabled", true).html('Mengunggah <i class="fa fa-spinner fa-spin"></i>');
             },
             success: function(response) {
-                csrfHash = response.token;
+                pmUpdateCsrf(response.token);
                 $(form).find(".pm-upload-btn").prop("disabled", false).html('<i class="fas fa-cloud-upload-alt mr-50"></i>Upload');
                 if (response.success === true) {
                     Swal.fire("Berhasil", response.messages || "Foto berhasil diunggah", "success");
@@ -295,7 +563,7 @@
 
     $(function() {
         $("#pm-id-kavling").select2({
-            placeholder: "Cari jalan, nomor kavling, atau konsumen",
+            placeholder: "Cari jalan, nomor kavling, atau konsumen (bisa pilih >1)",
             allowClear: true,
             width: "100%",
             ajax: {
@@ -311,11 +579,11 @@
                     };
                 },
                 processResults: function(response) {
-                    csrfHash = response.token;
+                    pmUpdateCsrf(response.token);
                     return {
                         results: (response.data || []).map(function(item) {
                             return {
-                                id: item.id_kavling,
+                                id: String(item.id_kavling),
                                 text: pmKavlingText(item),
                                 raw: item
                             };
@@ -325,11 +593,20 @@
                 cache: true
             }
         }).on("select2:select", function(event) {
-            pmSelectedKavling = event.params.data.raw;
-            pmLoadProduksi();
+            const raw = event.params && event.params.data ? event.params.data.raw : null;
+            if (raw && raw.id_kavling) {
+                pmSelectedKavlingsMap.set(Number(raw.id_kavling), raw);
+            }
+            pmSyncWorkspaceMode();
+        }).on("select2:unselect", function(event) {
+            const idVal = event.params && event.params.data ? Number(event.params.data.id) : 0;
+            if (idVal > 0) {
+                pmSelectedKavlingsMap.delete(idVal);
+            }
+            pmSyncWorkspaceMode();
         }).on("select2:clear", function() {
-            pmSelectedKavling = null;
-            pmShowWorkspace(false);
+            pmSelectedKavlingsMap.clear();
+            pmSyncWorkspaceMode();
         });
 
         $("#pm-progres-bangunan").on("input", function() {
@@ -337,9 +614,17 @@
         });
 
         $("#pm-save-progress").on("click", pmSaveProgress);
+        $("#pm-btn-append-catatan").on("click", pmAppendSingleCatatan);
+        $("#pm-batch-catatan-form").on("submit", function(event) {
+            event.preventDefault();
+            pmSaveBatchCatatan();
+        });
         $(".pm-upload-form").on("submit", function(event) {
             event.preventDefault();
             pmUploadCategory(this);
+        });
+        $("#pm-catatan-history-more").on("click", function() {
+            pmLoadCatatanHistory(true);
         });
         $("#pm-history-more").on("click", function() {
             pmLoadHistory(true);

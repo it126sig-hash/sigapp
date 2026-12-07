@@ -17,6 +17,7 @@ class FinanceLedgerModel extends Model
         'source_detail_id',
         'id_mkdt',
         'id_kavling',
+        'id_proyek',
         'nominal',
         'tanggal_transaksi',
         'label',

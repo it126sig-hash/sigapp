@@ -6,18 +6,18 @@ Ikuti aturan: **"Think Before Coding"** dan **"Surgical Changes"** (Karpathy Gui
 
 ---
 
-## Alur Penanganan Bug (5 Langkah)
+## Alur Penanganan Bug & Pembagian Tugas Agen (5 Langkah)
 
 ```
-[1. Tangkap Error & Reproduksi]
+[1. Tangkap Error & Reproduksi]        ──► Dilaporkan oleh `sigapp-qa` (Sertifikat QA: FAIL)
               ↓
-[2. Root Cause Analysis via Codegraph + Grep]
+[2. Root Cause Analysis (Codegraph)]   ──► Dianalisis oleh `sigapp-qa` / `sigapp-explorer` (Read-Only)
               ↓
-[3. Susun Bugfix Plan Artifact]
+[3. Susun Bugfix Plan Artifact]        ──► Disusun & Divalidasi oleh `Master Orchestrator`
               ↓
-[4. Eksekusi Perbaikan Bedah (Surgical Fix)]
+[4. Eksekusi Perbaikan Bedah]          ──► Dikerjakan oleh `sigapp-engineer` (Backend) atau `sigapp-frontend` (Frontend/UI)
               ↓
-[5. Loop Verifikasi Hingga Hijau]
+[5. Loop Verifikasi Independen]        ──► Diuji ulang oleh `sigapp-qa` hingga Sertifikat QA: PASS
 ```
 
 ---
@@ -97,9 +97,10 @@ Terapkan perbaikan kode sesuai rencana:
 
 ---
 
-## Langkah 5: Loop Verifikasi Hingga Hijau
+## Langkah 5: Loop Verifikasi Hingga Hijau & Checkpoint Commit
 
 1. Jalankan langkah reproduksi di Langkah 1. Pastikan error sudah tidak muncul.
 2. Jalankan kembali seluruh pengujian Playwright E2E.
 3. Jalankan `php spark module:status` untuk memastikan skor modul tetap optimal.
-4. Jika muncul bug baru, kembali ke Langkah 1 dan ulangi siklus. Jangan pernah menghentikan proses sebelum semua indikator hijau.
+4. Jika muncul bug baru atau regresi akibat perbaikan, gunakan `git diff` terhadap commit checkpoint terakhir dan kembalikan file bermasalah dengan `git restore <file>` sebelum mencoba perbaikan ulang. Jangan pernah menghentikan proses sebelum semua indikator hijau.
+5. Setelah `sigapp-qa` menerbitkan sertifikat `PASS`, Master Orchestrator segera membuat `git commit` checkpoint untuk perbaikan yang sudah terverifikasi tersebut.

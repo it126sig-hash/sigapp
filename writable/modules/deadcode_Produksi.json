@@ -1,0 +1,22 @@
+[
+    {
+        "layer": "Controller",
+        "file": "ProduksiController.php",
+        "name": "index"
+    },
+    {
+        "layer": "Controller",
+        "file": "ProduksiController.php",
+        "name": "direksi"
+    },
+    {
+        "layer": "Controller",
+        "file": "ProduksiController.php",
+        "name": "meta"
+    },
+    {
+        "layer": "Service",
+        "file": "ProduksiService.php",
+        "name": "addJalan"
+    }
+]

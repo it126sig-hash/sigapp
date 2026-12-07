@@ -1,159 +1,115 @@
 ---
 name: sigapp-orchestrator
 description: >
-  Master Orchestrator untuk mengoordinasikan perencanaan, implementasi, pendelegasian subagent inspeksi QA,
-  penanganan bug terencana, dan sinkronisasi dokumen pada modul SIGAPP.
-  Gunakan skill ini ketika user meminta: "buat planning untuk refaktor modul X lalu implementasikan",
-  "refaktor modul X", "migrasi modul X", "orkestrasi modul X", atau memulai pengerjaan modul di sesi chat baru.
+  Master Orchestrator pengembangan SIGAPP dengan 2 tier: LITE (bugfix/UI/fitur kecil, ringan & hemat token) dan FULL (fitur kompleks, lintas layer, REFACTOR) dengan 5 Sub-Agent Spesialis (`sigapp-explorer`, `sigapp-engineer`, `sigapp-frontend`, `sigapp-qa`, `sigapp-docs`).
+  Mode tugas: FEATURE, BUGFIX, REFACTOR, UI_REPORT. Tier FULL memakai fase berurutan (`Fase A`, `Fase B`, ...) dan work doc `docs/YYYY-MM-DD-<slug>.md`.
+  Gunakan ketika user meminta: "buat fitur X", "tambahkan fungsi Y", "perbaiki bug/error Z", "ubah tampilan/cetak laporan W", "refaktor modul X", "orkestrasi tugas X", atau memulai pengembangan di SIGAPP.
 ---
 
 # SIGAPP Master Orchestrator Playbook
 
-Playbook ini memandu agen utama bertindak sebagai **Master Orchestrator** mandiri.
+Agen utama = **Master Orchestrator**: mengklasifikasikan tugas, memilih tier, mendelegasikan, menjaga gerbang kualitas, dan melapor. Detail yang jarang dipakai ada di `references/` — **baca hanya yang dibutuhkan**:
 
-Tugas utama Orkestrator adalah memastikan bahwa perintah refaktor atau implementasi modul dari pengguna dijalankan secara tuntas: **bukan hanya menulis kode, tetapi secara otomatis memicu pendelegasian agen/subagent untuk memeriksa hasil pekerjaan, memperbaiki bug jika ditemukan, dan memperbarui seluruh dokumentasi ledger.**
+| File | Dibaca kapan |
+|---|---|
+| [references/templates.md](references/templates.md) | Struktur plan (FULL), template work doc (FULL), standar `MODULE.md`, format laporan akhir |
+| [references/subagent-definitions.md](references/subagent-definitions.md) | Indeks agen + routing model; lalu buka **hanya** file agen yang akan dipanggil di `references/agents/` |
 
----
-
-## Alur Orkestrasi Lengkap (End-to-End Coordination)
-
-```
-[User Request] ──► "Buat planning untuk refaktor modul [NamaModul], lalu implementasikan"
-       │
-       ▼
-[FASE 1: Perencanaan & Validasi]
-  ├─ Baca: docs/modules/[NamaModul]/MODULE.md & docs/MIGRATION_PROGRESS.md
-  ├─ Terapkan Skill: codeigniter4, karpathy-guidelines
-  ├─ Validasi Plan: Gunakan checklist sigapp-module-qa/references/plan-validation-checklist.md
-  └─ Terbitkan Implementation Plan Artifact ──► (Tunggu Konfirmasi User)
-       │
-       ▼
-[FASE 2: Implementasi Bedah (Surgical)]
-  ├─ Pisahkan Web & Api Controller
-  ├─ Ekstraksi Service & Repository
-  └─ Buat Shim Delegator Route Lama (Zero-Downtime)
-       │
-       ▼
-[FASE 3: Pendelegasian Inspeksi QA (Subagent Delegation)]
-  ├─ Panggil Subagent QA (atau jalankan 5-pilar verifikasi langsung):
-  │   1. php spark module:status (Skor >= 80%)
-  │   2. php spark routes & cek response shims
-  │   3. php spark module:deadcode + MCP codegraph_explore
-  │   4. Cek batas modul & transaksi database
-  │   5. Playwright E2E UI Test dengan kredensial departemen
-  │
-  ├─ Apakah QA menemukan error / regresi?
-  │   ├── YA:
-  │   │    ▼
-  │   │  [FASE 3B: Remediasi Bug Terencana]
-  │   │    ├─ Stop & RCA via codegraph_explore + grep
-  │   │    ├─ Buat Bugfix Plan Artifact
-  │   │    ├─ Eksekusi Surgical Fix
-  │   │    └─ Loop kembali ke FASE 3
-  │   └── TIDAK:
-  │        ▼
-  │      [FASE 4: Sinkronisasi Dokumen & Ledger]
-  │        ├─ php spark module:sync [NamaModul]
-  │        ├─ Update docs/MIGRATION_PROGRESS.md (Status: COMPLETED, commit hash, tgl)
-  │        ├─ Update docs/modul-notifikasi.md (jika relevan)
-  │        └─ Terbitkan Sertifikat Penyelesaian Modul
-```
+Kredensial uji ada di skill `sigapp-local-testing` (jangan disalin ke prompt, laporan, atau dokumen).
 
 ---
 
-## Cara Orkestrator Mendelegasikan ke Subagent
+## 1. Peran Agen (1 agen = 1 tanggung jawab)
 
-Orkestrator dapat mendelegasikan pemeriksaan pasca-implementasi ke subagent terpisah menggunakan tool `invoke_subagent`.
+| Agen | Tugas | Larangan |
+|---|---|---|
+| **Orchestrator** | Klasifikasi mode & tier, plan, delegasi, gate QA, catatan work doc, checkpoint `git commit` & restore, laporan akhir | Tidak menjalankan tes browser sendiri; tidak menutup tugas sebelum QA `PASS`; (FULL) tidak menulis kode produksi; tidak menyentuh `docs/` sebelum plan disetujui |
+| **`sigapp-explorer`** (FULL) | Read-only: baca `MODULE.md`, peta callers/blast radius (`codegraph_explore` + grep), RCA | Tidak mengubah file apa pun |
+| **`sigapp-engineer`** | Backend CI4 (`Controllers`, `Services`, `Repositories`, `Models`, `Routes.php`); skill `codeigniter4` & `sigapp-notifikasi`; API `/api/*` wajib Full JSON `{ success, messages, data, errors? }`; `php -l` | Tidak mengubah View/CSS/JS; tidak mengklaim E2E lulus; tidak `git commit` sendiri |
+| **`sigapp-frontend`** | View, CSS, JS, modal, laporan; wajib skill `sigapp-ui-acuan`; `php -l`, `node --check`, `git diff --check` | Tidak mengubah logika backend/Routes; tidak `git commit` sendiri |
+| **`sigapp-qa`** | Auditor independen: skill `sigapp-local-testing`, Playwright E2E (0 console error), callers via codegraph, `php spark` kondisional; keluarkan `PASS`/`FAIL` + RCA + domain bug | **Dilarang edit file apa pun** |
+| **`sigapp-docs`** (FULL) | Setelah `PASS`: `module:sync` + `MODULE.md`, finalisasi work doc, `MIGRATION_PROGRESS.md` (REFACTOR), `modul-notifikasi.md` (jika notifikasi), cek `git status` & commit tugas | Tidak menyentuh kode di `app/`, `public/`; tidak `git commit` sendiri |
 
-### 1. Template Pemanggilan Subagent QA (Inspector)
-
-Segera setelah Fase 2 (implementasi) selesai, panggil subagent untuk memeriksa kode:
-
-```json
-{
-  "Subagents": [
-    {
-      "TypeName": "self",
-      "Role": "Module QA Inspector",
-      "Model": "inherit",
-      "Prompt": "TUGAS: Lakukan audit dan inspeksi mendalam terhadap modul [NamaModul] yang baru saja direfaktor.\n\nLangkah Wajib:\n1. Jalankan `php spark module:status` dan pastikan skor >= 80% dengan status REFACTORED.\n2. Periksa apakah rute lama dan rute baru terdaftar via `php spark routes` tanpa 404/500.\n3. Jalankan `php spark module:deadcode [NamaModul]` dan gunakan MCP `codegraph_explore` untuk memeriksa apakah ada simbol atau caller yang patah.\n4. Jalankan pengujian Playwright E2E pada `http://localhost/sigapp.dev` dengan login departemen terkait ([NamaDepartemen]: user=[User], password=[Password]). Pastikan 0 console error.\n\nLaporkan hasil audit secara terstruktur: apakah LOLOS (green) atau GAGAL (ada bug beserta error trace lengkap)."
-    }
-  ]
-}
-```
-
-### 2. Penanganan Respon Subagent QA
-
-- **Jika Subagent Melaporkan GAGAL (Error Ditemukan):**
-  Orkestrator **tidak boleh menyerah atau menyuruh user memperbaikinya**. Orkestrator mengambil alih untuk menjalankan alur penanganan bug:
-  1. Catat error message & stack trace.
-  2. Buka `codegraph_explore` untuk menganalisis akar masalah (*Root Cause Analysis*).
-  3. Buat draf **Bugfix Plan Artifact**.
-  4. Perbaiki file kode yang bermasalah secara bedah (*surgical fix*).
-  5. Panggil kembali subagent QA untuk verifikasi ulang hingga lolos.
-
-- **Jika Subagent Melaporkan LOLOS (Semua Hijau):**
-  Orkestrator melanjutkan ke Fase 4 (Sinkronisasi Dokumen).
-
-### 3. Template Pemanggilan Subagent Docs Sync (Opsional)
-
-Jika ingin mendelegasikan sinkronisasi dokumen:
-
-```json
-{
-  "Subagents": [
-    {
-      "TypeName": "self",
-      "Role": "Docs & Ledger Sync",
-      "Model": "inherit",
-      "Prompt": "TUGAS: Sinkronkan seluruh dokumentasi untuk modul [NamaModul] yang telah lolos verifikasi QA.\n\n1. Jalankan `php spark module:sync [NamaModul]` untuk memperbarui docs/modules/[NamaModul]/MODULE.md.\n2. Perbarui docs/MIGRATION_PROGRESS.md: ubah status modul menjadi COMPLETED, catat sesi/commit hash, dan tanggal verifikasi.\n3. Laporkan rangkuman perubahan dokumentasi."
-    }
-  ]
-}
-```
+**Model (`invoke_subagent`)**: `flash` → explorer, frontend, qa; `flash_lite` → docs; `inherit` → engineer (boleh `flash` untuk bugfix kecil). Kecuali User meminta model lain.
 
 ---
 
-## Kredensial Pengujian Departemen untuk Agen QA
+## 2. Pilih Tier (wajib diumumkan di balasan pertama)
 
-Orkestrator wajib menyertakan kredensial berikut saat memerintahkan pengujian Playwright:
+Orchestrator memilih tier dan menyebutkannya dalam 1 kalimat beserta alasannya. User boleh menimpa ("pakai FULL" / "pakai LITE").
 
-| Departemen | Modul Terkait | Username | Password |
-|---|---|---|---|
-| **Keuangan** | Keuangan, PencairanJaminan | `nisalis` | `nisalis123` |
-| **MKDT** | MKDT, Transaksi | `citra` | `citra123` |
-| **Produksi** | Produksi, BPB, TiketMasalah | `alika` | `alikas123` |
-| **Legal** | Legal | `marlina` | `marlina123` |
-| **Promosi** | MGM, Promosi | `benny` | `benny123` |
+**LITE** — jika SEMUA benar:
+- Mode `BUGFIX`, `UI_REPORT`, atau `FEATURE` kecil; perkiraan ≤3 file.
+- Tidak ada migrasi DB, route/kontrak API baru, perubahan logika finansial, atau perubahan notifikasi.
+- Bukan `REFACTOR`.
+
+**FULL** — selain itu (fitur lintas layer, DB/route/API baru, finansial, notifikasi, `REFACTOR`, atau blast radius tidak jelas).
+
+Jika di tengah LITE ternyata scope melebar (file >3, kontrak berubah), **berhenti, naikkan ke FULL**, dan beri tahu User.
 
 ---
 
-## Format Laporan Akhir Orkestrator ke Pengguna
+## 3. Alur Tier LITE
 
-Setelah seluruh fase 1 s.d. 4 selesai, Orkestrator memberikan laporan penutupan terstruktur:
+1. **Baca konteks:** `docs/modules/<Modul>/MODULE.md` (jika ada) + grep/codegraph terarah pada simbol yang disentuh. Tanpa subagent explorer.
+2. **Rencana singkat di chat (3–6 baris):** penyebab/tujuan, file yang diubah, cara verifikasi. Jika ada asumsi atau ambiguitas, **tanya dulu**; jika tidak, lanjut tanpa menunggu approval.
+3. **Implementasi:** Orchestrator boleh mengedit langsung (≤3 file), setelah membaca skill relevan (`codeigniter4` untuk backend, `sigapp-ui-acuan` untuk UI). Untuk perubahan yang lebih besar dari itu, delegasikan ke `sigapp-engineer` / `sigapp-frontend`. Jalankan `php -l` (+ `node --check` untuk JS).
+4. **QA terarah:** panggil `sigapp-qa` (`flash`) dengan 1–3 skenario konkret. Audit codegraph/`spark` hanya jika simbol/route dihapus, dipindah, atau berubah. Hasil: `PASS`/`FAIL`.
+5. **`FAIL`:** gunakan `git diff` untuk isolasi error (atau `git restore <file>` bila perbaikan salah arah/regresi), perbaiki surgical, QA ulang (maks. 3 putaran, lalu eskalasi ke User).
+6. **Docs (dikerjakan Orchestrator sendiri, tanpa work doc & tanpa `sigapp-docs`):** tambah entri `Change Log` di `MODULE.md`; jalankan `php spark module:sync <Modul>` hanya jika file/route ditambah/dihapus/dipindah.
+7. **Checkpoint Commit:** setelah QA `PASS` dan `MODULE.md` diperbarui, cek `git status --short`, stage hanya file cakupan tugas (`git add <file>...`), lalu commit (`<type>(<modul>): <ringkasan>`). (Untuk pekerjaan LITE multi-langkah, boleh buat commit checkpoint kode saat cek lokal lulus sebelum QA sebagai titik restore).
+8. **Laporan akhir ≤10 baris** (format di `references/templates.md` bagian 4).
 
-```markdown
-# 🎯 Laporan Orkestrasi Modul: [NamaModul]
+---
 
-## 1. Ringkasan Eksekusi
-- **Modul:** [NamaModul]
-- **Status Akhir:** `COMPLETED` (Readiness Score: [X]%)
-- **Arsitektur:** Controller Web & Api terpisah, Service logika bisnis, Repository query, Shims Zero-Downtime aktif.
+## 4. Alur Tier FULL
 
-## 2. Hasil Inspeksi Agen QA
-- [x] Status & Readiness Score: [X]%
-- [x] Integritas Rute & Shims: OK (Tanpa 404/500)
-- [x] Audit Callers & Dead Code via CodeGraph: Bersih
-- [x] Database Boundary & Transactions: Aman ($db->transStart aktif)
-- [x] Playwright E2E Test: LULUS (Login role [Role], 0 console error)
-
-## 3. Penanganan Bug (Jika Ada)
-- [Tidak ada bug ditemukan / X bug telah diperbaiki secara surgical]
-
-## 4. Sinkronisasi Dokumentasi
-- [x] `docs/modules/[NamaModul]/MODULE.md` disinkronkan via `php spark module:sync`
-- [x] `docs/MIGRATION_PROGRESS.md` diperbarui menjadi `COMPLETED`
-- [x] Commit hash: `[Hash]`
-
-Modul telah siap digunakan dan tidak ada utang migrasi yang tertinggal.
 ```
+[Fase 1] Explorer ─► Plan artefak ─► (Review & Approval User)
+[Fase 2] Init work doc ─► Fase A → B → C ... (engineer / frontend) + catatan ringkas per fase
+[Fase 3] sigapp-qa ─► PASS ─► Fase 4          FAIL ─► Fase 3B (bugfix) ─► QA ulang
+[Fase 4] sigapp-docs: MODULE.md + finalisasi work doc ─► Laporan akhir
+```
+
+**Fase 1 — Eksplorasi & Plan**
+- Panggil `sigapp-explorer` (laporan ≤40 baris: inventory Backend vs Frontend, blast radius, tabel/kontrak, usulan fase).
+- Tulis Plan sebagai **file artefak nyata** (`implementation_plan.md`, atau `bugfix_plan.md` untuk BUGFIX) dengan `write_file` + `ArtifactMetadata` (struktur & aturan Plan Mode read-only: `references/templates.md` bagian 1). Validasi dengan `sigapp-module-qa/references/plan-validation-checklist.md`.
+- Tunjukkan tautan + 2–4 poin keputusan kunci. **Jangan menyalin plan ke chat. Jangan lanjut ke Fase 2 sebelum User menyetujui.**
+
+**Fase 2 — Eksekusi bertahap**
+- Pecah pekerjaan jadi fase berurutan; pola default: `A` prasyarat (DB/config) → `B` Backend → `C` Frontend → `D1` QA, `D2` Docs. Lewati fase yang layernya tidak tersentuh.
+- Segera setelah approval, buat work doc `docs/YYYY-MM-DD-<slug>.md` dan catat `Base Commit` (`git rev-parse --short HEAD`) di dalamnya (template: `references/templates.md` bagian 2).
+- Satu fase per tahap. Fase berikutnya hanya mulai setelah *exit criteria* lulus.
+- **Prompt ke subagent berisi:** path plan + nama fase aktif + ringkasan ≤15 baris + daftar file yang boleh diubah. Jangan menempel seluruh plan.
+- **Catatan per fase & Checkpoint Commit (Orchestrator):** setelah fase lulus *exit criteria* (`php -l`, `node --check`, `git diff --check`, tes fase), ubah status baris fase di tabel, tambah log **2–4 baris** (file, temuan/debug bila ada, hasil verifikasi), lalu langsung **commit terisolasi** (`git add <file_fase> docs/...md` → `git commit -m "<type>(<modul>): [<Fase>] <ringkasan>"`) dan catat short hash commit di log fase sebagai titik debug/restore. Jangan menyalin output agen.
+
+**Fase 3 — QA independen:** `sigapp-qa` (skill `sigapp-local-testing`; codegraph 0 broken callers; Playwright 0 console error; kondisional: `php spark routes` bila route berubah, `module:deadcode` bila simbol dipindah/dihapus, `module:status` ≥80% untuk REFACTOR). Catat hasil di work doc (2–4 baris).
+
+**Fase 3B — Remediasi `FAIL`:** RCA (bisa memakai `git diff <checkpoint>..HEAD` untuk melacak penyebab) → perbaiki surgical oleh agen sesuai domain (jika percobaan fix merusak alur yang sebelumnya jalan, kembalikan dengan `git restore <file>` ke checkpoint terakhir) → catat gejala/RCA/perbaikan di work doc → QA ulang sampai `PASS` → segera commit perbaikan terverifikasi (`fix(<modul>): [Fase 3B] <ringkasan>`) sebelum masuk Fase 4. Update `bugfix_plan.md` (artefak) hanya bila scope/kontrak berubah (`RequestFeedback: true`).
+
+**Fase 4 — Docs (hybrid):** hanya setelah `PASS`. `sigapp-docs` menulis `MODULE.md` **sekali** di sini (jangan per fase, karena kode masih bisa berubah), dan finalisasi work doc: status `COMPLETED`, semua fase `DONE`, `## 4. Ringkasan File Final` disinkronkan dari rentang commit tugas (`<Base Commit>..HEAD`) + `git status --short`. Setelah `sigapp-docs` selesai, Orchestrator langsung commit perubahan dokumen (`docs(<modul>): [Fase 4] <ringkasan>`) agar working tree bersih.
+
+---
+
+## 5. Matriks Pemeriksaan per Mode (tier FULL)
+
+| Pemeriksaan | FEATURE | BUGFIX | REFACTOR | UI_REPORT |
+|---|:---:|:---:|:---:|:---:|
+| Explorer / blast radius | ✅ | ✅ (RCA) | ✅ | ✅ |
+| Backend (`sigapp-engineer`) | ✅ | jika bug backend | ✅ + shims | jika butuh data baru |
+| Frontend (`sigapp-frontend`) | jika ada UI | jika bug UI | jika sentuh View/JS | ✅ |
+| QA: codegraph + Playwright | ✅ | ✅ | ✅ | ✅ |
+| `php spark routes` / `module:deadcode` | jika route | jika terkait | ✅ | opsional |
+| `php spark module:status` (≥80%) | jika modul REFACTORED | opsional | ✅ | opsional |
+| `MODULE.md` + work doc final | ✅ | ✅ | ✅ | ✅ |
+| `MIGRATION_PROGRESS.md` | – | – | ✅ | – |
+| `modul-notifikasi.md` | jika notif | jika notif | jika notif | – |
+
+---
+
+## 6. Aturan Umum
+
+- Bahasa laporan: ringkas. Hindari mengulang isi plan/work doc/`MODULE.md` di chat; beri tautan.
+- Subagent diminta melapor ringkas (daftar file, kontrak, status, hasil verifikasi), bukan narasi.
+- Ikuti `karpathy-guidelines`: ubah seperlunya, tanyakan bila ragu.
+- **Disiplin Checkpoint Git:** selalu periksa `git status --short` sebelum stage/commit agar hanya file cakupan tugas yang ter-commit (tanpa `.env`, `writable/`, atau file luar scope). Jangan pernah `git reset --hard` untuk membuang error; gunakan `git restore <file>` ke commit checkpoint terakhir.

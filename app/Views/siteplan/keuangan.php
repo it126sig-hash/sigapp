@@ -1,3 +1,7 @@
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-cashout-modal.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-cashout-modal.css') ?>">
+<?php if (!defined('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED')): define('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED', true); ?>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-catatan.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-catatan.css') ?>">
+<?php endif; ?>
 <style>
     /* SIGAPP UI Acuan - Modal Dana Jaminan */
     #dana_akad_modal .modal-dialog {
@@ -477,284 +481,6 @@
             padding: .85rem;
         }
     }
-
-    /* SIGAPP UI Acuan - Modal Cash Out (mengikuti #modal-isi_data_konsumen) */
-    #modal-cashout-keu .modal-dialog {
-        max-width: min(1440px, calc(100vw - 32px));
-        margin: 1rem auto;
-    }
-
-    #modal-cashout-keu .modal-content {
-        border: 0;
-        border-radius: 10px;
-        box-shadow: 0 18px 45px rgba(15, 23, 42, .18);
-        overflow: hidden;
-    }
-
-    #modal-cashout-keu .modal-header {
-        align-items: center;
-        background: #fff;
-        border-bottom: 1px solid #e5e7eb;
-        margin-bottom: 0 !important;
-        padding: 1rem 1.25rem;
-    }
-
-    #modal-cashout-keu .modal-title {
-        color: #111827;
-        font-size: 1.05rem;
-        font-weight: 700;
-    }
-
-    #modal-cashout-keu .keu-co-body {
-        background: #f3f5f7 !important;
-        max-height: calc(100vh - 7rem);
-        overflow-y: auto;
-        padding: 1rem;
-    }
-
-    #modal-cashout-keu .keu-co-layout {
-        display: flex;
-        flex-wrap: nowrap;
-        gap: 1rem;
-        min-width: 0;
-    }
-
-    #modal-cashout-keu .keu-co-sidebar {
-        align-self: flex-start;
-        flex: 0 0 340px;
-        max-height: calc(100vh - 8rem);
-        max-width: 340px;
-        overflow-y: auto;
-        position: sticky;
-        top: 0;
-        z-index: 2;
-    }
-
-    #modal-cashout-keu .keu-co-content {
-        flex: 1 1 auto;
-        max-width: calc(100% - 356px);
-        min-width: 0;
-    }
-
-    #modal-cashout-keu .card {
-        border: 1px solid #e5e7eb;
-        border-radius: 8px;
-        box-shadow: none;
-        margin-bottom: 1rem;
-        overflow: hidden;
-    }
-
-    #modal-cashout-keu .card-body {
-        padding: 1rem;
-    }
-
-    #modal-cashout-keu .keu-co-hero {
-        border: 0;
-    }
-
-    #modal-cashout-keu .bg-primary {
-        background: linear-gradient(145deg, #2057a3 0%, #1f7a8c 100%) !important;
-    }
-
-    #modal-cashout-keu .label_alamat {
-        font-size: 1rem;
-        font-weight: 700;
-        line-height: 1.35;
-        margin-bottom: 0;
-        overflow-wrap: anywhere;
-    }
-
-    #modal-cashout-keu .keu-co-meta-card {
-        background: #fff;
-        border: 1px solid #cfd6e3;
-        border-radius: 8px;
-        box-shadow: 0 8px 18px rgba(15, 23, 42, .05);
-        margin-bottom: 0;
-    }
-
-    #modal-cashout-keu .keu-co-meta-card h6,
-    #modal-cashout-keu .keu-co-meta-card h5 {
-        color: #374151;
-        line-height: 1.35;
-        margin-bottom: .45rem;
-    }
-
-    #modal-cashout-keu .keu-co-meta-card h5:last-child,
-    #modal-cashout-keu .keu-co-meta-card h6:last-of-type {
-        margin-bottom: 0;
-    }
-
-    #modal-cashout-keu .divider {
-        margin: .65rem 0 .85rem;
-    }
-
-    #modal-cashout-keu .divider-left {
-        border-left-color: #2057a3;
-        margin-bottom: .85rem;
-        padding-left: .75rem;
-    }
-
-    #modal-cashout-keu .divider .divider-text {
-        color: #111827;
-        font-size: .86rem;
-        font-weight: 700;
-    }
-
-    #modal-cashout-keu .keu-cost-row {
-        align-items: flex-start;
-        background: #f9fafb;
-        border: 1px solid #edf0f2;
-        border-radius: 6px;
-        display: flex;
-        gap: .75rem;
-        justify-content: space-between;
-        margin-bottom: .45rem;
-        padding: .45rem .55rem;
-    }
-
-    #modal-cashout-keu .keu-cost-row.is-total {
-        background: #eef5ff;
-        border-color: #c9ddf5;
-    }
-
-    #modal-cashout-keu .keu-cost-label {
-        color: #6b7280;
-        font-size: .78rem;
-        font-weight: 700;
-        letter-spacing: 0;
-    }
-
-    #modal-cashout-keu .keu-cost-value {
-        color: #111827;
-        font-weight: 700;
-        overflow-wrap: anywhere;
-        text-align: right;
-    }
-
-    #modal-cashout-keu label,
-    #modal-cashout-keu .form-label {
-        color: #6b7280;
-        font-size: .78rem;
-        font-weight: 700;
-        letter-spacing: 0;
-    }
-
-    #modal-cashout-keu .form-group {
-        margin-bottom: .8rem;
-    }
-
-    #modal-cashout-keu .form-control {
-        background-color: #fff;
-        border-color: #d8dde3;
-        border-radius: 6px;
-        min-height: 36px;
-    }
-
-    #modal-cashout-keu .btn {
-        border-radius: 6px;
-        font-weight: 700;
-        white-space: normal;
-    }
-
-    #modal-cashout-keu .btn-primary {
-        background-color: #2057a3 !important;
-        border-color: #2057a3 !important;
-    }
-
-    #modal-cashout-keu .btn-primary:hover,
-    #modal-cashout-keu .btn-primary:focus {
-        background-color: #174b8f !important;
-        border-color: #174b8f !important;
-    }
-
-    #modal-cashout-keu #cashout-table {
-        margin-bottom: 0;
-    }
-
-    #modal-cashout-keu #cashout-table thead th {
-        background: #f8fafc;
-        border-bottom: 1px solid #e5e7eb;
-        color: #374151;
-        font-size: .78rem;
-        font-weight: 700;
-        white-space: nowrap;
-    }
-
-    #modal-cashout-keu #cashout-table tbody td {
-        font-size: .84rem;
-        vertical-align: middle;
-    }
-
-    #modal-cashout-keu .modal-footer {
-        background: #fff;
-        border-top: 1px solid #e5e7eb;
-        padding: .85rem 1.25rem;
-    }
-
-    .dark-layout #modal-cashout-keu .modal-header,
-    .dark-layout #modal-cashout-keu .card,
-    .dark-layout #modal-cashout-keu .keu-co-meta-card,
-    .dark-layout #modal-cashout-keu .modal-footer {
-        background: #283046 !important;
-        border-color: rgba(255, 255, 255, .08) !important;
-    }
-
-    .dark-layout #modal-cashout-keu .modal-title,
-    .dark-layout #modal-cashout-keu .divider .divider-text {
-        color: #f8fafc;
-    }
-
-    .dark-layout #modal-cashout-keu .keu-co-body {
-        background: #1f2937 !important;
-    }
-
-    .dark-layout #modal-cashout-keu .keu-cost-row {
-        background: rgba(255, 255, 255, .04);
-        border-color: rgba(255, 255, 255, .08);
-    }
-
-    .dark-layout #modal-cashout-keu .keu-cost-row.is-total {
-        background: rgba(32, 87, 163, .2);
-        border-color: rgba(32, 87, 163, .35);
-    }
-
-    .dark-layout #modal-cashout-keu .keu-cost-value {
-        color: #f8fafc;
-    }
-
-    @media (max-width: 1199.98px) {
-        #modal-cashout-keu .keu-co-layout {
-            flex-wrap: wrap;
-        }
-
-        #modal-cashout-keu .keu-co-sidebar,
-        #modal-cashout-keu .keu-co-content {
-            flex: 0 0 100%;
-            max-width: 100%;
-        }
-
-        #modal-cashout-keu .keu-co-sidebar {
-            max-height: none;
-            overflow-y: visible;
-            position: static;
-        }
-    }
-
-    @media (max-width: 767.98px) {
-        #modal-cashout-keu .modal-dialog {
-            max-width: calc(100vw - 12px);
-            margin: .5rem auto;
-        }
-
-        #modal-cashout-keu .keu-co-body {
-            max-height: calc(100vh - 5.5rem);
-            padding: .75rem;
-        }
-
-        #modal-cashout-keu .card-body {
-            padding: .85rem;
-        }
-    }
 </style>
 
 <?= view('keuangan/partials/modal_bayar_tagihan') ?>
@@ -1150,12 +876,27 @@
 <div class="modal fade text-left" id="modal-cashout-keu" tabindex="-1" role="dialog"
     aria-labelledby="modal-cashout-keu-label" aria-hidden="true">
     <div class="modal-dialog modal-dialog-scrollable modal-xl" role="document">
-        <form id="fm-cashout-keu" class="add-new-record modal-content pt-0" autocomplete="off" style="height: 95vh;">
+        <form id="fm-cashout-keu" class="add-new-record modal-content pt-0" enctype="multipart/form-data" autocomplete="off">
             <div class="modal-header">
-                <h5 class="modal-title" id="modal-cashout-keu-label">Form Isi Cash Out</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
+                <div class="sco-modal-title-wrap">
+                    <span class="sco-title-icon" aria-hidden="true"><i class="fas fa-cash-register"></i></span>
+                    <div>
+                        <h5 class="modal-title" id="modal-cashout-keu-label">Form Isi Cash Out</h5>
+                        <small class="sco-modal-subtitle">Pencatatan cashout kavling aktif dengan COA, kas/bank, sumber departemen, dan lampiran bukti.</small>
+                    </div>
+                </div>
+                <div class="sco-header-actions">
+                    <a href="<?= base_url('keuangan/cashout') ?>" target="_blank" rel="noopener"
+                        id="co-btn-full-menu"
+                        class="btn btn-sm btn-outline-primary sco-btn-full-menu"
+                        title="Buka Menu Cashout Penuh untuk transaksi Multi-Kavling atau Biaya Umum Proyek"
+                        data-toggle="tooltip">
+                        <i class="fas fa-external-link-alt mr-25" aria-hidden="true"></i>Menu Cashout Penuh
+                    </a>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Tutup">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
             </div>
             <div class="modal-body flex-grow-1 keu-co-body">
                 <div class="keu-co-layout">
@@ -1180,10 +921,10 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="card">
+                        <div class="card mb-0">
                             <div class="card-body">
                                 <div class="divider divider-left">
-                                    <div class="divider-text">Harga & Detail Biaya MKDT</div>
+                                    <div class="divider-text">Harga &amp; Detail Biaya MKDT</div>
                                 </div>
                                 <div id="fm-co-biaya-mkdt">
                                     <div class="keu-cost-row">
@@ -1260,78 +1001,263 @@
                     </aside>
                     <section class="keu-co-content">
                         <input type="hidden" class="form-control" id="cashout-id_kavling" name="id_kavling">
+                        <input type="hidden" id="co-id_proyek" name="id_proyek">
 
-                        <div class="card">
+                        <div id="co-alert-area" class="alert d-none sco-alert-area" role="alert" aria-live="polite"></div>
+
+                        <div class="card sco-form-card">
                             <div class="card-body">
-                                <div class="divider divider-left">
+                                <div class="divider divider-left mt-0">
                                     <div class="divider-text">Form Cash Out</div>
                                 </div>
-                                <div class="row">
-                                    <div class="col-md-6 col-lg-3">
-                                        <div class="form-group">
-                                            <label for="co-untuk_pembayaran">Untuk Pembayaran</label>
-                                            <select name="co-untuk_pembayaran" id="co-untuk_pembayaran"
-                                                class="form-control form-select"></select>
+
+                                <div class="form-row">
+                                    <div class="form-group col-md-6 col-lg-4">
+                                        <label for="co-untuk_pembayaran">Item Cashout <span class="text-danger">*</span></label>
+                                        <select name="id_item_cashout" id="co-untuk_pembayaran"
+                                            class="form-control form-select" required>
+                                            <option value="">-- Pilih Item Cashout --</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group col-md-6 col-lg-4">
+                                        <label for="co-id_coa">Akun COA Biaya <span class="text-danger">*</span></label>
+                                        <select name="id_coa" id="co-id_coa"
+                                            class="form-control form-select" required>
+                                            <option value="">-- Pilih Akun COA Biaya --</option>
+                                        </select>
+                                        <small id="co-coa-auto-hint" class="form-text sco-coa-hint">
+                                            Akun COA biaya terisi otomatis jika item sudah dipetakan.
+                                        </small>
+                                    </div>
+                                    <div class="form-group col-md-12 col-lg-4">
+                                        <label for="co-id_coa_kas">Akun Kas / Bank <span class="text-muted font-weight-normal">(Opsional)</span></label>
+                                        <select name="id_coa_kas" id="co-id_coa_kas"
+                                            class="form-control form-select">
+                                            <option value="">-- Tidak ditentukan --</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="form-row">
+                                    <div class="form-group col-md-6 col-lg-3">
+                                        <label for="co-tgl_bayar">Tanggal Bayar <span class="text-danger">*</span></label>
+                                        <input type="text" id="co-tgl_bayar" name="tanggal"
+                                            class="form-control flatpickr-human-friendly" placeholder="Pilih tanggal..." required />
+                                    </div>
+                                    <div class="form-group col-md-6 col-lg-4">
+                                        <label for="co-nominal">Nominal <span class="text-danger">*</span></label>
+                                        <div class="input-group">
+                                            <div class="input-group-prepend">
+                                                <span class="input-group-text">Rp</span>
+                                            </div>
+                                            <input type="text" inputmode="decimal" class="form-control text-right num sco-money"
+                                                id="co-nominal" name="nominal" placeholder="0" required>
                                         </div>
                                     </div>
-                                    <div class="col-md-6 col-lg-3">
-                                        <div class="form-group">
-                                            <label for="co-tanggal_bayar">Tanggal Pembayaran</label>
-                                            <input type="text" id="co-tanggal_bayar" name="co-tanggal_bayar"
-                                                class="form-control flatpickr-human-friendly" placeholder="-" />
+                                    <div class="form-group col-md-12 col-lg-5">
+                                        <label for="co-penerima">Penerima / Vendor <span class="text-muted font-weight-normal">(Opsional)</span></label>
+                                        <input type="text" class="form-control" id="co-penerima" name="penerima"
+                                            maxlength="150" placeholder="cth. PT Sinar Karya / Mandor Budi">
+                                    </div>
+                                </div>
+
+                                <div class="form-row">
+                                    <div class="form-group col-12 mb-75">
+                                        <label for="co-keterangan">Keterangan</label>
+                                        <textarea class="form-control" id="co-keterangan" name="keterangan"
+                                            rows="2" placeholder="Catatan pembayaran, termin, atau nomor referensi..."></textarea>
+                                    </div>
+                                </div>
+
+                                <div class="divider divider-left">
+                                    <div class="divider-text">Lampiran Bukti Pembayaran (Opsional)</div>
+                                </div>
+
+                                <input type="file" id="co-lampiran" name="lampiran"
+                                    accept=".pdf,.jpg,.jpeg,.png,.webp" class="d-none">
+                                <div id="co-lampiran-dropzone" class="sco-dropzone" role="button" tabindex="0"
+                                    aria-label="Unggah lampiran bukti pembayaran (maksimal 10 MB PDF, JPG, PNG, WEBP)">
+                                    <i class="fas fa-cloud-upload-alt" aria-hidden="true"></i>
+                                    <strong>Tarik file bukti bayar ke sini atau klik untuk memilih</strong>
+                                    <small>Maks. 10 MB · Format PDF, JPG, JPEG, PNG, atau WEBP</small>
+                                </div>
+                                <div class="sco-lampiran-bar">
+                                    <div id="co-lampiran-preview" class="sco-lampiran-preview d-none" aria-live="polite"></div>
+                                    <button type="button" id="co-lampiran-clear" class="btn btn-sm btn-outline-danger d-none">
+                                        <i class="fas fa-times mr-25" aria-hidden="true"></i>Hapus File
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="co-sumber-wrapper" class="card sco-sumber-card d-none">
+                            <div class="card-body">
+                                <div class="sco-sumber-header">
+                                    <div class="divider divider-left mb-0 flex-grow-1">
+                                        <div class="divider-text">
+                                            Sumber Pembayaran Departemen
+                                            <span id="co-sumber-count" class="badge sco-badge sco-badge--primary ml-50">0</span>
                                         </div>
                                     </div>
-                                    <div class="col-md-6 col-lg-3">
-                                        <div class="form-group">
-                                            <label for="co-nominal">Nominal Pembayaran</label>
-                                            <input type="text" class="form-control num" id="co-nominal"
-                                                name="co-nominal">
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6 col-lg-3">
-                                        <div class="form-group mb-0">
-                                            <label for="co-keterangan">Keterangan Pembayaran</label>
-                                            <textarea class="form-control" id="co-keterangan" name="co-keterangan"
-                                                rows="3" placeholder="Keterangan"></textarea>
-                                        </div>
-                                    </div>
+                                </div>
+                                <p class="sco-sumber-help text-muted mb-75">
+                                    Centang tagihan/pembayaran departemen yang belum lunas dicashout untuk kavling ini bila dibayarkan dalam transaksi ini.
+                                </p>
+                                <div id="co-sumber-list" class="sco-sumber-list"></div>
+                                <div id="co-sumber-summary" class="sco-sumber-summary">
+                                    Dipilih: <strong>0 sumber</strong> · Total nominal sumber: <strong>Rp 0</strong>
                                 </div>
                             </div>
                         </div>
 
                         <div class="card mb-0">
                             <div class="card-body">
-                                <div class="divider divider-left">
+                                <div class="divider divider-left mt-0">
                                     <div class="divider-text">Riwayat Pembayaran Cash Out</div>
                                 </div>
                                 <div class="table-responsive">
-                                    <table id="cashout-table" class="datatables-basic table table-sm compact mb-0">
+                                    <table id="cashout-table" class="datatables-basic table table-sm table-hover compact mb-0">
                                         <thead>
                                             <tr>
-                                                <th width=""></th>
-                                                <th width="20%">Item</th>
-                                                <th width="20%">Tanggal Pembayaran</th>
-                                                <th width="25%">Nominal</th>
-                                                <th width="35%">Keterangan</th>
+                                                <th>Voucher &amp; Tgl</th>
+                                                <th>Item &amp; COA</th>
+                                                <th>Penerima &amp; Ket.</th>
+                                                <th class="text-right">Nominal Alokasi</th>
+                                                <th class="text-center">Lampiran</th>
+                                                <th class="text-center">Aksi</th>
                                             </tr>
                                         </thead>
-                                        <tbody>
-                                        </tbody>
+                                        <tbody></tbody>
+                                        <tfoot>
+                                            <tr>
+                                                <th colspan="3" class="text-right">Total Nominal Alokasi (Aktif)</th>
+                                                <th id="co-total-riwayat" class="text-right sco-money">Rp 0</th>
+                                                <th colspan="2"></th>
+                                            </tr>
+                                        </tfoot>
                                     </table>
                                 </div>
-                                <div id="div-cashout-here" class="row">
-                                </div>
+                                <div id="div-cashout-here" class="row"></div>
                             </div>
                         </div>
                     </section>
                 </div>
             </div>
             <div class="modal-footer">
-                <button id="add-form-btn-cashout" class="btn btn-primary data-submit mr-1"
-                    onclick="save_cashout(); return false;" href="javascript:void(0)">Simpan</button>
+                <button type="submit" id="add-form-btn-cashout" class="btn btn-primary data-submit mr-1"
+                    onclick="save_cashout(); return false;">Simpan</button>
                 <button type="reset" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>
             </div>
         </form>
+    </div>
+</div>
+
+<div class="modal fade text-left" id="modal_keuangan_catatan" tabindex="-1" role="dialog" aria-labelledby="modalKeuanganCatatanLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalKeuanganCatatanLabel">
+                    <i class="far fa-sticky-note text-primary mr-50"></i>Catatan Keuangan Kavling
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form id="fm-keuangan-catatan">
+                <div class="modal-body">
+                    <div id="keu-catatan-single-info" class="d-none">
+                        <div class="keu-catatan-single-banner">
+                            <div class="keu-catatan-single-title" id="keu-catatan-single-kavling">-</div>
+                            <div class="keu-catatan-single-sub" id="keu-catatan-single-konsumen">-</div>
+                        </div>
+                        <div class="card">
+                            <div class="card-body">
+                                <div class="divider divider-left mt-0 mb-50">
+                                    <div class="divider-text">Catatan Terakhir Keuangan</div>
+                                </div>
+                                <div class="keu-catatan-latest-box is-empty" id="keu-catatan-latest-box">
+                                    Belum ada catatan keuangan.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card" id="keu-catatan-selection-card">
+                        <div class="card-body">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between mb-75" style="gap:.5rem;">
+                                <div class="divider divider-left mb-0 mt-0">
+                                    <div class="divider-text">Kavling Terpilih</div>
+                                </div>
+                                <span class="keu-catatan-count-pill" id="keu-catatan-selected-count">
+                                    <i class="fas fa-th-large"></i> 0 Kavling Dipilih
+                                </span>
+                            </div>
+                            <div id="keu-catatan-selected-chips" class="keu-catatan-chips-wrap mb-1">
+                                <span class="text-muted small">Belum ada kavling dipilih.</span>
+                            </div>
+                            <div class="form-group mb-0">
+                                <label for="keu-catatan-kavling-select">Pilih / Tambah Kavling</label>
+                                <select id="keu-catatan-kavling-select" class="form-control" multiple="multiple"></select>
+                                <small class="form-text text-muted">Pilih 1 kavling untuk lihat riwayat &amp; catat, atau pilih &gt;1 kavling untuk catatan batch.</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="divider divider-left mt-0">
+                                <div class="divider-text">Tambah Catatan Keuangan Baru</div>
+                            </div>
+                            <div class="form-group">
+                                <label for="keu-catatan-konteks">Konteks Catatan</label>
+                                <select id="keu-catatan-konteks" class="form-control">
+                                    <option value="umum">Umum</option>
+                                    <option value="tagihan">Tagihan</option>
+                                    <option value="akad">Akad / Pencairan</option>
+                                </select>
+                            </div>
+                            <div class="form-group mb-0">
+                                <label for="keu-catatan-input">Isi Catatan</label>
+                                <textarea class="form-control" id="keu-catatan-input" rows="4"
+                                    placeholder="Tulis catatan keuangan baru (append-only, tidak menimpa riwayat lama)..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-0 d-none" id="keu-catatan-history-card">
+                        <div class="card-body">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between mb-75" style="gap:.5rem;">
+                                <div class="divider divider-left mb-0 mt-0">
+                                    <div class="divider-text">
+                                        Riwayat Catatan Keuangan
+                                        <span class="badge badge-light-primary ml-25" id="keu-catatan-history-total">0</span>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="btn-keu-catatan-history-refresh" title="Muat Ulang">
+                                    <i class="fas fa-sync-alt"></i>
+                                </button>
+                            </div>
+                            <div id="keu-catatan-history-list" class="keu-catatan-history-list">
+                                <div class="text-muted small">Memuat riwayat catatan...</div>
+                            </div>
+                            <div id="keu-catatan-history-pagination" class="keu-catatan-pagination" hidden>
+                                <span class="small text-muted" id="keu-catatan-history-page-info"></span>
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <button type="button" class="btn btn-outline-secondary" id="keu-catatan-history-prev">Sebelumnya</button>
+                                    <button type="button" class="btn btn-outline-secondary" id="keu-catatan-history-next">Berikutnya</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Tutup</button>
+                    <button type="submit" id="btn-submit-keu-catatan" class="btn btn-primary">
+                        <i class="fas fa-save mr-50"></i>Simpan Catatan Keuangan
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 

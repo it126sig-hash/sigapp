@@ -100,9 +100,27 @@
         loadMkdtHistory(idKavling, true);
     });
 
-    $(document).off("shown.bs.tab", "#mkdt-tab-history-link").on("shown.bs.tab", "#mkdt-tab-history-link", function() {
-        const idKavling = $(".id_kavling").val();
-        loadMkdtHistory(idKavling, false);
+    function setMkdtModalView(view) {
+        const showHistory = view === "history";
+        $("#mkdt-form-view").prop("hidden", showHistory);
+        $("#mkdt-history-view").prop("hidden", !showHistory);
+        $("#btn-mkdt-history-toggle")
+            .toggleClass("is-active", showHistory)
+            .attr("aria-expanded", showHistory ? "true" : "false");
+
+        if (showHistory) {
+            const idKavling = $(".id_kavling").val();
+            loadMkdtHistory(idKavling, false);
+        }
+    }
+
+    $(document).off("click.mkdtHistoryToggle", "#btn-mkdt-history-toggle").on("click.mkdtHistoryToggle", "#btn-mkdt-history-toggle", function() {
+        const isHistoryVisible = !$("#mkdt-history-view").prop("hidden");
+        setMkdtModalView(isHistoryVisible ? "form" : "history");
+    });
+
+    $(document).off("click.mkdtHistoryBack", "#btn-mkdt-history-back").on("click.mkdtHistoryBack", "#btn-mkdt-history-back", function() {
+        setMkdtModalView("form");
     });
 
     document.addEventListener("DOMContentLoaded", function() {
@@ -144,8 +162,9 @@
         });
 
         $("#modal_divisi4").on("hidden.bs.modal", function() {
-            $("#mkdt-tab-form-link").tab("show");
+            setMkdtModalView("form");
             resetMkdtHistoryTimeline();
+            resetMkdtCatatanSection(0);
         });
     });
     $("#id_bank").select2({
@@ -208,6 +227,29 @@ $("#idk-kode_referal").select2({
 });
 
 
+function initIdkSalesSelect2() {
+  if (!window.SIGAPP_SALES_SELECT2) return;
+  window.SIGAPP_SALES_SELECT2.init({
+    selectSelector: "#idk-sales_select",
+    hiddenIdSelector: "#idk-id_sales",
+    hiddenNameSelector: "#idk-sales",
+    dropdownParent: $("#modal-isi_data_konsumen"),
+    quickAddButton: "#btn-idk-quick-add-sales",
+    placeholder: "Pilih Sales External",
+    allowClear: true,
+    allowCreateTag: true,
+  });
+}
+
+initIdkSalesSelect2();
+
+function loadActiveSalesSelect(selectedId, selectedText) {
+  initIdkSalesSelect2();
+  if (window.SIGAPP_SALES_SELECT2) {
+    window.SIGAPP_SALES_SELECT2.setValue("#idk-sales_select", selectedId, selectedText);
+  }
+}
+
 const containerIsiKonsumen = $("#tab-isi-konsumen");
 let latestIsiDataKonsumenRequestId = 0;
 const consumerReplacementState = {
@@ -226,7 +268,7 @@ const consumerIdentityFields = [
   "#idk-pekerjaan", "#idk-lama_bekerja", "#idk-bidang_pekerjaan",
   "#idk-status_pernikahan", "#idk-nama_pasangan", "#idk-nik_pasangan",
   "#idk-hp_pasangan", "#idk-status_pekerjaan_pasangan", "#idk-instansi_pasangan",
-  "#idk-sales",
+  "#idk-sales", "#idk-keterangan_sales", "#idk-sales_select", "#idk-id_sales",
 ];
 
 function resetConsumerReplacementMode() {
@@ -252,10 +294,13 @@ function prepareConsumerReplacementForm() {
   $("#modal-isi_data_konsumen .modal-header .modal-title").first().text("Isi Data Konsumen Baru");
   $("#idk-id_mkdt").val(consumerReplacementState.idMkdt);
   $("#idk-id_konsumen").val("");
+  $("#idk-id_calon_konsumen").val("");
   $("#idk_data_baru").val(1);
 
   $(consumerIdentityFields.join(",")).val("").trigger("change");
+  $("#idk-status_pernikahan").val("Belum Kawin");
   $("#idk-kode_referal").val(null).trigger("change");
+  loadActiveSalesSelect("", "");
   $("#file_ktp, #file_npwp, #file_data_diri, #file_spptb, #file_surat_kuasa").val("");
   $("#idk-file_ktp-here, #idk-file_npwp-here, #idk-file_data_diri-here")
     .html("Tidak ada data")
@@ -272,6 +317,7 @@ function prepareConsumerReplacementForm() {
   $("#st-mkdt-no_spptb").prop("readonly", true).addClass("replacement-locked bg-light");
   $("#btn-print_spptb").attr("href", "#").removeAttr("target");
   $("#idk_data_konsumen-tab").tab("show");
+  syncIdkMaritalStatusFields({ clearWhenUnmarried: true });
 }
 
 $(document).off("click.mkdtPindahKonsumen", "#btn-pindah-konsumen")
@@ -307,6 +353,9 @@ $("#modal-isi_data_konsumen").off("hidden.bs.modal.mkdtPindahKonsumen")
   .on("hidden.bs.modal.mkdtPindahKonsumen", function () {
     resetConsumerReplacementMode();
     resetConsumerReplacementHistory();
+    window.SIGAPP_PENDING_CALON_KONSUMEN = null;
+    window.SIGAPP_TARIK_CALON_KONSUMEN = null;
+    $("#idk-id_calon_konsumen").val("");
   });
 
 function isValidKonsumen(i) {
@@ -424,6 +473,48 @@ function disableForm(disabled) {
   ui.form.kons.find("input:text, select, textarea").prop("disabled", disabled);
 }
 
+function normalizeIdkMaritalStatus(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw || raw.toLowerCase() === "belum menikah") return "Belum Kawin";
+  if (raw.toLowerCase() === "menikah") return "Kawin";
+  return raw;
+}
+
+function syncIdkMaritalStatusFields(options = {}) {
+  const { clearWhenUnmarried = false } = options;
+  const $status = $("#idk-status_pernikahan");
+  if (!$status.length) return;
+
+  // Jangan membuka kunci bila seluruh form sedang dikunci (mis. status_mkdt === "Batal")
+  if ($status.prop("disabled")) return;
+
+  const isBelumKawin = $status.val() === "Belum Kawin";
+  const $textFields = $(
+    "#idk-nama_pasangan, #idk-nik_pasangan, #idk-hp_pasangan, #idk-instansi_pasangan"
+  );
+  const $jobField = $("#idk-status_pekerjaan_pasangan");
+
+  $textFields.prop("disabled", isBelumKawin).prop("readonly", isBelumKawin);
+  $jobField.prop("disabled", isBelumKawin).prop("required", !isBelumKawin);
+
+  if (isBelumKawin && clearWhenUnmarried) {
+    $textFields.val("").triggerHandler("input");
+    $jobField.val("");
+  }
+}
+
+$(document)
+  .off("change.idkMarital", "#idk-status_pernikahan")
+  .on("change.idkMarital", "#idk-status_pernikahan", function () {
+    syncIdkMaritalStatusFields({ clearWhenUnmarried: true });
+  });
+
+$(document)
+  .off("shown.bs.modal.idkMarital", "#modal-isi_data_konsumen")
+  .on("shown.bs.modal.idkMarital", "#modal-isi_data_konsumen", function () {
+    syncIdkMaritalStatusFields({ clearWhenUnmarried: false });
+  });
+
 function setVal(sel, val) {
   $(sel)
     .val(val ?? "")
@@ -473,6 +564,10 @@ function bindKavlingContext(sh) {
   $("#id_list_keu, #id_list_keu_bb").val("");
   $("#mk-diskon_harga_jual, #mk-diskon_uang_muka").val(0);
   $("#idk_data_baru").val(1);
+  $("#idk-id_calon_konsumen").val("");
+  $("#idk-id_sales").val("");
+  $("#idk-sales").val("");
+  loadActiveSalesSelect("", "");
   $("#idk-rincian").prev(".richText-editor").trigger("setContent", "");
 
   // set state dasar
@@ -483,12 +578,27 @@ function bindKavlingContext(sh) {
   ui.fields.id_kavling.val(state.id_kavling);
   ui.fields.id_mkdt.val(state.id_mkdt);
 
+  const pendingCtx = window.SIGAPP_NUP && window.SIGAPP_NUP.pendingTransferContext;
+  const hasPendingTransfer = Boolean(
+    pendingCtx &&
+      String(pendingCtx.to_id_kavling || "") === String(state.id_kavling || "") &&
+      String(pendingCtx.id_mkdt || "") === String(state.id_mkdt || ""),
+  );
+
   // tombol print
   if (state.id_mkdt == null) {
     ui.btn.printSPPTB
       .attr(
         "onclick",
         `return swal('error', 'Data konsumen harus disimpan terlebih dahulu');`,
+      )
+      .attr("target", "")
+      .prop("href", "#");
+  } else if (hasPendingTransfer) {
+    ui.btn.printSPPTB
+      .attr(
+        "onclick",
+        `swal('warning', 'Simpan perubahan Pindah Kavling terlebih dahulu sebelum mencetak SPPTB'); return false;`,
       )
       .attr("target", "")
       .prop("href", "#");
@@ -501,6 +611,8 @@ function bindKavlingContext(sh) {
       )
       .attr("target", "_blank");
   }
+
+  syncIdkMaritalStatusFields({ clearWhenUnmarried: false });
 }
 
 function fillPriceSection(h, dk) {
@@ -955,7 +1067,7 @@ function fillMkdt(v) {
 
   setVal("#mk-harga_allin", v.harga_allin);
 
-  setVal("#idk-status_mkdt", v.status_mkdt);
+  setVal("#idk-status_mkdt", v.status_mkdt === "NUP" ? "Booking" : v.status_mkdt);
   setVal("#idk-keterangan_batal", v.keterangan_batal);
   setIdkPerluRefund(v.perlu_refund);
   setDate(v.booking_tgl, "#idk-booking_tgl");
@@ -970,7 +1082,7 @@ function fillMkdt(v) {
   setVal("#idk-npwp_konsumen", v.npwp_konsumen);
   setVal("#idk-hp_konsumen", v.hp_konsumen);
   setVal("#idk-email_konsumen", v.email_konsumen);
-  setVal("#idk-status_konsumen", v.status_konsumen);
+  setVal("#idk-status_konsumen", v.status_konsumen === "NUP" ? "Normal" : v.status_konsumen);
 
   setVal("#idk-nama_instansi", v.nama_instansi);
   setVal("#idk-alamat_instansi", v.alamat_instansi);
@@ -981,14 +1093,29 @@ function fillMkdt(v) {
   setVal("#idk-lama_bekerja", v.lama_bekerja);
   setVal("#idk-bidang_pekerjaan", v.bidang_pekerjaan);
 
-  setVal("#idk-status_pernikahan", v.status_pernikahan);
+  setVal("#idk-status_pernikahan", normalizeIdkMaritalStatus(v.status_pernikahan));
   setVal("#idk-nama_pasangan", v.nama_pasangan);
   setVal("#idk-nik_pasangan", v.nik_pasangan);
   setVal("#idk-hp_pasangan", v.hp_pasangan);
   setVal("#idk-status_pekerjaan_pasangan", v.status_pekerjaan_pasangan);
   setVal("#idk-instansi_pasangan", v.instansi_pasangan);
+  syncIdkMaritalStatusFields({ clearWhenUnmarried: false });
 
-  setVal("#idk-sales", v.sales);
+  const pendingCtx = window.SIGAPP_NUP && window.SIGAPP_NUP.pendingTransferContext;
+  const resolvedIdSales = (v.id_sales !== undefined && v.id_sales !== null && Number(v.id_sales) > 0)
+    ? v.id_sales
+    : (pendingCtx && pendingCtx.id_sales ? pendingCtx.id_sales : "");
+  const resolvedSalesName = (v.sales && String(v.sales).trim() !== "")
+    ? v.sales
+    : (pendingCtx && pendingCtx.sales ? pendingCtx.sales : "");
+  const resolvedKetSales = (v.keterangan_sales && String(v.keterangan_sales).trim() !== "")
+    ? v.keterangan_sales
+    : (pendingCtx && pendingCtx.keterangan_sales ? pendingCtx.keterangan_sales : "");
+
+  setVal("#idk-sales", resolvedSalesName);
+  setVal("#idk-id_sales", Number(resolvedIdSales || 0) > 0 ? resolvedIdSales : "");
+  setVal("#idk-keterangan_sales", resolvedKetSales);
+  loadActiveSalesSelect(resolvedIdSales, resolvedSalesName);
 
   if (v.referred_by_kode) {
     let option = new Option(v.referred_by_kode + ' - ' + v.referred_by_nama, v.referred_by_kode, true, true);
@@ -1003,9 +1130,10 @@ function fillMkdt(v) {
 
   setRichText(v.rincian);
 
-  // if (v.keuangan_saved_by) {
+  if (Number(v.harga_jual || 0) > 0 || Number(v.harga_allin || 0) > 0) {
   setVal("#mk-hargajual", v.harga_jual);
   setVal("#mk-hargajual_net", v.harga_jual_net);
+  setVal("#mk-harga_net_ajb", (v.harga_net_ajb && Number(v.harga_net_ajb) > 0) ? v.harga_net_ajb : v.harga_jual_net);
   setVal("#mk-kpr", v.harga_kpr);
   setVal("#mk-uang_muka", v.harga_uang_muka);
   setVal("#mk-biaya_adm", v.harga_administrasi);
@@ -1016,7 +1144,7 @@ function fillMkdt(v) {
   setVal("#mk-harga_penambahan", v.harga_penambahan);
   setVal("#mk-harga_penambahan_tanah", v.harga_penambahan_tanah);
   setVal("#mk-diskon_uang_muka", v.harga_diskon_uang_muka);
-  // }
+  }
 
   setVal("#idk-promo", v.promo);
 
@@ -1615,6 +1743,21 @@ function sum_mktotal() {
     $("#mk-total_tot").val(tot.harus_dibayar).keyup(); //total yang harus dibayar konsumen
 }
 
+function applyPendingCalonKonsumenPrefill(v) {
+  const ck = window.SIGAPP_PENDING_CALON_KONSUMEN;
+  const hasExistingMkdt = Boolean(v && Number(v.id_mkdt || 0) > 0);
+  if (!ck || hasExistingMkdt) return;
+
+  setVal("#idk-id_calon_konsumen", ck.id || "");
+  setVal("#idk-nama_konsumen", ck.nama_konsumen || "");
+  setVal("#idk-alamat_konsumen", ck.alamat || "");
+  setVal("#idk-hp_konsumen", ck.kontak || "");
+  setVal("#idk-id_sales", Number(ck.id_sales || 0) > 0 ? ck.id_sales : "");
+  setVal("#idk-sales", ck.nama_sales || "");
+  setVal("#idk-keterangan_sales", ck.keterangan_sales || "");
+  loadActiveSalesSelect(ck.id_sales || "", ck.nama_sales || "");
+}
+
 async function isi_data_konsumen() {
   const requestId = ++latestIsiDataKonsumenRequestId;
   mkdtUpload();
@@ -1671,6 +1814,7 @@ async function isi_data_konsumen() {
 
       // MKDT fields
       fillMkdt(v);
+      applyPendingCalonKonsumenPrefill(v);
       applyBookingVerificationLock(res.booking);
 
       // SPPTB list
@@ -1702,6 +1846,9 @@ async function isi_data_konsumen() {
       initModalListener("#modal-isi_data_konsumen");
       state.status.tab.isClosed = false;
       getRiwayatGantinama(false);
+      if (window.SIGAPP_NUP && typeof window.SIGAPP_NUP.renderKavlingHistoryTable === "function") {
+        window.SIGAPP_NUP.renderKavlingHistoryTable(res.kavling_history || []);
+      }
     });
   } catch (e) {
     console.log(e);
@@ -1801,6 +1948,12 @@ function simpan_dt_konsumen_keuangan(allowDuplicateNik = false) {
 
   if (!consumerReplacementState.active) {
     appendCollectionToFormData(fd, state.data_um);
+    if (!fd.get("id_calon_konsumen") && $("#idk-id_calon_konsumen").val()) {
+      fd.set("id_calon_konsumen", $("#idk-id_calon_konsumen").val());
+    }
+    if (window.SIGAPP_NUP && typeof window.SIGAPP_NUP.appendPendingTransferToFormData === "function") {
+      window.SIGAPP_NUP.appendPendingTransferToFormData(fd);
+    }
   }
 
   const fileInfo = typeof getIdkFilesInfo === "function" ? getIdkFilesInfo() : { hasFiles: false, text: "" };
@@ -1846,6 +1999,20 @@ function simpan_dt_konsumen_keuangan(allowDuplicateNik = false) {
       }
 
       if (r.success === true) {
+        resetConsumerReplacementMode();
+        window.SIGAPP_PENDING_CALON_KONSUMEN = null;
+        window.SIGAPP_TARIK_CALON_KONSUMEN = null;
+        $("#idk-id_calon_konsumen").val("");
+        removeModalListener("#modal-isi_data_konsumen");
+        removeModalListener("#modal_divisi4");
+        $(".modal").modal("hide");
+        if (window.SIGAPP_NUP) {
+          window.SIGAPP_NUP.pendingTransferContext = null;
+          window.SIGAPP_NUP.clearPendingTransferBanner();
+          window.SIGAPP_NUP.reloadAll();
+        }
+        load_kavling();
+        hapus_seleksi();
         Swal.fire({
           //position: 'bottom-end',
           icon: "success",
@@ -1853,7 +2020,6 @@ function simpan_dt_konsumen_keuangan(allowDuplicateNik = false) {
           showConfirmButton: false,
           timer: 1500,
         }).then(function () {
-          resetConsumerReplacementMode();
           removeModalListener("#modal-isi_data_konsumen");
           $(".modal").modal("hide");
 
@@ -1921,10 +2087,18 @@ function simpan_dt_konsumen_keuangan(allowDuplicateNik = false) {
 }
 
 $("#status_mkdt").change(function () {
-  if ($("#status_mkdt option:selected").val() == "Batal")
+  if ($("#status_mkdt").val() == "Batal")
     $("#show_keterangan_batal").removeClass("hidden");
   else $("#show_keterangan_batal").addClass("hidden");
 });
+
+function syncMkdtStatusFromAkad() {
+  const currentStatus = String($("#fm-mkdt #status_mkdt").val() || "").trim();
+  if (currentStatus === "Batal") return;
+
+  const isAkad = $("#akad_indent").prop("checked") || $("#akad").prop("checked");
+  $("#fm-mkdt #status_mkdt").val(isAkad ? "Akad" : "Booking").change();
+}
 
 const mkdtKprState = {
   isLoading: false,
@@ -2014,6 +2188,33 @@ $("#wawancara").change(function () {
     setDatePicker(null, "#wawancara_tgl");
   }
 });
+$("#akad_indent").change(function () {
+  if (!$("#akad_indent").prop("checked")) {
+    setDatePicker(null, "#fm-mkdt #akad_indent_tgl");
+    if (!$("#akad").prop("checked")) {
+      $("#is_ajb").val("").trigger("change");
+    }
+  } else {
+    if (!$("#akad").prop("checked")) {
+      $("#is_ajb").val("PPJB").trigger("change");
+    }
+  }
+  syncMkdtStatusFromAkad();
+});
+
+$("#akad").change(function () {
+  if ($("#akad").prop("checked")) {
+    $("#is_ajb").val("AJB").trigger("change");
+  } else {
+    setDatePicker(null, "#fm-mkdt #akad_tgl");
+    if ($("#akad_indent").prop("checked")) {
+      $("#is_ajb").val("PPJB").trigger("change");
+    } else {
+      $("#is_ajb").val("").trigger("change");
+    }
+  }
+  syncMkdtStatusFromAkad();
+});
 
 $("#refresh_fmmkdt_btn").click(function () {
   refresh_fmmkdt(false);
@@ -2043,7 +2244,19 @@ function delete_kons() {
   $("#mkdt_data_baru").val(1);
 }
 
-function open_mkdt(sh, role, id_kavling) {
+function open_mkdt() {
+   if (editdtt.length == 0)
+        return swal('error', 'Terjad Kesalahan', 'Tidak ada kavling yang dipilih')
+   //bug isi data with addmode
+   if (editdtt.length > 1) {
+        swal('error', 'Terjad Kesalahan', 'Tidak bisa merubah data lebih dari 1 kavling')
+        hapus_seleksi();
+        return;
+   }
+  const role = 4,
+      sh = editdtt[0],
+      id_kavling = sh.id.substr(3);
+    
   if (sh.data.tipe != "kavling")
     return swal("error", "Tidak ada kavling terpilih", null, true);
 
@@ -2164,6 +2377,10 @@ function open_mkdt(sh, role, id_kavling) {
         if (r.akad == 1) $("#akad").prop("checked", true);
         if (r.akad_indent == 1) $("#akad_indent").prop("checked", true);
 
+        if ((r.akad == 1 || r.akad_indent == 1) && r.status_mkdt !== "Batal") {
+          $("#fm-mkdt #status_mkdt").val("Akad");
+        }
+
         //set datepicker jika tanggal valid
         setDatePicker(pb.perintah_bangun_tgl, "#fm-mkdt #perintah_bangun_tgl");
 
@@ -2172,6 +2389,7 @@ function open_mkdt(sh, role, id_kavling) {
         setDatePicker(r.sp3k_tgl, "#fm-mkdt #sp3k_tgl");
         setDatePicker(r.sp3k_tgl_exp, "#fm-mkdt #sp3k_tgl_exp");
         setDatePicker(r.rencana_akad_tgl, "#fm-mkdt #rencana_akad_tgl");
+        setDatePicker(r.akad_indent_tgl, "#fm-mkdt #akad_indent_tgl");
         setDatePicker(r.akad_tgl, "#fm-mkdt #akad_tgl");
 
         // if (r.refund_tgl != "0000-00-00")
@@ -2212,15 +2430,16 @@ function open_mkdt(sh, role, id_kavling) {
       );
       $(".label_alamat").html(label_alamat);
 
-      $("#mkdt-tab-form-link").tab("show");
+      setMkdtModalView("form");
       resetMkdtHistoryTimeline();
       $("#mkdt-history-timeline").data("id-kavling", id_kavling);
+      resetMkdtCatatanSection(id_kavling);
 
       $("#modal_divisi" + role).modal({
         backdrop: "static",
         keyboard: false,
       });
-      initModalListener("#modal_divisi" + role);
+      removeModalListener("#modal_divisi" + role);
     },
     error: function (xhr, st, err) {
       $("#loading").addClass("hidden");
@@ -2324,6 +2543,12 @@ function save_mkdt(e) {
   if (!palid("fm-mkdt #status_mkdt", "", "Status harus diisi")) return;
   if (!palid("fm-mkdt #id_bank", "", "Bank harus diisi")) return;
 
+  if ($("#akad_indent").prop("checked") && !$("#akad_indent_tgl").val().trim()) {
+    swal("error", "Tanggal Akad Indent wajib diisi jika status Akad Indent diaktifkan");
+    $("#akad_indent_tgl").focus();
+    return;
+  }
+
   if (
     removeComma($("#harga_turun_kpr").val()) > 0 &&
     $("#mkdt-tagihan_kpr").html() == ""
@@ -2372,6 +2597,9 @@ function save_mkdt(e) {
         removeModalListener("#modal_divisi4");
         load_kavling();
         hapus_seleksi();
+        if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.refreshIfOpen === "function") {
+          window.SiteplanQuickDetail.refreshIfOpen();
+        }
 
         swal("success", r.messages);
         $(".modal").modal("hide");
@@ -2420,15 +2648,49 @@ function set_harga() {
   });
 }
 
+function formatKeteranganSummary(rawHtml) {
+  if (!rawHtml) {
+    return "-";
+  }
+  var withPlaceholder = String(rawHtml).replace(/<img\b[^>]*>/gi, " [Gambar] ");
+  var parsedDoc =
+    typeof DOMParser !== "undefined"
+      ? new DOMParser().parseFromString(withPlaceholder, "text/html")
+      : null;
+  var rawText =
+    parsedDoc && parsedDoc.body
+      ? parsedDoc.body.textContent || ""
+      : $("<div>").html(withPlaceholder).text();
+  var plain = rawText.replace(/\s+/g, " ").trim();
+  plain = plain
+    .replace(/;/g, ",")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  if (!plain) {
+    return "-";
+  }
+  return plain.length > 120 ? plain.substring(0, 117) + "..." : plain;
+}
+
 function formatDesign(item) {
+  if (!item || !item.text) {
+    return "";
+  }
   var selectionText = item.text.split(";");
+  if (selectionText.length < 3) {
+    return item.text;
+  }
+  var keteranganPart = (
+    item.text.endsWith(";") ? selectionText.slice(2, -1) : selectionText.slice(2)
+  ).join(";");
   var $returnString = $(
     "<span> <b>" +
       selectionText[0] +
       "</b></br >" +
       selectionText[1] +
       "</br>" +
-      selectionText[2] +
+      keteranganPart +
       "</span>",
   );
   return $returnString;
@@ -2458,9 +2720,9 @@ $("#sh-id").select2({
           id: v.id,
           text: `Rp. ${num_format(v.hargajual)} Per ${format_date(
             v.tgl_harga,
-          )} (ROW ${v.row}); <b>Tipe:</b> ${v.id_tipe}; <b>Ket:</b> ${
-            v.keterangan
-          };`,
+          )} (ROW ${v.row}); <b>Tipe:</b> ${v.id_tipe}; <b>Ket:</b> ${formatKeteranganSummary(
+            v.keterangan,
+          )};`,
           row: v.row,
           tipe: v.id_tipe,
           lb: v.lb,
@@ -3006,7 +3268,9 @@ $("#refresh-btn-idk_keu").click(function () {
     false,
   );
   ui.form.kons.find("#idk-id_konsumen").val("");
+  $("#idk-id_calon_konsumen").val("");
   $("#idk_data_baru").val(1);
+  loadActiveSalesSelect("", "");
   $("#idk-show_keterangan_batal").addClass("hidden");
   setIdkPerluRefund(0);
 
@@ -3016,6 +3280,7 @@ $("#refresh-btn-idk_keu").click(function () {
   state.data_um = {};
   tambah_ketagihan();
   sum_mktotal();
+  syncIdkMaritalStatusFields({ clearWhenUnmarried: true });
 });
 
 function mkdtUpload() {
@@ -3197,3 +3462,205 @@ $(btnTunruKpr).click(async function (e) {
     Swal.fire("Dibatalkan", "Aksi dibatalkan.", "info");
   }
 });
+
+
+/******************************** Catatan Kavling MKDT (#modal_divisi4) ******************************************/
+(function (window, document, $) {
+  "use strict";
+
+  let mkdtCatatanSeq = 0;
+  let mkdtCatatanKavlingId = 0;
+  let mkdtCatatanPage = 1;
+  let mkdtCatatanLoaded = false;
+  const MKDT_CATATAN_PER_PAGE = 8;
+
+  function mkdtCatatanEscape(value) {
+    if (value === null || value === undefined) return "";
+    return String(value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+
+  function mkdtCatatanUpdateCsrf(token) {
+    if (!token) return;
+    if (typeof csrfHash !== "undefined") {
+      csrfHash = token;
+    }
+    if (typeof csrfName !== "undefined" && csrfName) {
+      $('input[name="' + csrfName + '"]').val(token);
+    }
+  }
+
+  window.resetMkdtCatatanSection = function (idKavling) {
+    mkdtCatatanKavlingId = Number(idKavling || 0);
+    mkdtCatatanPage = 1;
+    mkdtCatatanLoaded = false;
+    mkdtCatatanSeq++;
+
+    $("#mkdt-catatan-section").prop("hidden", true);
+    $("#btn-mkdt-catatan-toggle")
+      .removeClass("active")
+      .attr("aria-expanded", "false");
+    $("#mkdt-catatan-history-total").text("0");
+    $("#mkdt-catatan-latest-box").addClass("is-empty").text("Belum ada catatan MKDT.");
+    $("#mkdt-catatan-history-list").html('<div class="text-muted small">Klik "Riwayat Keterangan" untuk memuat riwayat.</div>');
+    $("#mkdt-catatan-history-pagination").prop("hidden", true);
+  };
+
+  function renderMkdtCatatanLatest(latestNote) {
+    const $box = $("#mkdt-catatan-latest-box");
+    if (!$box.length) return;
+
+    if (!latestNote || typeof latestNote !== "object" || !String(latestNote.catatan || "").trim()) {
+      $box.addClass("is-empty").text("Belum ada catatan MKDT.");
+      return;
+    }
+
+    const timeText = latestNote.created_at_formatted || (typeof format_datetime === "function" && latestNote.created_at ? format_datetime(latestNote.created_at) : (latestNote.created_at || "-"));
+    const authorText = latestNote.author_name || latestNote.author_username || "-";
+    const batchBadge = latestNote.batch_uuid
+      ? '<span class="scn-batch-badge mr-25"><i class="fas fa-layer-group"></i> Batch</span>'
+      : "";
+
+    $box.removeClass("is-empty").html(
+      '<div class="d-flex flex-wrap align-items-center justify-content-between mb-25" style="gap:.3rem;">' +
+        '<span class="font-weight-bold text-info small">Catatan Terakhir MKDT</span>' +
+        '<div>' + batchBadge + '<span class="mkdt-catatan-history-time">' + mkdtCatatanEscape(timeText) + "</span></div>" +
+      "</div>" +
+      '<div class="mkdt-catatan-history-text">' + mkdtCatatanEscape(latestNote.catatan) + "</div>" +
+      '<div class="mkdt-catatan-history-meta">Oleh: <strong>' + mkdtCatatanEscape(authorText) + "</strong></div>"
+    );
+  }
+
+  function renderMkdtCatatanHistoryList(data) {
+    const $list = $("#mkdt-catatan-history-list");
+    const $total = $("#mkdt-catatan-history-total");
+    const $pagination = $("#mkdt-catatan-history-pagination");
+    const $pageInfo = $("#mkdt-catatan-history-page-info");
+    const $prevBtn = $("#mkdt-catatan-history-prev");
+    const $nextBtn = $("#mkdt-catatan-history-next");
+
+    const items = Array.isArray(data && data.items) ? data.items : [];
+    const meta = (data && data.meta) ? data.meta : {};
+    const page = Math.max(1, Number(meta.page || 1));
+    const total = Math.max(0, Number(meta.total || 0));
+    const totalPages = Math.max(0, Number(meta.total_pages || 0));
+
+    mkdtCatatanPage = page;
+    $total.text(String(total));
+
+    if (items.length === 0) {
+      $list.html('<div class="text-muted small">Belum ada riwayat catatan MKDT untuk kavling ini.</div>');
+      $pagination.prop("hidden", true);
+      return;
+    }
+
+    $list.html(items.map(function (item) {
+      const timeText = item.created_at_formatted || (typeof format_datetime === "function" && item.created_at ? format_datetime(item.created_at) : (item.created_at || "-"));
+      const authorText = item.author_name || item.author_username || "-";
+      const batchBadge = item.batch_uuid
+        ? '<span class="scn-batch-badge"><i class="fas fa-layer-group"></i> Batch</span>'
+        : "";
+      const konteksBadge = item.konteks
+        ? '<span class="mkdt-catatan-konteks-pill">' + mkdtCatatanEscape(item.konteks) + "</span>"
+        : "";
+
+      return (
+        '<div class="mkdt-catatan-history-item">' +
+          '<div class="mkdt-catatan-history-head">' +
+            '<div class="d-flex flex-wrap align-items-center" style="gap:.3rem;">' + batchBadge + konteksBadge + "</div>" +
+            '<span class="mkdt-catatan-history-time">' + mkdtCatatanEscape(timeText) + "</span>" +
+          "</div>" +
+          '<div class="mkdt-catatan-history-text">' + mkdtCatatanEscape(item.catatan || "") + "</div>" +
+          '<div class="mkdt-catatan-history-meta">Oleh: <strong>' + mkdtCatatanEscape(authorText) + "</strong></div>" +
+        "</div>"
+      );
+    }).join(""));
+
+    if (totalPages > 1) {
+      $pageInfo.text("Hal " + page + " / " + totalPages);
+      $prevBtn.prop("disabled", page <= 1);
+      $nextBtn.prop("disabled", page >= totalPages);
+      $pagination.prop("hidden", false);
+    } else {
+      $pagination.prop("hidden", true);
+    }
+  }
+
+  window.loadMkdtCatatanHistory = function (idKavling, page) {
+    const targetId = Number(idKavling || mkdtCatatanKavlingId || $(".id_kavling").val() || 0);
+    if (!targetId) return;
+
+    const targetPage = Math.max(1, Number(page || 1));
+    const seq = ++mkdtCatatanSeq;
+    mkdtCatatanKavlingId = targetId;
+    mkdtCatatanPage = targetPage;
+    mkdtCatatanLoaded = true;
+
+    const $list = $("#mkdt-catatan-history-list");
+    const $pagination = $("#mkdt-catatan-history-pagination");
+    $list.html('<div class="text-muted small"><i class="fa fa-spinner fa-spin mr-25"></i>Memuat riwayat catatan MKDT...</div>');
+    $pagination.prop("hidden", true);
+
+    $.ajax({
+      url: base_url + "api/catatan-kavling/" + encodeURIComponent(targetId) + "?departemen=mkdt&page=" + encodeURIComponent(targetPage) + "&per_page=" + MKDT_CATATAN_PER_PAGE,
+      type: "GET",
+      dataType: "json",
+      success: function (res) {
+        if (seq !== mkdtCatatanSeq || Number(mkdtCatatanKavlingId) !== targetId) {
+          return;
+        }
+        if (res && res.token) mkdtCatatanUpdateCsrf(res.token);
+        const data = (res && res.data) ? res.data : {};
+        const latestMap = data.latest_notes && typeof data.latest_notes === "object" ? data.latest_notes : {};
+        renderMkdtCatatanLatest(latestMap.mkdt || null);
+        renderMkdtCatatanHistoryList(data);
+      },
+      error: function () {
+        if (seq !== mkdtCatatanSeq || Number(mkdtCatatanKavlingId) !== targetId) {
+          return;
+        }
+        $list.html('<div class="text-danger small">Gagal memuat riwayat catatan MKDT.</div>');
+      },
+    });
+  };
+
+  $(function () {
+    $(document)
+      .off("click.mkdtCatatanToggle", "#btn-mkdt-catatan-toggle")
+      .on("click.mkdtCatatanToggle", "#btn-mkdt-catatan-toggle", function () {
+        const $section = $("#mkdt-catatan-section");
+        if (!$section.length) return;
+
+        const willShow = Boolean($section.prop("hidden"));
+        $section.prop("hidden", !willShow);
+        $(this)
+          .toggleClass("active", willShow)
+          .attr("aria-expanded", willShow ? "true" : "false");
+
+        if (willShow && !mkdtCatatanLoaded) {
+          window.loadMkdtCatatanHistory(mkdtCatatanKavlingId, 1);
+        }
+      });
+
+    $(document)
+      .off("click.mkdtCatatanRefresh", "#btn-mkdt-catatan-refresh")
+      .on("click.mkdtCatatanRefresh", "#btn-mkdt-catatan-refresh", function () {
+        window.loadMkdtCatatanHistory(mkdtCatatanKavlingId, 1);
+      });
+
+    $(document)
+      .off("click.mkdtCatatanPrev", "#mkdt-catatan-history-prev")
+      .on("click.mkdtCatatanPrev", "#mkdt-catatan-history-prev", function () {
+        if (mkdtCatatanPage > 1) {
+          window.loadMkdtCatatanHistory(mkdtCatatanKavlingId, mkdtCatatanPage - 1);
+        }
+      });
+
+    $(document)
+      .off("click.mkdtCatatanNext", "#mkdt-catatan-history-next")
+      .on("click.mkdtCatatanNext", "#mkdt-catatan-history-next", function () {
+        window.loadMkdtCatatanHistory(mkdtCatatanKavlingId, mkdtCatatanPage + 1);
+      });
+  });
+})(window, document, jQuery);

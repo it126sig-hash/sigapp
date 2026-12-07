@@ -19,7 +19,7 @@ function lihat_detail() {
             });
             return;
         }
-        last_update("#last_update_legal, #last_update_mkdt, #last_update_keuangan, #last_update_prod")
+        last_update("#last_update_legal, #last_update_mkdt, #last_update_keuangan, #last_update_produksi")
         var sh = editdtt[0],
             id_kavling = sh.id.substr(3);
 
@@ -34,73 +34,339 @@ function lihat_detail() {
         }
     }
 
-    function detail_others(sh) {
-        // alert(sh.data.tipe)
-        $("#f_detail_progres_jalan").val(0)
-        $(".t_luas_planning, .t_keterangan_planning, .t_luas_legal, .t_keterangan_legal, .t_luas_produksi, .t_keterangan_produksi, .r_progres").html("-")
-        $("#detail_produksi_jalan_history_wrap").addClass("d-none")
-        resetProduksiJalanHistoryTimeline("#detail_produksi_jalan_history")
+    function detail_others(sh, explicitIdOthers) {
+        const $modal = $("#modal_othersdetail");
+        const idOthers = Number(
+            explicitIdOthers
+            || (sh && sh.data && sh.data.id)
+            || String(sh && sh.id ? sh.id : (editdtt[0] ? editdtt[0].id : "")).replace(/^others/, "")
+        ) || 0;
+        const tipe = sh && sh.data && sh.data.tipe ? String(sh.data.tipe).toLowerCase() : "";
+
+        $("#f_detail_progres_jalan").val(0);
+        $modal.find(".t_luas_planning, .t_keterangan_planning, .t_luas_legal, .t_keterangan_legal, .t_luas_produksi, .t_keterangan_produksi").html("-");
+        $modal.find(".r_progres").html("0");
+        $modal.find(".detail-progres-badge").removeClass("is-done is-partial is-zero").addClass("is-zero");
+        $("#detail_jalan_segments_wrap").addClass("d-none");
+        $("#detail_jalan_segments_list").empty();
+        $("#detail_produksi_jalan_history_wrap").addClass("d-none");
+        resetProduksiJalanHistoryTimeline("#detail_produksi_jalan_history");
+
         $.ajax({
             url: base_url + 'siteplan/get_others',
             type: 'post',
             data: {
                 [csrfName]: csrfHash,
-                id_kavling: editdtt[0].id.substr(6),
-                history_limit: PRODUKSI_JALAN_HISTORY_LIMIT,
+                id_kavling: idOthers,
+                history_limit: 200,
                 history_offset: 0
             },
             dataType: 'json',
             success: function(r) {
-                csrfHash = r.token;
+                if (r && r.token) csrfHash = r.token;
 
-                if (r.data) {
+                if (r && r.data && r.data[0]) {
                     let d = r.data[0],
-                        progres = (d.progres) ? d.progres : 0;
-                    // $(".id_kavling").val(d.id)
-                    // $(".t_luas_legal, .t_luas_produksi").html("-")
+                        progres = Math.max(0, Math.min(100, Math.round(Number(d.progres) || 0)));
 
                     if (d.planning_luas) {
-                        $(".t_luas_planning").html(d.planning_luas + "  m&sup2  (" + d.planning_edit + ": " + format_datetime(d.planning_updated_at) + ")")
-                        $(".t_keterangan_planning").html(d.planning_keterangan)
+                        $modal.find(".t_luas_planning").html(escapeProduksiJalanHistoryValue(d.planning_luas) + " m&sup2; (" + escapeProduksiJalanHistoryValue(d.planning_edit || "-") + ": " + format_datetime(d.planning_updated_at) + ")");
+                        $modal.find(".t_keterangan_planning").html(escapeProduksiJalanHistoryValue(d.planning_keterangan || "-"));
                     }
 
                     if (d.legal_luas) {
-                        $(".t_luas_legal").html(d.legal_luas + "  m&sup2  (" + d.legal_edit + ": " + format_datetime(d.legal_updated_at) + ")")
-                        $(".t_keterangan_legal").html(d.legal_keterangan)
+                        $modal.find(".t_luas_legal").html(escapeProduksiJalanHistoryValue(d.legal_luas) + " m&sup2; (" + escapeProduksiJalanHistoryValue(d.legal_edit || "-") + ": " + format_datetime(d.legal_updated_at) + ")");
+                        $modal.find(".t_keterangan_legal").html(escapeProduksiJalanHistoryValue(d.legal_keterangan || "-"));
                     }
 
                     if (d.produksi_luas) {
-                        $(".t_luas_produksi").html(d.produksi_luas + "  m&sup2  (" + d.produksi_edit + ": " + format_datetime(d.produksi_updated_at) + ")")
-                        $(".t_keterangan_produksi").html(d.produksi_keterangan)
+                        $modal.find(".t_luas_produksi").html(escapeProduksiJalanHistoryValue(d.produksi_luas) + " m&sup2; (" + escapeProduksiJalanHistoryValue(d.produksi_edit || "-") + ": " + format_datetime(d.produksi_updated_at) + ")");
+                        $modal.find(".t_keterangan_produksi").html(escapeProduksiJalanHistoryValue(d.produksi_keterangan || "-"));
                     }
-                    $("#f_detail_progres_jalan").val(progres)
-                    $(".r_progres").html(progres)
-                    $("#detail_produksi_jalan_history_wrap").toggleClass("d-none", d.tipe !== "jalan")
-                    renderProduksiJalanHistoryTimeline("#detail_produksi_jalan_history", r.history || [], r, false)
 
+                    $("#f_detail_progres_jalan").val(progres);
+                    $modal.find(".r_progres").html(String(progres));
+                    const badgeCls = progres >= 100 ? "is-done" : (progres > 0 ? "is-partial" : "is-zero");
+                    $modal.find(".detail-progres-badge").removeClass("is-done is-partial is-zero").addClass(badgeCls);
+
+                    const isJalan = String(d.tipe || tipe).toLowerCase() === "jalan";
+                    $("#detail_jalan_segments_wrap").toggleClass("d-none", !isJalan);
+                    if (isJalan) {
+                        renderDetailJalanSegments(Array.isArray(d.segments) ? d.segments : []);
+                        renderDetailJalanHistoryCards(
+                            "#detail_produksi_jalan_history",
+                            Array.isArray(d.segments) ? d.segments : [],
+                            Array.isArray(r.history) ? r.history : []
+                        );
+                    }
+
+                    $("#detail_produksi_jalan_history_wrap").toggleClass("d-none", !isJalan);
                 }
-
             },
-            error: function() {
+            error: function(xhr) {
+                if (xhr && xhr.responseJSON && xhr.responseJSON.token) {
+                    csrfHash = xhr.responseJSON.token;
+                }
                 Swal.fire({
-
                     icon: 'error',
                     title: "Terjadi kesalahan",
                     showConfirmButton: false,
-                    //timer: 1500
-                })
-                return;
+                    timer: 1500
+                });
             }
         });
 
-
-
-        $(".label_alamat").html("<b>" + dt_proyek.nama_proyek + "</b>" + "<br/> <span class='capitalize'>" + sh.data.tipe + "<span>: " + sh.data.nama_jalan + "");
-        $('#modal_othersdetail').modal({
+        const proyekName = siteplanActiveProyekName();
+        const titleTarget = (sh && sh.data && (sh.data.nama_jalan || sh.data.nama)) || "-";
+        $("#label_detail_others").html(
+            (proyekName ? "<b>" + escapeProduksiJalanHistoryValue(proyekName) + "</b><br/>" : "") +
+            "<span class='capitalize'>" + escapeProduksiJalanHistoryValue(tipe || "Area") + "</span>: " +
+            escapeProduksiJalanHistoryValue(titleTarget)
+        );
+        $modal.modal({
             backdrop: 'static',
             keyboard: false
         });
     }
+
+    function renderDetailJalanSegments(segments) {
+        const $list = $("#detail_jalan_segments_list").empty();
+        if (!Array.isArray(segments) || segments.length === 0) {
+            $list.html('<div class="text-muted small">Belum ada segmen progres jalan yang tercatat.</div>');
+            return;
+        }
+
+        segments.forEach(function(seg) {
+            const prog = Math.max(0, Math.min(100, Math.round(Number(seg.progres) || 0)));
+            const cls = prog >= 100 ? "is-done" : (prog > 0 ? "is-partial" : "is-zero");
+            const color = prog >= 100 ? "#28c76f" : (prog > 0 ? "#ff9f43" : "#6c757d");
+            const nama = seg.nama_segmen || ("Segmen " + (seg.titik_awal ?? 0) + "% - " + (seg.titik_akhir ?? 0) + "%");
+            const job = seg.jenis_pekerjaan ? '<span class="prod-seg-job-pill">' + escapeProduksiJalanHistoryValue(seg.jenis_pekerjaan) + '</span>' : '';
+
+            const metaParts = [];
+            if (seg.produksi_luas) metaParts.push("Luas: " + escapeProduksiJalanHistoryValue(seg.produksi_luas));
+            if (seg.keterangan) metaParts.push(escapeProduksiJalanHistoryValue(seg.keterangan));
+
+            $list.append(
+                '<div class="prod-jalan-segment-item ' + cls + '">' +
+                    '<div class="d-flex flex-wrap align-items-center mb-25" style="gap:.35rem;">' +
+                        '<strong>' + escapeProduksiJalanHistoryValue(nama) + '</strong>' +
+                        '<span class="prod-seg-range-pill">' + Number(seg.titik_awal ?? 0) + '% &rarr; ' + Number(seg.titik_akhir ?? 0) + '%</span>' +
+                        job +
+                    '</div>' +
+                    '<div class="d-flex align-items-center" style="gap:.6rem;">' +
+                        '<div class="prod-seg-item-progress flex-grow-1">' +
+                            '<div style="width:' + prog + '%;height:100%;background:' + color + ';"></div>' +
+                        '</div>' +
+                        '<span class="font-weight-bold small" style="color:' + color + ';min-width:38px;text-align:right;">' + prog + '%</span>' +
+                    '</div>' +
+                    (metaParts.length ? '<div class="text-muted small mt-25">' + metaParts.join(' &bull; ') + '</div>' : '') +
+                '</div>'
+            );
+        });
+    }
+
+    function renderDetailJalanHistoryItemHtml(item) {
+        let photos = "";
+        $.each(item.foto_urls || [], function(fotoIndex, url) {
+            const safeUrl = detailSafeUrl(url);
+            if (!safeUrl) return;
+            const escapedUrl = escapeProduksiJalanHistoryValue(safeUrl);
+            photos +=
+                '<a href="' + escapedUrl + '" target="_blank" rel="noopener" class="mr-50 mb-50 d-inline-block">' +
+                '<img src="' + escapedUrl + '" class="img-thumbnail produksi-jalan-timeline-photo" alt="Foto progres jalan" />' +
+                '</a>';
+        });
+
+        const hasRange = item.titik_awal !== null && item.titik_awal !== undefined
+            && item.titik_akhir !== null && item.titik_akhir !== undefined;
+        const rangeBadge = hasRange
+            ? '<span class="prod-seg-range-pill mr-50">' + Number(item.titik_awal) + '% &ndash; ' + Number(item.titik_akhir) + '%</span>'
+            : '';
+        const jobBadge = item.jenis_pekerjaan
+            ? '<span class="prod-seg-job-pill mr-50">' + escapeProduksiJalanHistoryValue(item.jenis_pekerjaan) + '</span>'
+            : '';
+        const progresVal = item.progres !== null && item.progres !== undefined ? item.progres : 0;
+
+        return (
+            '<div class="produksi-jalan-timeline-item">' +
+                '<div class="d-flex justify-content-between align-items-start flex-wrap" style="gap:.4rem;">' +
+                    '<div class="produksi-jalan-timeline-title d-flex flex-wrap align-items-center">' +
+                        rangeBadge + jobBadge + '<span>Progres ' + escapeProduksiJalanHistoryValue(progresVal) + '%</span>' +
+                    '</div>' +
+                    '<div class="produksi-jalan-timeline-meta">' + escapeProduksiJalanHistoryValue(format_datetime(item.created_at)) + '</div>' +
+                '</div>' +
+                '<div class="produksi-jalan-timeline-meta mb-50">Oleh: ' +
+                    escapeProduksiJalanHistoryValue(item.username || '-') +
+                    (item.produksi_luas ? (' &bull; Luas: ' + escapeProduksiJalanHistoryValue(item.produksi_luas)) : '') +
+                '</div>' +
+                '<div class="small">' + escapeProduksiJalanHistoryValue(item.keterangan || '-') + '</div>' +
+                (photos ? '<div class="mt-75">' + photos + '</div>' : '') +
+            '</div>'
+        );
+    }
+
+    function renderDetailJalanHistoryCards(targetSelector, segments, history) {
+        const $target = $(targetSelector);
+        if (!$target.length) return;
+
+        const segmentList = Array.isArray(segments) ? segments : [];
+        const historyList = Array.isArray(history) ? history : [];
+
+        const activeGroups = [];
+        const archivedGroups = [];
+        let generalGroup = null;
+        const groupMap = {};
+
+        segmentList.forEach(function(seg) {
+            const segId = Number(seg && seg.id ? seg.id : 0);
+            if (segId <= 0) return;
+            const key = String(segId);
+            const hasStart = seg.titik_awal !== null && seg.titik_awal !== undefined;
+            const hasEnd = seg.titik_akhir !== null && seg.titik_akhir !== undefined;
+            const start = hasStart ? Math.round(Number(seg.titik_awal) || 0) : null;
+            const end = hasEnd ? Math.round(Number(seg.titik_akhir) || 0) : null;
+            const progres = Math.max(0, Math.min(100, Math.round(Number(seg.progres) || 0)));
+            const nama = seg.nama_segmen || (hasStart && hasEnd ? ("Segmen " + start + "% - " + end + "%") : ("Tahap #" + key));
+
+            const group = {
+                key: key,
+                nama: nama,
+                titik_awal: start,
+                titik_akhir: end,
+                jenis_pekerjaan: seg.jenis_pekerjaan || "",
+                progres: progres,
+                isArchived: false,
+                isGeneral: false,
+                items: [],
+            };
+            groupMap[key] = group;
+            activeGroups.push(group);
+        });
+
+        historyList.forEach(function(item) {
+            const rawId = item && item.id_segmen !== null && item.id_segmen !== undefined && String(item.id_segmen).trim() !== ""
+                ? Number(item.id_segmen)
+                : 0;
+            const key = rawId > 0 ? String(rawId) : "__general__";
+
+            if (!groupMap[key]) {
+                if (key === "__general__") {
+                    generalGroup = {
+                        key: key,
+                        nama: "Riwayat Umum / Tanpa Tahap",
+                        titik_awal: null,
+                        titik_akhir: null,
+                        jenis_pekerjaan: "",
+                        progres: null,
+                        isArchived: false,
+                        isGeneral: true,
+                        items: [],
+                    };
+                    groupMap[key] = generalGroup;
+                } else {
+                    const hasStart = item.titik_awal !== null && item.titik_awal !== undefined;
+                    const hasEnd = item.titik_akhir !== null && item.titik_akhir !== undefined;
+                    const start = hasStart ? Math.round(Number(item.titik_awal) || 0) : null;
+                    const end = hasEnd ? Math.round(Number(item.titik_akhir) || 0) : null;
+                    const progres = item.progres !== null && item.progres !== undefined
+                        ? Math.max(0, Math.min(100, Math.round(Number(item.progres) || 0)))
+                        : null;
+                    const archivedGroup = {
+                        key: key,
+                        nama: item.nama_segmen || (hasStart && hasEnd ? ("Segmen " + start + "% - " + end + "%") : ("Segmen #" + key)),
+                        titik_awal: start,
+                        titik_akhir: end,
+                        jenis_pekerjaan: item.jenis_pekerjaan || "",
+                        progres: progres,
+                        isArchived: true,
+                        isGeneral: false,
+                        items: [],
+                    };
+                    groupMap[key] = archivedGroup;
+                    archivedGroups.push(archivedGroup);
+                }
+            }
+
+            groupMap[key].items.push(item);
+        });
+
+        const groups = activeGroups.concat(archivedGroups, generalGroup ? [generalGroup] : []);
+        if (!groups.length) {
+            $target.html('<div class="text-muted small">Belum ada history progres.</div>');
+            return;
+        }
+
+        let cardsHtml = '<div class="detail-tahap-list">';
+        groups.forEach(function(group, idx) {
+            const bodyId = "detail-tahap-body-" + idx;
+            const hasProg = group.progres !== null && group.progres !== undefined;
+            const stateCls = hasProg
+                ? (group.progres >= 100 ? "is-done" : (group.progres > 0 ? "is-partial" : "is-zero"))
+                : "";
+            const progBadgeHtml = hasProg
+                ? '<span class="badge badge-pill detail-progres-badge ' + stateCls + '">' + group.progres + '%</span>'
+                : '';
+
+            const hasRange = group.titik_awal !== null && group.titik_awal !== undefined
+                && group.titik_akhir !== null && group.titik_akhir !== undefined;
+            const rangePillHtml = hasRange
+                ? '<span class="prod-seg-range-pill">' + Number(group.titik_awal) + '% &ndash; ' + Number(group.titik_akhir) + '%</span>'
+                : '';
+            const jobPillHtml = group.jenis_pekerjaan
+                ? '<span class="prod-seg-job-pill">' + escapeProduksiJalanHistoryValue(group.jenis_pekerjaan) + '</span>'
+                : '';
+            const archivedHtml = group.isArchived
+                ? '<span class="badge badge-light-secondary">Terarsip</span>'
+                : '';
+
+            const countLabel = group.items.length + ' riwayat';
+            const bodyContentHtml = group.items.length > 0
+                ? '<div class="produksi-jalan-timeline">' + group.items.map(renderDetailJalanHistoryItemHtml).join("") + '</div>'
+                : '<div class="detail-tahap-empty">Belum ada riwayat update</div>';
+
+            cardsHtml +=
+                '<div class="detail-tahap-card ' + stateCls + '" data-tahap-key="' + escapeProduksiJalanHistoryValue(group.key) + '">' +
+                    '<button type="button" class="detail-tahap-card-header" aria-expanded="false" aria-controls="' + bodyId + '">' +
+                        '<div class="detail-tahap-card-title-wrap">' +
+                            '<span class="detail-tahap-card-title">' + escapeProduksiJalanHistoryValue(group.nama) + '</span>' +
+                            rangePillHtml +
+                            jobPillHtml +
+                            archivedHtml +
+                        '</div>' +
+                        '<div class="detail-tahap-card-meta">' +
+                            progBadgeHtml +
+                            '<span class="detail-tahap-count-pill">' + countLabel + '</span>' +
+                            '<i class="fas fa-chevron-down detail-tahap-chevron" aria-hidden="true"></i>' +
+                        '</div>' +
+                    '</button>' +
+                    '<div class="detail-tahap-card-body" id="' + bodyId + '" hidden>' +
+                        bodyContentHtml +
+                    '</div>' +
+                '</div>';
+        });
+        cardsHtml += '</div>';
+
+        $target.html(cardsHtml);
+    }
+
+    $(document)
+        .off("click.detailTahapCard", "#modal_othersdetail .detail-tahap-card-header")
+        .on("click.detailTahapCard", "#modal_othersdetail .detail-tahap-card-header", function() {
+            const $btn = $(this);
+            const $card = $btn.closest(".detail-tahap-card");
+            const $body = $card.find(".detail-tahap-card-body").first();
+            const isExpanded = $btn.attr("aria-expanded") === "true";
+            const nextExpanded = !isExpanded;
+
+            $btn.attr("aria-expanded", nextExpanded ? "true" : "false");
+            $card.toggleClass("is-expanded", nextExpanded);
+            if (nextExpanded) {
+                $body.removeAttr("hidden");
+            } else {
+                $body.attr("hidden", true);
+            }
+        });
 
     const PRODUKSI_JALAN_HISTORY_LIMIT = 5;
 
@@ -141,23 +407,36 @@ function lihat_detail() {
         $.each(history, function(index, item) {
             let photos = "";
             $.each(item.foto_urls || [], function(fotoIndex, url) {
+                const safeUrl = escapeProduksiJalanHistoryValue(url);
                 photos +=
-                    '<a href="' + url + '" target="_blank" class="mr-1 mb-1 d-inline-block">' +
-                    '<img src="' + url + '" class="img-thumbnail produksi-jalan-timeline-photo" />' +
+                    '<a href="' + safeUrl + '" target="_blank" rel="noopener" class="mr-50 mb-50 d-inline-block">' +
+                    '<img src="' + safeUrl + '" class="img-thumbnail produksi-jalan-timeline-photo" alt="Foto progres jalan" />' +
                     '</a>';
             });
 
+            const hasRange = item.titik_awal !== null && item.titik_awal !== undefined
+                && item.titik_akhir !== null && item.titik_akhir !== undefined;
+            const rangeBadge = hasRange
+                ? '<span class="prod-seg-range-pill mr-50">' + Number(item.titik_awal) + '% &ndash; ' + Number(item.titik_akhir) + '%</span>'
+                : '';
+            const jobBadge = item.jenis_pekerjaan
+                ? '<span class="prod-seg-job-pill mr-50">' + escapeProduksiJalanHistoryValue(item.jenis_pekerjaan) + '</span>'
+                : '';
+
             $timeline.append(
                 '<div class="produksi-jalan-timeline-item">' +
-                    '<div class="d-flex justify-content-between align-items-start flex-wrap">' +
-                        '<div class="produksi-jalan-timeline-title">Progres ' +
-                            escapeProduksiJalanHistoryValue(item.progres) + '%</div>' +
+                    '<div class="d-flex justify-content-between align-items-start flex-wrap" style="gap:.4rem;">' +
+                        '<div class="produksi-jalan-timeline-title d-flex flex-wrap align-items-center">' +
+                            rangeBadge + jobBadge + '<span>Progres ' + escapeProduksiJalanHistoryValue(item.progres) + '%</span>' +
+                        '</div>' +
                         '<div class="produksi-jalan-timeline-meta">' + format_datetime(item.created_at) + '</div>' +
                     '</div>' +
-                    '<div class="produksi-jalan-timeline-meta mb-1">Oleh: ' +
-                        escapeProduksiJalanHistoryValue(item.username || '-') + '</div>' +
-                    '<div>' + escapeProduksiJalanHistoryValue(item.keterangan || '-') + '</div>' +
-                    (photos ? '<div class="mt-1">' + photos + '</div>' : '') +
+                    '<div class="produksi-jalan-timeline-meta mb-50">Oleh: ' +
+                        escapeProduksiJalanHistoryValue(item.username || '-') +
+                        (item.produksi_luas ? (' &bull; Luas: ' + escapeProduksiJalanHistoryValue(item.produksi_luas)) : '') +
+                    '</div>' +
+                    '<div class="small">' + escapeProduksiJalanHistoryValue(item.keterangan || '-') + '</div>' +
+                    (photos ? '<div class="mt-75">' + photos + '</div>' : '') +
                 '</div>'
             );
         });
@@ -210,6 +489,210 @@ function lihat_detail() {
             }
         });
     }
+    const KAVLING_HISTORY_LIMIT = 15;
+
+    function escapeKavlingHistoryValue(value) {
+        return $("<div>").text(value === null || value === undefined ? "" : value).html();
+    }
+
+    function resetKavlingHistoryTimeline(idKavling) {
+        const $target = $("#dt-riwayat-timeline");
+        $target
+            .data("id-kavling", idKavling || "")
+            .data("next-offset", 0)
+            .data("loaded", false)
+            .data("history-limit", KAVLING_HISTORY_LIMIT)
+            .html('<div class="text-muted text-center py-2">Memuat riwayat...</div>');
+        $("#dt-riwayat-total-info").text("Klik tab untuk memuat riwayat...");
+    }
+
+    function loadKavlingHistory(idKavling, moduleFilter, append) {
+        const $target = $("#dt-riwayat-timeline");
+        const currentKavling = idKavling || $target.data("id-kavling");
+        if (!currentKavling) {
+            $target.html('<div class="text-muted text-center py-2">Pilih kavling terlebih dahulu.</div>');
+            return;
+        }
+
+        const offset = append ? ($target.data("next-offset") || 0) : 0;
+        const limit = $target.data("history-limit") || KAVLING_HISTORY_LIMIT;
+        const selectedModule = moduleFilter !== undefined ? moduleFilter : ($("#dt-riwayat-module-filter").val() || "");
+
+        if (!append) {
+            $target.data("id-kavling", currentKavling).data("next-offset", 0);
+            $target.html('<div class="text-muted text-center py-2"><i class="fa fa-spinner fa-spin mr-50"></i>Memuat riwayat perubahan...</div>');
+            $("#dt-riwayat-total-info").text("Memuat...");
+        } else {
+            $target.find(".detail-kavling-history-action .btn").prop("disabled", true).html('Memuat <i class="fa fa-spinner fa-spin"></i>');
+        }
+
+        $.ajax({
+            url: base_url + "api/riwayat-perubahan/kavling",
+            type: "post",
+            data: {
+                [csrfName]: csrfHash,
+                id_kavling: currentKavling,
+                module: selectedModule,
+                history_limit: limit,
+                history_offset: offset,
+            },
+            dataType: "json",
+            success: function(res) {
+                if (res.token) {
+                    csrfHash = res.token;
+                    $('input[name="' + csrfName + '"]').val(csrfHash);
+                }
+                $target.data("loaded", true);
+                renderKavlingHistoryTimeline(res.history || [], res, append);
+            },
+            error: function(xhr) {
+                const response = xhr.responseJSON || {};
+                if (!append) {
+                    $target.html('<div class="text-danger text-center py-2"><i class="fas fa-exclamation-circle mr-50"></i>' + escapeKavlingHistoryValue(response.messages || response.message || "Gagal memuat riwayat perubahan.") + '</div>');
+                    $("#dt-riwayat-total-info").text("Gagal memuat");
+                } else {
+                    $target.find(".detail-kavling-history-action .btn").prop("disabled", false).text("Muat lagi");
+                }
+            }
+        });
+    }
+
+    function parseKavlingHistoryDateParts(raw) {
+        const str = String(raw || "").trim();
+        const match = str.match(/^(\d{4}-\d{2}-\d{2})(?:[T\s](\d{2}:\d{2}))?/);
+        const dateKey = match ? match[1] : "unknown";
+        const timeText = match && match[2] ? match[2] : "";
+        let dateLabel = dateKey;
+        if (dateKey !== "unknown") {
+            dateLabel = typeof format_date === "function" ? format_date(dateKey) : dateKey;
+        }
+        return { dateKey, dateLabel, timeText };
+    }
+
+    function renderKavlingHistoryTimeline(history, meta, append) {
+        const $target = $("#dt-riwayat-timeline");
+        const nextOffset = meta ? (meta.history_next_offset || 0) : 0;
+        const limit = meta ? (meta.history_limit || KAVLING_HISTORY_LIMIT) : KAVLING_HISTORY_LIMIT;
+        const hasMore = !!(meta && meta.history_has_more);
+        const total = meta ? (meta.history_total || 0) : 0;
+
+        $target
+            .data("next-offset", nextOffset)
+            .data("history-limit", limit);
+
+        if (!append) {
+            $target.html('<div class="detail-kavling-history-list"></div><div class="detail-kavling-history-action text-center mt-2 mb-1"></div>');
+        }
+
+        const $list = $target.find(".detail-kavling-history-list");
+        if (!history.length && !append) {
+            $("#dt-riwayat-total-info").text("0 catatan");
+            $list.html('<div class="text-muted text-center py-3"><i class="fas fa-info-circle mr-50"></i>Belum ada catatan riwayat untuk kavling ini.</div>');
+            return;
+        }
+
+        const offsetIndex = append ? $list.find(".detail-kavling-history-item").length : 0;
+
+        $.each(history, function(index, item) {
+            const itemIdx = offsetIndex + index;
+            const moduleKey = item.module || "mkdt";
+            const moduleClass = "module-" + moduleKey;
+            const badgeClass = "badge-module-" + moduleKey;
+            const moduleLabel = item.module_label || moduleKey.toUpperCase();
+            const actionTitle = item.action_label || item.action || "Perubahan Data";
+            const { dateKey, dateLabel, timeText } = parseKavlingHistoryDateParts(item.created_at);
+            const actorName = item.username || item.add_by_username || "-";
+            const summary = item.summary || "-";
+
+            const hasOldData = item.old_data && typeof item.old_data === 'object' && Object.keys(item.old_data).length > 0;
+            const hasNewData = item.new_data && typeof item.new_data === 'object' && Object.keys(item.new_data).length > 0;
+            const hasMetadata = item.metadata && typeof item.metadata === 'object' && Object.keys(item.metadata).length > 0;
+            const hasDetail = hasOldData || hasNewData || hasMetadata;
+
+            let detailHtml = "";
+            if (hasDetail) {
+                const collapseId = "kavling-hist-detail-" + itemIdx;
+                detailHtml = `
+                    <div class="mt-50">
+                        <button type="button" class="btn btn-outline-secondary btn-sm py-25 px-50" data-toggle="collapse" data-target="#${collapseId}" aria-expanded="false">
+                            <i class="fas fa-code mr-50"></i>Detail perubahan <i class="fas fa-chevron-down ml-50"></i>
+                        </button>
+                        <div class="collapse mt-75" id="${collapseId}">
+                            <div class="card card-body p-1 mb-0 border">
+                                ${hasOldData ? '<div class="font-weight-bold text-muted small mb-25">Data Sebelum:</div><pre class="detail-kavling-json-view mb-1">' + escapeKavlingHistoryValue(JSON.stringify(item.old_data, null, 2)) + '</pre>' : ''}
+                                ${hasNewData ? '<div class="font-weight-bold text-muted small mb-25">Data Sesudah:</div><pre class="detail-kavling-json-view mb-1">' + escapeKavlingHistoryValue(JSON.stringify(item.new_data, null, 2)) + '</pre>' : ''}
+                                ${hasMetadata ? '<div class="font-weight-bold text-muted small mb-25">Metadata:</div><pre class="detail-kavling-json-view mb-0">' + escapeKavlingHistoryValue(JSON.stringify(item.metadata, null, 2)) + '</pre>' : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            let $group = $list.children('.detail-kavling-history-date-group').last();
+            if (!$group.length || $group.attr('data-date') !== dateKey) {
+                $group = $(`
+                    <div class="detail-kavling-history-date-group" data-date="${escapeKavlingHistoryValue(dateKey)}">
+                        <div class="detail-kavling-history-date-header">${escapeKavlingHistoryValue(dateLabel)}</div>
+                        <div class="detail-kavling-history-date-items"></div>
+                    </div>
+                `);
+                $list.append($group);
+            }
+
+            $group.children('.detail-kavling-history-date-items').append(`
+                <div class="detail-kavling-history-item ${moduleClass}">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap" style="gap: .5rem;">
+                        <div class="d-flex align-items-center flex-wrap" style="gap: .4rem;">
+                            <span class="detail-kavling-history-title">${escapeKavlingHistoryValue(actionTitle)}</span>
+                            <span class="badge ${badgeClass}">${escapeKavlingHistoryValue(moduleLabel)}</span>
+                        </div>
+                        <span class="detail-kavling-history-time">${escapeKavlingHistoryValue(timeText)}</span>
+                    </div>
+                    <div class="detail-kavling-history-meta mt-25">
+                        oleh ${escapeKavlingHistoryValue(actorName)} &middot; ${escapeKavlingHistoryValue(summary)}
+                    </div>
+                    ${detailHtml}
+                </div>
+            `);
+        });
+
+        const shownCount = $list.find(".detail-kavling-history-item").length;
+        $("#dt-riwayat-total-info").text("Menampilkan " + shownCount + " dari " + total + " catatan");
+
+        const $action = $target.find(".detail-kavling-history-action");
+        if (hasMore) {
+            $action.html(
+                '<button type="button" class="btn btn-outline-primary btn-sm dt-riwayat-load-more"><i class="fas fa-chevron-down mr-50"></i>Muat lagi</button>'
+            );
+        } else {
+            $action.empty();
+        }
+    }
+
+    $(document).off("click", ".dt-riwayat-load-more").on("click", ".dt-riwayat-load-more", function() {
+        const idKavling = $("#dt-riwayat-timeline").data("id-kavling");
+        const moduleFilter = $("#dt-riwayat-module-filter").val();
+        loadKavlingHistory(idKavling, moduleFilter, true);
+    });
+
+    $(document).off("change", "#dt-riwayat-module-filter").on("change", "#dt-riwayat-module-filter", function() {
+        const idKavling = $("#dt-riwayat-timeline").data("id-kavling");
+        loadKavlingHistory(idKavling, $(this).val(), false);
+    });
+
+    $(document).off("click", "#dt-riwayat-refresh-btn").on("click", "#dt-riwayat-refresh-btn", function() {
+        const idKavling = $("#dt-riwayat-timeline").data("id-kavling");
+        loadKavlingHistory(idKavling, $("#dt-riwayat-module-filter").val(), false);
+    });
+
+    $(document).off("shown.bs.tab", "#dt-riwayat-tab").on("shown.bs.tab", "#dt-riwayat-tab", function() {
+        const $timeline = $("#dt-riwayat-timeline");
+        const idKavling = $timeline.data("id-kavling");
+        if (!$timeline.data("loaded")) {
+            loadKavlingHistory(idKavling, $("#dt-riwayat-module-filter").val(), false);
+        }
+    });
+
     const isSubsidi = ['Non-Subsidi', 'Subsidi'],
         isKPR = ['Tunai/Cash Keras', 'KPR', 'Tunai/Bertahap']
 
@@ -222,10 +705,13 @@ function lihat_detail() {
         dr;
 
     function detail_kavling(sh, id_kavling) {
-        prepareDetailModalRedesign();
+        bindDetailModalRedesignEvents();
+        resetKavlingHistoryTimeline(id_kavling);
+        resetCatatanKavlingSection(id_kavling);
         $(".id_sikumbang").html("Memuat data sikumbang...");
         let src = not_found
-        $("#fm-detail input, #fm-detail select, #fm-detail textarea").prop("disabled", true)
+        $("#fm-detail input, #fm-detail select:not(#dt-riwayat-module-filter, #dt-catatan-history-dept-filter, #dt-catatan-quick-dept, #dt-catatan-quick-konteks), #fm-detail textarea:not(#dt-catatan-quick-input)").prop("disabled", true)
+        $("#dt-riwayat-module-filter, #dt-catatan-history-dept-filter, #dt-catatan-quick-dept, #dt-catatan-quick-konteks, #dt-catatan-quick-input").prop("disabled", false);
         $('#dtt-summary-tab').tab('show');
         $("#detailConsumerMore").collapse('hide');
         $(".detail-consumer-toggle").attr('aria-expanded', 'false');
@@ -255,7 +741,9 @@ function lihat_detail() {
         $("#dt-hp_konsumen").text('-')
         $("#dt-email_konsumen").text('-')
         $("#dt-sales").text('-')
-        loadTipeDetail(null)
+        $("#dt-pajak-summary-wrap").html('')
+        renderDetailBackfillBadge(null)
+        loadTipeDetail(null, null)
 
         let categories = [
             "rab_dokumen",
@@ -304,7 +792,7 @@ function lihat_detail() {
                 loadSummary(dr)
                 loadPL(r.pricelist)
                 loadKavling(r)
-                loadTipeDetail(r.tipe_detail)
+                loadTipeDetail(r.tipe_detail, r.kavling || null)
                 loadMKDT(r.mkdt)
                 loadLegal(r.legal)
                 loadTagihan(r)
@@ -317,7 +805,8 @@ function lihat_detail() {
 
                 /************************ load bayar produksi  ***************************/
 
-                let lAlamat = setLabelAlamat(siteplanActiveProyekName(), sh.data.nama_jalan, sh.data.no_kavling, sh.data2.no_tipe_rumah, sh.data2.tipe_rumah)
+                const tipeManualVal = r.kavling ? (r.kavling.tipe_manual || null) : (sh.data2.tipe_manual || null);
+                let lAlamat = setLabelAlamat(siteplanActiveProyekName(), sh.data.nama_jalan, sh.data.no_kavling, sh.data2.no_tipe_rumah, sh.data2.tipe_rumah, false, tipeManualVal)
 
                 if (r.pricelist && r.pricelist.hargajual) {
                     sh.data2.harga_akhir = num_format(r.pricelist.hargajual);
@@ -325,6 +814,7 @@ function lihat_detail() {
                 if (r.kavling) {
                     sh.data2.harga_akhir_tgl = r.kavling.harga_akhir_tgl || sh.data2.harga_akhir_tgl;
                     sh.data2.harga_akhir_oleh = r.kavling.harga_akhir_oleh_username || sh.data2.harga_akhir_oleh;
+                    sh.data2.tipe_manual = r.kavling.tipe_manual || null;
                 }
 
                 $(".label_alamat").html(lAlamat);
@@ -383,6 +873,273 @@ function lihat_detail() {
     let modalKeuanganChart = null;
     let modalHasilAkadChart = null;
 
+
+    function isValidDate(val) {
+        if (!val) return false;
+        const s = String(val).trim();
+        if (s === '' || s === '-' || s === '0000-00-00' || s.startsWith('0000-00-00') || s.startsWith('1970-01-01')) {
+            return false;
+        }
+        return true;
+    }
+
+    function resolveMkdtStatusInfo(m) {
+        if (!m) {
+            return {
+                status: '-',
+                badgeCls: 'badge-secondary',
+                date: null
+            };
+        }
+
+        const statusMkdtUpper = m.status_mkdt ? String(m.status_mkdt).trim().toUpperCase() : '';
+        const isAjbUpper = m.is_ajb ? String(m.is_ajb).trim().toUpperCase() : '';
+
+        // a. Batal: jika m.is_batal == 1 atau status_mkdt === 'Batal'
+        const isBatal = (m.is_batal == 1 || statusMkdtUpper === 'BATAL');
+        if (isBatal) {
+            const tgl = isValidDate(m.mkdt_batal_tgl) ? m.mkdt_batal_tgl : (isValidDate(m.keuangan_batal_tgl) ? m.keuangan_batal_tgl : (isValidDate(m.updated_at) ? m.updated_at : null));
+            return {
+                status: 'Batal',
+                badgeCls: 'badge-danger',
+                date: tgl
+            };
+        }
+
+        // b. Akad AJB: jika m.akad == 1 atau isValidDate(m.akad_tgl) atau (status_mkdt === 'Akad' dan m.akad_indent != 1)
+        // CATATAN PENTING: Jika m.akad == 1, PASTI tampilkan 'Akad AJB' (meskipun m.akad_indent == 1)
+        const isAkadAjb = (m.akad == 1 || isValidDate(m.akad_tgl) || (statusMkdtUpper === 'AKAD' && m.akad_indent != 1));
+        if (isAkadAjb) {
+            const tgl = isValidDate(m.akad_tgl) ? m.akad_tgl : (isValidDate(m.rencana_akad_tgl) ? m.rencana_akad_tgl : (isValidDate(m.updated_at) ? m.updated_at : null));
+            return {
+                status: 'Akad AJB',
+                badgeCls: 'badge-success',
+                date: tgl
+            };
+        }
+
+        // c. Akad Indent: jika (m.akad_indent == 1 atau isValidDate(m.akad_indent_tgl) atau is_ajb === 'PPJB') dan m.akad != 1
+        const isAkadIndent = ((m.akad_indent == 1 || isValidDate(m.akad_indent_tgl) || isAjbUpper === 'PPJB') && m.akad != 1);
+        if (isAkadIndent) {
+            const tgl = isValidDate(m.akad_indent_tgl) ? m.akad_indent_tgl : (isValidDate(m.rencana_akad_tgl) ? m.rencana_akad_tgl : (isValidDate(m.updated_at) ? m.updated_at : null));
+            return {
+                status: 'Akad Indent',
+                badgeCls: 'badge-primary',
+                date: tgl
+            };
+        }
+
+        // d. SP3K: jika m.sp3k == 1 atau status_mkdt === 'SP3K' atau isValidDate(m.sp3k_tgl)
+        const isSp3k = (m.sp3k == 1 || statusMkdtUpper === 'SP3K' || isValidDate(m.sp3k_tgl));
+        if (isSp3k) {
+            const tgl = isValidDate(m.sp3k_tgl) ? m.sp3k_tgl : null;
+            return {
+                status: 'SP3K',
+                badgeCls: 'badge-info',
+                date: tgl
+            };
+        }
+
+        // e. Wawancara: jika m.wawancara == 1 atau status_mkdt === 'WAWANCARA' atau isValidDate(m.wawancara_tgl)
+        const isWawancara = (m.wawancara == 1 || statusMkdtUpper === 'WAWANCARA' || isValidDate(m.wawancara_tgl));
+        if (isWawancara) {
+            const tgl = isValidDate(m.wawancara_tgl) ? m.wawancara_tgl : null;
+            return {
+                status: 'Wawancara',
+                badgeCls: 'badge-warning',
+                date: tgl
+            };
+        }
+
+        // f. Default Booking: status 'Booking', badgeCls 'badge-primary', date m.booking_tgl
+        const tglBooking = isValidDate(m.booking_tgl) ? m.booking_tgl : null;
+        return {
+            status: 'Booking',
+            badgeCls: 'badge-primary',
+            date: tglBooking
+        };
+    }
+
+    function format_date_clean(val) {
+        if (!isValidDate(val)) {
+            return '-';
+        }
+        return typeof format_date === 'function' ? format_date(val) : String(val);
+    }
+
+    function setAmenityIcon(selector, val) {
+        const isChecked = (val == 1 || val === true || val === '1');
+        if (isChecked) {
+            $(selector).html('<i class="fas fa-check text-success"></i>');
+        } else {
+            $(selector).html('<span class="text-muted font-weight-bold">-</span>');
+        }
+    }
+
+    function updateRingkasanHasilAkad(pa) {
+        const items = pa && Array.isArray(pa.items) ? pa.items : [];
+        const plan = pa && pa.plan ? pa.plan : null;
+        const totalHasilAkad = plan ? parseFloat(plan.total_hasil_akad || 0) : 0;
+
+        if (!plan || totalHasilAkad <= 0) {
+            setText("#s-pa_total_hasil_akad_display", 'Rp 0');
+            setText("#s-pa_sudah_cair_display", 'Rp 0');
+            setText("#s-pa_belum_cair_display", 'Rp 0');
+            $("#s-pa_cair_bar").css("width", "0%");
+            $("#s-pa_sisa_bar").css("width", "0%");
+            setText("#s-pa_cair_pct", "0%");
+            setText("#s-pa_sisa_pct", "0%");
+            return;
+        }
+
+        const totalCair = items
+            .filter(v => v.jenis === 'tenor')
+            .reduce((sum, v) => sum + (parseFloat(v.sudah_cair || 0)), 0);
+        const sisa = Math.max(0, totalHasilAkad - totalCair);
+
+        const cairPct = Math.min(100, Math.round((totalCair / totalHasilAkad) * 100));
+        const sisaPct = Math.max(0, 100 - cairPct);
+
+        setText("#s-pa_total_hasil_akad_display", detailRupiah(totalHasilAkad));
+        setText("#s-pa_sudah_cair_display", detailRupiah(totalCair));
+        setText("#s-pa_belum_cair_display", detailRupiah(sisa));
+
+        $("#s-pa_cair_bar").css("width", cairPct + "%");
+        $("#s-pa_sisa_bar").css("width", sisaPct + "%");
+        setText("#s-pa_cair_pct", cairPct + "%");
+        setText("#s-pa_sisa_pct", sisaPct + "%");
+    }
+
+    function resolveKavlingTimelineStages(mkdt, currentStatus) {
+        if (!mkdt) return [];
+        const statusMkdtUpper = mkdt.status_mkdt ? String(mkdt.status_mkdt).trim().toUpperCase() : '';
+        const isAjbUpper = mkdt.is_ajb ? String(mkdt.is_ajb).trim().toUpperCase() : '';
+        const isBatal = mkdt.is_batal == 1 || statusMkdtUpper === 'BATAL';
+
+        const stages = [
+            {
+                key: 'Booking',
+                title: 'Booking',
+                date: isValidDate(mkdt.booking_tgl) ? mkdt.booking_tgl : null,
+                desc: 'Tahap pemesanan',
+                isDone: isValidDate(mkdt.booking_tgl)
+            },
+            {
+                key: 'Wawancara',
+                title: 'Wawancara',
+                date: isValidDate(mkdt.wawancara_tgl) ? mkdt.wawancara_tgl : null,
+                desc: 'Verifikasi berkas',
+                isDone: (mkdt.wawancara == 1 || isValidDate(mkdt.wawancara_tgl))
+            },
+            {
+                key: 'SP3K',
+                title: 'SP3K',
+                date: isValidDate(mkdt.sp3k_tgl) ? mkdt.sp3k_tgl : null,
+                desc: 'Persetujuan kredit',
+                isDone: (mkdt.sp3k == 1 || isValidDate(mkdt.sp3k_tgl))
+            },
+            {
+                key: 'Akad Indent',
+                title: 'Akad Indent',
+                date: isValidDate(mkdt.akad_indent_tgl) ? mkdt.akad_indent_tgl : (mkdt.akad_indent == 1 && isValidDate(mkdt.rencana_akad_tgl) ? mkdt.rencana_akad_tgl : null),
+                desc: 'Akad indent',
+                isDone: (mkdt.akad_indent == 1 || isValidDate(mkdt.akad_indent_tgl) || isAjbUpper === 'PPJB')
+            },
+            {
+                key: 'Akad AJB',
+                title: 'Akad AJB',
+                date: isValidDate(mkdt.akad_tgl) ? mkdt.akad_tgl : (mkdt.akad == 1 && isValidDate(mkdt.rencana_akad_tgl) ? mkdt.rencana_akad_tgl : null),
+                desc: 'Transaksi disetujui',
+                isDone: (mkdt.akad == 1 || isValidDate(mkdt.akad_tgl) || (statusMkdtUpper === 'AKAD' && mkdt.akad_indent != 1))
+            }
+        ];
+
+        if (isBatal) {
+            stages.push({
+                key: 'Batal',
+                title: 'Batal',
+                date: isValidDate(mkdt.mkdt_batal_tgl) ? mkdt.mkdt_batal_tgl : (isValidDate(mkdt.keuangan_batal_tgl) ? mkdt.keuangan_batal_tgl : (isValidDate(mkdt.updated_at) ? mkdt.updated_at : null)),
+                desc: 'Transaksi dibatalkan',
+                isDone: true,
+                isBatalStage: true
+            });
+        }
+
+        let activeIdx = -1;
+        for (let i = stages.length - 1; i >= 0; i--) {
+            if (stages[i].key === currentStatus) {
+                activeIdx = i;
+                break;
+            }
+        }
+        if (activeIdx === -1) {
+            for (let i = stages.length - 1; i >= 0; i--) {
+                if (stages[i].isDone) {
+                    activeIdx = i;
+                    break;
+                }
+            }
+        }
+        if (activeIdx === -1) {
+            activeIdx = 0;
+        }
+
+        const isAkadAjbCompleted = (currentStatus === 'Akad AJB' && (mkdt.akad == 1 || isValidDate(mkdt.akad_tgl)));
+
+        return stages.map(function(st, idx) {
+            let cls = '';
+            let iconHtml = '';
+            let state = 'pending';
+
+            if (st.isBatalStage) {
+                cls = 'is-batal';
+                iconHtml = '<i class="fas fa-times"></i>';
+                state = 'cancel';
+            } else if (isAkadAjbCompleted) {
+                // Sesuai Opsi B: jika Akad AJB selesai, semua tahap 1 s/d 5 berstatus is-completed (centang)
+                cls = 'is-completed';
+                iconHtml = '<i class="fas fa-check"></i>';
+                state = 'done';
+            } else if (idx < activeIdx) {
+                cls = 'is-completed';
+                iconHtml = '<i class="fas fa-check"></i>';
+                state = 'done';
+            } else if (idx === activeIdx) {
+                cls = 'is-active';
+                iconHtml = '<i class="far fa-dot-circle"></i>';
+                state = 'active';
+            } else {
+                iconHtml = `<span class="small font-weight-bold">${idx + 1}</span>`;
+            }
+
+            return { ...st, className: cls, iconHtml, state };
+        });
+    }
+
+    function renderKavlingTimeline(mkdt, currentStatus) {
+        const $timeline = $("#s-kavling-timeline");
+        $timeline.empty();
+
+        if (!mkdt) {
+            $timeline.html('<div class="text-center text-muted py-2 w-100">Belum ada data aktivitas transaksi pada kavling ini.</div>');
+            return;
+        }
+
+        const stages = resolveKavlingTimelineStages(mkdt, currentStatus);
+        const html = stages.map(function(st) {
+            return `
+                <div class="kavling-timeline-item ${st.className}">
+                    <div class="kavling-timeline-circle">${st.iconHtml}</div>
+                    <div class="kavling-timeline-title">${st.title}</div>
+                    <div class="kavling-timeline-date">${format_date_clean(st.date)}</div>
+                    <div class="kavling-timeline-desc">${st.desc}</div>
+                </div>
+            `;
+        }).join('');
+
+        $timeline.html(html);
+    }
+
     function loadSummary(r) {
         //load data konsumen
         if (r.mkdt) {
@@ -418,11 +1175,13 @@ function lihat_detail() {
             // console.log()
 
             setStatusMkdtBadge(mkdt.status_mkdt)
-            setText("#s-st_bank", mkdt.bank)
+            const displayBank = mkdt.nama_bank || mkdt.bank || (mkdt.id_bank && mkdt.id_bank != '0' ? mkdt.id_bank : '-');
+            setText("#s-st_bank", displayBank)
             setText("#s-notaris", mkdt.notaris)
-            setText("#s-st_sp3k_tgl", format_date(mkdt.sp3k_tgl))
-            setText("#s-st_sp3k_tgl_exp", format_date(mkdt.sp3k_tgl_exp))
-            setText("#s-akad_tgl", format_date(mkdt.akad_tgl))
+            setText("#s-st_sp3k_tgl", format_date_clean(mkdt.sp3k_tgl))
+            setText("#s-st_sp3k_tgl_exp", format_date_clean(mkdt.sp3k_tgl_exp))
+            setText("#s-akad_indent_tgl", format_date_clean(mkdt.akad_indent_tgl))
+            setText("#s-akad_tgl", format_date_clean(mkdt.akad_tgl))
         } else {
             setText("#dt-promo", '-')
             setText("#dt-kode_referal", '-')
@@ -447,11 +1206,87 @@ function lihat_detail() {
             setText("#s-notaris", '-')
             setText("#s-st_sp3k_tgl", '-')
             setText("#s-st_sp3k_tgl_exp", '-')
+            setText("#s-akad_indent_tgl", '-')
             setText("#s-akad_tgl", '-')
         }
 
+        // --- Status Konsumen (Card Awal) ---
+        const statusInfo = resolveMkdtStatusInfo(r.mkdt);
+        const currentStatus = statusInfo.status;
+
+        $("#s-status_konsumen_badge")
+            .text(statusInfo.status)
+            .removeClass('badge-secondary badge-primary badge-success badge-warning badge-danger badge-info')
+            .addClass(statusInfo.badgeCls);
+        setText("#s-status_konsumen_tgl", format_date_clean(statusInfo.date));
+
+        // --- Warning Banner (Perlu Perhatian) ---
+        let warnCount = 0;
+        const $warnContainer = $("#detail-summary-warning-container");
+        const $warnSp3k = $("#warn-sp3k");
+        const $warnTagihan = $("#warn-tagihan");
+
+        // Warning 1: SP3K mendekati kedaluwarsa (H-21 atau telah lewat)
+        if (r.mkdt && isValidDate(r.mkdt.sp3k_tgl_exp) && !r.mkdt.is_batal && r.mkdt.status_mkdt !== 'Batal' && !isValidDate(r.mkdt.akad_tgl) && currentStatus !== 'Akad AJB' && currentStatus !== 'Akad Indent') {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const expDate = new Date(r.mkdt.sp3k_tgl_exp);
+            expDate.setHours(0, 0, 0, 0);
+            const diffTime = expDate - today;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+            if (diffDays <= 21) {
+                warnCount++;
+                $warnSp3k.removeClass('d-none');
+                if (diffDays < 0) {
+                    $("#warn-sp3k-desc").text(`Telah kedaluwarsa pada ${format_date(r.mkdt.sp3k_tgl_exp)} (${Math.abs(diffDays)} hari lalu)`);
+                } else if (diffDays === 0) {
+                    $("#warn-sp3k-desc").text(`Kedaluwarsa HARI INI (${format_date(r.mkdt.sp3k_tgl_exp)})`);
+                } else {
+                    $("#warn-sp3k-desc").text(`Berlaku hingga ${format_date(r.mkdt.sp3k_tgl_exp)} (${diffDays} hari lagi)`);
+                }
+            } else {
+                $warnSp3k.addClass('d-none');
+            }
+        } else {
+            $warnSp3k.addClass('d-none');
+        }
+
+        // Warning 2: Tagihan jatuh tempo
+        const tagihanJatuhTempoList = Array.isArray(r.tagihan_jatuh_tempo) ? r.tagihan_jatuh_tempo : [];
+        if (tagihanJatuhTempoList.length > 0) {
+            warnCount++;
+            $warnTagihan.removeClass('d-none');
+            const totalOverdue = tagihanJatuhTempoList.reduce((acc, v) => acc + (parseFloat(v.nominal) || 0), 0);
+            $("#warn-tagihan-desc").text(`${tagihanJatuhTempoList.length} tagihan belum dibayar (${detailRupiah(totalOverdue)})`);
+        } else {
+            $warnTagihan.addClass('d-none');
+        }
+
+        if (warnCount > 0) {
+            $("#detail-warning-count").text(`${warnCount} ITEM`);
+            $warnContainer.removeClass('d-none');
+        } else {
+            $warnContainer.addClass('d-none');
+        }
+
+        $warnSp3k.off('click').on('click', function() {
+            $('#dt-stdetail-tab').tab('show');
+        });
+        $warnTagihan.off('click').on('click', function() {
+            if ($('#detailFinanceLayout').length) {
+                $('#dtt-hj-tab').tab('show');
+            } else {
+                $('#dt-tagihan-tab').tab('show');
+            }
+        });
+
+        // --- Timeline Aktivitas Kavling ---
+        renderKavlingTimeline(r.mkdt, currentStatus);
+        renderDetailStatusTimeline(r.mkdt, currentStatus, r.kavling);
+
         if (r.kavling) {
-            setText("#s-perintah_bangun_tgl", format_date(r.kavling.perintah_bangun_tgl))
+            setText("#s-perintah_bangun_tgl", format_date_clean(r.kavling.perintah_bangun_tgl))
         } else {
             setText("#s-perintah_bangun_tgl", "-")
         }
@@ -461,6 +1296,17 @@ function lihat_detail() {
         setText("#s-persentase_bayar_tagihan_um", tg.ldp)
         setText("#s-persentase_bayar_tagihan_um_ll", tg.ldp_semua)
         setText("#s-persentase_bayar_tagihan_bb", tg.ldp_bb)
+
+        // --- Ringkasan Keuangan Redesign ---
+        const totalBayarTg = parseFloat(tg.sb_semua) || 0;
+        const sisaTagihanTg = parseFloat(tg.sisa_semua) || 0;
+        const totalTagihanTg = totalBayarTg + sisaTagihanTg;
+        const pctTagihanTg = totalTagihanTg > 0 ? Math.min(100, Math.round((totalBayarTg / totalTagihanTg) * 100)) : (totalBayarTg > 0 ? 100 : 0);
+
+        setText("#s-keu_total_tagihan", detailRupiah(totalTagihanTg));
+        setText("#s-keu_sudah_bayar", detailRupiah(totalBayarTg));
+        $("#s-keu_tagihan_bar").css("width", pctTagihanTg + "%").attr("aria-valuenow", pctTagihanTg);
+        setText("#s-keu_tagihan_pct", pctTagihanTg + "%");
 
         const tagihanJatuhTempo = Array.isArray(r.tagihan_jatuh_tempo) ? r.tagihan_jatuh_tempo : []
         const $tagihanJatuhTempoWrap = $("#s-jatuh-tempo-wrap")
@@ -506,10 +1352,22 @@ function lihat_detail() {
             setAmenityChip("#s-st_jalan", pr.st_jalan)
             setAmenityChip("#s-slo", pr.slo)
             setAmenityChip("#s-lpa", pr.lpa)
+
+            // Redesign fields
+            setText("#s-progress_bangunan_pct", p_bangunan + '%');
+            $("#s-progress_bangunan_fill").css("width", p_bangunan + "%").attr("aria-valuenow", p_bangunan);
+            setAmenityIcon("#amenity-saluran", pr.st_saluran);
+            setAmenityIcon("#amenity-air", pr.st_air || pr.sumurbor);
+            setAmenityIcon("#amenity-listrik", pr.st_jalan);
+            setAmenityIcon("#amenity-slo", pr.slo);
+            setAmenityIcon("#amenity-lpa", pr.lpa);
         } else {
             setText("#s-progress_bangunan_text", "-")
             $("#s-progress_bangunan_bar").css("width", "0%").attr("aria-valuenow", 0)
                 .addClass("is-empty").removeClass("is-partial");
+
+            setText("#s-progress_bangunan_pct", "0%");
+            $("#s-progress_bangunan_fill").css("width", "0%").attr("aria-valuenow", 0);
 
             setText("#s-tanggal_pembangunan", "-")
             setText("#s-tanggal_selesai_pembangunan", "-")
@@ -519,6 +1377,12 @@ function lihat_detail() {
             setAmenityChip("#s-st_jalan", false)
             setAmenityChip("#s-slo", false)
             setAmenityChip("#s-lpa", false)
+
+            setAmenityIcon("#amenity-saluran", false);
+            setAmenityIcon("#amenity-air", false);
+            setAmenityIcon("#amenity-listrik", false);
+            setAmenityIcon("#amenity-slo", false);
+            setAmenityIcon("#amenity-lpa", false);
         }
 
         const financeFlowTypeTag = {
@@ -687,7 +1551,559 @@ function lihat_detail() {
 
         // --- Render Retensi & Hasil Akad ---
         renderRetensiHasilAkad(r.pencairan_akad);
+        updateRingkasanHasilAkad(r.pencairan_akad);
+
+        // --- Render Catatan Terakhir per Departemen ---
+        renderLatestDepartemenNotes(r);
+
+        // --- Render Catatan Sales / Calon Konsumen ---
+        renderSalesNotesSection(r);
     }
+
+    const CATATAN_DEPARTEMEN_FALLBACK = [
+        { value: 'produksi', label: 'Produksi' },
+        { value: 'keuangan', label: 'Keuangan' },
+        { value: 'mkdt', label: 'MKDT' },
+        { value: 'legal', label: 'Legal' },
+        { value: 'planning', label: 'Planning' },
+        { value: 'promosi', label: 'Promosi' },
+    ];
+    const CATATAN_HISTORY_PER_PAGE = 10;
+    let catatanHistoryRequestSeq = 0;
+
+    function escapeCatatanHtml(value) {
+        if (value === null || value === undefined) return '';
+        return String(value).replace(/[&<>"']/g, function(ch) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+    }
+
+    function normalizeCatatanDeptKey(dept) {
+        const key = String(dept || '').trim().toLowerCase();
+        const allowed = ['produksi', 'keuangan', 'mkdt', 'legal', 'planning', 'promosi'];
+        return allowed.includes(key) ? key : 'default';
+    }
+
+    function resolveCatatanDepartemenList(response) {
+        const opts = response && Array.isArray(response.catatan_departemen_options)
+            ? response.catatan_departemen_options
+            : [];
+        if (opts.length > 0) {
+            return opts.map(function(opt) {
+                return {
+                    value: String(opt.value || '').trim().toLowerCase(),
+                    label: opt.label || String(opt.value || '').toUpperCase(),
+                };
+            }).filter(function(opt) { return opt.value !== ''; });
+        }
+        return CATATAN_DEPARTEMEN_FALLBACK;
+    }
+
+    function resetCatatanKavlingSection(idKavling) {
+        const $card = $("#dt-catatan-summary-card");
+        if (!$card.length) return;
+
+        catatanHistoryRequestSeq++;
+        $card
+            .data("id-kavling", idKavling || "")
+            .data("history-loaded", false)
+            .data("history-page", 1);
+
+        $("#dt-catatan-dept-count").text("0/6");
+        $("#dt-catatan-empty-banner").prop("hidden", true);
+        $("#dt-catatan-latest-grid").html('<div class="text-muted small py-1">Memuat catatan departemen...</div>');
+
+        $("#dt-catatan-history-panel").prop("hidden", true);
+        $("#dt-catatan-history-toggle-btn")
+            .attr("aria-expanded", "false")
+            .removeClass("active");
+        $("#dt-catatan-quick-add-toggle")
+            .prop("hidden", true)
+            .attr("aria-expanded", "false")
+            .removeClass("active");
+        $("#dt-catatan-quick-add-panel").prop("hidden", true);
+        $("#dt-catatan-quick-dept").html('<option value="keuangan">Keuangan</option>').val("keuangan").prop("disabled", false);
+        $("#dt-catatan-quick-konteks").val("umum").prop("disabled", false);
+        $("#dt-catatan-quick-input").val("").prop("disabled", false);
+        $("#dt-catatan-history-dept-filter").val("").prop("disabled", false);
+        $("#dt-catatan-history-total").text("Memuat riwayat...");
+        $("#dt-catatan-history-list").empty();
+        $("#dt-catatan-history-pagination").prop("hidden", true);
+
+        $("#dt-sales-notes-count").text("0");
+        $("#dt-sales-notes-list").html('<div class="text-muted small py-1">Memuat catatan sales...</div>');
+    }
+
+    function renderLatestDepartemenNotes(response) {
+        const $grid = $("#dt-catatan-latest-grid");
+        const $emptyBanner = $("#dt-catatan-empty-banner");
+        const $countBadge = $("#dt-catatan-dept-count");
+        if (!$grid.length) return;
+
+        const r = response || {};
+        if (r.kavling && r.kavling.id) {
+            $("#dt-catatan-summary-card").data("id-kavling", r.kavling.id);
+        }
+
+        const rawLatest = r.latest_notes;
+        const latestMap = (rawLatest && typeof rawLatest === 'object' && !Array.isArray(rawLatest)) ? rawLatest : {};
+        const deptList = resolveCatatanDepartemenList(r);
+
+        // Quick-add Catatan Departemen (muncul bila can_write_keuangan / can_write_mkdt / departemen writable aktif)
+        const perms = r.catatan_permissions && typeof r.catatan_permissions === 'object' ? r.catatan_permissions : {};
+        const rawOpts = Array.isArray(r.catatan_departemen_options) ? r.catatan_departemen_options : [];
+        let writableOpts = rawOpts.filter(function(opt) { return opt && opt.can_write === true; });
+        if (writableOpts.length === 0) {
+            if (perms.can_write_keuangan === true) writableOpts.push({ value: 'keuangan', label: 'Keuangan', can_write: true });
+            if (perms.can_write_mkdt === true) writableOpts.push({ value: 'mkdt', label: 'MKDT', can_write: true });
+            if (perms.can_write_produksi === true) writableOpts.push({ value: 'produksi', label: 'Produksi', can_write: true });
+        }
+
+        const $quickAddBtn = $("#dt-catatan-quick-add-toggle");
+        const $quickAddPanel = $("#dt-catatan-quick-add-panel");
+        const $quickDeptSel = $("#dt-catatan-quick-dept");
+
+        if ($quickAddBtn.length) {
+            if (writableOpts.length > 0) {
+                let toggleLabel = 'Tambah Catatan';
+                if (writableOpts.length === 1) {
+                    toggleLabel = 'Tambah Catatan ' + (writableOpts[0].label || writableOpts[0].value.toUpperCase());
+                }
+                $quickAddBtn.find("span").text(toggleLabel);
+                $quickAddBtn.prop("hidden", false);
+
+                if ($quickDeptSel.length) {
+                    $quickDeptSel.html(writableOpts.map(function(opt) {
+                        return `<option value="${escapeCatatanHtml(opt.value)}">${escapeCatatanHtml(opt.label)}</option>`;
+                    }).join(""));
+                    const hasKeu = writableOpts.some(function(opt) { return opt.value === 'keuangan'; });
+                    const hasMkdt = writableOpts.some(function(opt) { return opt.value === 'mkdt'; });
+                    const defaultDept = hasKeu ? 'keuangan' : (hasMkdt ? 'mkdt' : writableOpts[0].value);
+                    $quickDeptSel.val(defaultDept).prop("disabled", false);
+                    $("#dt-catatan-quick-konteks").val(defaultDept === 'mkdt' ? 'status' : (defaultDept === 'produksi' ? 'progress' : 'umum'));
+                }
+                $("#dt-catatan-quick-konteks, #dt-catatan-quick-input").prop("disabled", false);
+            } else {
+                $quickAddBtn.prop("hidden", true).attr("aria-expanded", "false").removeClass("active");
+                $quickAddPanel.prop("hidden", true);
+            }
+        }
+
+        // Sync department filter options if provided dynamically
+        const $filterSelect = $("#dt-catatan-history-dept-filter");
+        if ($filterSelect.length && deptList.length > 0) {
+            const prevVal = $filterSelect.val() || "";
+            let optHtml = '<option value="">Semua Departemen</option>';
+            deptList.forEach(function(dept) {
+                optHtml += `<option value="${escapeCatatanHtml(dept.value)}">${escapeCatatanHtml(dept.label)}</option>`;
+            });
+            $filterSelect.html(optHtml).val(prevVal).prop("disabled", false);
+        }
+
+        let filledCount = 0;
+        const cardsHtml = deptList.map(function(dept) {
+            const deptKey = dept.value;
+            const badgeTone = normalizeCatatanDeptKey(deptKey);
+            const note = latestMap[deptKey] && typeof latestMap[deptKey] === 'object' ? latestMap[deptKey] : null;
+            const hasNote = Boolean(note && String(note.catatan || '').trim() !== '');
+
+            if (!hasNote) {
+                return `
+                    <div class="scn-note-card is-empty" data-departemen="${escapeCatatanHtml(deptKey)}">
+                        <div class="scn-note-top">
+                            <span class="scn-dept-badge scn-dept-badge--${badgeTone}">${escapeCatatanHtml(dept.label)}</span>
+                            <span class="scn-note-time">-</span>
+                        </div>
+                        <div class="scn-note-empty-text">Belum ada catatan</div>
+                    </div>
+                `;
+            }
+
+            filledCount++;
+            const deptLabel = note.departemen_label || dept.label;
+            const timeText = note.created_at_formatted || (typeof format_datetime === 'function' && note.created_at ? format_datetime(note.created_at) : (note.created_at || '-'));
+            const authorText = note.author_name || note.author_username || '-';
+
+            return `
+                <div class="scn-note-card has-note" data-departemen="${escapeCatatanHtml(deptKey)}">
+                    <div class="scn-note-top">
+                        <span class="scn-dept-badge scn-dept-badge--${badgeTone}">${escapeCatatanHtml(deptLabel)}</span>
+                        <span class="scn-note-time">${escapeCatatanHtml(timeText)}</span>
+                    </div>
+                    <div class="scn-note-body">${escapeCatatanHtml(note.catatan)}</div>
+                    <div class="scn-note-meta">
+                        <span><i class="far fa-user mr-25"></i>Oleh: <strong>${escapeCatatanHtml(authorText)}</strong></span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        $countBadge.text(`${filledCount}/${deptList.length}`);
+        $emptyBanner.prop("hidden", filledCount > 0);
+        $grid.html(cardsHtml);
+    }
+
+    function renderSalesNotesSection(response) {
+        const $list = $("#dt-sales-notes-list");
+        const $count = $("#dt-sales-notes-count");
+        if (!$list.length) return;
+
+        const notes = response && Array.isArray(response.sales_notes) ? response.sales_notes : [];
+        if ($count.length) {
+            $count.text(String(notes.length));
+        }
+
+        if (notes.length === 0) {
+            $list.html(
+                '<div class="scn-empty-banner mb-0">' +
+                    '<i class="far fa-comment-dots"></i>' +
+                    '<span>Belum ada catatan sales / calon konsumen untuk kavling ini.</span>' +
+                '</div>'
+            );
+            return;
+        }
+
+        const html = notes.map(function(item) {
+            const sumberKey = String(item.sumber_sales || 'internal').trim().toLowerCase() === 'external' ? 'external' : 'internal';
+            const sumberLabel = item.sumber_label || (sumberKey === 'external' ? 'Sales External' : 'Sales Internal');
+
+            const rawStatus = String(item.status || 'follow_up').trim().toLowerCase();
+            const statusKey = (rawStatus === 'confirm' || rawStatus === 'batal') ? rawStatus : 'follow_up';
+            const statusLabel = item.status_label || (statusKey === 'confirm' ? 'Confirm' : (statusKey === 'batal' ? 'Batal' : 'Follow Up'));
+
+            const namaKonsumen = item.nama_konsumen ? String(item.nama_konsumen) : '-';
+            const namaSales = item.nama_sales ? String(item.nama_sales) : '-';
+            const ketSales = item.keterangan_sales ? String(item.keterangan_sales).trim() : '';
+            const salesDisplay = ketSales ? (namaSales + ' (' + ketSales + ')') : namaSales;
+            const authorText = item.add_by_name ? String(item.add_by_name) : 'User';
+            const timeText = item.created_at
+                ? (typeof format_datetime === 'function' ? format_datetime(item.created_at) : String(item.created_at))
+                : '-';
+
+            return `
+                <div class="scn-sales-item" data-sumber="${escapeCatatanHtml(sumberKey)}" data-status="${escapeCatatanHtml(statusKey)}">
+                    <div class="scn-sales-item-head">
+                        <div class="scn-sales-item-badges">
+                            <span class="scn-sales-source-badge scn-sales-source-badge--${escapeCatatanHtml(sumberKey)}">${escapeCatatanHtml(sumberLabel)}</span>
+                            <span class="scn-sales-status-badge scn-sales-status-badge--${escapeCatatanHtml(statusKey)}">${escapeCatatanHtml(statusLabel)}</span>
+                            <span class="scn-sales-konsumen">${escapeCatatanHtml(namaKonsumen)}</span>
+                        </div>
+                        <span class="scn-note-time"><i class="far fa-clock mr-25"></i>${escapeCatatanHtml(timeText)}</span>
+                    </div>
+                    <div class="scn-sales-item-sales">
+                        <i class="fas fa-user-tie mr-25"></i>Sales: <strong>${escapeCatatanHtml(salesDisplay)}</strong>
+                    </div>
+                    <div class="scn-sales-item-body">${escapeCatatanHtml(item.catatan || '-')}</div>
+                    <div class="scn-sales-item-foot">
+                        <span><i class="far fa-user mr-25"></i>Oleh: <strong>${escapeCatatanHtml(authorText)}</strong></span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        $list.html(html);
+    }
+
+    function loadCatatanKavlingHistory(idKavling, departemen, page) {
+        const $card = $("#dt-catatan-summary-card");
+        const $list = $("#dt-catatan-history-list");
+        const $total = $("#dt-catatan-history-total");
+        const $pagination = $("#dt-catatan-history-pagination");
+
+        const targetId = Number(idKavling || $card.data("id-kavling") || 0);
+        if (!targetId) {
+            $list.html('<div class="text-muted text-center py-2 small">Kavling belum dipilih.</div>');
+            $pagination.prop("hidden", true);
+            return;
+        }
+
+        const currentPage = Math.max(1, Number(page || 1));
+        const deptFilter = departemen !== undefined ? String(departemen || '').trim() : String($("#dt-catatan-history-dept-filter").val() || '').trim();
+        const seq = ++catatanHistoryRequestSeq;
+
+        $card.data("history-page", currentPage);
+        $total.text("Memuat riwayat...");
+        $list.html('<div class="text-muted text-center py-2 small"><i class="fa fa-spinner fa-spin mr-50"></i>Memuat riwayat catatan...</div>');
+        $pagination.prop("hidden", true);
+
+        const params = new URLSearchParams();
+        if (deptFilter) {
+            params.set('departemen', deptFilter);
+        }
+        params.set('page', String(currentPage));
+        params.set('per_page', String(CATATAN_HISTORY_PER_PAGE));
+
+        const url = base_url + 'api/catatan-kavling/' + encodeURIComponent(targetId) + '?' + params.toString();
+
+        $.ajax({
+            url: url,
+            type: 'GET',
+            dataType: 'json',
+            success: function(res) {
+                if (seq !== catatanHistoryRequestSeq || Number($card.data("id-kavling")) !== targetId) {
+                    return;
+                }
+                $card.data("history-loaded", true);
+                const payload = (res && res.data) ? res.data : {};
+                renderCatatanKavlingHistory(payload);
+            },
+            error: function(xhr) {
+                if (seq !== catatanHistoryRequestSeq || Number($card.data("id-kavling")) !== targetId) {
+                    return;
+                }
+                const resp = (xhr && xhr.responseJSON) ? xhr.responseJSON : {};
+                const errMsg = resp.messages || resp.message || 'Gagal memuat riwayat catatan kavling.';
+                $total.text("Gagal memuat");
+                $list.html(`<div class="text-danger text-center py-2 small"><i class="fas fa-exclamation-circle mr-50"></i>${escapeCatatanHtml(errMsg)}</div>`);
+                $pagination.prop("hidden", true);
+            }
+        });
+    }
+
+    function renderCatatanKavlingHistory(data) {
+        const $list = $("#dt-catatan-history-list");
+        const $total = $("#dt-catatan-history-total");
+        const $pagination = $("#dt-catatan-history-pagination");
+        const $pageInfo = $("#dt-catatan-history-page-info");
+        const $prevBtn = $("#dt-catatan-history-prev");
+        const $nextBtn = $("#dt-catatan-history-next");
+
+        const items = Array.isArray(data.items) ? data.items : [];
+        const meta = data.meta || {};
+        const page = Math.max(1, Number(meta.page || 1));
+        const total = Math.max(0, Number(meta.total || 0));
+        const totalPages = Math.max(0, Number(meta.total_pages || 0));
+
+        $("#dt-catatan-summary-card").data("history-page", page);
+        $total.text(`Total ${total} catatan`);
+
+        if (items.length === 0) {
+            $list.html('<div class="text-muted text-center py-2 small"><i class="far fa-comment-dots mr-50"></i>Belum ada riwayat catatan untuk filter ini.</div>');
+            $pagination.prop("hidden", true);
+            return;
+        }
+
+        const itemsHtml = items.map(function(item) {
+            const deptKey = String(item.departemen || '').trim().toLowerCase();
+            const badgeTone = normalizeCatatanDeptKey(deptKey);
+            const deptLabel = item.departemen_label || (deptKey ? deptKey.toUpperCase() : '-');
+            const timeText = item.created_at_formatted || (typeof format_datetime === 'function' && item.created_at ? format_datetime(item.created_at) : (item.created_at || '-'));
+            const authorText = item.author_name || item.author_username || '-';
+            const konteksHtml = item.konteks
+                ? `<span class="scn-history-konteks-pill">${escapeCatatanHtml(item.konteks)}</span>`
+                : '';
+
+            return `
+                <div class="scn-history-item" data-departemen="${escapeCatatanHtml(deptKey)}">
+                    <div class="scn-history-item-head">
+                        <div class="scn-history-item-left">
+                            <span class="scn-dept-badge scn-dept-badge--${badgeTone}">${escapeCatatanHtml(deptLabel)}</span>
+                            ${konteksHtml}
+                        </div>
+                        <span class="scn-note-time"><i class="far fa-clock mr-25"></i>${escapeCatatanHtml(timeText)}</span>
+                    </div>
+                    <div class="scn-history-item-body">${escapeCatatanHtml(item.catatan)}</div>
+                    <div class="scn-history-item-foot">
+                        <i class="far fa-user mr-25"></i>Oleh: <strong>${escapeCatatanHtml(authorText)}</strong>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        $list.html(itemsHtml);
+
+        if (totalPages > 1) {
+            $pageInfo.text(`Halaman ${page} dari ${totalPages}`);
+            $prevBtn.prop("disabled", page <= 1);
+            $nextBtn.prop("disabled", page >= totalPages);
+            $pagination.prop("hidden", false);
+        } else {
+            $pagination.prop("hidden", true);
+        }
+    }
+
+    $(document)
+        .off("click.scnHistoryToggle", "#dt-catatan-history-toggle-btn")
+        .on("click.scnHistoryToggle", "#dt-catatan-history-toggle-btn", function() {
+            const $panel = $("#dt-catatan-history-panel");
+            const $btn = $(this);
+            const $card = $("#dt-catatan-summary-card");
+            const willOpen = $panel.prop("hidden") === true;
+
+            $panel.prop("hidden", !willOpen);
+            $btn.attr("aria-expanded", willOpen ? "true" : "false").toggleClass("active", willOpen);
+
+            if (willOpen && !$card.data("history-loaded")) {
+                loadCatatanKavlingHistory($card.data("id-kavling"), $("#dt-catatan-history-dept-filter").val(), 1);
+            }
+        });
+
+    $(document)
+        .off("change.scnHistoryFilter", "#dt-catatan-history-dept-filter")
+        .on("change.scnHistoryFilter", "#dt-catatan-history-dept-filter", function() {
+            const $card = $("#dt-catatan-summary-card");
+            loadCatatanKavlingHistory($card.data("id-kavling"), $(this).val(), 1);
+        });
+
+    $(document)
+        .off("click.scnHistoryRefresh", "#dt-catatan-history-refresh-btn")
+        .on("click.scnHistoryRefresh", "#dt-catatan-history-refresh-btn", function() {
+            const $card = $("#dt-catatan-summary-card");
+            loadCatatanKavlingHistory($card.data("id-kavling"), $("#dt-catatan-history-dept-filter").val(), 1);
+        });
+
+    $(document)
+        .off("click.scnHistoryPrev", "#dt-catatan-history-prev")
+        .on("click.scnHistoryPrev", "#dt-catatan-history-prev", function() {
+            const $card = $("#dt-catatan-summary-card");
+            const curPage = Math.max(1, Number($card.data("history-page") || 1));
+            if (curPage > 1) {
+                loadCatatanKavlingHistory($card.data("id-kavling"), $("#dt-catatan-history-dept-filter").val(), curPage - 1);
+            }
+        });
+
+    $(document)
+        .off("click.scnHistoryNext", "#dt-catatan-history-next")
+        .on("click.scnHistoryNext", "#dt-catatan-history-next", function() {
+            const $card = $("#dt-catatan-summary-card");
+            const curPage = Math.max(1, Number($card.data("history-page") || 1));
+            loadCatatanKavlingHistory($card.data("id-kavling"), $("#dt-catatan-history-dept-filter").val(), curPage + 1);
+        });
+
+    $(document)
+        .off("click.scnQuickAddToggle", "#dt-catatan-quick-add-toggle")
+        .on("click.scnQuickAddToggle", "#dt-catatan-quick-add-toggle", function() {
+            const $panel = $("#dt-catatan-quick-add-panel");
+            const $btn = $(this);
+            const willOpen = $panel.prop("hidden") === true;
+            $panel.prop("hidden", !willOpen);
+            $btn.attr("aria-expanded", willOpen ? "true" : "false").toggleClass("active", willOpen);
+            if (willOpen) {
+                $("#dt-catatan-quick-input").trigger("focus");
+            }
+        });
+
+    $(document)
+        .off("change.scnQuickAddDept", "#dt-catatan-quick-dept")
+        .on("change.scnQuickAddDept", "#dt-catatan-quick-dept", function() {
+            const dept = String($(this).val() || "").trim().toLowerCase();
+            if (dept === "mkdt") {
+                $("#dt-catatan-quick-konteks").val("status");
+            } else if (dept === "produksi") {
+                $("#dt-catatan-quick-konteks").val("progress");
+            } else {
+                $("#dt-catatan-quick-konteks").val("umum");
+            }
+        });
+
+    $(document)
+        .off("click.scnQuickAddCancel", "#dt-catatan-quick-cancel")
+        .on("click.scnQuickAddCancel", "#dt-catatan-quick-cancel", function() {
+            $("#dt-catatan-quick-add-panel").prop("hidden", true);
+            $("#dt-catatan-quick-add-toggle").attr("aria-expanded", "false").removeClass("active");
+        });
+
+    $(document)
+        .off("click.scnQuickAddSubmit", "#dt-catatan-quick-submit")
+        .on("click.scnQuickAddSubmit", "#dt-catatan-quick-submit", function() {
+            const $card = $("#dt-catatan-summary-card");
+            const idKavling = Number($card.data("id-kavling") || 0);
+            const departemen = String($("#dt-catatan-quick-dept").val() || "keuangan").trim().toLowerCase();
+            const konteks = String($("#dt-catatan-quick-konteks").val() || "umum").trim();
+            const catatan = $.trim($("#dt-catatan-quick-input").val() || "");
+
+            if (!idKavling) {
+                return Swal.fire({ icon: "error", title: "Kavling tidak ditemukan" });
+            }
+            if (!catatan) {
+                $("#dt-catatan-quick-input").trigger("focus");
+                return Swal.fire({
+                    icon: "warning",
+                    title: "Catatan masih kosong",
+                    text: "Tulis catatan terlebih dahulu sebelum menyimpan.",
+                });
+            }
+
+            const $btn = $(this);
+            $btn.prop("disabled", true).html('<i class="fa fa-spinner fa-spin mr-25"></i>Menyimpan...');
+
+            const payload = {
+                departemen: departemen,
+                id_kavling: [idKavling],
+                catatan: catatan,
+                konteks: konteks,
+            };
+            if (typeof csrfName !== "undefined" && csrfName && typeof csrfHash !== "undefined") {
+                payload[csrfName] = csrfHash;
+            }
+
+            $.ajax({
+                url: base_url + "api/catatan-kavling",
+                type: "POST",
+                contentType: "application/json; charset=utf-8",
+                headers: typeof csrfHash !== "undefined" && csrfHash ? { "X-CSRF-TOKEN": csrfHash } : {},
+                data: JSON.stringify(payload),
+                dataType: "json",
+                success: function(res) {
+                    if (res && res.token && typeof csrfHash !== "undefined") {
+                        csrfHash = res.token;
+                        if (typeof csrfName !== "undefined" && csrfName) {
+                            $('input[name="' + csrfName + '"]').val(csrfHash);
+                        }
+                    }
+
+                    $("#dt-catatan-quick-input").val("");
+                    $("#dt-catatan-quick-add-panel").prop("hidden", true);
+                    $("#dt-catatan-quick-add-toggle").attr("aria-expanded", "false").removeClass("active");
+
+                    // Refresh latest_notes dari endpoint history + refresh panel riwayat jika terbuka/pernah dimuat
+                    $.getJSON(base_url + "api/catatan-kavling/" + encodeURIComponent(idKavling) + "?departemen=&page=1&per_page=10", function(histRes) {
+                        const histData = (histRes && histRes.data) ? histRes.data : {};
+                        if (typeof dr === "object" && dr) {
+                            dr.latest_notes = histData.latest_notes || {};
+                            renderLatestDepartemenNotes(dr);
+                        } else {
+                            renderLatestDepartemenNotes({
+                                kavling: { id: idKavling },
+                                latest_notes: histData.latest_notes || {},
+                            });
+                        }
+                    });
+
+                    if ($card.data("history-loaded") || $("#dt-catatan-history-panel").prop("hidden") === false) {
+                        loadCatatanKavlingHistory(idKavling, $("#dt-catatan-history-dept-filter").val(), 1);
+                    }
+                    $("#dt-riwayat-timeline").data("loaded", false);
+                    if ($("#dt-riwayat").hasClass("active")) {
+                        loadKavlingHistory(idKavling, $("#dt-riwayat-module-filter").val(), false);
+                    }
+                    if (window.SiteplanQuickDetail && typeof window.SiteplanQuickDetail.refreshIfOpen === "function") {
+                        window.SiteplanQuickDetail.refreshIfOpen();
+                    }
+
+                    Swal.fire({
+                        icon: "success",
+                        title: (res && res.messages) || "Catatan berhasil disimpan",
+                        timer: 1400,
+                        showConfirmButton: false,
+                    });
+                },
+                error: function(xhr) {
+                    const resp = (xhr && xhr.responseJSON) ? xhr.responseJSON : {};
+                    if (resp.token && typeof csrfHash !== "undefined") {
+                        csrfHash = resp.token;
+                    }
+                    Swal.fire({
+                        icon: "error",
+                        title: "Gagal menyimpan catatan",
+                        text: resp.messages || "Terjadi kesalahan saat menyimpan catatan.",
+                    });
+                },
+                complete: function() {
+                    $btn.prop("disabled", false).html('<i class="fas fa-save mr-25"></i>Simpan Catatan');
+                },
+            });
+        });
 
     function renderRetensiHasilAkadItems(items) {
         const retensiItems = (Array.isArray(items) ? items : []).filter(v => v.jenis === 'retensi' && parseFloat(v.nominal || 0) > 0);
@@ -913,7 +2329,9 @@ function lihat_detail() {
         $(id).html(`Terakhir diubah oleh: <b>${u}</b>, pada: <b>${t}</b> `);
     }
 
-    let detailModalRedesignPrepared = false;
+    function isTruthyFlag(value) {
+        return value === true || value === 1 || value === "1";
+    }
 
     function detailMoneyValue(value) {
         if (value === null || value === undefined || value === '') return 0;
@@ -934,6 +2352,68 @@ function lihat_detail() {
 
     function detailEscapeHtml(value) {
         return $('<div>').text(value === null || value === undefined || value === '' ? '-' : value).html();
+    }
+
+    function detailEscapeAttr(value) {
+        return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function(char) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char];
+        });
+    }
+
+    function detailSafeUrl(url) {
+        const raw = String(url || '').trim();
+        if (!raw) return '';
+        return /^(https?:\/\/|\/)/i.test(raw) ? raw : '';
+    }
+
+    function detailHasValue(value) {
+        return value !== null && value !== undefined && String(value).trim() !== '';
+    }
+
+    function buildDetailCashoutMeta(row) {
+        const safeRow = row || {};
+        const badges = [];
+        if (detailHasValue(safeRow.no_voucher)) {
+            badges.push(`<span class="badge badge-light-secondary mr-25 mb-25 detail-cashout-voucher-badge" style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">${detailEscapeHtml(safeRow.no_voucher)}</span>`);
+        }
+        if (detailHasValue(safeRow.departemen)) {
+            badges.push(`<span class="badge badge-light-primary mr-25 mb-25 detail-cashout-dept-badge">${detailEscapeHtml(safeRow.departemen)}</span>`);
+        }
+        const kavlingCount = Number(safeRow.kavling_count || 0);
+        if (kavlingCount > 1) {
+            badges.push(`<span class="badge badge-light-warning mr-25 mb-25 detail-cashout-multi-badge">Multi-Kavling (${kavlingCount} kav)</span>`);
+        }
+
+        const coaBiaya = [safeRow.coa_no_akun, safeRow.coa_nama_akun].filter(detailHasValue).join(' - ');
+        const coaKas = [safeRow.coa_kas_no_akun, safeRow.coa_kas_nama_akun].filter(detailHasValue).join(' - ');
+        const accessUrl = detailSafeUrl(safeRow.lampiran_access_url);
+        const downloadUrl = detailSafeUrl(safeRow.lampiran_download_url);
+
+        const lampiranHtml = accessUrl
+            ? `
+                <div class="detail-finance-breakdown-item mt-25 detail-cashout-lampiran-actions">
+                    <a href="${detailEscapeAttr(accessUrl)}" target="_blank" rel="noopener noreferrer"
+                        class="btn btn-outline-primary btn-sm py-0 px-50 detail-cashout-lampiran-preview"
+                        title="${detailEscapeAttr(safeRow.lampiran_name || 'Lihat Lampiran')}">
+                        <i class="fas fa-eye mr-25" aria-hidden="true"></i>Preview
+                    </a>
+                    ${downloadUrl ? `
+                    <a href="${detailEscapeAttr(downloadUrl)}" target="_blank" rel="noopener noreferrer"
+                        class="btn btn-outline-secondary btn-sm py-0 px-50 detail-cashout-lampiran-download"
+                        title="${detailEscapeAttr(safeRow.lampiran_name || 'Unduh Lampiran')}">
+                        <i class="fas fa-download mr-25" aria-hidden="true"></i>Unduh
+                    </a>` : ''}
+                </div>
+            `
+            : '';
+
+        return {
+            badgesHtml: badges.length ? `<div class="mt-25">${badges.join('')}</div>` : '',
+            coaBiaya,
+            coaKas,
+            kavlingCount,
+            lampiranHtml
+        };
     }
 
     function detailTextValue(value) {
@@ -976,12 +2456,19 @@ function lihat_detail() {
         `);
     }
 
-    function loadTipeDetail(tipe) {
+    function loadTipeDetail(tipe, kavling) {
         const data = tipe || {};
-        const tipeLabel = [
+        let tipeLabel = [
             detailTextValue(data.no_tipe_rumah),
             detailTextValue(data.tipe_rumah)
-        ].filter((item) => item !== '-').join(' / ') || '-';
+        ].filter((item) => item !== '-').join(' / ');
+
+        if (!tipe) {
+            const tipeManual = kavling && kavling.tipe_manual ? String(kavling.tipe_manual).trim() : '';
+            tipeLabel = tipeManual ? `Belum ditetapkan (Rencana: ${tipeManual})` : 'Belum ditetapkan';
+        } else if (!tipeLabel) {
+            tipeLabel = '-';
+        }
 
         $("#dt-spesifikasi-tipe").text(tipeLabel);
         $("#dt-spesifikasi-lb").text(data.lb ? `${data.lb} m2` : '-');
@@ -1022,44 +2509,6 @@ function lihat_detail() {
             </div>`;
     }
 
-    function detailTagihanSummaryCard() {
-        return `
-            <div class="detail-tagihan-card" data-tagihan-card="semua">
-                <input type="hidden" id="dt-total_tagihan_semua" name="dt-total_tagihan_semua">
-                <input type="hidden" id="dt-sudah_bayar_semua" name="dt-sudah_bayar_semua">
-                <div class="detail-tagihan-grid">
-                    <div class="detail-tagihan-col-total">
-                        <div class="detail-card-icon"><i class="fas fa-file-invoice-dollar"></i></div>
-                        <div>
-                            <div class="detail-tagihan-label">Total Tagihan</div>
-                            <div class="detail-tagihan-total" id="dt-total_tagihan_semua_text">Rp 0</div>
-                        </div>
-                    </div>
-                    <div class="detail-tagihan-col-status">
-                        <div class="detail-tagihan-side">
-                            <div class="detail-tagihan-side-block">
-                                <div class="detail-tagihan-side-label">Sudah Dibayar</div>
-                                <div class="detail-tagihan-side-value" id="dt-sudah_bayar_semua_text">Rp 0</div>
-                            </div>
-                            <div class="detail-tagihan-side-block">
-                                <div class="detail-tagihan-side-label">Status</div>
-                                <span class="detail-status-badge badge-secondary" id="dt-tagihan-status-badge">Belum Lunas</span>
-                            </div>
-                        </div>
-                        <div class="detail-tagihan-progress-wrap">
-                            <div class="detail-progress-track">
-                                <div class="detail-progress-fill is-empty" id="detail-tagihan-semua-bar"></div>
-                            </div>
-                            <div class="detail-tagihan-progress-labels">
-                                <span>0%</span>
-                                <span id="dt-tagihan-percent-text">0% Paid</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>`;
-    }
-
     function renderTagihanSummaryCard(total, paid) {
         const percent = total > 0 ? Math.max(0, Math.min(100, (paid / total) * 100)) : 0;
         const isLunas = total > 0 && paid >= total;
@@ -1077,196 +2526,69 @@ function lihat_detail() {
             .toggleClass('badge-secondary', !isLunas);
     }
 
-    function prepareDetailModalRedesign() {
-        if (detailModalRedesignPrepared || !$('#modal_detail').length) return;
-        detailModalRedesignPrepared = true;
+    function renderDetailStatusTimeline(mkdt, currentStatus, kavling) {
+        const $timeline = $('#detailMkdtTimeline');
+        if (!$timeline.length) return;
 
-        $('#dtt-hj-tab').text('Keuangan');
-        $('#dt-stdetail-tab').text('Status & Akad');
-        $('#dt-legal-tab').text('Legal & Pajak');
-        $('#dt-tagihan-tab, #dt-cashout-tab, #dt-pajak-tab').closest('.nav-item').addClass('detail-legacy-hidden');
+        const stages = resolveKavlingTimelineStages(mkdt, currentStatus);
+        const stageByKey = new Map(stages.map(stage => [stage.key, stage]));
+        const canceled = stageByKey.get('Batal');
+        const commandDate = kavling && isValidDate(kavling.perintah_bangun_tgl)
+            ? kavling.perintah_bangun_tgl
+            : null;
+        let commandState = 'pending';
+        if (canceled || currentStatus === 'Akad Indent' || currentStatus === 'Akad AJB') {
+            commandState = 'done';
+        } else if (commandDate) {
+            commandState = 'active';
+        }
 
-        const $summaryRow = $('#dtt-summary > .row');
-        $summaryRow.addClass('detail-dashboard-grid').removeClass('row');
-        $summaryRow.children('[class*="col-md-"]').each(function(i) {
-            $(this).removeClass('col-md-4').addClass('detail-summary-card');
-            if (!$(this).find('.detail-card-icon').length) {
-                const icons = ['fas fa-clipboard-check', 'fas fa-wallet', 'fas fa-hard-hat'];
-                $(this).prepend(`<div class="detail-card-icon mb-1"><i class="${icons[i] || 'fas fa-info'}"></i></div>`);
+        const markerByState = {
+            done: { className: 'is-completed', label: 'Selesai', html: '<i class="fas fa-check"></i>' },
+            active: { className: 'is-active', label: 'Berlangsung', html: '<i class="far fa-dot-circle"></i>' },
+            pending: { className: 'is-pending', label: 'Belum dimulai', html: '' }
+        };
+
+        $timeline.children('.detail-status-step-card').each(function(index) {
+            const $step = $(this);
+            const key = $step.attr('data-status-stage');
+            const timelineStage = stageByKey.get(key);
+            let state = key === 'Perintah Bangun'
+                ? commandState
+                : (timelineStage ? timelineStage.state : 'pending');
+            let marker = markerByState[state] || markerByState.pending;
+            let markerHtml = marker.html || `<span>${index + 1}</span>`;
+
+            if (timelineStage && timelineStage.state === 'cancel') {
+                marker = { className: 'is-batal', label: 'Dibatalkan', html: '<i class="fas fa-times"></i>' };
+                markerHtml = marker.html;
             }
+
+            $step
+                .removeClass('is-completed is-active is-pending is-batal')
+                .addClass(marker.className);
+            $step.find('.detail-status-marker')
+                .html(markerHtml)
+                .attr('aria-label', marker.label);
         });
 
-        buildDetailFinancePanel();
-        buildDetailLegalPanel();
-        buildDetailProductionPanel();
-        bindDetailModalRedesignEvents();
-    }
-
-    function buildDetailFinancePanel() {
-        const $finance = $('#dtt-hj');
-        if ($('#detailFinanceAccordion').length) return;
-
-        const $hargaContent = $finance.children().detach();
-
-        $('#dt-tagihan').empty().append(`
-            <small id="last_update_keuangan" class="text-muted d-block mb-1"></small>
-            <div id="detail-tagihan-cards">
-                ${detailTagihanSummaryCard()}
-            </div>
-        `);
-
-        const $tagihanContent = $('#dt-tagihan').children().detach();
-        $('#dt-fm-prod-bayar_produksi').empty();
-
-        $finance.append(`
-            <div class="detail-accordion" id="detailFinanceAccordion">
-                ${detailAccordionItem('detailFinanceAccordion', 'detail-finance-tagihan', 'Tagihan', true)}
-                ${detailAccordionItem('detailFinanceAccordion', 'detail-finance-flow', 'Cash In & Cash Out')}
-                ${detailAccordionItem('detailFinanceAccordion', 'detail-finance-harga', 'Harga Jual')}
-            </div>
-        `);
-
-        $('#detail-finance-harga-body').addClass('detail-price-comparison').append($hargaContent);
-        $('#detail-finance-tagihan-body').append($tagihanContent);
-        $('#detail-finance-flow-body').append(`
-            <div class="detail-card-grid mb-1">
-                <div class="detail-mini-card">
-                    <div class="detail-mini-label">Cash In</div>
-                    <div class="detail-mini-value detail-text-primary" id="dt-finance-income-total">Rp 0</div>
-                    <small class="text-muted" id="dt-finance-income-count">0 transaksi</small>
-                </div>
-                <div class="detail-mini-card">
-                    <div class="detail-mini-label">Cash Out</div>
-                    <div class="detail-mini-value detail-text-danger" id="dt-finance-expense-total">Rp 0</div>
-                    <small class="text-muted" id="dt-finance-expense-count">0 transaksi</small>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-md-6 mb-1 mb-md-0">
-                    <div class="divider divider-left">
-                        <div class="divider-text">Cash In</div>
+        let $cancelStep = $timeline.children('[data-status-stage="Batal"]');
+        if (canceled && !$cancelStep.length) {
+            $cancelStep = $(`
+                <article class="detail-status-step-card detail-summary-card detail-status-card is-batal" data-status-stage="Batal">
+                    <span class="detail-status-marker" aria-label="Dibatalkan"><i class="fas fa-times"></i></span>
+                    <div class="detail-status-step-content">
+                        <div class="detail-status-step-header"><strong>Transaksi Dibatalkan</strong></div>
+                        <div class="detail-status-step-body text-muted">${format_date_clean(canceled.date)}</div>
                     </div>
-                    <div class="table-responsive">
-                        <table class="table table-sm table-bordered mb-0" id="dt-finance-income-table">
-                            <thead>
-                                <tr>
-                                    <th>Tanggal</th>
-                                    <th>Label</th>
-                                    <th class="text-right">Nominal</th>
-                                </tr>
-                            </thead>
-                            <tbody></tbody>
-                        </table>
-                    </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="divider divider-left">
-                        <div class="divider-text">Cash Out</div>
-                    </div>
-                    <div class="table-responsive">
-                        <table class="table table-sm table-bordered mb-0" id="dt-finance-expense-table">
-                            <thead>
-                                <tr>
-                                    <th>Tanggal</th>
-                                    <th>Item</th>
-                                    <th class="text-right">Nominal</th>
-                                </tr>
-                            </thead>
-                            <tbody></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        `);
-    }
-
-    function buildDetailLegalPanel() {
-        const $legal = $('#dt-legal');
-        if ($('#detailLegalAccordion').length) return;
-
-        const $lastUpdate = $('#last_update_legal').detach();
-        const groups = {
-            sertifikat: [
-                $('#dt-legal-sertifikat').children().detach(),
-                $('#dt-legal-pbb').children().detach()
-            ],
-            pajak: [
-                $('#dt-legal-bphtb').children().detach(),
-                $('#dt-legal-pph').children().detach(),
-                $('#dt-pajak').children().detach()
-            ],
-            akad: [
-                $('#dt-legal-pbg').children().detach(),
-                $('#dt-legal-ajb').children().detach()
-            ]
-        };
-
-        $legal.empty().append($lastUpdate).append(`
-            <div class="detail-accordion mt-1" id="detailLegalAccordion">
-                ${detailAccordionItem('detailLegalAccordion', 'detail-legal-sertifikat', 'Sertipikat & PBB', true)}
-                ${detailAccordionItem('detailLegalAccordion', 'detail-legal-pajak', 'BPHTB, PPH & Bukti Bayar')}
-                ${detailAccordionItem('detailLegalAccordion', 'detail-legal-akad', 'PBG & AJB/PPJB')}
-            </div>
-        `);
-
-        groups.sertifikat.forEach($content => $('#detail-legal-sertifikat-body').append($content));
-        groups.pajak.forEach($content => $('#detail-legal-pajak-body').append($content));
-        groups.akad.forEach($content => $('#detail-legal-akad-body').append($content));
-    }
-
-    function buildDetailProductionPanel() {
-        const $produksi = $('#dt-produksi');
-        if ($('#detailProductionAccordion').length) return;
-
-        const $lastUpdate = $('#last_update_produksi').detach();
-        const sections = {
-            progress: $('#dt-fm-prod-progress').children().detach(),
-            dokumentasi: $('#dt-fm-prod-dokumentasi').children().detach(),
-            jalan: $('#dt-fm-prod-jalan').children().detach(),
-            listrik: $('#dt-fm-prod-listrik').children().detach(),
-            air: $('#dt-fm-prod-air').children().detach()
-        };
-
-        $produksi.empty().append($lastUpdate).append(`
-            <div class="detail-production-dashboard mt-1">
-                <div class="detail-progress-card">
-                    <div class="detail-mini-label"><i class="fas fa-chart-line text-primary mr-50"></i> Progres Bangunan</div>
-                    <div class="detail-progress-number"><span id="dt-produksi-progress-summary">0</span>%</div>
-                    <div class="detail-progress-track mt-1">
-                        <div class="detail-progress-fill is-empty" id="dt-produksi-progress-bar"></div>
-                    </div>
-                </div>
-                <div class="detail-mini-card">
-                    <div class="detail-mini-label"><i class="fas fa-hammer text-primary mr-50"></i> Tanggal Bangun</div>
-                    <div class="detail-mini-value" id="dt-produksi-tanggal-bangun">-</div>
-                </div>
-                <div class="detail-mini-card">
-                    <div class="detail-mini-label"><i class="fas fa-check-circle text-success mr-50"></i> Tanggal Selesai</div>
-                    <div class="detail-mini-value" id="dt-produksi-tanggal-selesai">-</div>
-                </div>
-                <div class="detail-mini-card">
-                    <div class="detail-mini-label"><i class="fas fa-bolt text-warning mr-50"></i> Listrik</div>
-                    <div class="detail-mini-value" id="dt-produksi-listrik-summary">-</div>
-                </div>
-                <div class="detail-mini-card">
-                    <div class="detail-mini-label"><i class="fas fa-tint text-info mr-50"></i> Air</div>
-                    <div class="detail-mini-value" id="dt-produksi-air-summary">-</div>
-                </div>
-            </div>
-            <div class="detail-accordion" id="detailProductionAccordion">
-                ${detailAccordionItem('detailProductionAccordion', 'detail-produksi-progress', '<i class="fas fa-tasks text-primary mr-50"></i> Progres & Jadwal', true)}
-                ${detailAccordionItem('detailProductionAccordion', 'detail-produksi-dokumentasi', '<i class="fas fa-camera text-primary mr-50"></i> Dokumentasi')}
-                ${detailAccordionItem('detailProductionAccordion', 'detail-produksi-jalan', '<i class="fas fa-road text-primary mr-50"></i> Jalan')}
-                ${detailAccordionItem('detailProductionAccordion', 'detail-produksi-listrik', '<i class="fas fa-bolt text-warning mr-50"></i> Listrik')}
-                ${detailAccordionItem('detailProductionAccordion', 'detail-produksi-air', '<i class="fas fa-tint text-info mr-50"></i> Air')}
-            </div>
-        `);
-
-        $('#detail-produksi-progress-body').append(sections.progress);
-        $('#detail-produksi-dokumentasi-body').append(sections.dokumentasi);
-        $('#detail-produksi-jalan-body').append(sections.jalan);
-        $('#detail-produksi-listrik-body').append(sections.listrik);
-        $('#detail-produksi-air-body').append(sections.air);
+                </article>
+            `);
+            $timeline.append($cancelStep);
+        } else if (canceled && $cancelStep.length) {
+            $cancelStep.find('.detail-status-step-body').text(format_date_clean(canceled.date));
+        } else if (!canceled && $cancelStep.length) {
+            $cancelStep.remove();
+        }
     }
 
     function bindDetailModalRedesignEvents() {
@@ -1299,6 +2621,19 @@ function lihat_detail() {
                     $("#dt-air_pdam-input_form").removeClass("hidden");
                 }
             });
+
+        $(document)
+            .off('click.detailFinanceToggle', '.detail-finance-toggle-btn, #dt-finance-income-toggle-btn')
+            .on('click.detailFinanceToggle', '.detail-finance-toggle-btn, #dt-finance-income-toggle-btn', function() {
+                const isIncomeBtn = this.id === 'dt-finance-income-toggle-btn';
+                const $tbody = isIncomeBtn
+                    ? $('#dt-finance-income-table tbody')
+                    : $(this).closest('tbody');
+                const rows = $tbody.data('finance-rows') || [];
+                const type = $tbody.data('finance-type') || (isIncomeBtn ? 'income' : 'expense');
+                const expanded = !!$tbody.data('finance-expanded');
+                renderFinanceFlowTable($tbody, rows, type, !expanded);
+            });
     }
 
     function loadPL(pl) {
@@ -1325,7 +2660,53 @@ function lihat_detail() {
         $('#modal_image_lightbox').modal('show');
     });
 
+    function renderDetailBackfillBadge(kavling) {
+        const $badge = $("#detail-backfill-badge");
+        if (!$badge.length) return;
+
+        if (!kavling || Number(kavling.is_selesai_backfill || 0) !== 1) {
+            $badge.prop("hidden", true);
+            $("#dt-backfill_jenis_akad").text("-").removeClass("is-subsidi is-komersil");
+            $("#dt-backfill_tahun").text("-").prop("hidden", true);
+            $("#dt-backfill_catatan").text("").prop("hidden", true);
+            $("#dt-backfill_meta").text("");
+            return;
+        }
+
+        const jenisRaw = String(kavling.backfill_jenis_akad || "").trim().toLowerCase();
+        const isSubsidi = jenisRaw === "subsidi";
+        const isKomersil = jenisRaw === "komersil";
+        const jenisLabel = isSubsidi ? "Akad Subsidi" : (isKomersil ? "Akad Komersil" : "Selesai");
+
+        $("#dt-backfill_jenis_akad")
+            .text(jenisLabel)
+            .removeClass("is-subsidi is-komersil")
+            .addClass(isKomersil ? "is-komersil" : "is-subsidi");
+
+        const tahunVal = kavling.backfill_tahun ? String(kavling.backfill_tahun).trim() : "";
+        if (tahunVal !== "") {
+            $("#dt-backfill_tahun").text("Tahun " + tahunVal).prop("hidden", false);
+        } else {
+            $("#dt-backfill_tahun").text("-").prop("hidden", true);
+        }
+
+        const catatanVal = kavling.backfill_catatan ? String(kavling.backfill_catatan).trim() : "";
+        if (catatanVal !== "") {
+            $("#dt-backfill_catatan").text("Catatan: " + catatanVal).prop("hidden", false);
+        } else {
+            $("#dt-backfill_catatan").text("").prop("hidden", true);
+        }
+
+        const byUser = kavling.backfill_by_username ? String(kavling.backfill_by_username).trim() : "-";
+        const atFormatted = isValidDate(kavling.backfill_at)
+            ? (typeof format_datetime === "function" ? format_datetime(kavling.backfill_at) : String(kavling.backfill_at))
+            : "-";
+        $("#dt-backfill_meta").text("Ditandai oleh " + byUser + " \u00b7 " + atFormatted);
+        $badge.prop("hidden", false);
+    }
+
     function loadKavling(r) {
+        renderDetailBackfillBadge(r ? (r.kavling || null) : null);
         if (r.kavling) {
             setDatePicker(r.kavling.perintah_bangun_tgl, '#dt-st_perintah_bangun_tgl')
             changeVal("#dt-st_perintah_bangun_oleh", r.kavling.username)
@@ -1390,7 +2771,12 @@ function lihat_detail() {
             setDatePicker(mkdt.tgl_harga, "#dt-tgl_harga")
             $("#dt-hargajual").text(num_format(mkdt.harga_jual))
             $("#dt-harga_diskon_hargajual").text(num_format(mkdt.harga_diskon_hargajual))
-            $("#dt-hargajual_net").text(num_format(mkdt.harga_jual_net))
+            const hargaJualNetVal = Number(mkdt.harga_jual_net || 0);
+            $("#dt-hargajual_net").html(
+                hargaJualNetVal === 0
+                    ? `0 <small class="d-block text-warning font-weight-normal" style="font-size:.7rem;">Bernilai 0 &ndash; periksa data</small>`
+                    : num_format(mkdt.harga_jual_net)
+            )
             $("#dt-kpr").text(num_format(mkdt.harga_kpr))
             $("#dt-uang_muka").text(num_format(mkdt.harga_uang_muka))
             $("#dt-harga_diskon_uang_muka").text(num_format(mkdt.harga_diskon_uang_muka))
@@ -1417,11 +2803,12 @@ function lihat_detail() {
             //status
             changeVal('#dt-status_mkdt', mkdt.status_mkdt)
             setDatePicker(mkdt.booking_tgl, '#dt-st_booking_tgl')
-            changeVal('#dt-st_bank', mkdt.bank)
+            const displayBank = mkdt.nama_bank || mkdt.bank || (mkdt.id_bank && mkdt.id_bank != '0' ? mkdt.id_bank : '');
+            changeVal('#dt-st_bank', displayBank)
 
             changeVal('#dt-st_booking_fee', mkdt.booking_fee)
 
-            $("#dt-st_wawancara").prop('checked', mkdt.wawancara)
+            $("#dt-st_wawancara").prop('checked', isTruthyFlag(mkdt.wawancara))
             setDatePicker(mkdt.wawancara_tgl, '#dt-st_wawancara_tgl')
 
             changeVal('#dt-st_harga_kpr', mkdt.harga_kpr)
@@ -1431,7 +2818,7 @@ function lihat_detail() {
             setDatePicker(mkdt.sp3k_tgl, "#dt-st_sp3k_tgl")
             setDatePicker(mkdt.sp3k_tgl_exp, "#dt-st_sp3k_tgl_exp")
 
-            $("#dt-sp3k").prop('checked', mkdt.sp3k == "0" || !mkdt.sp3k ? 0 : 1)
+            $("#dt-sp3k").prop('checked', isTruthyFlag(mkdt.sp3k))
             updateSp3kStatusBadge(mkdt.sp3k)
             updateSp3kExpiryStyle(mkdt.sp3k_tgl_exp)
 
@@ -1470,8 +2857,10 @@ function lihat_detail() {
 
 
 
+            $("#dt-st_akad_indent").prop('checked', isTruthyFlag(mkdt.akad_indent))
+            setDatePicker(mkdt.akad_indent_tgl, '#dt-st_akad_indent_tgl')
             setDatePicker(mkdt.rencana_akad_tgl, '#dt-st_rencana_akad_tgl')
-            $("#dt-st_akad").prop('checked', mkdt.akad == "0" ? 0 : 1)
+            $("#dt-st_akad").prop('checked', isTruthyFlag(mkdt.akad))
             setDatePicker(mkdt.akad_tgl, '#dt-st_akad_tgl')
 
             changeVal("#dt-st_debitur_no", mkdt.debitur_no)
@@ -1631,18 +3020,35 @@ function lihat_detail() {
     function loadProduksi(pr, files) {
         /************************ load produksi ***************************/
         if (pr) {
-            $("#dt-st_0").prop('checked', pr.st_0)
-            $("#dt-st_25").prop('checked', pr.st_25)
-            $("#dt-st_50").prop('checked', pr.st_50)
-            $("#dt-st_75").prop('checked', pr.st_75)
-            $("#dt-st_100").prop('checked', pr.st_100)
-            $("#dt-st_saluran").prop('checked', pr.st_saluran)
-            $("#dt-st_jalan").prop('checked', pr.st_jalan)
-            $("#dt-st_air").prop('checked', pr.st_air)
-            $("#dt-bp").prop('checked', pr.bp)
-            $("#dt-lpa").prop('checked', pr.lpa)
-            $("#dt-slo").prop('checked', pr.slo)
-            $("#dt-sumurbor").prop('checked', pr.sumurbor)
+            const checklistFlags = [
+                isTruthyFlag(pr.st_0),
+                isTruthyFlag(pr.st_25),
+                isTruthyFlag(pr.st_50),
+                isTruthyFlag(pr.st_75),
+                isTruthyFlag(pr.st_100),
+                isTruthyFlag(pr.st_saluran),
+                isTruthyFlag(pr.st_jalan),
+                isTruthyFlag(pr.st_air),
+                isTruthyFlag(pr.slo)
+            ];
+            const checkedCount = checklistFlags.filter(Boolean).length;
+            $("#dt-produksi-checklist-count")
+                .text(`${checkedCount} dari 9`)
+                .toggleClass('badge-success', checkedCount === 9)
+                .toggleClass('badge-secondary', checkedCount !== 9);
+
+            $("#dt-st_0").prop('checked', checklistFlags[0])
+            $("#dt-st_25").prop('checked', checklistFlags[1])
+            $("#dt-st_50").prop('checked', checklistFlags[2])
+            $("#dt-st_75").prop('checked', checklistFlags[3])
+            $("#dt-st_100").prop('checked', checklistFlags[4])
+            $("#dt-st_saluran").prop('checked', checklistFlags[5])
+            $("#dt-st_jalan").prop('checked', checklistFlags[6])
+            $("#dt-st_air").prop('checked', checklistFlags[7])
+            $("#dt-bp").prop('checked', isTruthyFlag(pr.bp))
+            $("#dt-lpa").prop('checked', isTruthyFlag(pr.lpa))
+            $("#dt-slo").prop('checked', checklistFlags[8])
+            $("#dt-sumurbor").prop('checked', isTruthyFlag(pr.sumurbor))
 
             setDatePicker(pr.lpa_tanggal, "#dt-lpa_tanggal")
 
@@ -1683,6 +3089,10 @@ function lihat_detail() {
             )
 
         } else {
+            $("#dt-produksi-checklist-count")
+                .text('0 dari 9')
+                .removeClass('badge-success')
+                .addClass('badge-secondary');
             $("#dt-st_0").prop('checked', false)
             $("#dt-st_25").prop('checked', false)
             $("#dt-st_50").prop('checked', false)
@@ -1734,75 +3144,226 @@ function lihat_detail() {
         /************************ end of produksi ***************************/
     }
     /************************ load bukti bayar pajak  ***************************/
+    function formatDetailPajakRupiah(value) {
+        const num = Number(value || 0);
+        if (!Number.isFinite(num) || num <= 0) return 'Rp 0';
+        return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+    }
+
+    function renderDetailPajakCashoutBadge(block) {
+        const status = block && block.status ? block.status : 'belum_cashout';
+        if (status === 'lunas_cashout') {
+            return '<span class="badge badge-light-success">Lunas CashOut</span>';
+        }
+        if (status === 'sebagian') {
+            return '<span class="badge badge-light-warning">Sebagian CashOut</span>';
+        }
+        return '<span class="badge badge-light-danger">Belum CashOut</span>';
+    }
+
+    function renderDetailPajakCashoutHtml(block, nominalPajak) {
+        if (!nominalPajak || Number(nominalPajak) <= 0) {
+            return '<span class="text-muted">Belum ada nominal pajak</span>';
+        }
+        const b = block || {};
+        const linked = Array.isArray(b.linked_cashouts) ? b.linked_cashouts : [];
+        const vouchersHtml = linked.length
+            ? linked.map(function (vc) {
+                const noVoucher = escapeKavlingHistoryValue(vc.no_voucher || ('#' + (vc.id_cashout || '')));
+                const covered = escapeKavlingHistoryValue(formatDetailPajakRupiah(vc.nominal_covered || 0));
+                return '<span class="badge badge-light-primary mr-25 mb-25" style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">' +
+                    noVoucher + ' (' + covered + ')</span>';
+            }).join('')
+            : '<span class="text-muted small">Belum ada voucher CashOut</span>';
+
+        return '<div class="d-flex align-items-center justify-content-between flex-wrap mb-25" style="gap:.35rem;">' +
+            renderDetailPajakCashoutBadge(b) +
+            '<span class="small text-muted">Tercover: <strong>' + escapeKavlingHistoryValue(formatDetailPajakRupiah(b.total_covered || 0)) + '</strong></span>' +
+            '</div>' +
+            '<div>' + vouchersHtml + '</div>';
+    }
+
+    function renderDetailPajakSummary(pajak) {
+        const $wrap = $('#dt-pajak-summary-wrap');
+        if (!$wrap.length) return;
+
+        if (!pajak || typeof pajak !== 'object') {
+            $wrap.html('<div class="alert alert-light border text-muted mb-1 py-75 px-1 small"><i class="fas fa-info-circle mr-50"></i>Belum ada data pajak (PPh Final 4(2) &amp; PPN) yang diinput untuk kavling ini.</div>');
+            return;
+        }
+
+        const pphCashout = (pajak.cashout && pajak.cashout.pph42) ? pajak.cashout.pph42 : null;
+        const ppnCashout = (pajak.cashout && pajak.cashout.ppn) ? pajak.cashout.ppn : null;
+        const pphTgl = pajak.pph42_tgl_bayar ? (typeof format_date === 'function' ? format_date(pajak.pph42_tgl_bayar) : pajak.pph42_tgl_bayar) : '-';
+        const ppnTgl = pajak.ppn_tgl_bayar ? (typeof format_date === 'function' ? format_date(pajak.ppn_tgl_bayar) : pajak.ppn_tgl_bayar) : '-';
+
+        $wrap.html(`
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="detail-summary-card mb-1">
+                        <div class="detail-status-card-header">
+                            <div class="detail-card-icon"><i class="fas fa-percent"></i></div>
+                            <div class="detail-status-card-title">Ringkasan PPh Final 4(2)</div>
+                        </div>
+                        <div class="detail-highlight-box">
+                            <span class="detail-highlight-label">Nominal PPh 4(2) ${pajak.pph42_tarif_label ? '(' + escapeKavlingHistoryValue(pajak.pph42_tarif_label) + ')' : ''}</span>
+                            <div class="detail-highlight-value">${escapeKavlingHistoryValue(formatDetailPajakRupiah(pajak.pph42_nilai))}</div>
+                        </div>
+                        <div class="detail-info-row">
+                            <div class="detail-info-col">
+                                <span class="detail-info-label">ID Billing</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(pajak.pph42_id_billing || '-')}</div>
+                            </div>
+                            <div class="detail-info-col text-right">
+                                <span class="detail-info-label">NTPN</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(pajak.pph42_ntpn || '-')}</div>
+                            </div>
+                        </div>
+                        <div class="detail-info-row">
+                            <div class="detail-info-col">
+                                <span class="detail-info-label">Tanggal Bayar</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(pphTgl)}</div>
+                            </div>
+                            <div class="detail-info-col text-right">
+                                <span class="detail-info-label">Keterangan</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(pajak.pph42_keterangan || '-')}</div>
+                            </div>
+                        </div>
+                        <div class="detail-info-row mb-0">
+                            <div class="detail-info-col w-100">
+                                <span class="detail-info-label d-block mb-25">Status CashOut Keuangan</span>
+                                ${renderDetailPajakCashoutHtml(pphCashout, pajak.pph42_nilai)}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="detail-summary-card mb-1">
+                        <div class="detail-status-card-header">
+                            <div class="detail-card-icon"><i class="fas fa-file-invoice"></i></div>
+                            <div class="detail-status-card-title">Ringkasan PPN</div>
+                        </div>
+                        <div class="detail-highlight-box">
+                            <span class="detail-highlight-label">Nominal PPN ${pajak.ppn_tarif_label ? '(' + escapeKavlingHistoryValue(pajak.ppn_tarif_label) + ')' : ''}</span>
+                            <div class="detail-highlight-value">${escapeKavlingHistoryValue(formatDetailPajakRupiah(pajak.ppn_nilai))}</div>
+                        </div>
+                        <div class="detail-info-row">
+                            <div class="detail-info-col">
+                                <span class="detail-info-label">No. Faktur</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(pajak.ppn_no_faktur || '-')}</div>
+                            </div>
+                            <div class="detail-info-col text-right">
+                                <span class="detail-info-label">ID Billing</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(pajak.ppn_id_billing || '-')}</div>
+                            </div>
+                        </div>
+                        <div class="detail-info-row">
+                            <div class="detail-info-col">
+                                <span class="detail-info-label">NTPN</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(pajak.ppn_ntpn || '-')}</div>
+                            </div>
+                            <div class="detail-info-col text-right">
+                                <span class="detail-info-label">Tanggal Bayar</span>
+                                <div class="detail-info-value">${escapeKavlingHistoryValue(ppnTgl)}</div>
+                            </div>
+                        </div>
+                        <div class="detail-info-row mb-0">
+                            <div class="detail-info-col w-100">
+                                <span class="detail-info-label d-block mb-25">Status CashOut Keuangan</span>
+                                ${renderDetailPajakCashoutHtml(ppnCashout, pajak.ppn_nilai)}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `);
+    }
+
+    function renderBuktiBayarList(items, targetSelector) {
+        const list = Array.isArray(items) ? items : [];
+        if (!list.length) {
+            $(targetSelector).html('<div class="text-muted small py-50">Belum ada bukti.</div>');
+            return;
+        }
+        let html = '';
+        $.each(list, function(i, v) {
+            const rawUrl = (v && (v.access_url || (v.id ? file_url('file_upload', v.id) : ''))) || '';
+            const href = rawUrl ? resolveFileHref(rawUrl) : '';
+            const hasValidHref = !!href && href.indexOf('not_found') === -1;
+            const previewHtml = hasValidHref
+                ? `<a class="detail-file-preview" href="${detailEscapeAttr(href)}" target="_blank"><embed src="${detailEscapeAttr(href)}" class="files-here dt-cl-ktp_here"></a>`
+                : `<div class="detail-file-preview d-flex align-items-center justify-content-center text-muted small">Preview tidak tersedia</div>`;
+            const actionHtml = hasValidHref
+                ? `<a href="${detailEscapeAttr(href)}" class="btn btn-outline-primary btn-sm" target="_blank"><i class="fas fa-external-link-alt"></i> Lihat</a>`
+                : '';
+
+            html += `
+                <div class="detail-file-tile">
+                    ${previewHtml}
+                    <div class="detail-file-body">
+                        <div class="detail-file-title">Bukti pembayaran ${detailEscapeHtml((v && v.default_filename) || '')}</div>
+                        <div class="detail-file-meta">${detailEscapeHtml((v && v.keterangan) || '-')}</div>
+                        <div class="detail-file-meta">Diunggah ${detailEscapeHtml(v && v.upload_at ? format_datetime(v.upload_at) : '-')} (${detailEscapeHtml((v && v.uupload_by) || '-')})</div>
+                        ${actionHtml ? `<div class="detail-file-action">${actionHtml}</div>` : ''}
+                    </div>
+                </div>
+            `;
+        });
+        $(targetSelector).html(html);
+    }
+
     function loadBuktiBayarPajak(r) {
-
-        let dv = ''
-        $.each(r.file_pph, function(i, v) {
-            const href = v.access_url || file_url('file_upload', v.id);
-            dv += `
-                <div class="detail-file-tile">
-                    <a class="detail-file-preview" href="${href}" target="_blank">
-                        <embed src="${href}" class="files-here dt-cl-ktp_here">
-                    </a>
-                    <div class="detail-file-body">
-                        <div class="detail-file-title">Bukti pembayaran ${v.default_filename}</div>
-                        <div class="detail-file-meta">${v.keterangan || '-'}</div>
-                        <div class="detail-file-meta">Diunggah ${format_datetime(v.upload_at)} (${v.uupload_by || '-'})</div>
-                        <div class="detail-file-action">
-                            <a href="${href}" class="btn btn-outline-primary btn-sm" target="_blank">
-                                <i class="fas fa-external-link-alt"></i> Lihat
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                 `;
-        });
-        $("#dt-file_pph42-here").html(dv)
-
-        dv = '';
-        $.each(r.file_ppn, function(i, v) {
-            const href = v.access_url || file_url('file_upload', v.id);
-            dv += `
-                <div class="detail-file-tile">
-                    <a class="detail-file-preview" href="${href}" target="_blank">
-                        <embed src="${href}" class="files-here dt-cl-ktp_here">
-                    </a>
-                    <div class="detail-file-body">
-                        <div class="detail-file-title">Bukti pembayaran ${v.default_filename}</div>
-                        <div class="detail-file-meta">${v.keterangan || '-'}</div>
-                        <div class="detail-file-meta">Diunggah ${format_datetime(v.upload_at)} (${v.uupload_by || '-'})</div>
-                        <div class="detail-file-action">
-                            <a href="${href}" class="btn btn-outline-primary btn-sm" target="_blank">
-                                <i class="fas fa-external-link-alt"></i> Lihat
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                 `;
-        });
-        $("#dt-file_ppn-here").html(dv)
-
+        renderDetailPajakSummary(r ? r.pajak : null);
+        renderBuktiBayarList(r ? r.file_pph : [], "#dt-file_pph42-here");
+        renderBuktiBayarList(r ? r.file_ppn : [], "#dt-file_ppn-here");
     }
 
     function loadCashOut(d) {
         let total = 0;
         const rows = Array.isArray(d) ? d : [];
-        $("#dt-cashout-table tbody").html("");
+        const $tbody = $("#dt-cashout-table tbody");
+        $tbody.empty();
 
-        if (rows.length == 0) {
-            $("#dt-cashout-table tbody").html(`<tr><td colspan='4' class='text-center'>Data tidak ditemukan</td></tr>`)
+        if (rows.length === 0) {
+            $tbody.html(`<tr><td colspan='4' class='text-center'>Data tidak ditemukan</td></tr>`);
         }
 
         $.each(rows, function(i, val) {
-            total += detailMoneyValue(val.nominal);
-            let row = `
+            const safeVal = val || {};
+            total += detailMoneyValue(safeVal.nominal);
+            const meta = buildDetailCashoutMeta(safeVal);
+            const itemSublines = [];
+            if (meta.coaBiaya) {
+                itemSublines.push(`<div class="detail-finance-breakdown-item"><strong>COA Biaya:</strong> <span>${detailEscapeHtml(meta.coaBiaya)}</span></div>`);
+            }
+            if (meta.coaKas) {
+                itemSublines.push(`<div class="detail-finance-breakdown-item"><strong>Kas/Bank:</strong> <span>${detailEscapeHtml(meta.coaKas)}</span></div>`);
+            }
+
+            const ketLines = [];
+            if (detailHasValue(safeVal.penerima)) {
+                ketLines.push(`<div class="detail-finance-breakdown-item"><strong>Penerima:</strong> <span>${detailEscapeHtml(safeVal.penerima)}</span></div>`);
+            }
+            ketLines.push(`<div>${detailEscapeHtml(safeVal.keterangan)}</div>`);
+            if (meta.lampiranHtml) {
+                ketLines.push(meta.lampiranHtml);
+            }
+
+            const nominalHtml = meta.kavlingCount > 1 && detailHasValue(safeVal.total_header)
+                ? `<div>${detailRupiah(safeVal.nominal)}</div><div class="detail-finance-breakdown-amount small">Total Voucher: ${detailRupiah(safeVal.total_header)}</div>`
+                : detailRupiah(safeVal.nominal);
+
+            $tbody.append(`
         <tr>
-            <td>${val.item}</td>
-            <td>${format_date(val.tanggal_bayar) ?? "-"}</td>
-            <td>${num_format(val.nominal) ?? "0"}</td>
-            <td>${val.keterangan ?? "-"}</td>
-        </tr>`;
-            $("#dt-cashout-table tbody").append(row);
+            <td>
+                <div class="detail-finance-label-main">${detailEscapeHtml(safeVal.item)}</div>
+                ${meta.badgesHtml}
+                ${itemSublines.length ? `<div class="detail-finance-breakdown">${itemSublines.join('')}</div>` : ''}
+            </td>
+            <td>${safeVal.tanggal_bayar ? detailEscapeHtml(format_date(safeVal.tanggal_bayar)) : '-'}</td>
+            <td class="text-right">${nominalHtml}</td>
+            <td>${ketLines.join('')}</td>
+        </tr>`);
         });
 
         $("#dt-cashout-summary-total").text(detailRupiah(total));
@@ -1821,50 +3382,125 @@ function lihat_detail() {
         $("#dt-finance-income-count").text(`${incomeRows.length} transaksi`);
         $("#dt-finance-expense-count").text(`${expenseRows.length} transaksi`);
 
-        renderFinanceFlowTable("#dt-finance-income-table tbody", incomeRows, 'income');
-        renderFinanceFlowTable("#dt-finance-expense-table tbody", expenseRows, 'expense');
+        renderFinanceFlowTable("#dt-finance-income-table tbody", incomeRows, 'income', false);
+        renderFinanceFlowTable("#dt-finance-expense-table tbody", expenseRows, 'expense', false);
     }
 
-    function renderFinanceFlowTable(target, rows, type) {
-        const $tbody = $(target);
-        $tbody.empty();
+    const FINANCE_FLOW_PREVIEW_LIMIT = 10;
 
-        if (!rows.length) {
-            $tbody.html(`<tr><td colspan="3" class="text-center">Data tidak ditemukan</td></tr>`);
+    function renderFinanceFlowTable(target, rows, type, isExpanded = false) {
+        const $tbody = $(target);
+        const list = Array.isArray(rows) ? rows : [];
+        $tbody
+            .data('finance-rows', list)
+            .data('finance-type', type)
+            .data('finance-expanded', !!isExpanded)
+            .empty();
+
+        if (!list.length) {
+            if (type === 'income') {
+                $('#dt-finance-income-toggle-wrap').addClass('d-none');
+            }
+            const emptyMsg = type === 'expense' ? 'Belum ada transaksi cash out.' : 'Belum ada transaksi cash in.';
+            $tbody.html(`<tr><td colspan="3" class="text-muted">${emptyMsg}</td></tr>`);
             return;
         }
 
-        rows.slice(0, 10).forEach(function(row) {
-            const date = row.tanggal_transaksi || row.tanggal_bayar;
-            const label = row.label || row.item;
-            const breakdown = type === 'income' && Array.isArray(row.breakdown)
-                ? row.breakdown
-                : [];
-            const breakdownHtml = breakdown.map(function(item) {
-                return `
-                    <div class="detail-finance-breakdown-item">
-                        <span class="detail-finance-breakdown-amount">${detailRupiah(item.nominal)}</span>
-                        <span aria-hidden="true">&middot;</span>
-                        <span>${detailEscapeHtml(item.label)}</span>
-                    </div>
-                `;
-            }).join('');
-            const labelHtml = type === 'income'
-                ? `
+        const hasMoreThanLimit = list.length > FINANCE_FLOW_PREVIEW_LIMIT;
+        const visibleRows = (hasMoreThanLimit && !isExpanded)
+            ? list.slice(0, FINANCE_FLOW_PREVIEW_LIMIT)
+            : list;
+
+        visibleRows.forEach(function(row) {
+            const safeRow = row || {};
+            const date = safeRow.tanggal_transaksi || safeRow.tanggal_bayar || safeRow.tanggal;
+            const label = safeRow.label || safeRow.item;
+            let labelHtml = '';
+
+            if (type === 'income') {
+                const breakdown = Array.isArray(safeRow.breakdown) ? safeRow.breakdown : [];
+                const breakdownHtml = breakdown.map(function(item) {
+                    return `
+                        <div class="detail-finance-breakdown-item">
+                            <span class="detail-finance-breakdown-amount">${detailRupiah(item.nominal)}</span>
+                            <span aria-hidden="true">&middot;</span>
+                            <span>${detailEscapeHtml(item.label)}</span>
+                        </div>
+                    `;
+                }).join('');
+                labelHtml = `
                     <div class="detail-finance-label">
                         <div class="detail-finance-label-main">${detailEscapeHtml(label)}</div>
                         ${breakdownHtml ? `<div class="detail-finance-breakdown">${breakdownHtml}</div>` : ''}
                     </div>
-                `
-                : detailEscapeHtml(label);
+                `;
+            } else {
+                const meta = buildDetailCashoutMeta(safeRow);
+                const detailLines = [];
+                if (meta.coaBiaya) {
+                    detailLines.push(`<div class="detail-finance-breakdown-item"><strong>COA Biaya:</strong> <span>${detailEscapeHtml(meta.coaBiaya)}</span></div>`);
+                }
+                if (meta.coaKas) {
+                    detailLines.push(`<div class="detail-finance-breakdown-item"><strong>Kas/Bank:</strong> <span>${detailEscapeHtml(meta.coaKas)}</span></div>`);
+                }
+                if (detailHasValue(safeRow.penerima)) {
+                    detailLines.push(`<div class="detail-finance-breakdown-item"><strong>Penerima:</strong> <span>${detailEscapeHtml(safeRow.penerima)}</span></div>`);
+                }
+                if (detailHasValue(safeRow.keterangan)) {
+                    detailLines.push(`<div class="detail-finance-breakdown-item"><strong>Ket:</strong> <span>${detailEscapeHtml(safeRow.keterangan)}</span></div>`);
+                }
+                if (meta.kavlingCount > 1 && detailHasValue(safeRow.total_header)) {
+                    detailLines.push(`<div class="detail-finance-breakdown-item"><span class="detail-finance-breakdown-amount">Total Voucher: ${detailRupiah(safeRow.total_header)}</span></div>`);
+                }
+                if (meta.lampiranHtml) {
+                    detailLines.push(meta.lampiranHtml);
+                }
+                labelHtml = `
+                    <div class="detail-finance-label">
+                        <div class="detail-finance-label-main">${detailEscapeHtml(label)}</div>
+                        ${meta.badgesHtml}
+                        ${detailLines.length ? `<div class="detail-finance-breakdown">${detailLines.join('')}</div>` : ''}
+                    </div>
+                `;
+            }
+
             $tbody.append(`
                 <tr>
-                    <td>${date ? format_date(date) : '-'}</td>
+                    <td>${date ? detailEscapeHtml(format_date(date)) : '-'}</td>
                     <td>${labelHtml}</td>
-                    <td class="text-right">${detailRupiah(row.nominal)}</td>
+                    <td class="text-right">${detailRupiah(safeRow.nominal)}</td>
                 </tr>
             `);
         });
+
+        if (type === 'income') {
+            const $toggleWrap = $('#dt-finance-income-toggle-wrap');
+            const $toggleBtn = $('#dt-finance-income-toggle-btn');
+            if (hasMoreThanLimit) {
+                const hiddenRows = list.slice(FINANCE_FLOW_PREVIEW_LIMIT);
+                const hiddenTotal = hiddenRows.reduce((acc, r) => acc + detailMoneyValue(r && r.nominal), 0);
+                const btnLabel = isExpanded
+                    ? `Tampilkan ringkas (${FINANCE_FLOW_PREVIEW_LIMIT})`
+                    : `Tampilkan ${hiddenRows.length} transaksi lainnya (${detailRupiah(hiddenTotal)})`;
+                $toggleBtn.text(btnLabel);
+                $toggleWrap.removeClass('d-none');
+            } else {
+                $toggleWrap.addClass('d-none');
+            }
+        } else if (hasMoreThanLimit) {
+            const toggleLabel = isExpanded
+                ? `Tampilkan Ringkas (${FINANCE_FLOW_PREVIEW_LIMIT})`
+                : `Tampilkan Semua (${list.length})`;
+            $tbody.append(`
+                <tr class="detail-finance-toggle-row">
+                    <td colspan="3" class="text-center">
+                        <button type="button" class="btn btn-outline-primary btn-sm detail-finance-toggle-btn" data-finance-type="${detailEscapeAttr(type)}">
+                            ${toggleLabel}
+                        </button>
+                    </td>
+                </tr>
+            `);
+        }
     }
 
     function loadBayarProduksi(bprod) {
@@ -1886,3 +3522,12 @@ function lihat_detail() {
             `);
         });
     }
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+        isValidDate,
+        format_date_clean,
+        resolveMkdtStatusInfo,
+        renderKavlingTimeline
+    };
+}

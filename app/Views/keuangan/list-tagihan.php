@@ -8,6 +8,7 @@
 <link rel="stylesheet" type="text/css" href="<?= base_url() ?>assets/css/richtext.min.css">
 <link rel="stylesheet" type="text/css"
   href="<?= base_url() ?>app-assets/vendors/css/pickers/flatpickr/flatpickr.min.css">
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/booking-fee.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/booking-fee.css') ?>">
 <script>
   var csrfName = '<?= csrf_token() ?>';
   var csrfHash = '<?= csrf_hash() ?>';
@@ -366,6 +367,11 @@
                   <i class="fas fa-envelope-open-text mr-50"></i> RIWAYAT SURAT TAGIHAN
                 </a>
               </li>
+              <li class="nav-item">
+                <a class="nav-link font-weight-bold" id="tab_booking_terverifikasi-tab" data-toggle="tab" href="#tab_booking_terverifikasi" role="tab" aria-selected="false">
+                  <i class="fas fa-check-double mr-50"></i> BOOKING FEE TERVERIFIKASI
+                </a>
+              </li>
             </ul>
           </div>
         </div>
@@ -554,6 +560,38 @@
             </div>
           </div>
           <!-- END TAB 3 -->
+
+          <!-- TAB 4: BOOKING FEE TERVERIFIKASI -->
+          <div class="tab-pane" id="tab_booking_terverifikasi" role="tabpanel" aria-labelledby="tab_booking_terverifikasi-tab">
+            <div class="card mb-1">
+              <div class="card-header booking-verified-header py-75 px-1">
+                <div>
+                  <h5 class="list-tagihan-title mb-0"><i class="fas fa-check-double text-primary mr-50"></i> Booking Fee Terverifikasi</h5>
+                  <p class="booking-verified-subtitle">Daftar transaksi yang booking fee-nya sudah diverifikasi Keuangan. Gunakan tombol Batalkan untuk membuka kunci verifikasi.</p>
+                </div>
+                <button type="button" class="btn btn-outline-primary btn-sm waves-effect" id="btn_refresh_booking_terverifikasi" title="Refresh Data">
+                  <i class="fas fa-sync-alt mr-25"></i> Refresh
+                </button>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-datatable p-50">
+                <table id="table_booking_terverifikasi" class="table compact w-100">
+                  <thead>
+                    <tr>
+                      <th class="text-center" width="5%">No</th>
+                      <th class="text-left" width="32%">Konsumen &amp; Unit</th>
+                      <th class="text-left" width="23%">Booking Fee</th>
+                      <th class="text-left" width="22%">Verifikasi</th>
+                      <th class="text-center" width="18%">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <!-- END TAB 4 -->
         </div>
       </div>
     </div>
@@ -656,6 +694,7 @@
 
 <script src="<?= base_url() ?>assets/js/jquery.richtext.min.js"></script>
 <script src="<?= base_url() ?>assets/js/tagihan-bayar-modal.js?v=<?= filemtime(FCPATH.'assets/js/tagihan-bayar-modal.js') ?>"></script>
+<script src="<?= base_url('assets/js/keuangan/booking-verified.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/keuangan/booking-verified.js') ?>"></script>
 <script>
   window.canCreateTagihan = <?= (function_exists('in_groups') && in_groups(['1', '3'])) ? 'true' : 'false' ?>;
 </script>
@@ -675,6 +714,7 @@
   });
 
   let listTagihanTable = null;
+  let riwayatBayarTable = null;
   let tagihanDetailCache = {};
 
   function isi_data(keepModalOpen = false) {
@@ -683,34 +723,74 @@
     }
     tagihanDetailCache = {};
     if (listTagihanTable) listTagihanTable.ajax.reload(null, false);
+    if (riwayatBayarTable) riwayatBayarTable.ajax.reload(null, false);
+    if (window.BookingVerifiedTab && typeof window.BookingVerifiedTab.reload === "function") {
+      window.BookingVerifiedTab.reload();
+    }
   }
+
+  window.refreshTagihanList = function(keepModalOpen = false) {
+    isi_data(keepModalOpen);
+  };
 
   function formatTagihanChild(data) {
     if (!Array.isArray(data) || data.length === 0) {
       return '<div class="tagihan-child-wrap"><div class="tagihan-child-empty">Tidak ada detail tagihan.</div></div>';
     }
 
-    let total = 0;
+    let totalNominal = 0;
+    let totalTerbayar = 0;
+    let totalSisa = 0;
+
     const rows = data.map((item, index) => {
       const nominal = keuToNumber(item.nominal);
-      const isVoid = parseInt(item.is_void || 0) === 1;
-      if (!isVoid) total += nominal;
-      const isPaid = parseInt(item.sudah_dibayar || 0) === 1;
-      const badge = isVoid
-        ? `<span class="badge badge-secondary" title="${keuEscapeAttribute(item.void_reason || "")}">VOID</span>`
-        : (isPaid ? '<span class="badge badge-success">LUNAS</span>' : '<span class="badge badge-warning">BELUM LUNAS</span>');
+      const isVoid = parseInt(item.is_void || 0, 10) === 1;
+      const isPaid = parseInt(item.sudah_dibayar || 0, 10) === 1;
+      const terbayar = isVoid
+        ? 0
+        : (item.nominal_terbayar !== undefined && item.nominal_terbayar !== null
+            ? keuToNumber(item.nominal_terbayar)
+            : (isPaid ? nominal : 0));
+      const sisa = isVoid
+        ? 0
+        : (item.sisa_tagihan !== undefined && item.sisa_tagihan !== null
+            ? keuToNumber(item.sisa_tagihan)
+            : Math.max(0, nominal - terbayar));
+      const statusBayar = isVoid
+        ? 'void'
+        : (item.status_bayar || (isPaid || sisa <= 0.01 ? 'lunas' : (terbayar > 0.01 ? 'parsial' : 'belum')));
+
+      if (!isVoid) {
+        totalNominal += nominal;
+        totalTerbayar += terbayar;
+        totalSisa += sisa;
+      }
+
+      let badge = '';
+      if (statusBayar === 'void') {
+        badge = `<span class="badge badge-secondary" title="${keuEscapeAttribute(item.void_reason || "")}">VOID</span>`;
+      } else if (statusBayar === 'lunas') {
+        badge = '<span class="badge badge-success">LUNAS</span>';
+      } else if (statusBayar === 'parsial') {
+        badge = '<span class="badge badge-info">PARSIAL</span>';
+      } else {
+        badge = '<span class="badge badge-warning">BELUM LUNAS</span>';
+      }
+
       const voidReason = isVoid && item.void_reason
         ? `<br><small class="text-danger">Alasan void: ${keuEscapeHtml(item.void_reason)}</small>`
         : "";
 
       return `
         <tr${isVoid ? ' class="text-muted"' : ""}>
-          <td>${index + 1}</td>
+          <td class="text-center">${index + 1}</td>
           <td>${keuEscapeHtml(item.berita_acara || "-")}${voidReason}</td>
-          <td>${format_date(item.jatuh_tempo_tgl) || "-"}</td>
-          <td>${keuEscapeHtml(item.status || "-")}</td>
+          <td class="text-center">${format_date(item.jatuh_tempo_tgl) || "-"}</td>
+          <td class="text-center">${keuEscapeHtml(item.status || "-")}</td>
           <td class="text-right">Rp ${num_format(nominal)}</td>
-          <td>${badge}</td>
+          <td class="text-right text-success">Rp ${num_format(terbayar)}</td>
+          <td class="text-right font-weight-bold ${sisa > 0.01 ? 'text-danger' : 'text-muted'}">Rp ${num_format(sisa)}</td>
+          <td class="text-center">${badge}</td>
         </tr>`;
     }).join("");
 
@@ -719,23 +799,24 @@
         <div class="table-responsive">
           <table class="table table-sm table-bordered tagihan-child-table">
             <thead>
-                <tr>
-                  <th class="text-center" id="tb-NO" width="5%">No</th>
-                  <th class="text-left" style="text-align: left !important;" width="20%">KONSUMEN</th>
-                  <th class="text-center" id="tb-TYPE" width="10%">TYPE</th>
-                  <th class="text-center" width="10%">SKEMA</th>
-                  <th class="text-center" id="tb-JATUH_TEMPO" width="15%">JATUH TEMPO</th>
-                  <th class="text-right" id="tb-TOTAL_TAGIHAN" width="10%">TOTAL</th>
-                  <th class="text-right" id="tb-SUDAH_BAYAR" width="10%">SUDAH BAYAR</th>
-                  <th class="text-right font-weight-bolder" style="font-weight: 800 !important; color: #000;" id="tb-SISA_TAGIHAN" width="10%">SISA</th>
-                  <th class="text-center" id="tb-AKSI" width="10%">AKSI</th>
-                </tr>
-              </thead>
+              <tr>
+                <th class="text-center" width="5%">No</th>
+                <th class="text-left">Tagihan</th>
+                <th class="text-center">Jatuh Tempo</th>
+                <th class="text-center">Jenis</th>
+                <th class="text-right">Nominal</th>
+                <th class="text-right">Terbayar</th>
+                <th class="text-right">Sisa</th>
+                <th class="text-center">Status</th>
+              </tr>
+            </thead>
             <tbody>${rows}</tbody>
             <tfoot>
               <tr>
-                <th colspan="4">Total</th>
-                <th class="text-right">Rp ${num_format(total)}</th>
+                <th colspan="4" class="text-right">Total</th>
+                <th class="text-right">Rp ${num_format(totalNominal)}</th>
+                <th class="text-right text-success">Rp ${num_format(totalTerbayar)}</th>
+                <th class="text-right text-danger">Rp ${num_format(totalSisa)}</th>
                 <th></th>
               </tr>
             </tfoot>
@@ -1110,18 +1191,34 @@
           let itemsHtml = '';
           if (r.success === true && Array.isArray(r.data) && r.data.length > 0) {
             r.data.forEach(function(item) {
-              const isVoid = parseInt(item.is_void || 0) === 1;
-              const isPaid = parseInt(item.sudah_dibayar || 0) === 1;
-              
+              const nominal = keuToNumber(item.nominal);
+              const isVoid = parseInt(item.is_void || 0, 10) === 1;
+              const isPaid = parseInt(item.sudah_dibayar || 0, 10) === 1;
+              const terbayar = isVoid
+                ? 0
+                : (item.nominal_terbayar !== undefined && item.nominal_terbayar !== null
+                    ? keuToNumber(item.nominal_terbayar)
+                    : (isPaid ? nominal : 0));
+              const sisa = isVoid
+                ? 0
+                : (item.sisa_tagihan !== undefined && item.sisa_tagihan !== null
+                    ? keuToNumber(item.sisa_tagihan)
+                    : Math.max(0, nominal - terbayar));
+              const statusBayar = isVoid
+                ? 'void'
+                : (item.status_bayar || (isPaid || sisa <= 0.01 ? 'lunas' : (terbayar > 0.01 ? 'parsial' : 'belum')));
+
               let statusBadge = '';
-              if (isVoid) {
+              if (statusBayar === 'void') {
                 statusBadge = '<span class="badge badge-light-secondary" title="' + keuEscapeAttribute(item.void_reason || "") + '">VOID</span>';
-              } else if (isPaid) {
+              } else if (statusBayar === 'lunas') {
                 statusBadge = '<span class="badge badge-light-success">LUNAS</span>';
+              } else if (statusBayar === 'parsial') {
+                statusBadge = '<span class="badge badge-light-info">PARSIAL</span>';
               } else {
                 statusBadge = '<span class="badge badge-light-warning">BELUM LUNAS</span>';
               }
-              
+
               let voidReasonHtml = (isVoid && item.void_reason)
                 ? `<div class="small text-danger mt-25">Alasan void: ${keuEscapeHtml(item.void_reason)}</div>`
                 : '';
@@ -1139,10 +1236,20 @@
                         ${statusBadge}
                       </div>
                     </div>
-                    
-                    <div class="d-flex justify-content-between align-items-center mt-75 pt-50 border-top">
-                      <span class="text-muted font-small-2">Nominal</span>
-                      <span class="font-weight-bolder text-dark font-small-3">Rp ${num_format(item.nominal)}</span>
+
+                    <div class="mt-75 pt-50 border-top">
+                      <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted font-small-2">Nominal</span>
+                        <span class="font-weight-bold text-dark font-small-3">Rp ${num_format(nominal)}</span>
+                      </div>
+                      <div class="d-flex justify-content-between align-items-center mt-25">
+                        <span class="text-muted font-small-2">Terbayar</span>
+                        <span class="font-weight-bold text-success font-small-3">Rp ${num_format(terbayar)}</span>
+                      </div>
+                      <div class="d-flex justify-content-between align-items-center mt-25">
+                        <span class="text-muted font-small-2">Sisa</span>
+                        <span class="font-weight-bolder ${sisa > 0.01 ? 'text-danger' : 'text-muted'} font-small-3">Rp ${num_format(sisa)}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1205,7 +1312,7 @@
     });
 
     //on chnage search
-    $(".dataTables_filter input")
+    $("#data_table_filter input")
       .off()
       .on('change', function(e) {
         listTagihanTable.search(this.value).draw();
@@ -1298,6 +1405,7 @@
     $("#btn_terapkan_filter").on("click", function(e) {
       tagihanDetailCache = {};
       listTagihanTable.draw();
+      if (window.BookingVerifiedTab) window.BookingVerifiedTab.reload(true);
       $("#filterModal").modal("hide");
     });
 
@@ -1355,6 +1463,7 @@
         
         tagihanDetailCache = {};
         listTagihanTable.draw();
+        if (window.BookingVerifiedTab) window.BookingVerifiedTab.reload(true);
         $("#filterModal").modal("hide");
     });
 
@@ -1372,7 +1481,7 @@
           is_kpr: $("#is_kpr").val(),
           booking_tgl_range: $("#booking_tgl_range").val(),
           jatuh_tempo_tgl_range: $("#jatuh_tempo_tgl_range").val(),
-          search_value: $('.dataTables_filter input').val()
+          search_value: $('#data_table_filter input').val()
         },
         dataType: "json",
         beforeSend: function() {
@@ -1412,7 +1521,6 @@
     // ========================================================
     let riwayatBayarTableLoaded = false;
     let riwayatSuratTableLoaded = false;
-    let riwayatBayarTable = null;
     let riwayatSuratTable = null;
 
     $('a[data-toggle="tab"]').on('shown.bs.tab', function(e) {
@@ -1430,6 +1538,11 @@
           riwayatSuratTableLoaded = true;
         } else if (riwayatSuratTable) {
           riwayatSuratTable.columns.adjust();
+        }
+      } else if (target === '#tab_booking_terverifikasi') {
+        if (window.BookingVerifiedTab) {
+          window.BookingVerifiedTab.init();
+          window.BookingVerifiedTab.adjust();
         }
       } else if (target === '#tab_tagihan') {
         if (listTagihanTable) {
@@ -1558,8 +1671,12 @@
                   showConfirmButton: false,
                   timer: 1500
                 });
+                tagihanDetailCache = {};
                 if (riwayatBayarTable) riwayatBayarTable.ajax.reload(null, false);
                 if (listTagihanTable) listTagihanTable.ajax.reload(null, false);
+                if (window.BookingVerifiedTab && typeof window.BookingVerifiedTab.reload === "function") {
+                  window.BookingVerifiedTab.reload();
+                }
               } else {
                 Swal.fire({
                   icon: "error",

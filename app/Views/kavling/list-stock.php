@@ -1,3 +1,4 @@
+<!-- TODO(follow-up): migrate /mkdt/getListStock AJAX call to /api/mkdt/stock/list?format=raw -->
 <link rel="stylesheet" type="text/css" href="<?= base_url() ?>/app-assets/vendors/css/tables/datatable/dataTables.bootstrap4.min.css">
 <link rel="stylesheet" type="text/css" href="<?= base_url() ?>/app-assets/vendors/css/tables/datatable/responsive.bootstrap4.min.css">
 <link rel="stylesheet" type="text/css" href="<?= base_url() ?>/app-assets/vendors/css/tables/datatable/buttons.bootstrap4.min.css">
@@ -241,7 +242,6 @@ if (!empty($roles)) {
       data2: {
         harga_akhir: row.harga_akhir || row.id_hargajual || "-",
         id_hargajual: row.id_hargajual || row.harga_akhir || "-",
-        id_komplain: row.id_komplain || null,
         no_tipe_rumah: row.no_tipe_rumah || '',
         tipe_rumah: row.tipe_rumah || '',
         harga_akhir_tgl: row.harga_akhir_tgl || '',
@@ -658,9 +658,6 @@ if (in_array($role_id, [6, 1])) {
 }
 if (in_array($role_id, [7, 1])) {
   echo view('siteplan/produksi');
-}
-if (in_array($role_id, [8, 1])) {
-  echo view('siteplan/sales');
 }
 if (in_array($role_id, [5, 1])) {
   echo view('siteplan/legal');

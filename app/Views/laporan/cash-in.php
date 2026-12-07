@@ -146,50 +146,7 @@
 </div>
 
 <style>
-    <?= view('siteplan/partials/modal_detail_styles') ?>@media (max-width: 1199.98px) {
-        #modal_detail .detail-kavling-layout {
-            flex-wrap: wrap;
-        }
-
-        #modal_detail .detail-kavling-sidebar,
-        #modal_detail .detail-kavling-content {
-            flex: 0 0 100%;
-            max-width: 100%;
-        }
-
-        #modal_detail .detail-kavling-sidebar {
-            position: static;
-        }
-    }
-
-    @media (max-width: 767.98px) {
-        #modal_detail .modal-dialog {
-            max-width: calc(100vw - 12px);
-            margin: .5rem auto;
-        }
-
-        #modal_detail .modal-body {
-            max-height: calc(100vh - 5.5rem);
-            padding: .75rem;
-        }
-
-        #modal_detail .nav-pills {
-            flex-direction: row !important;
-            flex-wrap: nowrap;
-            overflow-x: auto;
-            padding-bottom: .25rem;
-        }
-
-        #modal_detail .detail-dashboard-grid,
-        #modal_detail .detail-card-grid,
-        #modal_detail .detail-production-dashboard {
-            grid-template-columns: 1fr;
-        }
-
-        #modal_detail .card-body {
-            padding: .85rem;
-        }
-    }
+    <?= view('siteplan/partials/modal_detail_styles') ?>
 </style>
 <link rel="stylesheet" type="text/css" href="<?= base_url('app-assets/vendors/css/extensions/sweetalert2.min.css') ?>">
 

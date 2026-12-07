@@ -2,17 +2,14 @@
 
 namespace App\Services;
 
-use RuntimeException;
+/**
+ * Backward compatibility shim (class alias).
+ * Canonical class: App\Services\Auth\DeviceManagementException
+ */
+if (! class_exists(DeviceManagementException::class, false)) {
+    class_exists(\App\Services\Auth\DeviceManagementException::class);
 
-class DeviceManagementException extends RuntimeException
-{
-    public function __construct(string $message, private readonly int $httpStatus)
-    {
-        parent::__construct($message);
-    }
-
-    public function statusCode(): int
-    {
-        return $this->httpStatus;
+    if (! class_exists(DeviceManagementException::class, false)) {
+        class_alias(\App\Services\Auth\DeviceManagementException::class, DeviceManagementException::class);
     }
 }

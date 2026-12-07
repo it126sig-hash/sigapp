@@ -6,6 +6,13 @@ use CodeIgniter\Model;
 
 class CashoutSubkonDetailModel extends Model
 {
+    public const STATUS_TERBIT_SPK = 0;
+    public const STATUS_KONTRABON = 1;
+    public const STATUS_SPP = 2;
+    public const STATUS_PENGAJUAN_DIREKSI = 3;
+    public const STATUS_DIBAYAR = 4;
+    public const STATUS_VOID = 5;
+
     protected $table            = 'cashout_subkon_detail';
     protected $primaryKey       = 'id_cashout_subkon_detail';
     protected $useAutoIncrement = true;

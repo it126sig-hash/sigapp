@@ -14,7 +14,7 @@
 const $ = require('jquery');
 
 // ─── All valid roleids that have a modal ─────────────────────────────────────
-const VALID_ROLEIDS = [1, 3, 4, 5, 6, 7, 8, 9, 10];
+const VALID_ROLEIDS = [1, 3, 4, 5, 6, 7, 9, 10];
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -33,7 +33,6 @@ function buildDOM() {
     { id: 'modal_flegal',       form: null              },
     { id: 'modals-slide-in',    form: 'fm-add_kavling'  },
     { id: 'modal_divisi7',      form: 'fm-produksi'     },
-    { id: 'modal_serah_terima', form: 'fm-serah-terima' },
     { id: 'modal-diskresi',     form: 'fm-diskresi'     },
     { id: 'modal_divisi10',     form: 'fm-pajak'        },
   ];
@@ -99,10 +98,6 @@ function buildOpenEditModal(jq) {
       case 7:
         jq('#fm-produksi')[0].reset();
         jq('#modal_divisi7').modal({ backdrop: 'static', keyboard: false });
-        break;
-      case 8:
-        jq('#fm-serah-terima')[0].reset();
-        jq('#modal_serah_terima').modal({ backdrop: 'static', keyboard: false });
         break;
       case 9:
         jq('#fm-diskresi')[0].reset();
@@ -197,8 +192,8 @@ describe('Property 3: id_kavling selalu diteruskan ke modal', () => {
     openEditModal(id_kavling);
 
     const inputs = document.querySelectorAll('.id_kavling');
-    // DOM built by buildDOM() creates 8 modal inputs + 1 standalone = 9 total
-    expect(inputs.length).toBe(9);
+    // DOM built by buildDOM() creates 7 modal inputs + 1 standalone = 8 total
+    expect(inputs.length).toBe(8);
     inputs.forEach((input) => {
       expect(input.value).toBe(String(id_kavling));
     });

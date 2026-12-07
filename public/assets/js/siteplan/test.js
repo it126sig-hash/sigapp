@@ -147,7 +147,7 @@ Date.prototype.toDateInputValue = (function() {
             success: function(a) {
                 $("#loading").addClass("hidden"), csrfHash = a.token, stroke = "", fill = "", strokeWidth = "", dashed = "";
                 let t = a.data;
-                for (var n = 0; n < t.length; n++) set_fill("#fff67a", "#000000", 0, null), 3 == e ? 0 == t[n].is_lunas || null == t[n].is_lunas || "undefined" == t[n].is_lunas ? ("Booking" == t[n].status_mkdt && set_fill("#8a0085", "#000", "0", null), "Batal" == t[n].status_mkdt && set_fill("#ff0000", "#000", "0", null), null != t[n].jatuh_tempo_tgl && "0000-00-00" != t[n].jatuh_tempo_tgl && (daysBetween(today_date, t[n].jatuh_tempo_tgl) < 7 ? set_fill("#ff0000", "#000", "0", null) : daysBetween(today_date, t[n].jatuh_tempo_tgl) < 14 && set_fill("#fc7b03", "#000", "0", null))) : 1 == t[n].is_lunas && set_fill("#00ff15", "#000", "0", null) : 4 == e ? "Batal" == t[n].status_mkdt ? set_fill("#ff0000", "#000", "0", null) : "Akad" == t[n].status_mkdt ? set_fill("#00ff15", "#000", "0", null) : "Booking" == t[n].status_mkdt && (null != t[n].booking_tgl && "0000-00-00" != t[n].booking_tgl && set_fill("#8a0085", "#000", "0", null), null != t[n].sp3k_tgl && "0000-00-00" != t[n].sp3k_tgl && set_fill("#4dbbff", "#000", "0", null)) : 7 == e ? (null != t[n].id_produksi ? 1 == t[n].pondasi && 1 == t[n].naik_dinding && 1 == t[n].topping_off && 1 == t[n].finishing && 1 == t[n].slo && 1 == t[n].bp && 1 == t[n].jalan && 1 == t[n].lpa && 1 == t[n].saluran ? set_fill("#00ff15", "#000", "0", null) : t[n].pondasi || t[n].naik_dinding || t[n].topping_off || t[n].finishing || t[n].slo || t[n].bp || t[n].jalan || t[n].lpa || t[n].saluran ? t[n].pondasi && t[n].naik_dinding && t[n].topping_off && t[n].finishing && t[n].slo && t[n].bp && t[n].jalan && t[n].lpa && 1 != !t[n].saluran || (1 == t[n].perintah_bangun ? set_fill("#fc7b03", "#000", "0", null) : set_fill("#8a0085", "#000", "0", null)) : 1 == t[n].perintah_bangun ? set_fill("#fc7b03", "#000", "0", null) : set_fill("#fff67a", "#000000", 0, null) : 1 == t[n].perintah_bangun && set_fill("#fc7b03", "#000", "0", null), 1 != t[n].status_komplain && 2 != t[n].status_komplain && 3 != t[n].status_komplain || set_fill("#ff0000", "#000", "0", null)) : 8 == e ? (1 == t[n].slo && 1 == t[n].bp && 1 == t[n].jalan && 1 == t[n].lpa && 1 == t[n].saluran && set_fill("#4dbbff", "#000", "0", null), "Akad" == t[n].status_mkdt && set_fill("#8a0085", "#000", "0", null), 1 != t[n].status_komplain && 2 != t[n].status_komplain && 3 != t[n].status_komplain || set_fill("#ff0000", "#000", "0", null), 1 == t[n].is_checked && set_fill("#fc7b03", "#000", "0", null), 1 == t[n].is_serah_terima && set_fill("#00ff15", "#000", "0", null)) : 5 == e && (null != t[n].sertifikat_tgl && "0000-00-00" != t[n].sertifikat_tgl && null != t[n].sertifikat_masa_berlaku && "0000-00-00" != t[n].sertifikat_masa_berlaku && null != t[n].bphtb_masa_berlaku && "0000-00-00" != t[n].bphtb_masa_berlaku && null != t[n].imb_tgl && "0000-00-00" != t[n].imb_tgl && null != t[n].bphtb_tgl && "0000-00-00" != t[n].bphtb_tgl && null != t[n].sertifikat_no_hgb && null != t[n].sertifikat_no_split && null != t[n].imb_no_induk && null != t[n].imb_no_split && null != t[n].nop_pbb && null != t[n].pph ? set_fill("#00ff15", "#000", "0", null) : (null != t[n].sertifikat_tgl && "0000-00-00" != t[n].sertifikat_tgl || null != t[n].sertifikat_masa_berlaku && "0000-00-00" != t[n].sertifikat_masa_berlaku || null != t[n].bphtb_masa_berlaku && "0000-00-00" != t[n].bphtb_masa_berlaku || null != t[n].imb_tgl && "0000-00-00" != t[n].imb_tgl || null != t[n].bphtb_tgl && "0000-00-00" != t[n].bphtb_tgl || null != t[n].sertifikat_no_hgb || null != t[n].sertifikat_no_split || null != t[n].imb_no_induk || null != t[n].imb_no_split || null != t[n].nop_pbb || null != t[n].pph) && set_fill("#8a0085", "#000", "0", null), null != t[n].sertifikat_masa_berlaku && "0000-00-00" != t[n].sertifikat_masa_berlaku && (daysBetween(today_date, t[n].sertifikat_masa_berlaku) < 30 ? set_fill("#ff0000", "#000", "0", null) : daysBetween(today_date, t[n].sertifikat_masa_berlaku) < 60 && set_fill("#fc7b03", "#000", "0", null)), null != t[n].bphtb_masa_berlaku && "0000-00-00" != t[n].bphtb_masa_berlaku && (daysBetween(today_date, t[n].bphtb_masa_berlaku) < 30 ? set_fill("#ff0000", "#000", "0", null) : daysBetween(today_date, t[n].bphtb_masa_berlaku) < 60 && set_fill("#fc7b03", "#000", "0", null))), t[n].harga_akhir = t[n].hargajual ? num_format(t[n].hargajual) + "(" + format_date(t[n].tgl_harga) + ")" : "-", kav = new Konva.Line({
+                for (var n = 0; n < t.length; n++) set_fill("#fff67a", "#000000", 0, null), 3 == e ? 0 == t[n].is_lunas || null == t[n].is_lunas || "undefined" == t[n].is_lunas ? ("Booking" == t[n].status_mkdt && set_fill("#8a0085", "#000", "0", null), "Batal" == t[n].status_mkdt && set_fill("#ff0000", "#000", "0", null), null != t[n].jatuh_tempo_tgl && "0000-00-00" != t[n].jatuh_tempo_tgl && (daysBetween(today_date, t[n].jatuh_tempo_tgl) < 7 ? set_fill("#ff0000", "#000", "0", null) : daysBetween(today_date, t[n].jatuh_tempo_tgl) < 14 && set_fill("#fc7b03", "#000", "0", null))) : 1 == t[n].is_lunas && set_fill("#00ff15", "#000", "0", null) : 4 == e ? "Batal" == t[n].status_mkdt ? set_fill("#ff0000", "#000", "0", null) : "Akad" == t[n].status_mkdt ? set_fill("#00ff15", "#000", "0", null) : "Booking" == t[n].status_mkdt && (null != t[n].booking_tgl && "0000-00-00" != t[n].booking_tgl && set_fill("#8a0085", "#000", "0", null), null != t[n].sp3k_tgl && "0000-00-00" != t[n].sp3k_tgl && set_fill("#4dbbff", "#000", "0", null)) : 7 == e ? (null != t[n].id_produksi ? 1 == t[n].pondasi && 1 == t[n].naik_dinding && 1 == t[n].topping_off && 1 == t[n].finishing && 1 == t[n].slo && 1 == t[n].bp && 1 == t[n].jalan && 1 == t[n].lpa && 1 == t[n].saluran ? set_fill("#00ff15", "#000", "0", null) : t[n].pondasi || t[n].naik_dinding || t[n].topping_off || t[n].finishing || t[n].slo || t[n].bp || t[n].jalan || t[n].lpa || t[n].saluran ? t[n].pondasi && t[n].naik_dinding && t[n].topping_off && t[n].finishing && t[n].slo && t[n].bp && t[n].jalan && t[n].lpa && 1 != !t[n].saluran || (1 == t[n].perintah_bangun ? set_fill("#fc7b03", "#000", "0", null) : set_fill("#8a0085", "#000", "0", null)) : 1 == t[n].perintah_bangun ? set_fill("#fc7b03", "#000", "0", null) : set_fill("#fff67a", "#000000", 0, null) : 1 == t[n].perintah_bangun && set_fill("#fc7b03", "#000", "0", null)) : 8 == e ? (1 == t[n].slo && 1 == t[n].bp && 1 == t[n].jalan && 1 == t[n].lpa && 1 == t[n].saluran && set_fill("#4dbbff", "#000", "0", null), "Akad" == t[n].status_mkdt && set_fill("#8a0085", "#000", "0", null)) : 5 == e && (null != t[n].sertifikat_tgl && "0000-00-00" != t[n].sertifikat_tgl && null != t[n].sertifikat_masa_berlaku && "0000-00-00" != t[n].sertifikat_masa_berlaku && null != t[n].bphtb_masa_berlaku && "0000-00-00" != t[n].bphtb_masa_berlaku && null != t[n].imb_tgl && "0000-00-00" != t[n].imb_tgl && null != t[n].bphtb_tgl && "0000-00-00" != t[n].bphtb_tgl && null != t[n].sertifikat_no_hgb && null != t[n].sertifikat_no_split && null != t[n].imb_no_induk && null != t[n].imb_no_split && null != t[n].nop_pbb && null != t[n].pph ? set_fill("#00ff15", "#000", "0", null) : (null != t[n].sertifikat_tgl && "0000-00-00" != t[n].sertifikat_tgl || null != t[n].sertifikat_masa_berlaku && "0000-00-00" != t[n].sertifikat_masa_berlaku || null != t[n].bphtb_masa_berlaku && "0000-00-00" != t[n].bphtb_masa_berlaku || null != t[n].imb_tgl && "0000-00-00" != t[n].imb_tgl || null != t[n].bphtb_tgl && "0000-00-00" != t[n].bphtb_tgl || null != t[n].sertifikat_no_hgb || null != t[n].sertifikat_no_split || null != t[n].imb_no_induk || null != t[n].imb_no_split || null != t[n].nop_pbb || null != t[n].pph) && set_fill("#8a0085", "#000", "0", null), null != t[n].sertifikat_masa_berlaku && "0000-00-00" != t[n].sertifikat_masa_berlaku && (daysBetween(today_date, t[n].sertifikat_masa_berlaku) < 30 ? set_fill("#ff0000", "#000", "0", null) : daysBetween(today_date, t[n].sertifikat_masa_berlaku) < 60 && set_fill("#fc7b03", "#000", "0", null)), null != t[n].bphtb_masa_berlaku && "0000-00-00" != t[n].bphtb_masa_berlaku && (daysBetween(today_date, t[n].bphtb_masa_berlaku) < 30 ? set_fill("#ff0000", "#000", "0", null) : daysBetween(today_date, t[n].bphtb_masa_berlaku) < 60 && set_fill("#fc7b03", "#000", "0", null))), t[n].harga_akhir = t[n].hargajual ? num_format(t[n].hargajual) + "(" + format_date(t[n].tgl_harga) + ")" : "-", kav = new Konva.Line({
                     points: JSON.parse("[" + t[n].points + "]"),
                     fill: fill,
                     dash: dashed,
@@ -175,9 +175,7 @@ Date.prototype.toDateInputValue = (function() {
                         id_gambar_kerja: t[n].id_gambar_kerja,
                         harga_akhir: t[n].harga_akhir,
                         harga_akhir_tgl: t[n].harga_akhir_tgl,
-                        harga_akhir_oleh: t[n].harga_akhir_oleh_username,
-                        id_serah_terima: t[n].id_serah_terima,
-                        id_komplain: t[n].id_komplain
+                        harga_akhir_oleh: t[n].harga_akhir_oleh_username
                     },
                     id: "kav" + t[n].id_kavling
                 }), datal.add(kav)
@@ -1836,89 +1834,6 @@ Date.prototype.toDateInputValue = (function() {
         })
     }
 
-    function open_komplain_produksi() {
-        if (editdtt[0]) {
-            var a = editdtt[0],
-                t = a.id.substr(3);
-            a.data2.id_komplain ? ($("#fm-komplain-produksi")[0].reset(), $("#fm-komplain-produksi #foto_komplain_sales, #fm-komplain-produksi #foto_komplain_produksi").html(""), $(".ditangani_form, #selesaikan_komplain_div, #komplain_selesai_btn_produksi").addClass("hidden", !0), $("#keterangan_ditangani").prop("readonly", !1), $("#komplain-produksi-form-btn").prop("disabled", !1), $("#terima_komplain, #is_selesai_produksi").attr("onclick", ""), $("#fm-komplain-produksi #keterangan_ditangani").prop("disabled", !1), $("#fm-komplain-produksi #selesai_keterangan_produksi").prop("disabled", !1), $("#komplain_selesai_sip").addClass("hidden"), $("#last_update_komplain_produksi").html("Terakhir diupdate oleh: -, pada: -"), $(".id_kavling").val(t), $("#fm-komplain-produksi #id_komplain").val(a.data2.id_komplain), $.ajax({
-                url: base_url + "/produksi/get_data_komplain_by_id",
-                type: "post",
-                data: {
-                    [csrfName]: csrfHash,
-                    id_komplain: a.data2.id_komplain,
-                    id_kavling: t
-                },
-                dataType: "json",
-                success: function(t) {
-                    csrfHash = t.token;
-                    let e, n, i = t.komplain,
-                        l = "",
-                        s = "";
-                    if (i) {
-                        if (e = i.upload_komplain_sales_urls || [], Array.isArray(e)) {
-                            let a = "active";
-                            for (let t = 0; t < e.length; t++) t > 0 && (a = ""), l += '<div class="carousel-item ' + a + '"><img class="d-block w-100 ft_kom" src="' + e[t] + '" alt="First slide"></div>'
-                        }
-                        if ($("#fm-komplain-produksi #foto_komplain_sales").html(l), n = i.upload_komplain_produksi_urls || [], Array.isArray(n)) {
-                            let a = "active";
-                            for (let t = 0; t < n.length; t++) t > 0 && (a = ""), s += '<div class="carousel-item ' + a + '"><img class="d-block w-100 ft_kom" src="' + n[t] + '" alt="First slide"></div>'
-                        }
-                        $("#fm-komplain-produksi #foto_komplain_produksi").html(s), $("#fm-komplain-produksi #keterangan_komplain").val(i.keterangan_komplain), $("#fm-komplain-produksi #username_komplain_oleh").val(i.username_komplain_oleh), "0000-00-00" != i.komplain_tgl && document.querySelector("#fm-komplain-produksi #komplain_tgl")._flatpickr.setDate(i.komplain_tgl), $("#last_update_komplain_produksi").html("Terakhir diupdate oleh: " + i.username_last_update + ", pada: " + format_datetime(i.updated_at)), 2 == i.status_komplain ? ($("#terima_komplain").attr("onclick", "return false;"), $("#terima_komplain").prop("checked", !0), $(".ditangani_form, #selesaikan_komplain_div").removeClass("hidden"), $("#fm-komplain-produksi #keterangan_ditangani").val(i.keterangan_ditangani), $("#fm-komplain-produksi #username_ditangani_oleh").val(i.username_ditangani_oleh), "0000-00-00" != i.ditangani_tgl && document.querySelector("#fm-komplain-produksi #ditangani_tgl")._flatpickr.setDate(i.ditangani_tgl)) : 3 == i.status_komplain ? ($("#terima_komplain").attr("onclick", "return false;"), $("#terima_komplain").prop("checked", !0), $("#is_selesai_produksi").attr("onclick", "return false;"), $("#is_selesai_produksi").prop("checked", !0), $("#keterangan_ditangani").prop("readonly", !0), $(".ditangani_form, #selesaikan_komplain_div").removeClass("hidden"), $("#fm-komplain-produksi #keterangan_ditangani").val(i.keterangan_ditangani), $("#fm-komplain-produksi #username_ditangani_oleh").val(i.username_ditangani_oleh), "0000-00-00" != i.ditangani_tgl && document.querySelector("#fm-komplain-produksi #ditangani_tgl")._flatpickr.setDate(i.ditangani_tgl), $("#fm-komplain-produksi #selesai_keterangan_produksi").val(i.selesai_keterangan_produksi), $("#fm-komplain-produksi #username_selesai_oleh_produksi").val(i.username_selesai_oleh_produksi), "0000-00-00" != i.selesai_tgl_produksi && document.querySelector("#fm-komplain-produksi #selesai_tgl_produksi")._flatpickr.setDate(i.selesai_tgl_produksi)) : 4 == i.status_komplain && ($("#terima_komplain").attr("onclick", "return false;"), $("#terima_komplain").prop("checked", !0), $("#is_selesai_produksi").attr("onclick", "return false;"), $("#is_selesai_produksi").prop("checked", !0), $("#komplain-produksi-form-btn").prop("disabled", !0), $("#keterangan_ditangani").prop("readonly", !0), $("#fm-komplain-produksi #selesai_keterangan_produksi").prop("disabled", !0), $("#fm-komplain-produksi #keterangan_ditangani").prop("disabled", !0), $(".ditangani_form, #selesaikan_komplain_div, #komplain_selesai_btn_produksi").removeClass("hidden"), $("#fm-komplain-produksi #keterangan_ditangani").val(i.keterangan_ditangani), $("#fm-komplain-produksi #username_ditangani_oleh").val(i.username_ditangani_oleh), "0000-00-00" != i.ditangani_tgl && document.querySelector("#fm-komplain-produksi #ditangani_tgl")._flatpickr.setDate(i.ditangani_tgl), $("#fm-komplain-produksi #selesai_keterangan_produksi").val(i.selesai_keterangan_produksi), $("#fm-komplain-produksi #username_selesai_oleh_produksi").val(i.username_selesai_oleh_produksi), "0000-00-00" != i.selesai_tgl_produksi && document.querySelector("#fm-komplain-produksi #selesai_tgl_produksi")._flatpickr.setDate(i.selesai_tgl_produksi), $("#komplain_selesai_sip").removeClass("hidden"), $("#fm-komplain-produksi #selesai_keterangan_sales").val(i.selesai_keterangan_sales), $("#fm-komplain-produksi #username_selesai_oleh_sales").val(i.username_selesai_oleh_sales), "0000-00-00" != i.selesai_tgl_sales && document.querySelector("#fm-komplain-produksi #selesai_tgl_sales")._flatpickr.setDate(i.selesai_tgl_sales))
-                    }
-                    $(".label_alamat").html(dt_proyek.nama_proyek + "<br/>" + a.data.nama_jalan + ", No." + a.data.no_kavling + "<br/>" + a.data2.no_tipe_rumah + " (" + a.data2.tipe_rumah + ")<br/>"), $("#modal_komplain_produksi").modal({
-                        backdrop: "static",
-                        keyboard: !1
-                    })
-                },
-                error: function() {}
-            })) : Swal.fire({
-                position: "bottom-end",
-                icon: "error",
-                title: "Tidak ada komplain",
-                showConfirmButton: !1,
-                timer: 1500
-            })
-        } else Swal.fire({
-            position: "bottom-end",
-            icon: "error",
-            title: "Pilih salahsatu kavling",
-            showConfirmButton: !1,
-            timer: 1500
-        })
-    }
-
-    function save_komplain_produksi() {
-        $("#upload_komplain_sales")[0].files;
-        var a = $("#fm-komplain-produksi")[0],
-            t = new FormData(a);
-        t.append(csrfName, csrfHash), $.ajax({
-            url: base_url + "/produksi/save_komplain_produksi",
-            type: "POST",
-            contentType: !1,
-            processData: !1,
-            data: t,
-            dataType: "json",
-            beforeSend: function() {
-                $("#komplain-produksi-form-btn").prop("disabled", !0), $("#komplain-produksi-form-btn").html('Menyimpan <i class="fa fa-spinner fa-spin"></i>')
-            },
-            success: function(a) {
-                csrfHash = a.token, !0 === a.success ? (Swal.fire({
-                    position: "bottom-end",
-                    icon: "success",
-                    title: a.messages,
-                    showConfirmButton: !1,
-                    timer: 1500
-                }), $(".modal").modal("hide"), hapus_seleksi(), load_kavling()) : Swal.fire({
-                    position: "bottom-end",
-                    icon: "error",
-                    title: a.messages,
-                    showConfirmButton: !1,
-                    timer: 1500
-                }), $("#komplain-produksi-form-btn").html("Simpan"), $("#komplain-produksi-form-btn").prop("disabled", !1)
-            }
-        })
-    }
-
     function open_produksi(a, t, e) {
         return "kavling" == a.data.tipe ? open_fproduksi(a, t, e) : open_fotherproduksi(a)
     }
@@ -1991,7 +1906,7 @@ Date.prototype.toDateInputValue = (function() {
     }
 
     function open_fproduksi(a, t, e) {
-        pondasi = 0, topping_off = 0, naik_dinding = 0, finishing = 0, slo = 0, bp = 0, jalan = 0, lpa = 0, tot = 0, saluran = 0, $(".af .cbp").prop("disabled", !0), $("#t_progres_bangunan").html("0"), $("#fm-produksi")[0].reset(), $("#last_update_checklist_prod").html("Terakhir diupdate oleh: -, pada: -"), $(".id_kavling").val(e), $("#id_produksi").val(a.data.id_produksi), $("#download_gambar_kerja").attr("onclick", "download(" + a.data2.id_gambar_kerja + ")"), $.ajax({
+        pondasi = 0, topping_off = 0, naik_dinding = 0, finishing = 0, slo = 0, bp = 0, jalan = 0, lpa = 0, tot = 0, saluran = 0, $(".af .cbp").prop("disabled", !0), $("#t_progres_bangunan").html("0"), $("#fm-produksi")[0].reset(), $(".id_kavling").val(e), $("#id_produksi").val(a.data.id_produksi), $("#download_gambar_kerja").attr("onclick", "download(" + a.data2.id_gambar_kerja + ")"), $.ajax({
             url: base_url + "/produksi/get_data_by_id",
             type: "post",
             data: {
@@ -2002,15 +1917,8 @@ Date.prototype.toDateInputValue = (function() {
             dataType: "json",
             success: function(a) {
                 csrfHash = a.token;
-                let t = a.cl;
                 if (a) {
-                    if (a.progres_bangunan && $("#progres_bangunan").val(a.progres_bangunan), pondasi = 1 == a.pondasi ? 1 : 0, $("#pondasi").prop("checked", pondasi).change(), topping_off = 1 == a.topping_off ? 1 : 0, $("#topping_off").prop("checked", topping_off).change(), naik_dinding = 1 == a.naik_dinding ? 1 : 0, $("#naik_dinding").prop("checked", naik_dinding).change(), finishing = 1 == a.finishing ? 1 : 0, $("#finishing").prop("checked", finishing).change(), jalan = 1 == a.jalan ? 1 : 0, $("#jalan").prop("checked", jalan).change(), slo = 1 == a.slo ? 1 : 0, $("#slo").prop("checked", slo).change(), bp = 1 == a.bp ? 1 : 0, $("#bp").prop("checked", bp).change(), lpa = 1 == a.lpa ? 1 : 0, $("#lpa").prop("checked", lpa).change(), saluran = 1 == a.saluran ? 1 : 0, $("#saluran").prop("checked", saluran).change(), t) {
-                        if (0 == t.length) return;
-                        let a = t[0].produksi_cek_tgl;
-                        $.each(t, (function(t, e) {
-                            1 == e.hasil_cek_t && $("#hasil_cek_t\\[" + e.id_subitem + "\\]").prop("checked", !0), 1 == e.hasil_cek_f && $("#hasil_cek_f\\[" + e.id_subitem + "\\]").prop("checked", !0), 1 == e.hasil_cek_v && $("#hasil_cek_v\\[" + e.id_subitem + "\\]").prop("checked", !0), $("#keterangan_cek_produksi\\[" + e.id_subitem + "\\]").val(e.keterangan_cek_produksi), a < e.produksi_cek_tgl && (a = e.produksi_cek_tgl)
-                        })), $("#last_update_checklist_prod").html("Terakhir diupdate oleh: " + t[0].username + ", pada: " + format_date(a))
-                    }
+                    if (a.progres_bangunan && $("#progres_bangunan").val(a.progres_bangunan), pondasi = 1 == a.pondasi ? 1 : 0, $("#pondasi").prop("checked", pondasi).change(), topping_off = 1 == a.topping_off ? 1 : 0, $("#topping_off").prop("checked", topping_off).change(), naik_dinding = 1 == a.naik_dinding ? 1 : 0, $("#naik_dinding").prop("checked", naik_dinding).change(), finishing = 1 == a.finishing ? 1 : 0, $("#finishing").prop("checked", finishing).change(), jalan = 1 == a.jalan ? 1 : 0, $("#jalan").prop("checked", jalan).change(), slo = 1 == a.slo ? 1 : 0, $("#slo").prop("checked", slo).change(), bp = 1 == a.bp ? 1 : 0, $("#bp").prop("checked", bp).change(), lpa = 1 == a.lpa ? 1 : 0, $("#lpa").prop("checked", lpa).change(), saluran = 1 == a.saluran ? 1 : 0, $("#saluran").prop("checked", saluran).change()) {}
                     $("#produksi_keterangan").val(a.keterangan)
                 }
             },
@@ -2049,76 +1957,6 @@ Date.prototype.toDateInputValue = (function() {
             })).catch((() => alert("oh no!")))
         })()
     }
-
-    function open_checklist_sales() {
-        if (editdtt[0]) {
-            var a = editdtt[0],
-                t = a.id.substr(3);
-            $("#fm-checklist-sales")[0].reset(), $("#last_update_checklist_prod2").html("Terakhir diupdate oleh: -, pada: -"), $("#last_update_checklist_sales").html("Terakhir diupdate oleh: -, pada: -"), $(".id_kavling").val(t), $("#id_sales").val(a.data.id_sales), $.ajax({
-                url: base_url + "/sales/get_data_by_id",
-                type: "post",
-                data: {
-                    [csrfName]: csrfHash,
-                    id_sales: a.data.id_sales,
-                    id_kavling: t
-                },
-                dataType: "json",
-                success: function(t) {
-                    csrfHash = t.token;
-                    let e = t.cl;
-                    if (1 == t.kav.is_checked && $("#is_checked").prop("checked", !0), e.length > 0) {
-                        let a = e[0].produksi_cek_tgl,
-                            t = e[0].sales_cek_tgl;
-                        $.each(e, (function(e, n) {
-                            1 == n.hasil_cek_t && $("#hasil_cek_t\\[" + n.id_subitem + "\\]").prop("checked", !0), 1 == n.hasil_cek_f && $("#hasil_cek_f\\[" + n.id_subitem + "\\]").prop("checked", !0), 1 == n.hasil_cek_v && $("#hasil_cek_v\\[" + n.id_subitem + "\\]").prop("checked", !0), $("#keterangan_cek_produksi\\[" + n.id_subitem + "\\]").val(n.keterangan_cek_produksi), 1 == n.hasil_cek_t_s && $("#hasil_cek_t_s\\[" + n.id_subitem + "\\]").prop("checked", !0), 1 == n.hasil_cek_f_s && $("#hasil_cek_f_s\\[" + n.id_subitem + "\\]").prop("checked", !0), 1 == n.hasil_cek_v_s && $("#hasil_cek_v_s\\[" + n.id_subitem + "\\]").prop("checked", !0), $("#keterangan_cek_sales\\[" + n.id_subitem + "\\]").val(n.keterangan_cek_sales), a < n.produksi_cek_tgl && (a = n.produksi_cek_tgl), t < n.sales_cek_tgl && (t = n.sales_cek_tgl)
-                        })), $("#last_update_checklist_prod2").html("Terakhir diupdate (produksi) oleh: " + e[0].username_prod + ", pada: " + format_date(a)), $("#last_update_checklist_sales").html("Terakhir diupdate (sales) oleh: " + e[0].username_sales + ", pada: " + format_date(t))
-                    }
-                    $(".label_alamat").html(dt_proyek.nama_proyek + "<br/>" + a.data.nama_jalan + ", No." + a.data.no_kavling + "<br/>" + a.data2.no_tipe_rumah + " (" + a.data2.tipe_rumah + ")<br/>"), $("#checklist_modal_sales").modal({
-                        backdrop: "static",
-                        keyboard: !1
-                    })
-                },
-                error: function() {}
-            })
-        } else Swal.fire({
-            position: "bottom-end",
-            icon: "error",
-            title: "Pilih salahsatu kavling",
-            showConfirmButton: !1,
-            timer: 1500
-        })
-    }
-
-    function save_checklist_sales() {
-        $.ajax({
-            url: base_url + "/sales/save_checklist",
-            type: "post",
-            data: $("#fm-checklist-sales").serialize() + "&" + csrfName + "=" + csrfHash,
-            dataType: "json",
-            beforeSend: function() {
-                $("#checklist-form-btn-sales").prop("disabled", !0), $("#checklist-form-btn-sales").html('Menyimpan <i class="fa fa-spinner fa-spin"></i>')
-            },
-            success: function(a) {
-                csrfHash = a.token, !0 === a.success ? Swal.fire({
-                    position: "bottom-end",
-                    icon: "success",
-                    title: a.messages,
-                    showConfirmButton: !1,
-                    timer: 1500
-                }).then((function() {
-                    $(".modal").modal("hide"), $("#checklist-form-btn-sales").html("Simpan"), $("#checklist-form-btn-sales").prop("disabled", !1)
-                })) : Swal.fire({
-                    position: "bottom-end",
-                    icon: "error",
-                    title: a.messages,
-                    showConfirmButton: !1,
-                    timer: 1500
-                }).then((function() {
-                    $("#checklist-form-btn-sales").html("Simpan"), $("#checklist-form-btn-sales").prop("disabled", !1)
-                })), load_kavling(), hapus_seleksi()
-            }
-        })
-    }
     $("#pondasi").change((function() {
         pondasi = this.checked ? 1 : 0
     })), $("#naik_dinding").change((function() {
@@ -2139,197 +1977,9 @@ Date.prototype.toDateInputValue = (function() {
         lpa = this.checked ? 1 : 0
     })), $(".cbp").change((function() {
         ftot(), cekstprod(), tot = tot / 9 * 100, $("#progres_bangunan").val(tot.toFixed(2)), $("#t_progres_bangunan").html(tot.toFixed(2))
-    })), $("#terima_komplain").change((function() {
-        this.checked ? $("#terima_komplain_div").removeClass("hidden") : $("#terima_komplain_div").addClass("hidden", !0)
     })), $("#save_fotherproduksi-btn").click((function(a) {
         a.preventDefault()
     }));
-    let fuks = document.getElementById("upload_komplain_sales"),
-        fluks = [],
-        flduks = "";
-
-    function open_komplain_sales() {
-        if (editdtt[0]) {
-            $("#fm-komplain-sales #foto_komplain_sales").html(""), $("#list_upload_komplain_sales").html(""), $("#label_upload_komplain_sales").html("Bisa Upload lebih dari 1 foto");
-            var a = editdtt[0],
-                t = a.id.substr(3);
-            $("#fm-komplain-sales")[0].reset(), $("#last_update_komplain_sales").html("Terakhir diupdate oleh: -, pada: -"), $("#batal_komplain_btn").addClass("btn-outline-danger"), $("#batal_komplain_btn").removeClass("btn-outline-primary"), $("#batal_komplain_btn").html("Batalkan Komplain"), $("#batal_komplain, #selesaikan_komplain_div_sales, #komplain_ditangani_sales").addClass("hidden", !0), $("#batal_komplain_btn, #komplain-sales-form-btn, #fm-komplain-sales #keterangan_komplain, #fm-komplain-sales #selesai_keterangan_sales").prop("disabled", !1), $(".id_kavling").val(t), $("#fm-komplain-sales #id_komplain").val(a.data2.id_komplain), $.ajax({
-                url: base_url + "/sales/get_data_komplain_by_id",
-                type: "post",
-                data: {
-                    [csrfName]: csrfHash,
-                    id_komplain: a.data2.id_komplain,
-                    id_kavling: t
-                },
-                dataType: "json",
-                success: function(t) {
-                    csrfHash = t.token;
-                    let e, n, i = t.komplain,
-                        l = "",
-                        s = "";
-                    if (i) {
-                        if (e = i.upload_komplain_sales_urls || [], Array.isArray(e)) {
-                            let a = "active";
-                            for (let t = 0; t < e.length; t++) t > 0 && (a = ""), l += '<div class="carousel-item ' + a + '"><img class="d-block w-100 ft_kom" src="' + e[t] + '" alt="First slide"></div>'
-                        }
-                        if ($("#fm-komplain-sales #foto_komplain_sales").html(l), n = i.upload_komplain_produksi_urls || [], Array.isArray(n)) {
-                            let a = "active";
-                            for (let t = 0; t < n.length; t++) t > 0 && (a = ""), s += '<div class="carousel-item ' + a + '"><img class="d-block w-100 ft_kom" src="' + n[t] + '" alt="First slide"></div>'
-                        }
-                        $("#fm-komplain-sales #foto_komplain_produksi").html(s), 1 == i.status_komplain ? $("#batal_komplain").removeClass("hidden", !0) : 2 == i.status_komplain ? ($("#batal_komplain_btn, #komplain-sales-form-btn, #fm-komplain-sales #keterangan_komplain").prop("disabled", !0), $("#batal_komplain").removeClass("hidden", !0), $("#komplain_ditangani_sales").removeClass("hidden", !0), $("#fm-komplain-sales #keterangan_ditangani").val(i.keterangan_ditangani), $("#fm-komplain-sales #username_ditangani_oleh").val(i.username_ditangani_oleh), "0000-00-00" != i.ditangani_tgl && document.querySelector("#fm-komplain-sales #ditangani_tgl")._flatpickr.setDate(i.ditangani_tgl)) : 3 == i.status_komplain ? ($("#batal_komplain_btn, #fm-komplain-sales #keterangan_komplain").prop("disabled", !0), $("#batal_komplain, #selesaikan_komplain_div_sales, #komplain_ditangani_sales").removeClass("hidden", !0), $("#fm-komplain-sales #keterangan_ditangani").val(i.keterangan_ditangani), $("#fm-komplain-sales #username_ditangani_oleh").val(i.username_ditangani_oleh), "0000-00-00" != i.ditangani_tgl && document.querySelector("#fm-komplain-sales #ditangani_tgl")._flatpickr.setDate(i.ditangani_tgl), $("#fm-komplain-sales #selesai_keterangan_produksi").val(i.selesai_keterangan_produksi), $("#fm-komplain-sales #username_selesai_oleh_produksi").val(i.username_selesai_oleh_produksi), "0000-00-00" != i.selesai_tgl_produksi && document.querySelector("#fm-komplain-sales #selesai_tgl_produksi")._flatpickr.setDate(i.selesai_tgl_produksi)) : 4 == i.status_komplain && ($("#batal_komplain_btn, #komplain-sales-form-btn, #fm-komplain-sales #keterangan_komplain, #fm-komplain-sales #selesai_keterangan_sales").prop("disabled", !0), $("#batal_komplain, #selesaikan_komplain_div_sales, #komplain_ditangani_sales").removeClass("hidden", !0), $("#batal_komplain_btn").html("Komplain Selesai"), $("#batal_komplain_btn").removeClass("btn-outline-danger"), $("#batal_komplain_btn").addClass("btn-outline-primary"), $("#fm-komplain-sales #keterangan_ditangani").val(i.keterangan_ditangani), $("#fm-komplain-sales #username_ditangani_oleh").val(i.username_ditangani_oleh), "0000-00-00" != i.ditangani_tgl && document.querySelector("#fm-komplain-sales #ditangani_tgl")._flatpickr.setDate(i.ditangani_tgl), $("#fm-komplain-sales #selesai_keterangan_produksi").val(i.selesai_keterangan_produksi), $("#fm-komplain-sales #username_selesai_oleh_produksi").val(i.username_selesai_oleh_produksi), "0000-00-00" != i.selesai_tgl_produksi && document.querySelector("#fm-komplain-sales #selesai_tgl_produksi")._flatpickr.setDate(i.selesai_tgl_produksi), $("#fm-komplain-sales #selesai_keterangan_sales").val(i.selesai_keterangan_sales), $("#fm-komplain-sales #username_selesai_oleh_sales").val(i.username_selesai_oleh_sales), "0000-00-00" != i.selesai_tgl_produksi && document.querySelector("#fm-komplain-sales #selesai_tgl_sales")._flatpickr.setDate(i.selesai_tgl_sales)), $("#fm-komplain-sales #keterangan_komplain").val(i.keterangan_komplain), $("#fm-komplain-sales #username_komplain_oleh").val(i.username_komplain_oleh), "0000-00-00" != i.komplain_tgl && document.querySelector("#fm-komplain-sales #komplain_tgl")._flatpickr.setDate(i.komplain_tgl), $("#last_update_komplain_sales").html("Terakhir diupdate oleh: " + i.username_last_update + ", pada: " + format_datetime(i.updated_at))
-                    }
-                    $(".label_alamat").html(dt_proyek.nama_proyek + "<br/>" + a.data.nama_jalan + ", No." + a.data.no_kavling + "<br/>" + a.data2.no_tipe_rumah + " (" + a.data2.tipe_rumah + ")<br/>"), $("#modal_komplain_sales").modal({
-                        backdrop: "static",
-                        keyboard: !1
-                    })
-                },
-                error: function() {}
-            })
-        } else Swal.fire({
-            position: "bottom-end",
-            icon: "error",
-            title: "Pilih salahsatu kavling",
-            showConfirmButton: !1,
-            timer: 1500
-        })
-    }
-
-    function save_komplain_sales() {
-        $("#upload_komplain_sales")[0].files;
-        var a = $("#fm-komplain-sales")[0],
-            t = new FormData(a);
-        t.append(csrfName, csrfHash), $.ajax({
-            url: base_url + "/sales/save_komplain_sales",
-            type: "POST",
-            contentType: !1,
-            processData: !1,
-            data: t,
-            dataType: "json",
-            beforeSend: function() {
-                $("#komplain-sales-form-btn").prop("disabled", !0), $("#komplain-sales-form-btn").html('Menyimpan <i class="fa fa-spinner fa-spin"></i>')
-            },
-            success: function(a) {
-                csrfHash = a.token, !0 === a.success ? (Swal.fire({
-                    position: "bottom-end",
-                    icon: "success",
-                    title: a.messages,
-                    showConfirmButton: !1,
-                    timer: 1500
-                }), $(".modal").modal("hide"), hapus_seleksi(), load_kavling()) : Swal.fire({
-                    position: "bottom-end",
-                    icon: "error",
-                    title: a.messages,
-                    showConfirmButton: !1,
-                    timer: 1500
-                }), $("#komplain-sales-form-btn").html("Simpan"), $("#komplain-sales-form-btn").prop("disabled", !1)
-            }
-        })
-    }
-
-    function batal_komplain() {
-        Swal.fire({
-            title: "Apakah anda yakin akan membatalkan komplain?",
-            text: "Data komplain akan terhapus dan tidak bisa dikembalikan",
-            icon: "warning",
-            showCancelButton: !0,
-            confirmButtonColor: "#3085d6",
-            cancelButtonColor: "#d33",
-            confirmButtonText: "Confirm",
-            cancelButtonText: "Cancel"
-        }).then((a => {
-            a.value && $.ajax({
-                url: base_url + "/sales/batalkan_komplain",
-                type: "post",
-                data: {
-                    [csrfName]: csrfHash,
-                    id_kavling: $(".id_kavling").val(),
-                    id_komplain: $("#id_komplain").val()
-                },
-                dataType: "json",
-                success: function(a) {
-                    csrfHash = a.token, !0 === a.success ? Swal.fire({
-                        position: "bottom-end",
-                        icon: "success",
-                        title: a.messages,
-                        showConfirmButton: !1,
-                        timer: 1500
-                    }).then((function() {
-                        load_kavling(), hapus_seleksi(), $(".modal").modal("hide")
-                    })) : Swal.fire({
-                        position: "bottom-end",
-                        icon: "error",
-                        title: a.messages,
-                        showConfirmButton: !1,
-                        timer: 1500
-                    })
-                }
-            })
-        }))
-    }
-
-    function open_serah_terima() {
-        if (editdtt[0]) {
-            var a = editdtt[0],
-                t = a.id.substr(3);
-            $("#fm-serah-terima")[0].reset(), $("#last_update_serah_terima").html("Terakhir diupdate oleh: -, pada: -"), $(".id_kavling").val(t), $("#is_serah_terima").val(a.data2.id_serah_terima), $.ajax({
-                url: base_url + "/sales/get_data_serah_terima_by_id",
-                type: "post",
-                data: {
-                    [csrfName]: csrfHash,
-                    is_serah_terima: a.data2.is_serah_terima,
-                    id_kavling: t
-                },
-                dataType: "json",
-                success: function(t) {
-                    csrfHash = t.token;
-                    let e = t.serah_terima;
-                    if (e) {
-                        1 == e.is_serah_terima && $("#is_serah_terima").prop("checked", !0);
-                        for (let a in e) "is_serah_terima" != a && $("#fm-serah-terima #" + a).val(e[a]);
-                        "0000-00-00" != e.serah_terima_tgl && document.querySelector("#serah_terima_tgl")._flatpickr.setDate(e.serah_terima_tgl), $("#fm-serah-terima #is_serah_terima").val(1), $("#last_update_serah_terima").html("Terakhir diupdate oleh: " + e.username + ", pada: " + format_date(e.updated_at))
-                    }
-                    $(".label_alamat").html(dt_proyek.nama_proyek + "<br/>" + a.data.nama_jalan + ", No." + a.data.no_kavling + "<br/>" + a.data2.no_tipe_rumah + " (" + a.data2.tipe_rumah + ")<br/>"), $("#modal_serah_terima").modal({
-                        backdrop: "static",
-                        keyboard: !1
-                    })
-                },
-                error: function() {}
-            })
-        } else Swal.fire({
-            position: "bottom-end",
-            icon: "error",
-            title: "Pilih salahsatu kavling",
-            showConfirmButton: !1,
-            timer: 1500
-        })
-    }
-
-    function save_serah_terima() {
-        $.ajax({
-            url: base_url + "/sales/save_serah_terima",
-            type: "post",
-            data: $("#fm-serah-terima").serialize() + "&" + csrfName + "=" + csrfHash,
-            dataType: "json",
-            beforeSend: function() {
-                $("#serah-terima-form-btn").prop("disabled", !0), $("#serah-terima-form-btn").html('Menyimpan <i class="fa fa-spinner fa-spin"></i>')
-            },
-            success: function(a) {
-                csrfHash = a.token, !0 === a.success ? (Swal.fire({
-                    position: "bottom-end",
-                    icon: "success",
-                    title: a.messages,
-                    showConfirmButton: !1,
-                    timer: 1500
-                }), $(".modal").modal("hide"), hapus_seleksi(), load_kavling()) : Swal.fire({
-                    position: "bottom-end",
-                    icon: "error",
-                    title: a.messages,
-                    showConfirmButton: !1,
-                    timer: 1500
-                }), $("#serah-terima-form-btn").html("Simpan"), $("#serah-terima-form-btn").prop("disabled", !1)
-            }
-        })
-    }
 
     function open_set_harga() {
         if (0 == editdtt.length) return;
@@ -2398,10 +2048,7 @@ Date.prototype.toDateInputValue = (function() {
             y: a
         })
     }
-    fuks.addEventListener("change", (function(a) {
-        fluks = [], flduks = "", $("#list_upload_komplain_sales").html();
-        for (let a = 0; a < fuks.files.length; a++) fluks.push(fuks.files[a]), flduks += "<p>" + (a + 1) + ": " + fuks.files[a].name + " </p>", $("#list_upload_komplain_sales").html(flduks)
-    })), $("#sh-id").select2({
+    $("#sh-id").select2({
         placeholder: "Pilih Pricelist",
         allowClear: !0,
         ajax: {

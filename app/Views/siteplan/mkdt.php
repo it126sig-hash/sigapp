@@ -1,3 +1,6 @@
+<?php if (!defined('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED')): define('SIGAPP_SITEPLAN_CATATAN_CSS_LOADED', true); ?>
+<link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/siteplan-catatan.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/siteplan-catatan.css') ?>">
+<?php endif; ?>
 <style>
     .sticky-button-wrapper {
         position: sticky;
@@ -652,6 +655,10 @@
     }
 
     /* SIGAPP UI Acuan - Modal Mkdt Divisi 4 (mengikuti #modal-isi_data_konsumen) */
+    #modal_divisi4 [hidden] {
+        display: none !important;
+    }
+
     #modal_divisi4 .modal-dialog {
         max-width: min(1440px, calc(100vw - 32px));
         margin: 1rem auto;
@@ -661,6 +668,7 @@
         border: 0;
         border-radius: 10px;
         box-shadow: 0 18px 45px rgba(15, 23, 42, .18);
+        max-height: calc(100vh - 2rem);
         overflow: hidden;
     }
 
@@ -668,19 +676,107 @@
         align-items: center;
         background: #fff;
         border-bottom: 1px solid #e5e7eb;
+        flex: 0 0 auto;
+        gap: .75rem;
+        justify-content: space-between;
         margin-bottom: 0 !important;
-        padding: 1rem 1.25rem;
+        padding: .85rem 1.25rem;
+    }
+
+    #modal_divisi4 .mkdt-modal-title-wrap {
+        min-width: 0;
+    }
+
+    #modal_divisi4 .mkdt-modal-eyebrow {
+        color: #6b7280;
+        display: block;
+        font-size: .74rem;
+        font-weight: 600;
+        line-height: 1.2;
+        margin-bottom: .15rem;
     }
 
     #modal_divisi4 .modal-title {
         color: #111827;
         font-size: 1.05rem;
         font-weight: 700;
+        line-height: 1.3;
+        margin: 0;
+    }
+
+    #modal_divisi4 .mkdt-modal-subtitle {
+        color: #6b7280;
+        font-weight: 500;
+    }
+
+    #modal_divisi4 .mkdt-modal-header-actions {
+        align-items: center;
+        display: flex;
+        flex-shrink: 0;
+        gap: .5rem;
+    }
+
+    #modal_divisi4 .mkdt-header-history-btn {
+        align-items: center;
+        background: #fff;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        color: #111827;
+        display: inline-flex;
+        font-size: .82rem;
+        font-weight: 700;
+        gap: .4rem;
+        min-height: 36px;
+        padding: .4rem .85rem;
+        transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+    }
+
+    #modal_divisi4 .mkdt-header-history-btn:hover,
+    #modal_divisi4 .mkdt-header-history-btn:focus {
+        background: #f3f4f6;
+        border-color: #9ca3af;
+        color: #111827;
+    }
+
+    #modal_divisi4 .mkdt-header-history-btn.is-active {
+        background: #2057a3;
+        border-color: #2057a3;
+        color: #fff;
+    }
+
+    #modal_divisi4 .mkdt-header-close-btn {
+        align-items: center;
+        background: #fff;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        color: #111827;
+        display: inline-flex;
+        float: none;
+        font-size: 1.25rem;
+        font-weight: 500;
+        height: 36px;
+        justify-content: center;
+        line-height: 1;
+        margin: 0;
+        opacity: 1;
+        padding: 0;
+        text-shadow: none;
+        width: 36px;
+    }
+
+    #modal_divisi4 .mkdt-header-close-btn:hover,
+    #modal_divisi4 .mkdt-header-close-btn:focus {
+        background: #f3f4f6;
+        border-color: #9ca3af;
+        color: #111827;
+        opacity: 1;
     }
 
     #modal_divisi4 .modal-body {
         background: #f3f5f7 !important;
-        max-height: calc(100vh - 7rem);
+        flex: 1 1 auto;
+        max-height: none;
+        min-height: 0;
         overflow: hidden;
         padding: 1rem;
     }
@@ -696,11 +792,12 @@
     }
 
     #modal_divisi4 .mkdt-layout {
-        align-items: flex-start;
+        align-items: stretch;
         flex-wrap: nowrap;
         gap: 1rem;
         height: 100%;
         margin: 0;
+        min-height: 0;
     }
 
     #modal_divisi4 .mkdt-layout > .mkdt-sidebar,
@@ -711,7 +808,7 @@
     #modal_divisi4 .mkdt-sidebar {
         align-self: flex-start;
         flex: 0 0 320px;
-        max-height: calc(100vh - 8rem);
+        max-height: 100%;
         max-width: 320px;
         overflow-y: auto;
         position: sticky;
@@ -723,10 +820,25 @@
         display: flex;
         flex: 1 1 auto;
         flex-direction: column;
-        max-height: calc(100vh - 8rem);
+        height: 100%;
+        max-height: 100%;
         max-width: calc(100% - 336px);
+        min-height: 0;
         min-width: 0;
         overflow: hidden;
+    }
+
+    #modal_divisi4 .mkdt-form-view,
+    #modal_divisi4 .mkdt-history-view {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+        min-width: 0;
+    }
+
+    #modal_divisi4 .mkdt-history-view {
+        overflow-y: auto;
     }
 
     #modal_divisi4 .mkdt-nav-sticky {
@@ -1007,41 +1119,61 @@
         color: #fff;
     }
 
-    #modal_divisi4 .sticky-button-wrapper {
+    #modal_divisi4 .mkdt-modal-footer {
+        align-items: center;
         background: #fff;
         border-top: 1px solid #e5e7eb;
         box-shadow: 0 -8px 18px rgba(15, 23, 42, .06);
-        flex: 0 0 auto;
-        margin: 1rem 0 0;
-        padding: .85rem 1rem;
-    }
-
-    #modal_divisi4 .mkdt-main-tabs {
-        border-bottom: 1px solid #e5e7eb;
-        flex: 0 0 auto;
-        margin-bottom: .75rem;
-    }
-
-    #modal_divisi4 .mkdt-main-tab-content {
         display: flex;
-        flex: 1 1 auto;
-        flex-direction: column;
-        min-height: 0;
+        flex: 0 0 auto;
+        flex-wrap: wrap;
+        gap: .75rem;
+        justify-content: space-between;
+        padding: .85rem 1.25rem;
+        width: 100%;
+        z-index: 4;
     }
 
-    #modal_divisi4 .mkdt-main-tab-content > .tab-pane {
-        display: none;
-        flex: 1 1 auto;
-        flex-direction: column;
-        min-height: 0;
-    }
-
-    #modal_divisi4 .mkdt-main-tab-content > .tab-pane.active {
+    #modal_divisi4 .mkdt-footer-left,
+    #modal_divisi4 .mkdt-footer-right {
+        align-items: center;
         display: flex;
+        flex-wrap: wrap;
+        gap: .5rem;
+    }
+
+    #modal_divisi4 .mkdt-footer-right {
+        margin-left: auto;
+    }
+
+    #modal_divisi4 .mkdt-keterangan-card-header {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem;
+        justify-content: space-between;
+        margin-bottom: .85rem;
+    }
+
+    #modal_divisi4 .mkdt-keterangan-card-header .divider-left {
+        margin-bottom: 0;
+    }
+
+    #modal_divisi4 .mkdt-history-card-header {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem;
+        justify-content: space-between;
+        margin-bottom: .85rem;
+    }
+
+    #modal_divisi4 .mkdt-history-card-header .divider-left {
+        margin-bottom: 0;
     }
 
     #modal_divisi4 .mkdt-history-wrap {
-        max-height: calc(100vh - 18rem);
+        max-height: calc(100vh - 17rem);
         overflow-y: auto;
         padding-right: .25rem;
     }
@@ -1095,9 +1227,27 @@
     .dark-layout #modal_divisi4 .modal-header,
     .dark-layout #modal_divisi4 .card,
     .dark-layout #modal_divisi4 .mkdt-main-content > .card .card-body,
-    .dark-layout #modal_divisi4 .sticky-button-wrapper {
+    .dark-layout #modal_divisi4 .mkdt-modal-footer {
         background: #283046 !important;
         border-color: rgba(255, 255, 255, .08) !important;
+    }
+
+    .dark-layout #modal_divisi4 .mkdt-header-history-btn,
+    .dark-layout #modal_divisi4 .mkdt-header-close-btn {
+        background: #1f2937;
+        border-color: rgba(255, 255, 255, .14);
+        color: #f8fafc;
+    }
+
+    .dark-layout #modal_divisi4 .mkdt-header-history-btn.is-active {
+        background: #2057a3;
+        border-color: #2057a3;
+        color: #fff;
+    }
+
+    .dark-layout #modal_divisi4 .mkdt-modal-eyebrow,
+    .dark-layout #modal_divisi4 .mkdt-modal-subtitle {
+        color: #9ca3af;
     }
 
     .dark-layout #modal_divisi4 .modal-title,
@@ -1119,11 +1269,13 @@
 
         #modal_divisi4 .mkdt-layout {
             flex-wrap: wrap;
+            height: auto;
         }
 
         #modal_divisi4 .mkdt-sidebar,
         #modal_divisi4 .mkdt-main-content {
             flex: 0 0 100%;
+            height: auto;
             max-width: 100%;
         }
 
@@ -1149,8 +1301,15 @@
             margin: .5rem auto;
         }
 
+        #modal_divisi4 .modal-content {
+            max-height: calc(100vh - 1rem);
+        }
+
+        #modal_divisi4 .modal-header {
+            padding: .75rem .85rem;
+        }
+
         #modal_divisi4 .modal-body {
-            max-height: calc(100vh - 5.5rem);
             padding: .75rem;
         }
 
@@ -1169,9 +1328,19 @@
             white-space: nowrap;
         }
 
-        #modal_divisi4 .sticky-button-wrapper {
-            margin: .85rem 0 0;
-            padding: .75rem;
+        #modal_divisi4 .mkdt-modal-footer {
+            gap: .5rem;
+            padding: .7rem .75rem;
+        }
+
+        #modal_divisi4 .mkdt-footer-left,
+        #modal_divisi4 .mkdt-footer-right {
+            width: 100%;
+        }
+
+        #modal_divisi4 .mkdt-footer-right {
+            justify-content: flex-end;
+            margin-left: 0;
         }
     }
 
@@ -1690,7 +1859,7 @@
             <div class="modal-header">
                 <div class="min-w-0">
                     <h5 class="modal-title mb-0">Turun Pembangunan</h5>
-                    <span class="tp-project"><i class="fas fa-home mr-1"></i>Proyek: <?= $data['proyek']->nama_proyek ?></span>
+                    <span class="tp-project"><i class="fas fa-home mr-1"></i>Proyek: <?= esc($data['proyek']->nama_proyek ?? '-') ?></span>
                 </div>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
@@ -1706,7 +1875,7 @@
                                 </div>
                                 <input type="hidden" class="form-control id_kavling" readonly name="id_kavling" value="" />
                                 <input type="hidden" class="form-control" id="tp-nama_proyek" readonly name="nama_proyek"
-                                    value="<?= $data['proyek']->nama_proyek ?>" />
+                                    value="<?= esc($data['proyek']->nama_proyek ?? '') ?>" />
                                 <div class="form-group mb-0">
                                     <label class="form-label" for="tp-kavling">Kavling</label>
                                     <textarea class="form-control" id="tp-kavling" name="tp-kavling" rows="6" readonly
@@ -1775,7 +1944,7 @@
             <div class="modal-header">
                 <div class="min-w-0">
                     <h5 class="modal-title mb-0">Manajemen Kavling &mdash; Set Harga</h5>
-                    <span class="set-harga-project"><i class="fas fa-home mr-1"></i>Proyek: <?= $data['proyek']->nama_proyek ?></span>
+                    <span class="set-harga-project"><i class="fas fa-home mr-1"></i>Proyek: <?= esc($data['proyek']->nama_proyek ?? '-') ?></span>
                 </div>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
@@ -1794,7 +1963,7 @@
                                     <label for="sh-kavling">Kavling</label>
                                     <input type="hidden" class="form-control" id="points" readonly name="points" value="" />
                                     <input type="hidden" class="form-control id_kavling" readonly name="id_kavling" value="" />
-                                    <input type="hidden" class="form-control" id="nama_proyek" readonly name="nama_proyek" value="<?= $data['proyek']->nama_proyek ?>" />
+                                    <input type="hidden" class="form-control" id="nama_proyek" readonly name="nama_proyek" value="<?= esc($data['proyek']->nama_proyek ?? '') ?>" />
                                     <textarea class="form-control" id="sh-kavling" name="sh-kavling" rows="4" readonly placeholder="Kavling"></textarea>
                                     <small class="set-harga-note">Gunakan titik koma ";" untuk pemisah nomor rumah jika input lebih dari 1 kavling sekaligus.</small>
                                 </div>
@@ -1896,11 +2065,22 @@
     <div class="modal-dialog modal-dialog-scrollable modal-xl" role="document">
         <form id="fm-mkdt" enctype="multipart/form-data" class="add-new-record modal-content pt-0" autocomplete="off">
 
-            <div class="modal-header mb-1">
-                <h5 class="modal-title" id="exampleModalLabelMkdt">Marketing Data &mdash; Perbaharui Status Kavling</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
+            <div class="modal-header">
+                <div class="mkdt-modal-title-wrap">
+                    <span class="mkdt-modal-eyebrow">Marketing Data</span>
+                    <h5 class="modal-title" id="exampleModalLabelMkdt">
+                        Perbarui Status Kavling <span class="mkdt-modal-subtitle">&middot; Status Kavling</span>
+                    </h5>
+                </div>
+                <div class="mkdt-modal-header-actions">
+                    <button type="button" class="btn mkdt-header-history-btn" id="btn-mkdt-history-toggle" aria-expanded="false" aria-controls="mkdt-history-view">
+                        <i class="fas fa-history" aria-hidden="true"></i>
+                        <span>Riwayat</span>
+                    </button>
+                    <button type="button" class="close mkdt-header-close-btn" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
             </div>
 
             <div class="modal-body flex-grow-1">
@@ -1968,21 +2148,7 @@
                     <input type="hidden" class="form-control" id="id_konsumen" name="id_konsumen" value="" />
                     <input type="hidden" class="form-control" id="mkdt_data_baru" name="mkdt_data_baru" value="" />
 
-                    <ul class="nav nav-tabs mkdt-main-tabs" role="tablist">
-                        <li class="nav-item">
-                            <a class="nav-link active" id="mkdt-tab-form-link" data-toggle="tab" href="#mkdt-tab-form" role="tab" aria-controls="mkdt-tab-form" aria-selected="true">
-                                <i class="fas fa-edit"></i> Form
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" id="mkdt-tab-history-link" data-toggle="tab" href="#mkdt-tab-history" role="tab" aria-controls="mkdt-tab-history" aria-selected="false">
-                                <i class="fas fa-history"></i> History
-                            </a>
-                        </li>
-                    </ul>
-
-                    <div class="tab-content mkdt-main-tab-content">
-                    <div class="tab-pane fade show active" id="mkdt-tab-form" role="tabpanel" aria-labelledby="mkdt-tab-form-link">
+                    <div class="mkdt-form-view" id="mkdt-form-view">
 
                     <div class="card mkdt-nav-sticky">
                         <div class="card-body pb-0 pt-0">
@@ -2026,12 +2192,7 @@
                                 </div>
                                 <div class="form-group">
                                     <label for="status_mkdt">Status Booking</label>
-                                    <select required class="form-control" id="status_mkdt" name="status_mkdt">
-                                        <option value="">-</option>
-                                        <option value="Booking">Booking</option>
-                                        <option value="Akad">Akad</option>
-                                        <option disabled value="Batal">Batal</option>
-                                    </select>
+                                    <input type="text" readonly required class="form-control" id="status_mkdt" name="status_mkdt" placeholder="-" />
                                 </div>
                                 <div id="show_keterangan_batal" class="hidden">
                                     <div class="form-group">
@@ -2050,18 +2211,52 @@
                             </div>
                         </div>
 
-                        <div class="card">
+                        <div class="card" id="mkdt-status-keterangan-card">
                             <div class="card-body">
-                                <div class="divider divider-left">
-                                    <div class="divider-text font-weight-bold"><i class="fas fa-clipboard-list mr-1"></i> Status Keterangan</div>
+                                <div class="mkdt-keterangan-card-header">
+                                    <div class="divider divider-left mb-0 mt-0">
+                                        <div class="divider-text font-weight-bold"><i class="fas fa-clipboard-list mr-1"></i> Status Keterangan</div>
+                                    </div>
+                                    <button type="button" class="btn btn-outline-primary btn-sm" id="btn-mkdt-catatan-toggle" aria-expanded="false" aria-controls="mkdt-catatan-section">
+                                        <i class="fas fa-history mr-25"></i><span>Riwayat Keterangan</span>
+                                    </button>
                                 </div>
                                 <div class="form-group">
                                     <label for="mkdt_keterangan">Keterangan Khusus</label>
                                     <input type="text" id="mkdt_keterangan" name="mkdt_keterangan" class="form-control" placeholder="ACC SP3K/REJECT/WAWANCARA/DLL" />
                                 </div>
-                                <div class="form-group">
+                                <div class="form-group mb-0">
                                     <label for="status_keterangan">Keterangan Status</label>
                                     <textarea class="form-control" id="status_keterangan" name="status_keterangan" rows="3" placeholder="Keterangan detail status kavling"></textarea>
+                                </div>
+
+                                <div id="mkdt-catatan-section" class="mkdt-catatan-section" hidden>
+                                    <div class="mkdt-catatan-header">
+                                        <div class="divider divider-left mb-0 mt-0">
+                                            <div class="divider-text font-weight-bold">
+                                                <i class="fas fa-history mr-50"></i>Riwayat Catatan Status MKDT
+                                                <span class="badge badge-light-primary ml-25" id="mkdt-catatan-history-total">0</span>
+                                            </div>
+                                        </div>
+                                        <button type="button" class="btn btn-outline-primary btn-sm" id="btn-mkdt-catatan-refresh" title="Muat ulang riwayat catatan MKDT">
+                                            <i class="fas fa-sync-alt"></i>
+                                        </button>
+                                    </div>
+
+                                    <div id="mkdt-catatan-latest-box" class="mkdt-catatan-latest-box is-empty">
+                                        Belum ada catatan MKDT.
+                                    </div>
+
+                                    <div id="mkdt-catatan-history-list" class="mkdt-catatan-history-list">
+                                        <div class="text-muted small">Klik "Riwayat Keterangan" untuk memuat riwayat.</div>
+                                    </div>
+                                    <div id="mkdt-catatan-history-pagination" class="mkdt-catatan-pagination" hidden>
+                                        <span class="small text-muted" id="mkdt-catatan-history-page-info"></span>
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <button type="button" class="btn btn-outline-secondary" id="mkdt-catatan-history-prev">Sebelumnya</button>
+                                            <button type="button" class="btn btn-outline-secondary" id="mkdt-catatan-history-next">Berikutnya</button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -2205,18 +2400,22 @@
                                 </div>
                                 <div class="form-group">
                                     <div class="custom-control custom-switch custom-control-inline">
-                                        <input type="checkbox" class="custom-control-input" id="akad" name="akad" value="1" />
-                                        <label class="custom-control-label" for="akad">Status Akad Rampung</label>
-                                    </div>
-                                </div>
-                                <div class="form-group">
-                                    <div class="custom-control custom-switch custom-control-inline">
                                         <input type="checkbox" class="custom-control-input" id="akad_indent" name="akad_indent" value="1" />
                                         <label class="custom-control-label" for="akad_indent">Akad Indent</label>
                                     </div>
                                 </div>
                                 <div class="form-group">
-                                    <label for="akad_tgl">Tanggal Akad</label>
+                                    <label for="akad_indent_tgl">Tanggal Akad Indent</label>
+                                    <input type="text" id="akad_indent_tgl" name="akad_indent_tgl" class="form-control flatpickr-human-friendly" placeholder="-" />
+                                </div>
+                                <div class="form-group">
+                                    <div class="custom-control custom-switch custom-control-inline">
+                                        <input type="checkbox" class="custom-control-input" id="akad" name="akad" value="1" />
+                                        <label class="custom-control-label" for="akad">Status Akad AJB</label>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="akad_tgl">Tanggal Akad (AJB)</label>
                                     <input type="text" id="akad_tgl" name="akad_tgl" class="form-control flatpickr-human-friendly" placeholder="-" />
                                 </div>
                                 <div class="form-group">
@@ -2245,22 +2444,18 @@
                         </div>
                     </div>
                     </div>
-
-                    <div class="sticky-button-wrapper">
-                        <div class="d-flex flex-wrap justify-content-end" style="gap: .5rem;">
-                            <button type="button" class="btn btn-outline-secondary" data-dismiss="modal"><i class="fas fa-times mr-1"></i> Cancel</button>
-                            <button type="button" id="btn-pindah-konsumen" class="btn btn-outline-warning"><i class="fas fa-user-edit mr-1"></i> Pindah Konsumen</button>
-                            <button type="button" id="add-form-btn-mkdt" class="btn btn-primary" onclick="save_mkdt(this)"><i class="fas fa-save mr-1"></i> Simpan Data</button>
-                        </div>
                     </div>
 
-                    </div>
-
-                    <div class="tab-pane fade" id="mkdt-tab-history" role="tabpanel" aria-labelledby="mkdt-tab-history-link">
-                        <div class="card">
+                    <div class="mkdt-history-view" id="mkdt-history-view" hidden>
+                        <div class="card mb-0">
                             <div class="card-body">
-                                <div class="divider divider-left">
-                                    <div class="divider-text font-weight-bold"><i class="fas fa-history mr-1"></i> Riwayat Perubahan Kavling</div>
+                                <div class="mkdt-history-card-header">
+                                    <div class="divider divider-left mb-0 mt-0">
+                                        <div class="divider-text font-weight-bold"><i class="fas fa-history mr-1"></i> Riwayat Perubahan Kavling</div>
+                                    </div>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-mkdt-history-back">
+                                        <i class="fas fa-arrow-left mr-25"></i> Kembali ke Form
+                                    </button>
                                 </div>
                                 <div id="mkdt-history-timeline" class="mkdt-history-wrap">
                                     <div class="text-muted">Memuat history...</div>
@@ -2270,7 +2465,18 @@
                     </div>
 
                     </div>
-                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer mkdt-modal-footer">
+                <div class="mkdt-footer-left">
+                    <button type="button" id="btn-tarik-nup-status" class="btn btn-outline-danger" onclick="openTarikKeNupModal()"><i class="fas fa-undo-alt mr-1"></i> Tarik ke NUP</button>
+                    <button type="button" id="btn-pindah-kavling-status" class="btn btn-outline-info" onclick="openPindahKavlingModal()"><i class="fas fa-exchange-alt mr-1"></i> Pindah Kavling</button>
+                    <button type="button" id="btn-pindah-konsumen" class="btn btn-outline-warning"><i class="fas fa-user-edit mr-1"></i> Pindah Konsumen</button>
+                </div>
+                <div class="mkdt-footer-right">
+                    <button type="button" class="btn btn-outline-secondary" data-dismiss="modal"><i class="fas fa-times mr-1"></i> Cancel</button>
+                    <button type="button" id="add-form-btn-mkdt" class="btn btn-primary" onclick="save_mkdt(this)"><i class="fas fa-save mr-1"></i> Simpan Data</button>
                 </div>
             </div>
         </form>

@@ -129,4 +129,128 @@ final class MkdtFinancialBreakdownServiceTest extends CIUnitTestCase
         $this->assertSame('125%', $progress['label']);
         $this->assertSame('overpaid', $progress['status']);
     }
+
+    public function testTargetsTrackNegativeUmRawAndNetPayableTotal(): void
+    {
+        $targets = $this->service->targets([
+            'harga_uang_muka' => 1_000_000,
+            'harga_diskon_uang_muka' => 0,
+            'harga_sbum' => 2_000_000,
+            'harga_administrasi' => 3_000_000,
+            'harga_bphtb' => 3_000_000,
+        ]);
+
+        $this->assertSame(0.0, $targets['um']);
+        $this->assertSame(-1_000_000.0, $targets['um_raw']);
+        $this->assertSame(1_000_000.0, $targets['um_surplus']);
+        $this->assertSame(3_000_000.0, $targets['adm']);
+        $this->assertSame(3_000_000.0, $targets['bb']);
+        $this->assertSame(5_000_000.0, $targets['total']);
+    }
+
+    public function testNonAllInScheduleAcceptsNetPayableTotalWhenUmIsNegative(): void
+    {
+        $this->service->validateContractAndSchedule([
+            'is_allin' => 0,
+            'harga_uang_muka' => 1_000_000,
+            'harga_sbum' => 2_000_000,
+            'harga_administrasi' => 3_000_000,
+            'harga_bphtb' => 3_000_000,
+        ], [
+            'nominal' => [5_000_000],
+        ]);
+
+        $this->addToAssertionCount(1);
+    }
+
+    public function testUmProgressHandlesZeroAndNegativeUmAsHundredPercentWhenUnpaid(): void
+    {
+        $this->assertSame(
+            ['label' => '100%', 'status' => 'normal', 'percentage' => 100],
+            $this->service->umProgress(0.0, 0.0)
+        );
+        $this->assertSame(
+            ['label' => '100%', 'status' => 'normal', 'percentage' => 100],
+            $this->service->umProgress(-1_000_000.0, 0.0)
+        );
+        $this->assertSame(
+            'reconcile',
+            $this->service->umProgress(0.0, 100_000.0)['status']
+        );
+        $this->assertSame(
+            'reconcile',
+            $this->service->umProgress(-1_000_000.0, 100_000.0)['status']
+        );
+        $this->assertSame(
+            ['label' => '50%', 'status' => 'normal', 'percentage' => 50],
+            $this->service->umProgress(2_000_000.0, 1_000_000.0)
+        );
+    }
+
+    public function testPosisiKonsumenProgressKprWithNegativeUmSurplusCompensation(): void
+    {
+        $base = [
+            'is_kpr' => 1,
+            'um_raw' => -1_000_000,
+            'adm' => 3_000_000,
+            'bb' => 3_000_000,
+            'total_um' => 0,
+        ];
+
+        $case1 = $this->service->posisiKonsumenProgress($base + ['total_adm' => 2_000_000, 'total_bb' => 3_000_000]);
+        $this->assertSame(100, $case1['um']['percentage']);
+        $this->assertSame(100, $case1['adm']['percentage']);
+        $this->assertSame(100, $case1['bb']['percentage']);
+
+        $case2 = $this->service->posisiKonsumenProgress($base + ['total_adm' => 3_000_000, 'total_bb' => 2_000_000]);
+        $this->assertSame(100, $case2['um']['percentage']);
+        $this->assertSame(100, $case2['adm']['percentage']);
+        $this->assertSame(100, $case2['bb']['percentage']);
+
+        $case3 = $this->service->posisiKonsumenProgress($base + ['total_adm' => 2_500_000, 'total_bb' => 2_500_000]);
+        $this->assertSame(100, $case3['um']['percentage']);
+        $this->assertSame(100, $case3['adm']['percentage']);
+        $this->assertSame(100, $case3['bb']['percentage']);
+
+        $case4 = $this->service->posisiKonsumenProgress($base + ['total_adm' => 0, 'total_bb' => 0]);
+        $this->assertSame(100, $case4['um']['percentage']);
+        $this->assertSame(0, $case4['adm']['percentage']);
+        $this->assertSame(0, $case4['bb']['percentage']);
+
+        $case5 = $this->service->posisiKonsumenProgress($base + ['total_adm' => 2_000_000, 'total_bb' => 0]);
+        $this->assertSame(100, $case5['um']['percentage']);
+        $this->assertSame(100, $case5['adm']['percentage']);
+        $this->assertSame(0, $case5['bb']['percentage']);
+
+        $caseFullSurplus = $this->service->posisiKonsumenProgress([
+            'is_kpr' => 1,
+            'um_raw' => -6_000_000,
+            'adm' => 3_000_000,
+            'bb' => 3_000_000,
+            'total_um' => 0,
+            'total_adm' => 0,
+            'total_bb' => 0,
+        ]);
+        $this->assertSame(100, $caseFullSurplus['um']['percentage']);
+        $this->assertSame(100, $caseFullSurplus['adm']['percentage']);
+        $this->assertSame(100, $caseFullSurplus['bb']['percentage']);
+    }
+
+    public function testPosisiKonsumenProgressTunaiWithNegativeUm(): void
+    {
+        $tunai = $this->service->posisiKonsumenProgress([
+            'is_kpr' => 0,
+            'um_raw' => -1_000_000,
+            'adm' => 3_000_000,
+            'bb' => 3_000_000,
+            'total_um' => 0,
+            'total_adm' => 2_000_000,
+            'total_bb' => 3_000_000,
+        ]);
+
+        $this->assertSame(100, $tunai['tunai']['percentage']);
+        $this->assertNull($tunai['um']);
+        $this->assertNull($tunai['adm']);
+        $this->assertNull($tunai['bb']);
+    }
 }
